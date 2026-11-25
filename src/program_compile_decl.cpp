@@ -15,7 +15,12 @@ void Compiler::enterUnitContext(Dialect d, std::uint16_t unit, std::int32_t libr
     library_ = library;
     ns_ = ns ? ns : root_.get();
     cls_ = cls;
-    if (unit < units_.size()) { headers_ = units_[unit].standardHeaders; usings_ = units_[unit].usings; }
+    if (unit < units_.size()) {
+        headers_ = units_[unit].standardHeaders;
+        usings_ = units_[unit].usings;
+        imports_ = units_[unit].imports;
+        package_ = units_[unit].package;
+    }
 }
 
 std::string Compiler::templateKey(const std::vector<TypeP>& args) const {

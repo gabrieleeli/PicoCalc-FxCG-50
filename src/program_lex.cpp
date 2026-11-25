@@ -212,6 +212,23 @@ private:
         else if (peekc() == '0' && (peekc(1) == 'b' || peekc(1) == 'B') && (peekc(2) == '0' || peekc(2) == '1')) { take(); take(); base = 2; }
         if (base != 10) {
             while (p_ < s_.size() && (isDigitOf(s_[p_], base) || (digitSep(s_[p_]) && isDigitOf(peekc(1), base)))) { const char c = take(); if (!digitSep(c)) digits += c; }
+            // reale esadecimale di Java: 0x1.8p3
+            if (base == 16 && o_.dialect == Dialect::Java && (peekc() == '.' || peekc() == 'p' || peekc() == 'P')) {
+                std::string hx = "0x" + digits;
+                if (peekc() == '.') { hx += take(); while (p_ < s_.size() && (std::isxdigit(static_cast<unsigned char>(s_[p_])) || (s_[p_] == '_' && std::isxdigit(static_cast<unsigned char>(peekc(1)))))) { const char c = take(); if (c != '_') hx += c; } }
+                if (peekc() != 'p' && peekc() != 'P') fail("reale esadecimale senza esponente p", t.pos);
+                hx += take();
+                if (peekc() == '+' || peekc() == '-') hx += take();
+                if (!std::isdigit(static_cast<unsigned char>(peekc()))) fail("esponente p senza cifre", t.pos);
+                while (p_ < s_.size() && std::isdigit(static_cast<unsigned char>(s_[p_]))) hx += take();
+                bool isFloat = false;
+                if (peekc() == 'f' || peekc() == 'F') { take(); isFloat = true; } else if (peekc() == 'd' || peekc() == 'D') take();
+                if (p_ < s_.size() && identChar(s_[p_])) fail("numero seguito da lettere", here());
+                t.t = T::Float;
+                t.d = std::strtod(hx.c_str(), nullptr);
+                t.flags = isFloat ? 1 : 0;
+                return;
+            }
             if (digits.empty()) fail("numero senza cifre", t.pos);
         } else {
             while (p_ < s_.size() && (std::isdigit(static_cast<unsigned char>(s_[p_])) || (digitSep(s_[p_]) && std::isdigit(static_cast<unsigned char>(peekc(1)))))) { const char c = take(); if (!digitSep(c)) digits += c; }
@@ -237,8 +254,9 @@ private:
         bool floatSuffix = false, doubleSuffix = false, decimalSuffix = false;
         while (p_ < s_.size() && std::strchr("uUlLfFdDmM", s_[p_])) {
             const char x = take();
+            if ((x == 'u' || x == 'U') && o_.dialect == Dialect::Java) fail("suffisso u non esiste in Java", t.pos);
             if (x == 'u' || x == 'U') flags |= 1;
-            else if (x == 'l' || x == 'L') { if (flags & 2) { flags = static_cast<std::uint8_t>(flags | 4); } flags |= 2; }
+            else if (x == 'l' || x == 'L') { if ((flags & 2) && o_.dialect == Dialect::Java) fail("suffisso LL non esiste in Java", t.pos); if (flags & 2) { flags = static_cast<std::uint8_t>(flags | 4); } flags |= 2; }
             else if (x == 'f' || x == 'F') { if (base != 10) fail("suffisso f su un numero non decimale", t.pos); floatSuffix = true; }
             else if (x == 'd' || x == 'D') { if (base != 10) fail("suffisso d su un numero non decimale", t.pos); doubleSuffix = true; }
             else decimalSuffix = true;
@@ -260,6 +278,7 @@ private:
             base = 8;
             for (char c : digits) if (c > '7') fail("cifra non ottale in un numero che inizia con 0", t.pos);
         }
+        if (base != 10 && o_.dialect == Dialect::Java) t.flags = static_cast<std::uint8_t>(t.flags | 8);   // Java: esadecimale/ottale/binario (complemento a due)
         errno = 0;
         const unsigned long long v = std::strtoull(digits.c_str(), nullptr, base);
         if (errno == ERANGE) fail("intero troppo grande", t.pos);
@@ -276,16 +295,17 @@ private:
         case '0':
             if (isCFamily() && std::isdigit(static_cast<unsigned char>(peekc()))) break;   // ottale \0nn
             out += '\0'; return;
-        case 'a': out += '\a'; return;
+        case 'a': if (o_.dialect == Dialect::Java) break; out += '\a'; return;
         case 'b': out += '\b'; return;
         case 'f': out += '\f'; return;
-        case 'v': out += '\v'; return;
+        case 'v': if (o_.dialect == Dialect::Java) break; out += '\v'; return;
         case '\\': out += '\\'; return;
         case '\'': out += '\''; return;
         case '"': out += '"'; return;
-        case '?': out += '?'; return;
+        case '?': if (o_.dialect == Dialect::Java) break; out += '?'; return;
         case 's': if (o_.dialect == Dialect::Java) { out += ' '; return; } break;
         case 'x': {
+            if (o_.dialect == Dialect::Java) break;
             unsigned v = 0;
             int n = 0;
             while (std::isxdigit(static_cast<unsigned char>(peekc())) && n < (wideChars ? 4 : 2)) {
@@ -298,7 +318,8 @@ private:
             return;
         }
         case 'u': case 'U': {
-            if (isCFamily() && !wideChars && false) break;
+            if (e == 'U' && o_.dialect == Dialect::Java) break;
+            if (e == 'u' && o_.dialect == Dialect::Java) while (peekc() == 'u') take();   // \uuuu0041 e' valido in Java
             const int want = e == 'u' ? 4 : 8;
             unsigned v = 0;
             for (int k = 0; k < want; ++k) {
@@ -314,8 +335,10 @@ private:
         if (e >= '0' && e <= '7' && (isCFamily() || o_.dialect == Dialect::Java)) {
             unsigned v = static_cast<unsigned>(e - '0');
             int n = 1;
-            while (n < 3 && peekc() >= '0' && peekc() <= '7') { v = v * 8 + static_cast<unsigned>(take() - '0'); ++n; }
-            out += static_cast<char>(v & 0xFF);
+            // Java: \0..\377 (tre cifre solo se la prima e' 0-3)
+            const int maxDigits = o_.dialect == Dialect::Java && e > '3' ? 2 : 3;
+            while (n < maxDigits && peekc() >= '0' && peekc() <= '7') { v = v * 8 + static_cast<unsigned>(take() - '0'); ++n; }
+            if (wideChars) appendUtf8(out, v & 0xFF); else out += static_cast<char>(v & 0xFF);
             return;
         }
         fail(std::string("sequenza di escape \\") + e + " non valida", at);
@@ -330,7 +353,103 @@ private:
         out_.strings.push_back(std::move(s));
         return static_cast<std::uint32_t>(out_.strings.size() - 1);
     }
+    // Blocco di testo di Java (JLS 3.10.6): """ fine riga, contenuto, """.
+    // Rimozione dello spazio iniziale comune (anche della riga del """ di
+    // chiusura), degli spazi finali, poi gli escape (\<a capo> unisce le righe).
+    void textBlock(Token& t) {
+        take(); take(); take();
+        while (p_ < s_.size() && (s_[p_] == ' ' || s_[p_] == '\t' || s_[p_] == '\f')) take();
+        if (p_ < s_.size() && s_[p_] == '\r') take();
+        if (p_ >= s_.size() || s_[p_] != '\n') fail("dopo \"\"\" serve un a capo (blocco di testo)", t.pos);
+        take();
+        std::string raw;
+        bool closed = false;
+        while (p_ < s_.size()) {
+            const char c = s_[p_];
+            if (c == '"' && peekc(1) == '"' && peekc(2) == '"') { take(); take(); take(); closed = true; break; }
+            if (c == '\\') { raw += take(); if (p_ < s_.size()) raw += take(); continue; }
+            if (c == '\r') { take(); continue; }
+            raw += take();
+            if (raw.size() > 262144) fail("blocco di testo troppo lungo", t.pos);
+        }
+        if (!closed) fail("blocco di testo non chiuso", t.pos);
+        // righe
+        std::vector<std::string> lines;
+        std::size_t b = 0;
+        for (;;) {
+            const std::size_t e = raw.find('\n', b);
+            if (e == std::string::npos) { lines.push_back(raw.substr(b)); break; }
+            lines.push_back(raw.substr(b, e - b));
+            b = e + 1;
+        }
+        auto blank = [](const std::string& l) { for (char c : l) if (c != ' ' && c != '\t' && c != '\f') return false; return true; };
+        auto indent = [](const std::string& l) { std::size_t k = 0; while (k < l.size() && (l[k] == ' ' || l[k] == '\t' || l[k] == '\f')) ++k; return k; };
+        std::size_t minIndent = std::string::npos;
+        for (std::size_t i = 0; i < lines.size(); ++i) {
+            const bool last = i + 1 == lines.size();
+            if (!last && blank(lines[i])) continue;
+            minIndent = std::min(minIndent, last && blank(lines[i]) ? lines[i].size() : indent(lines[i]));
+        }
+        if (minIndent == std::string::npos) minIndent = 0;
+        std::string cooked;
+        for (std::size_t i = 0; i < lines.size(); ++i) {
+            const bool last = i + 1 == lines.size();
+            std::string l = lines[i];
+            if (last && blank(l)) break;                 // """ da solo sull'ultima riga: il testo finisce con \n
+            l = blank(l) ? std::string() : l.substr(std::min(minIndent, l.size()));
+            while (!l.empty() && (l.back() == ' ' || l.back() == '\t' || l.back() == '\f')) l.pop_back();
+            cooked += l;
+            if (!last) cooked += '\n';
+        }
+        // escape (dopo la rimozione degli spazi)
+        std::string text;
+        for (std::size_t i = 0; i < cooked.size(); ++i) {
+            const char c = cooked[i];
+            if (c != '\\') { text += c; continue; }
+            if (i + 1 >= cooked.size()) fail("\\ alla fine del blocco di testo", t.pos);
+            const char e = cooked[++i];
+            switch (e) {
+            case 'n': text += '\n'; break;
+            case 't': text += '\t'; break;
+            case 'r': text += '\r'; break;
+            case 'b': text += '\b'; break;
+            case 'f': text += '\f'; break;
+            case 's': text += ' '; break;
+            case '"': text += '"'; break;
+            case '\'': text += '\''; break;
+            case '\\': text += '\\'; break;
+            case '\n': break;                           // continuazione della riga
+            case 'u': {
+                std::size_t k = i + 1;
+                while (k < cooked.size() && cooked[k] == 'u') ++k;
+                unsigned v = 0;
+                for (int d = 0; d < 4; ++d, ++k) {
+                    if (k >= cooked.size() || !std::isxdigit(static_cast<unsigned char>(cooked[k]))) fail("\\u vuole 4 cifre esadecimali", t.pos);
+                    const char h = cooked[k];
+                    v = v * 16 + static_cast<unsigned>(std::isdigit(static_cast<unsigned char>(h)) ? h - '0' : std::tolower(static_cast<unsigned char>(h)) - 'a' + 10);
+                }
+                appendUtf8(text, v);
+                i = k - 1;
+                break;
+            }
+            default:
+                if (e >= '0' && e <= '7') {
+                    unsigned v = static_cast<unsigned>(e - '0');
+                    const int maxDigits = e > '3' ? 2 : 3;
+                    int n = 1;
+                    while (n < maxDigits && i + 1 < cooked.size() && cooked[i + 1] >= '0' && cooked[i + 1] <= '7') { v = v * 8 + static_cast<unsigned>(cooked[++i] - '0'); ++n; }
+                    appendUtf8(text, v & 0xFF);
+                    break;
+                }
+                fail(std::string("sequenza di escape \\") + e + " non valida", t.pos);
+            }
+        }
+        t.t = T::Str;
+        t.flags = 2;
+        t.str = addString(std::move(text));
+    }
     void stringLit(Token& t) {
+        if (o_.dialect == Dialect::Java && peekc(1) == '"' && peekc(2) == '"') { textBlock(t); return; }
         take();
         std::string text;
         const bool wide = !isCFamily();

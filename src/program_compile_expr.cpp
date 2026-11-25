@@ -976,6 +976,26 @@ EV Compiler::name(Node* n) {
     if (nativeConstant(nm, e, n->pos)) return e;
     std::vector<std::int32_t> nat = nativeFunctions(nm, false);
     if (!nat.empty()) { e.cat = EV::FuncGroup; e.natives = nat; e.type = tDyn_; return e; }
+    if (lang_ == Dialect::Java) {
+        // classi della libreria usate per i membri statici (System.out, Math.sqrt, Integer.parseInt, Arrays.sort...)
+        static const char* const kJavaStatic[][2] = {
+            {"System", "java.lang"}, {"Math", "java.lang"}, {"StrictMath", "java.lang"}, {"String", "java.lang"}, {"Integer", "java.lang"},
+            {"Long", "java.lang"}, {"Double", "java.lang"}, {"Float", "java.lang"}, {"Short", "java.lang"}, {"Byte", "java.lang"},
+            {"Character", "java.lang"}, {"Boolean", "java.lang"}, {"Objects", "java.util"}, {"Arrays", "java.util"}, {"Collections", "java.util"},
+            {"List", "java.util"}, {"Set", "java.util"}, {"Map", "java.util"}, {"Optional", "java.util"}, {"Comparator", "java.util"},
+            {"Function", "java.util.function"}, {"UnaryOperator", "java.util.function"}, {"Predicate", "java.util.function"},
+            {"Files", "java.nio.file"}, {"Paths", "java.nio.file"}, {"Path", "java.nio.file"}, {"Fx", ""},
+        };
+        for (const auto& k : kJavaStatic) {
+            if (nm != k[0]) continue;
+            if (k[1][0] && !javaImported(k[1], nm)) error(nm + ": manca import " + k[1] + "." + nm + " (o " + k[1] + ".*)", n->pos);
+            e.cat = EV::TypeName;
+            e.type = tDyn_;
+            staticClass_ = nm == "String" ? "string" : nm == "StrictMath" ? "Math" : nm;
+            return e;
+        }
+        if (nm == "Thread" || nm == "Runtime" || nm == "ProcessBuilder") error(nm + " non supportato sulla PicoCalc", n->pos);
+    }
     if (lang_ == Dialect::CSharp && (nm == "Console" || nm == "Math" || nm == "Convert" || nm == "File" || nm == "Directory" || nm == "Path" ||
                                      nm == "Array" || nm == "Fx" || nm == "String" || nm == "Char" || nm == "Int32" || nm == "Double" || nm == "Environment" || nm == "Enum")) {
         e.cat = EV::TypeName;
@@ -1229,6 +1249,13 @@ EV Compiler::staticMember(EV& left, const std::string& member, Node* n) {
     // tipi nativi e primitivi: int.MaxValue, string.Join, Math.Sqrt, std::string::npos
     std::string owner = left.cat == EV::TypeName && !staticClass_.empty() && t == tDyn_ ? staticClass_ : ownerKey(t);
     staticClass_.clear();
+    if (lang_ == Dialect::Java && owner == "Map" && member == "Entry") {
+        // Map.Entry.comparingByKey(): Map.Entry come nome di classe
+        e.cat = EV::TypeName;
+        e.type = tDyn_;
+        staticClass_ = "Map.Entry";
+        return e;
+    }
     if (nativeConstant(owner + "." + member, e, n->pos)) return e;
     std::vector<std::int32_t> nat = nativeMembers(owner, member, NF::Static, 0);
     if (!nat.empty()) {

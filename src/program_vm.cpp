@@ -376,6 +376,7 @@ Value Vm::invokeFunction(const Function* f, const Value* args, int argc, bool ha
     return r;
 }
 Value Vm::invoke(const Value& fn, const Value* args, int argc) {
+    if (fn.k == VK::Ref && fn.o && fn.o->kind == OK::Native && static_cast<NativeObj*>(fn.o)->nk == NK::JFunc) return javaInvokeNative(*this, fn, args, argc);
     if (fn.k != VK::Fn) fault(FaultKind::NullPointer, "chiamata di una funzione nulla");
     std::vector<Value> full;
     const Function* f = nullptr;

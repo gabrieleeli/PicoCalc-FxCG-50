@@ -38,6 +38,7 @@ std::int64_t Value::integer() const noexcept {
 }
 VK vkOf(TypeP t) noexcept {
     if (!t) return VK::Void;
+    if (t->boxed) return VK::Ref;                         // Java: Integer... (valore con identita' o null)
     switch (t->k) {
     case TK::Void: return VK::Void;
     case TK::Bool: return VK::Bool;
@@ -64,9 +65,16 @@ VK vkOf(TypeP t) noexcept {
 }
 bool isNumeric(TypeP t) noexcept { return t && ((t->k >= TK::Bool && t->k <= TK::F64) || t->k == TK::Enum); }
 bool isIntegral(TypeP t) noexcept { return t && ((t->k >= TK::Bool && t->k <= TK::U64) || t->k == TK::Enum); }
-bool isRefLike(TypeP t) noexcept { return t && (t->k == TK::Ptr || t->k == TK::Null || (t->k == TK::Class && t->cls && !t->cls->valueType) || (t->k == TK::Str && !t->cppValue)); }
+bool isRefLike(TypeP t) noexcept { return t && (t->boxed || t->k == TK::Ptr || t->k == TK::Null || (t->k == TK::Class && t->cls && !t->cls->valueType) || (t->k == TK::Str && !t->cppValue)); }
 
 std::string TypeRef::name() const {
+    if (boxed) {
+        switch (k) {
+        case TK::Bool: return "Boolean"; case TK::C16: return "Character"; case TK::I8: return "Byte"; case TK::I16: return "Short";
+        case TK::I32: return "Integer"; case TK::I64: return "Long"; case TK::F32: return "Float"; case TK::F64: return "Double";
+        default: break;
+        }
+    }
     switch (k) {
     case TK::Void: return "void";
     case TK::Bool: return "bool";
@@ -102,7 +110,9 @@ std::string TypeRef::name() const {
             "std::ofstream", "std::fstream", "std::stringstream", "iterator", "iterator", "std::greater", "std::less", "std::exception",
             "FILE", "pair", "manipolatore", "List", "Dictionary", "HashSet", "Queue", "Stack", "KeyValuePair", "StringBuilder", "StreamReader",
             "StreamWriter", "Random", "ArrayList", "LinkedList", "HashMap", "TreeMap", "HashSet", "TreeSet", "ArrayDeque",
-            "StringBuilder", "Scanner", "Random", "Iterator", "Map.Entry", "Optional"};
+            "StringBuilder", "Scanner", "Random", "Iterator", "Map.Entry", "Optional",
+            "List", "Set", "Map", "Queue", "Deque", "Collection", "Stack", "PriorityQueue", "LinkedHashMap", "LinkedHashSet",
+            "PrintStream", "Reader", "Writer", "File", "funzione", "StringJoiner", "SortedMap", "SortedSet", "Class"};
         std::string s = static_cast<std::size_t>(nk) < sizeof(names) / sizeof(names[0]) ? names[static_cast<std::size_t>(nk)] : "?";
         if (!args.empty()) {
             s += "<";
@@ -167,7 +177,7 @@ void Compiler::error(const std::string& msg, Pos at) const { fail(msg, at); }
 TypeP Compiler::intern(const TypeRef& t) {
     std::string key;
     key.reserve(48);
-    key += std::to_string(static_cast<int>(t.k)) + "," + std::to_string(static_cast<int>(t.nk)) + "," + (t.cppValue ? "1" : "0") + "," +
+    key += std::to_string(static_cast<int>(t.k)) + "," + std::to_string(static_cast<int>(t.nk)) + "," + (t.cppValue ? "1" : "0") + (t.boxed ? "b" : "") + "," +
            std::to_string(t.size) + "," + std::to_string(t.rank) + "," + std::to_string(t.elem ? t.elem->index : -1) + "," +
            std::to_string(t.cls ? t.cls->id : -1) + "," + std::to_string(t.ret ? t.ret->index : -1);
     for (TypeP a : t.args) key += ";" + std::to_string(a ? a->index : -1);
@@ -599,6 +609,7 @@ void Compiler::setupNativeClasses() {
     };
     if (prog_.dialect == Dialect::C || prog_.dialect == Dialect::Cpp) { fxResults(Dialect::C); if (prog_.dialect == Dialect::Cpp) fxResults(Dialect::Cpp); }
     else fxResults(prog_.dialect);
+    if (prog_.dialect == Dialect::Java) setupJavaClasses();
 }
 ClassInfo* Compiler::exceptionClass(Dialect d, const std::string& nm) {
     const auto it = nativeClasses_.find((d == Dialect::Cpp ? "c++:" : d == Dialect::Java ? "java:" : "cs:") + nm);
@@ -788,6 +799,9 @@ TypeP Compiler::resolveType(TypeNode* t, bool allowVoid) {
                 return funcOf(tI32_, {as[0], as[0]});
             }
         }
+    }
+    if (lang_ == Dialect::Java) {
+        if (TypeP jt = javaType(t, path, w)) return jt;
     }
     // Fx.Stat1, Fx.Stat2, Fx.Reg (C#, Java): i risultati della libreria fx
     if ((lang_ == Dialect::CSharp || lang_ == Dialect::Java) && path == "Fx::") {

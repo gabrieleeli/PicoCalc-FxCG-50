@@ -439,6 +439,19 @@ public:
     bool sameParams(const Function* f, const std::vector<TypeP>& ps) const;
     std::vector<TypeP> paramTypes(ast::Node* fn);
     std::set<std::string> csCaptured_;                        // nomi catturati dalle lambda (C#: in una Box)
+    // ------------------------------------------------------------ Java (program_compile_java.cpp, v1.21.0)
+    TypeP javaType(ast::TypeNode* t, const std::string& path, const std::string& w);
+    TypeP javaSigType(const std::string& name, const std::vector<TypeP>& args);   // tipi delle firme native ("j:List<T>")
+    TypeP boxedOf(TK k);
+    TypeP unboxedOf(TypeP t) const;
+    TypeP boxedFor(TypeP prim);                                // int -> Integer
+    bool javaImported(const std::string& scope, const std::string& name) const;
+    void setupJavaClasses();
+    const char* javaSam(TypeP f) const;                        // nome del metodo dell'interfaccia funzionale (per i messaggi)
+    bool javaSamName(const std::string& m) const;              // apply, test, accept... chiamano la funzione
+    std::vector<std::string> imports_;                         // Java: import dell'unita' ("java.util.*", "java.util.List", "static java.lang.Math.*")
+    std::string package_;                                      // Java: pacchetto dell'unita'
+    TypeP diamondHint_{nullptr};                               // Java: tipo voluto per new X<>()
     std::size_t polls_{0};
 };
 

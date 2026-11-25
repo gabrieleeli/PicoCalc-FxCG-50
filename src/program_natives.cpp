@@ -5,6 +5,7 @@
 // int.MaxValue, std::endl...). Le voci sono in program_lib*.cpp e program_fx.cpp.
 #include "program_compile.hpp"
 #include <algorithm>
+#include <functional>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -170,7 +171,8 @@ TypeP Compiler::parseSig(const char* sig, std::vector<TypeP>& params, bool& vari
         if (recvBase->nk == NK::MapEntry) targs = recvBase->args;
     }
     if (recvBase && (recvBase->k == TK::Nullable || recvBase->k == TK::Array) && recvBase->elem) targs.assign(1, recvBase->elem);
-    auto one = [&](std::string t) -> TypeP {
+    std::function<TypeP(std::string)> one;
+    one = [&](std::string t) -> TypeP {
         bool ref = false;
         if (!t.empty() && t.back() == '&') { ref = true; t.pop_back(); }
         TypeP r = nullptr;
@@ -251,6 +253,30 @@ TypeP Compiler::parseSig(const char* sig, std::vector<TypeP>& params, bool& vari
         else if (t == "vector<vector<double>>") r = nativeOf(NK::Vector, {nativeOf(NK::Vector, {tF64_})});
         else if (t == "vector<string>") r = nativeOf(NK::Vector, {tCppStr_});
         else if (t == "set<K>") r = nativeOf(d == Dialect::Java ? NK::JHashSet : NK::CsHashSet, {targs.size() > 0 ? targs[0] : tDyn_});
+        else if (d == Dialect::Java && (t == "Integer" || t == "Long" || t == "Double" || t == "Float" || t == "Short" || t == "Byte" || t == "Character" || t == "Boolean")) {
+            r = boxedOf(t == "Integer" ? TK::I32 : t == "Long" ? TK::I64 : t == "Double" ? TK::F64 : t == "Float" ? TK::F32 : t == "Short" ? TK::I16 :
+                        t == "Byte" ? TK::I8 : t == "Character" ? TK::C16 : TK::Bool);
+        }
+        else if (t.rfind("j:", 0) == 0) {
+            // tipo di Java: j:Nome o j:Nome<argomenti> (argomenti con le stesse sigle: T, K, V, arg0, E0...)
+            const std::string body = t.substr(2);
+            const std::size_t lt = body.find('<');
+            const std::string nm = lt == std::string::npos ? body : body.substr(0, lt);
+            std::vector<TypeP> as;
+            if (lt != std::string::npos) {
+                const std::string inner2 = body.substr(lt + 1, body.size() - lt - 2);
+                int dep = 0;
+                std::string part;
+                for (std::size_t k = 0; k <= inner2.size(); ++k) {
+                    const char ch = k < inner2.size() ? inner2[k] : ',';
+                    if (ch == '<') ++dep;
+                    if (ch == '>') --dep;
+                    if (ch == ',' && dep == 0) { as.push_back(boxedFor(one(part))); part.clear(); continue; }
+                    part += ch;
+                }
+            }
+            r = javaSigType(nm, as);
+        }
         else if (t.rfind("class:", 0) == 0) {
             ClassInfo* c = exceptionClass(d, t.substr(6));
             if (!c) {
@@ -294,6 +320,30 @@ TypeP Compiler::parseSig(const char* sig, std::vector<TypeP>& params, bool& vari
 std::string Compiler::ownerKey(TypeP t) const {
     if (!t) return "object";
     t = t->k == TK::Ref ? t->elem : t;
+    if (lang_ == Dialect::Java) {
+        if (t->boxed) {
+            switch (t->k) {
+            case TK::Bool: return "Boolean"; case TK::C16: return "Character"; case TK::I8: return "Byte"; case TK::I16: return "Short";
+            case TK::I32: return "Integer"; case TK::I64: return "Long"; case TK::F32: return "Float"; case TK::F64: return "Double";
+            default: break;
+            }
+        }
+        if (t->k == TK::Func) return "funzione";
+        if (t->k == TK::Native) {
+            switch (t->nk) {
+            case NK::JArrayList: return "ArrayList"; case NK::JLinkedList: return "LinkedList"; case NK::JList: return "List";
+            case NK::JHashMap: return "HashMap"; case NK::JLinkedHashMap: return "LinkedHashMap"; case NK::JTreeMap: case NK::JSortedMap: return "TreeMap";
+            case NK::JMap: return "Map"; case NK::JHashSet: return "HashSet"; case NK::JLinkedHashSet: return "LinkedHashSet";
+            case NK::JTreeSet: case NK::JSortedSet: return "TreeSet"; case NK::JSet: return "Set"; case NK::JArrayDeque: return "ArrayDeque";
+            case NK::JDeque: return "Deque"; case NK::JQueue: return "Queue"; case NK::JStack: return "Stack"; case NK::JPriorityQueue: return "PriorityQueue";
+            case NK::JCollection: return "Collection"; case NK::JIterator: return "Iterator"; case NK::JMapEntry: return "Map.Entry";
+            case NK::JScanner: return "Scanner"; case NK::JRandom: return "Random"; case NK::JOptional: return "Optional";
+            case NK::JStringJoiner: return "StringJoiner"; case NK::JStringBuilder: return "StringBuilder"; case NK::JPrintStream: return "PrintStream";
+            case NK::JReader: return "Reader"; case NK::JWriter: return "Writer"; case NK::JFile: return "File"; case NK::JClass: return "Class";
+            default: break;
+            }
+        }
+    }
     switch (t->k) {
     case TK::Str: return "string";
     case TK::Array: return "array";
@@ -350,10 +400,6 @@ std::vector<std::string> ownerChain(const std::string& oIn) {
     if (o == "list") return {"list", "deque", "vector"};
     if (o == "unordered_map") return {"unordered_map", "map"};
     if (o == "unordered_set") return {"unordered_set", "set"};
-    if (o == "LinkedList") return {"LinkedList", "ArrayList"};
-    if (o == "ArrayDeque") return {"ArrayDeque", "LinkedList", "ArrayList"};
-    if (o == "TreeMap") return {"TreeMap", "HashMap"};
-    if (o == "TreeSet") return {"TreeSet", "JHashSet"};
     return {o};
 }
 } // namespace
@@ -401,12 +447,36 @@ std::vector<std::int32_t> Compiler::nativeFunctions(const std::string& nm, bool 
     }
     return out;
 }
+namespace {
+// Java: le classi della libreria ereditano i metodi delle interfacce (ArrayList -> List -> Collection)
+std::vector<std::string> javaOwnerChain(const std::string& o) {
+    if (o == "ArrayList" || o == "List") return {o, "List", "Collection", "object"};
+    if (o == "LinkedList") return {"LinkedList", "List", "Deque", "Queue", "Collection", "object"};
+    if (o == "Stack") return {"Stack", "List", "Collection", "object"};
+    if (o == "ArrayDeque" || o == "Deque") return {o, "Deque", "Queue", "Collection", "object"};
+    if (o == "Queue") return {"Queue", "Deque", "Collection", "object"};
+    if (o == "PriorityQueue") return {"PriorityQueue", "Queue", "Collection", "object"};
+    if (o == "HashMap" || o == "LinkedHashMap" || o == "Map") return {o, "Map", "object"};
+    if (o == "TreeMap") return {"TreeMap", "Map", "object"};
+    if (o == "HashSet" || o == "LinkedHashSet" || o == "Set") return {o, "Set", "Collection", "object"};
+    if (o == "TreeSet") return {"TreeSet", "Set", "Collection", "object"};
+    if (o == "Collection") return {"Collection", "object"};
+    if (o == "Writer") return {"Writer", "PrintStream", "object"};
+    if (o == "Reader") return {"Reader", "object"};
+    if (o == "PrintStream") return {"PrintStream", "Writer", "object"};
+    if (o == "Integer" || o == "Long" || o == "Double" || o == "Float" || o == "Short" || o == "Byte" || o == "Character" || o == "Boolean" ||
+        o == "StringBuilder" || o == "Scanner" || o == "Random" || o == "Optional" || o == "Iterator" || o == "Map.Entry" || o == "StringJoiner" ||
+        o == "File" || o == "Class" || o == "funzione" || o == "Exception" || o == "string")
+        return {o, "object"};
+    return {o};
+}
+} // namespace
 std::vector<std::int32_t> Compiler::nativeMembers(const std::string& owner, const std::string& nm, std::uint8_t needFlags, std::uint8_t avoidFlags) {
     std::vector<std::int32_t> out;
     std::size_t count = 0;
     const NativeEntry* es = nativeEntries(count);
     const std::uint8_t mask = static_cast<std::uint8_t>(1u << static_cast<unsigned>(lang_));
-    for (const std::string& o : ownerChain(owner)) {
+    for (const std::string& o : lang_ == Dialect::Java ? javaOwnerChain(owner) : ownerChain(owner)) {
         for (std::size_t i = 0; i < count; ++i) {
             const NativeEntry& e = es[i];
             if (!(e.langs & mask) || o != e.owner || nm != e.name) continue;

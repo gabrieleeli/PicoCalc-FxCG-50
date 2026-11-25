@@ -99,6 +99,9 @@ enum class K : std::uint8_t {
     // dichiarazioni
     Declarator, Param, Func, Class, BaseSpec, Field, Property, Enum, Enumerator, Typedef, Namespace, Using,
     Template, TParam, MemberInit, Friend, Unit, Binding,
+    // Java (v1.21.0)
+    MethodRef,   // a: ricevente (espressione o TypeExpr), sym: metodo o "new"
+    Yield,       // yield espressione; (rami dei switch-espressione)
 };
 enum Mod : std::uint32_t {
     MStatic = 1u << 0, MConst = 1u << 1, MExtern = 1u << 2, MInline = 1u << 3, MVirtual = 1u << 4, MOverride = 1u << 5,
@@ -163,7 +166,9 @@ struct Unit {
     Node* root{nullptr};                                 // K::Unit: list = dichiarazioni
     std::vector<std::string> strings;                    // letterali
     std::vector<std::string> standardHeaders;            // C/C++: intestazioni standard incluse
-    std::vector<std::string> usings;                     // C#: using
+    std::vector<std::string> usings;                     // C#: using; Java: pacchetti importati (librerie)
+    std::vector<std::string> imports;                    // Java: import completi ("java.util.*", "a.b.C", "static a.B.m")
+    std::string package;                                 // Java: pacchetto del file
 };
 struct ParseContext {
     Symbols* syms{nullptr};

@@ -90,6 +90,9 @@ enum class NK : std::uint8_t {
     // Java (v1.21.0)
     JArrayList, JLinkedList, JHashMap, JTreeMap, JHashSet, JTreeSet, JArrayDeque, JStringBuilder, JScanner, JRandom,
     JIterator, JMapEntry, JOptional,
+    // interfacce e altre classi di java.util/java.io (v1.21.0)
+    JList, JSet, JMap, JQueue, JDeque, JCollection, JStack, JPriorityQueue, JLinkedHashMap, JLinkedHashSet,
+    JPrintStream, JReader, JWriter, JFile, JFunc, JStringJoiner, JSortedMap, JSortedSet, JClass,
     Count
 };
 struct ClassInfo;
@@ -97,6 +100,7 @@ struct TypeRef {
     TK k{TK::Void};
     NK nk{NK::None};
     bool cppValue{false};       // Str: std::string (valore modificabile) invece di string immutabile
+    bool boxed{false};          // Java: wrapper (Integer, Double...) del primitivo k: riferimento annullabile con identita'
     bool isConst{false};
     std::int32_t size{-1};      // Array del C: numero di elementi (-1 sconosciuto/non fisso)
     std::uint8_t rank{1};       // Array di C#: 1 = [], 2 = [,] ...
@@ -112,6 +116,7 @@ VK vkOf(TypeP t) noexcept;                               // tipo dinamico dei va
 bool isNumeric(TypeP t) noexcept;
 bool isIntegral(TypeP t) noexcept;
 bool isRefLike(TypeP t) noexcept;                        // oggetti per riferimento (C#/Java), puntatori
+inline bool isBoxed(TypeP t) noexcept { return t && t->boxed; }
 
 // ---------------------------------------------------------------- classi
 enum class Access : std::uint8_t { Public, Protected, Private, Internal };
