@@ -508,13 +508,31 @@ void Compiler::statement(Node* n) {
     case K::If: ifStmt(n); return;
     case K::While: case K::DoWhile: case K::For: loopStmt(n); return;
     case K::ForEach: forEachStmt(n); return;
-    case K::Switch: switchStmt(n); return;
+    case K::Switch: if (lang_ == Dialect::Java) { (void)javaSwitch(n, false); return; } switchStmt(n); return;
+    case K::Yield: {
+        if (yields_.empty()) error("yield fuori da uno switch-espressione", n->pos);
+        YieldCtx& y = yields_.back();
+        rvalue(n->a, y.type);
+        emit(Op::StoreL, y.slot);
+        emitExitTo(y.scopeDepth, y.finallyDepth);
+        y.jumps.push_back(emit(Op::Jmp, 0));
+        return;
+    }
     case K::Case: {
         if (switchCases_.empty()) error("case fuori da uno switch", n->pos);
         SwitchBuild& sb = *switchCases_.back();
         if (!n->a) {
             if (sb.defaultTarget >= 0) error("due default nello stesso switch", n->pos);
             sb.defaultTarget = here();
+        } else if (sb.enumCls) {
+            // Java: case COSTANTE dell'enum (il nome senza la classe)
+            if (n->a->k != K::Name) error("case di uno switch su un enum: serve il nome di una costante", n->a->pos);
+            const std::string cn = syms_[n->a->sym];
+            std::int64_t v = -1;
+            for (const auto& ev : sb.enumCls->enumValues) if (ev.first == cn) v = ev.second;
+            if (v < 0) error("'" + cn + "' non e' una costante di " + sb.enumCls->name, n->a->pos);
+            for (const auto& c : sb.cases) if (c.first == v) error("case " + cn + " ripetuto", n->pos);
+            sb.cases.push_back({v, here()});
         } else if (sb.strings) {
             if (n->a->k != K::StrLit) error("case di uno switch su stringhe: serve una stringa costante", n->a->pos);
             const std::string& s = units_[unit_].strings[n->a->str];
@@ -554,6 +572,25 @@ void Compiler::statement(Node* n) {
     }
     case K::Label: {
         const std::string nm = syms_[n->sym];
+        if (lang_ == Dialect::Java) {
+            if (n->a && (n->a->k == K::While || n->a->k == K::DoWhile || n->a->k == K::For || n->a->k == K::ForEach)) {
+                pendingLabel_ = n->sym;
+                statement(n->a);
+                return;
+            }
+            // blocco con etichetta: break etichetta esce dal blocco
+            LoopCtx lc;
+            lc.isSwitch = true;
+            lc.label = n->sym;
+            lc.scopeDepth = scopes_.size();
+            lc.finallyDepth = static_cast<std::int32_t>(finallies_.size());
+            loops_.push_back(lc);
+            statement(n->a);
+            lc = loops_.back();
+            loops_.pop_back();
+            for (std::int32_t b : lc.breaks) patch(b, here());
+            return;
+        }
         if (labels_.count(nm)) error("etichetta '" + nm + "' ripetuta", n->pos);
         labels_[nm] = here();
         if (n->a && (n->a->k == K::While || n->a->k == K::DoWhile || n->a->k == K::For || n->a->k == K::ForEach)) {
@@ -1153,6 +1190,12 @@ void Compiler::initVariable(LocalVar& v, Node* d, Pos at) {
             emit(Op::StoreL, v.slot);
             return;
         }
+        if (lang_ == Dialect::Java && !(t->k == TK::Dynamic && t->size == -2)) {
+            // Java: tipo voluto per <>, lambda, riferimenti a metodi e Comparator.comparing
+            rvalue(d->a, t);
+            emit(Op::StoreL, v.slot);
+            return;
+        }
         EV e = d->a->k == K::Lambda ? lambda(d->a, stripRef(t)) : expr(d->a);
         load(e, at);
         // Punto p = q; (copia) / C++: T x = 5 con un costruttore da int
@@ -1503,6 +1546,11 @@ void Compiler::bindNames(Node* n, TypeP t, std::int32_t slot, bool byRef) {
 
 // ================================================================ foreach / range-for
 void Compiler::forEachStmt(Node* n) {
+    if (lang_ == Dialect::Java) {
+        // Java: for (T x : c) = for (Iterator it = c.iterator(); it.hasNext();) { T x = it.next(); ... } (array: indice)
+        EV probe = exprType(n->b);
+        if (stripRef(probe.type)->k != TK::Array) { statement(javaForEachLowered(n)); return; }
+    }
     LoopCtx lc;
     lc.label = pendingLabel_;
     pendingLabel_ = 0;

@@ -195,6 +195,8 @@ int Compiler::convCost(TypeP from, TypeP to, const EV* src) const {
         if (from->k == TK::Bool || toBase->k == TK::Bool) return -1;
         return javaImplicit(from->k, toBase->k) ? 4 : -1;
     }
+    // Java: un riferimento verso Object e' un allargamento (fase 1), un primitivo verso Object e' un boxing (fase 2)
+    if (lang_ == Dialect::Java && toBase->k == TK::Dynamic) return isNumeric(from) && !from->boxed && from->k != TK::Enum ? 3 : 1;
     if (toBase->k == TK::Dynamic) return toBase->size == -3 ? 3 : 1;   // object: dopo le conversioni vere
     if (from->k == TK::Dynamic) return 2;
     const bool cs = lang_ == Dialect::CSharp, java = lang_ == Dialect::Java, cfam = lang_ == Dialect::C || lang_ == Dialect::Cpp;
@@ -499,6 +501,7 @@ TypeP Compiler::rvalue(Node* n, TypeP want, bool explicitCast) {
     const TypeP saveHint = diamondHint_, saveFn = javaFnHint_;
     if (lang_ == Dialect::Java && n->k == K::New) diamondHint_ = want;
     if (lang_ == Dialect::Java && n->k == K::Call && want) javaFnHint_ = javaFunctional(want);
+    if (lang_ == Dialect::Java && n->k == K::Switch && want) switchWant_ = want;   // switch-espressione: i rami prendono il tipo voluto
     EV e = expr(n);
     diamondHint_ = saveHint;
     javaFnHint_ = saveFn;
@@ -679,8 +682,16 @@ EV Compiler::expr(Node* n) {
         const bool u = (n->op & 1) != 0, l = (n->op & 2) != 0, ll = (n->op & 4) != 0;
         const std::uint64_t v = static_cast<std::uint64_t>(n->ival);
         TypeP t;
+        std::uint64_t jv = v;
         if (lang_ == Dialect::CSharp || lang_ == Dialect::Java) {
-            if (lang_ == Dialect::Java) t = l ? tI64_ : (v <= 2147483648ULL ? tI32_ : nullptr);
+            if (lang_ == Dialect::Java) {
+                // esadecimali, ottali e binari: complemento a due (0xFFFFFFFF = -1)
+                const bool nondec = (n->op & 8) != 0;
+                if (l) t = (nondec || v <= 9223372036854775808ULL) ? tI64_ : nullptr;
+                else if (nondec) { t = v <= 0xFFFFFFFFULL ? tI32_ : nullptr; jv = static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(static_cast<std::uint32_t>(v)))); }
+                else t = v <= 2147483648ULL ? tI32_ : nullptr;
+                if (!t) error("numero intero troppo grande" + std::string(l ? "" : " per int (usa il suffisso L)"), n->pos);
+            }
             else if (u && l) t = tU64_;
             else if (u) t = v <= 0xFFFFFFFFULL ? tU32_ : tU64_;
             else if (l) t = v <= 0x7FFFFFFFFFFFFFFFULL ? tI64_ : tU64_;
@@ -691,10 +702,10 @@ EV Compiler::expr(Node* n) {
             else if (l || ll) t = v <= 0x7FFFFFFFFFFFFFFFULL ? tI64_ : tU64_;
             else t = v <= 0x7FFFFFFFULL ? tI32_ : v <= 0x7FFFFFFFFFFFFFFFULL ? tI64_ : tU64_;
         }
-        if (!probing_) pushInt(static_cast<std::int64_t>(v), vkOf(t)); else pushInt(0, vkOf(t));
+        if (!probing_) pushInt(static_cast<std::int64_t>(jv), vkOf(t)); else pushInt(0, vkOf(t));
         e.type = t;
         e.hasConst = true;
-        e.constValue = Value::ofInt(vkOf(t), static_cast<std::int64_t>(v));
+        e.constValue = Value::ofInt(vkOf(t), static_cast<std::int64_t>(jv));
         break;
     }
     case K::FloatLit: {
@@ -904,6 +915,8 @@ EV Compiler::expr(Node* n) {
         break;
     }
     case K::ObjInit: e = objInit(n); break;
+    case K::Switch: if (lang_ == Dialect::Java && n->ival == 1) { e = javaSwitch(n, true); break; } error("switch come espressione non supportato", n->pos);
+    case K::MethodRef: error("un riferimento a metodo (::) va assegnato a un'interfaccia funzionale", n->pos);
     case K::Declarator: error("dichiarazione non valida qui", n->pos);
     default: error("espressione non supportata", n->pos);
     }
@@ -915,8 +928,10 @@ EV Compiler::expr(Node* n) {
 EV Compiler::name(Node* n) {
     const std::string nm = syms_[n->sym];
     EV e;
+    // Java: un nome chiamato e' un metodo (le variabili e i campi sono in un altro spazio dei nomi)
+    const bool javaCall = lang_ == Dialect::Java && n == javaCallee_;
     // variabili locali (e catture delle lambda)
-    if (fn_) {
+    if (fn_ && !javaCall) {
         std::size_t depth = 0;
         if (LocalVar* v = findLocal(nm, &depth)) {
             if (v->global >= 0) { e.cat = EV::Global; e.slot = v->global; e.type = v->type; e.lvalue = true; return e; }
@@ -940,7 +955,7 @@ EV Compiler::name(Node* n) {
     // membri della classe (campi, proprieta', metodi) con this implicito
     if (cls_) {
         ClassInfo* owner = nullptr;
-        const FieldInfo* f = findField(cls_, nm, &owner);
+        const FieldInfo* f = javaCall ? nullptr : findField(cls_, nm, &owner);
         if (f) {
             if (f->isStatic) { e.cat = EV::Global; e.slot = f->slot; e.type = f->type; e.lvalue = true; e.isConst = f->isConst; checkAccess(f->access, owner, nm, n->pos);
                 if (GlobalVar* g = globalFor(f->slot)) if (g->hasConstValue) { e.hasConst = true; e.constValue = g->constValue; }
@@ -1481,7 +1496,22 @@ EV Compiler::memberOfType(EV& base, TypeP t, const std::string& m, Node* n) {
         completeClass(c);
         if (!c->complete && !c->isNative) error("tipo " + c->name + " incompleto", n->pos);
         ClassInfo* owner = nullptr;
-        if (const FieldInfo* f = findField(c, m, &owner)) {
+        if (lang_ == Dialect::Java && n == javaCallee_) {
+            // chiamata: i metodi prima dei campi (spazi dei nomi separati in Java)
+            bool found = false;
+            std::vector<Function*> ms = findMethods(c, m, &found);
+            std::vector<TemplateDef*> mt = methodTemplates(c, m);
+            if (found || !mt.empty()) {
+                e.cat = EV::FuncGroup;
+                e.fns = ms;
+                e.templates = mt;
+                e.hasReceiver = true;
+                e.superCall = base.superCall;
+                e.type = t;
+                return e;
+            }
+        }
+        if (const FieldInfo* f = lang_ == Dialect::Java && n == javaCallee_ ? nullptr : findField(c, m, &owner)) {
             checkAccess(f->access, owner, m, n->pos);
             if (f->isStatic) {
                 emit(Op::Pop);

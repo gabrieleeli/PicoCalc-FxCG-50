@@ -342,6 +342,7 @@ void Compiler::declareVariables(Namespace* ns, Node* n, ClassInfo* owner) {
         }
         if (e.kind != NsEntry::None) error("'" + nm + "' gia' dichiarato", d->pos);
         e.kind = NsEntry::Global;
+        if (lang_ == Dialect::Java && owner && d->flags == 2) owner->enumValues.push_back({nm, d->ival});   // costante dell'enum: ordinal
         e.global = g.get();
         if (owner) { FieldInfo f; f.name = nm; f.type = t; f.isStatic = true; f.isConst = isConst; f.slot = g->slot; f.owner = owner;
                      f.access = (d->mods & MPrivate) ? Access::Private : (d->mods & MProtected) ? Access::Protected : (d->mods & MPublic) ? Access::Public :
@@ -864,6 +865,9 @@ void Compiler::compileBodies() {
         }
         if (d->a && d->a->k == K::InitList) {
             initFromList(t, d->a, d->pos);
+            emit(Op::StoreG, gi.g->slot);
+        } else if (d->a && lang_ == Dialect::Java) {
+            rvalue(d->a, t);
             emit(Op::StoreG, gi.g->slot);
         } else if (d->a) {
             EV e = expr(d->a);

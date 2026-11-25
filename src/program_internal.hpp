@@ -153,6 +153,10 @@ struct ClassInfo {
     bool isNative{false};       // classe del nucleo (eccezioni, Fx.Stat1...)
     bool isException{false};    // deriva da un'eccezione standard
     bool hasDtorChain{false};   // C++: distruttore proprio o di membri/base
+    bool javaEnum{false};       // Java: enum (classe con le costanti static final)
+    bool javaRecord{false};     // Java: record
+    bool javaInner{false};      // Java: classe interna (con l'oggetto esterno in this$0)
+    std::int32_t outerSlot{-1}; // Java: slot del campo this$0
     bool complete{false};
     std::int32_t id{0};
     std::int32_t slotCount{0};                           // campi d'istanza (con quelli della base)

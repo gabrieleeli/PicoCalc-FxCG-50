@@ -298,6 +298,174 @@ bool Compiler::javaBoxing(TypeP from, TypeP to, Pos at, bool explicitCast, const
     error("conversione da " + typeName(from) + " a " + typeName(to) + " non possibile", at);
 }
 
+// ---------------------------------------------------------------- switch (classico, con le frecce, espressione)
+namespace {
+void collectYields(Node* s, std::vector<Node*>& out) {
+    if (!s) return;
+    switch (s->k) {
+    case K::Yield: out.push_back(s->a); return;
+    case K::Lambda: case K::Class: return;
+    case K::Switch: if (s->ival == 1) return; break;
+    default: break;
+    }
+    for (Node* x : {s->a, s->b, s->c, s->d}) if (x && x->k != K::Lambda) collectYields(x, out);
+    for (Node* x : s->list) collectYields(x, out);
+}
+} // namespace
+EV Compiler::javaSwitch(Node* n, bool asExpr) {
+    EV r;
+    setPos(n->a->pos);
+    EV e = expr(n->a);
+    load(e, n->a->pos);
+    TypeP t = stripRef(e.type);
+    SwitchBuild sb;
+    if (t->boxed) { convert(t, unboxedOf(t), n->a->pos); t = unboxedOf(t); }
+    if (t->k == TK::Class && t->cls && t->cls->javaEnum) {
+        sb.enumCls = t->cls;
+        const FieldInfo* fo = findField(t->cls, "$ordinal");
+        if (!fo) error("enum senza ordinal", n->a->pos);
+        emit(Op::GetF, fo->slot);                          // null -> NullPointerException
+        t = tI32_;
+    } else if (t->k == TK::Str) {
+        sb.strings = true;
+        emit(Op::Unbox, 0, 0, static_cast<std::uint16_t>(constString("Cannot invoke \"String.hashCode()\" because the value of the switch is null", false)));
+    } else if (!isIntegral(t) || t->k == TK::I64 || t->k == TK::Bool) {
+        error("switch su un valore di tipo " + typeName(t) + " non ammesso in Java (int, char, String, enum)", n->a->pos);
+    }
+    if (!sb.strings) convert(t, tI64_, n->a->pos, true);
+    // switch-espressione: tipo dei valori (yield e rami con la freccia)
+    YieldCtx yc;
+    const TypeP want = switchWant_;
+    switchWant_ = nullptr;
+    if (asExpr && want && stripRef(want)->k != TK::Dynamic) {
+        yc.type = stripRef(want);
+        yc.slot = addLocal("", yc.type, n->pos).slot;
+    } else if (asExpr) {
+        std::vector<Node*> ys;
+        collectYields(n->b, ys);
+        if (ys.empty()) error("lo switch-espressione non produce valori", n->pos);
+        TypeP rt = nullptr;
+        bool same = true, allNum = true;
+        for (Node* y : ys) {
+            EV p;
+            try { p = exprType(y); } catch (const Error&) { continue; }   // nomi locali del ramo: dal ramo stesso
+            TypeP yt = stripRef(p.type);
+            if (yt->k == TK::Null) { allNum = false; continue; }
+            if (!isNumeric(yt) || yt->k == TK::Enum) allNum = false;
+            if (!rt) rt = yt;
+            else if (rt != yt) same = false;
+        }
+        if (!rt) rt = tObject_;
+        if (!same) {
+            if (allNum) {
+                TypeP acc = unboxedOf(rt);
+                for (Node* y : ys) {
+                    EV p;
+                    try { p = exprType(y); } catch (const Error&) { continue; }
+                    TypeP yt = unboxedOf(stripRef(p.type));
+                    if (yt->k != TK::Bool && acc->k != TK::Bool) acc = arithmetic(acc, yt, y->pos);
+                }
+                rt = acc;
+            } else rt = tObject_;
+        }
+        yc.type = rt;
+        yc.slot = addLocal("", rt, n->pos).slot;
+    }
+    const std::int32_t sw = emit(Op::Switch, 0);
+    LoopCtx lc;
+    lc.isSwitch = true;
+    pushScope();
+    lc.scopeDepth = scopes_.size();
+    lc.finallyDepth = static_cast<std::int32_t>(finallies_.size());
+    if (asExpr) {
+        yc.scopeDepth = scopes_.size();
+        yc.finallyDepth = lc.finallyDepth;
+        yields_.push_back(yc);
+    }
+    loops_.push_back(lc);
+    switchCases_.push_back(&sb);
+    block(n->b, false);
+    std::int32_t fallOut = -1;
+    if (asExpr) {
+        // un ramo a blocco che finisce senza yield: errore come javac (qui a tempo di esecuzione)
+        fallOut = emit(Op::Fault, static_cast<std::int32_t>(FaultKind::InvalidOp), 0, static_cast<std::uint16_t>(constString("ramo dello switch-espressione senza yield", false)));
+    }
+    switchCases_.pop_back();
+    lc = loops_.back();
+    loops_.pop_back();
+    popScope();
+    std::int32_t noMatch = -1;
+    if (asExpr && sb.defaultTarget < 0) {
+        // senza default: un enum deve avere tutte le costanti; gli altri tipi vogliono default
+        if (!sb.enumCls) error("lo switch-espressione non copre tutti i valori: manca default", n->pos);
+        for (const auto& ev : sb.enumCls->enumValues) {
+            bool covered = false;
+            for (const auto& c : sb.cases) if (c.first == ev.second) covered = true;
+            if (!covered) error("lo switch-espressione non copre la costante " + ev.first + ": aggiungi il case o default", n->pos);
+        }
+        noMatch = emit(Op::Fault, static_cast<std::int32_t>(FaultKind::InvalidOp), 0, static_cast<std::uint16_t>(constString("MatchException", false)));
+    }
+    const std::int32_t end = here();
+    SwitchTable tab;
+    tab.strings = sb.strings;
+    for (auto& c : sb.cases) tab.cases.push_back(c);
+    std::sort(tab.cases.begin(), tab.cases.end());
+    for (auto& c : sb.strCases) {
+        const std::int32_t idx = constString(c.first, true);
+        tab.strCases.push_back({prog_.strings[static_cast<std::size_t>(idx)].wide, c.second});
+    }
+    tab.fallback = sb.defaultTarget >= 0 ? sb.defaultTarget : (noMatch >= 0 ? noMatch : end);
+    prog_.switches.push_back(std::move(tab));
+    patch(sw, static_cast<std::int32_t>(prog_.switches.size() - 1));
+    for (std::int32_t b : lc.breaks) patch(b, end);
+    (void)fallOut;
+    if (asExpr) {
+        YieldCtx y = yields_.back();
+        yields_.pop_back();
+        for (std::int32_t j : y.jumps) patch(j, end);
+        emit(Op::LoadL, y.slot);
+        r.type = y.type;
+    } else {
+        r.cat = EV::Void;
+        r.type = tVoid_;
+    }
+    return r;
+}
+
+// ---------------------------------------------------------------- for-each su un Iterable
+Node* Compiler::javaForEachLowered(Node* n) {
+    const Pos at = n->pos;
+    const Sym it = syms_.intern("$it" + std::to_string(++lambdaCount_));
+    auto mk = [&](K k) { return pool_.node(k, at); };
+    auto member = [&](Node* recv, const char* m) { Node* x = mk(K::Member); x->a = recv; x->sym = syms_.intern(m); return x; };
+    auto callOf = [&](Node* recv, const char* m) { Node* c = mk(K::Call); c->a = member(recv, m); return c; };
+    auto nameOf = [&](Sym s) { Node* x = mk(K::Name); x->sym = s; return x; };
+    Node* loop = mk(K::For);
+    Node* init = mk(K::VarDecl);
+    Node* d0 = mk(K::Declarator);
+    d0->sym = it;
+    d0->type = pool_.type(TF::Auto, at);
+    d0->type->name = syms_.intern("var");
+    d0->op = 1;
+    d0->a = callOf(n->b, "iterator");
+    init->list.push_back(d0);
+    loop->a = init;
+    loop->b = callOf(nameOf(it), "hasNext");
+    Node* body = mk(K::Block);
+    Node* decl = mk(K::VarDecl);
+    Node* d1 = mk(K::Declarator);
+    d1->sym = n->a->sym;
+    d1->type = n->a->type;
+    d1->mods = n->a->mods;
+    d1->op = 1;
+    d1->a = callOf(nameOf(it), "next");
+    decl->list.push_back(d1);
+    body->list.push_back(decl);
+    body->list.push_back(n->c);
+    loop->d = body;
+    return loop;
+}
+
 // ---------------------------------------------------------------- interfacce funzionali e riferimenti a metodi
 Function* Compiler::javaSamOf(ClassInfo* c) {
     if (!c || !c->isInterface) return nullptr;
@@ -355,12 +523,28 @@ Node* Compiler::javaMethodRef(Node* ref, TypeP want) {
             if (!local && cls_ && findField(cls_, nm)) local = true;
         }
         if (!local) {
-            EV probe = exprType(recv);
-            if (probe.cat == EV::TypeName) {
+            // un nome di tipo (ArrayList::new, Persona::getNome) o un valore (lista::add)
+            TypeP asType = nullptr;
+            if (recv->k == K::Name) {
+                TypeNode tn;
+                tn.f = TF::Named;
+                tn.pos = recv->pos;
+                tn.name = recv->sym;
+                tn.args = recv->targs;
+                try { asType = resolveType(&tn, false); } catch (const Error&) { asType = nullptr; }
+            }
+            if (asType) {
                 isType = true;
-                if (probe.type && probe.type->k == TK::Class) userCls = probe.type->cls;
-                libOwner = staticClass_.empty() ? ownerKey(probe.type) : staticClass_;
-                staticClass_.clear();
+                if (asType->k == TK::Class) userCls = asType->cls;
+                libOwner = asType->k == TK::Str ? std::string("string") : ownerKey(asType);
+            } else {
+                EV probe = exprType(recv);
+                if (probe.cat == EV::TypeName) {
+                    isType = true;
+                    if (probe.type && probe.type->k == TK::Class) userCls = probe.type->cls;
+                    libOwner = staticClass_.empty() ? ownerKey(probe.type) : staticClass_;
+                    staticClass_.clear();
+                }
             }
         }
     }

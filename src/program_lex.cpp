@@ -93,7 +93,7 @@ public:
             if (o_.dialect == Dialect::CSharp && c == '#' && t.lineStart) { csDirective(t.pos); lineStart = true; continue; }
             if (std::isdigit(static_cast<unsigned char>(c)) || (c == '.' && p_ + 1 < s_.size() && std::isdigit(static_cast<unsigned char>(s_[p_ + 1])))) {
                 number(t);
-            } else if (identStart(c)) {
+            } else if (identStart(c) || (c == '$' && o_.dialect == Dialect::Java)) {
                 // prefissi delle stringhe: L"", u8"", u"", U"" (C/C++), R"()" (C++)
                 if ((c == 'L' || c == 'u' || c == 'U' || c == 'R') && isCFamily()) {
                     std::size_t q = p_ + 1;

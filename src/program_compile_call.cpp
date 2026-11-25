@@ -55,12 +55,15 @@ EV Compiler::call(Node* n) {
     }
     EV f;
     implicitThis_ = false;
+    Node* saveCallee = javaCallee_;
+    javaCallee_ = lang_ == Dialect::Java ? callee : nullptr;   // Java: p.x() e' il metodo x anche con un campo x
     if (callee->k == K::Name) {
         // variabile con una funzione (puntatore, lambda, delegato)?
         f = name(callee);
     } else {
         f = expr(callee);
     }
+    javaCallee_ = saveCallee;
     const bool selfRecv = implicitThis_;
     implicitThis_ = false;
     if (f.cat == EV::TypeName) {
@@ -983,6 +986,7 @@ EV Compiler::assignImpl(Node* n, bool needValue) {
         TypeP t = stripRef(target.type);
         if (n->b->k == K::InitList) initFromList(t, n->b, n->b->pos);
         else if (n->b->k == K::Lambda) lambda(n->b, t);
+        else if (lang_ == Dialect::Java && op == Assign) rvalue(n->b, t);
         else {
             EV v = expr(n->b);
             if (v.cat == EV::FuncGroup && (t->k == TK::Ptr || t->k == TK::Func)) {

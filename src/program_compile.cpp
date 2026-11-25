@@ -822,13 +822,23 @@ TypeP Compiler::resolveType(TypeNode* t, bool allowVoid) {
             return classType(e->cls);
         case NsEntry::Typedef: return e->type;
         case NsEntry::Template: {
+            const std::size_t nparams = e->tmpl->node ? e->tmpl->node->list.size() : 0;
             if (t->args.empty()) {
                 // dentro il template stesso il nome senza argomenti e' l'istanza corrente
                 if (cls_ && !cls_->typeArgs.empty() && cls_->name.rfind(w + "<", 0) == 0) return classType(cls_);
+                // Java: tipo grezzo (Box b): gli argomenti sono Object
+                if (lang_ == Dialect::Java) return classType(instantiateClass(e->tmpl, std::vector<TypeP>(nparams, tObject_), t->pos));
                 error("'" + full + "' vuole gli argomenti del template", t->pos);
             }
             std::vector<TypeP> args;
-            for (TypeNode* a : t->args) args.push_back(resolveType(a, false));
+            if (lang_ == Dialect::Java && t->args.size() == 1 && syms_[t->args[0]->name] == "<>") {
+                // new Coppia<>(...): gli argomenti del tipo voluto se e' un'istanza dello stesso generico
+                TypeP h = diamondHint_ ? stripRef(diamondHint_) : nullptr;
+                if (h && h->k == TK::Class && h->cls && h->cls->typeArgs.size() == nparams && h->cls->name.rfind(w + "<", 0) == 0) args = h->cls->typeArgs;
+                else args.assign(nparams, tObject_);
+                return classType(instantiateClass(e->tmpl, args, t->pos));
+            }
+            for (TypeNode* a : t->args) args.push_back(lang_ == Dialect::Java ? boxedFor(resolveType(a, false)) : resolveType(a, false));
             return classType(instantiateClass(e->tmpl, args, t->pos));
         }
         default: break;
@@ -992,6 +1002,14 @@ ClassInfo* Compiler::declareClass(Namespace* ns, Node* n, ClassInfo* outer) {
     c->isAbstract = (n->mods & MAbstract) != 0 || c->isInterface;
     c->isSealed = (n->mods & (MSealed | MFinal)) != 0;
     c->isStaticClass = (n->mods & MStatic) != 0;
+    if (lang_ == Dialect::Java) {
+        // Java: "static" annidata = senza oggetto esterno (non una classe static di C#); sealed ammette le permits
+        c->isStaticClass = false;
+        c->isSealed = (n->mods & MFinal) != 0;
+        c->javaEnum = n->flags == 2;
+        c->javaRecord = n->flags == 1;
+        c->javaInner = outer && !(n->mods & MStatic) && !c->isInterface && !outer->isInterface;
+    }
     c->valueType = (lang_ == Dialect::C || lang_ == Dialect::Cpp) ? !c->isEnum : (c->isStruct && lang_ == Dialect::CSharp);
     classOrder_.push_back(c);
     classUnit_[c] = {lang_, unit_, library_, ns};

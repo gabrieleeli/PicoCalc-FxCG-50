@@ -78,6 +78,7 @@ struct LocalVar {
 };
 struct SwitchBuild {
     bool strings{false};
+    ClassInfo* enumCls{nullptr};              // Java: switch su un enum (valori = ordinal)
     std::vector<std::pair<std::int64_t, std::int32_t>> cases;
     std::vector<std::pair<std::string, std::int32_t>> strCases;
     std::int32_t defaultTarget{-1};
@@ -453,12 +454,18 @@ public:
     std::string package_;                                      // Java: pacchetto dell'unita'
     TypeP diamondHint_{nullptr};                               // Java: tipo voluto per new X<>()
     TypeP javaFnHint_{nullptr};                                // Java: funzione voluta (Comparator.comparing(...): H0)
+    ast::Node* javaCallee_{nullptr};                           // Java: nome chiamato (metodi prima dei campi)
+    TypeP switchWant_{nullptr};                                // Java: tipo voluto per uno switch-espressione
     static bool javaNativeSub(NK from, NK to);                 // ArrayList <: List <: Collection...
     ast::Node* javaMethodRef(ast::Node* ref, TypeP want);      // Tipo::metodo -> lambda equivalente
     Function* javaSamOf(ClassInfo* iface);                     // unico metodo astratto di un'interfaccia funzionale
     TypeP javaFunctional(TypeP t);                             // tipo funzione di un'interfaccia funzionale (o del tipo funzione)
     bool javaBoxing(TypeP from, TypeP to, ast::Pos at, bool explicitCast, const EV* src);   // conversioni con i wrapper (true se fatte)
     std::string nullName_;                                     // Java: nome dell'espressione per i messaggi di NullPointerException
+    EV javaSwitch(ast::Node* n, bool asExpression);            // switch di Java (istruzione o espressione)
+    ast::Node* javaForEachLowered(ast::Node* n);               // for-each su un Iterable -> ciclo con l'iteratore
+    struct YieldCtx { std::int32_t slot{-1}; TypeP type{nullptr}; std::vector<std::int32_t> jumps; std::size_t scopeDepth{0}; std::int32_t finallyDepth{0}; };
+    std::vector<YieldCtx> yields_;
     std::vector<TypeP> diamondArgs(std::size_t n);             // argomenti di tipo di new X<>()
     std::size_t polls_{0};
 };
