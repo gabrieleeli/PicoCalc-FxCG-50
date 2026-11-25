@@ -271,10 +271,12 @@ int Compiler::convCost(TypeP from, TypeP to, const EV* src) const {
     case TK::Func:
         if (from->k == TK::Null) return 1;
         if (from->k == TK::Func) return from == toBase ? 0 : (from->args.size() == toBase->args.size() ? 2 : -1);
+        if (java && from->k == TK::Class && from->cls && javaLibSam(from->cls, toBase)) return 1;   // class X implements Comparator<T>
         if (from->k == TK::Ptr && from->elem && from->elem->k == TK::Func) return from->elem == toBase ? 0 : -1;
         return -1;
     case TK::Native:
         if (from->k == TK::Null) return isValueType(toBase) ? -1 : 1;
+        if (java && from->k == TK::Class && from->cls && javaLibImplements(from->cls, toBase)) return 1;   // implements Iterator<T>
         if (java && from->k == TK::Native && javaNativeSub(from->nk, toBase->nk)) {
             // ArrayList<Integer> -> List<Integer> -> Collection<Integer>; argomenti Object (tipi grezzi, <>) compatibili
             const std::size_t na = std::min(from->args.size(), toBase->args.size());
@@ -409,6 +411,11 @@ void Compiler::convert(TypeP from, TypeP to, Pos at, bool explicitCast, const EV
         if (from->k == TK::Null) return;
         if (from->k == TK::Func) return;
         if (from->k == TK::Ptr && from->elem && from->elem->k == TK::Func) return;
+        if (java && from->k == TK::Class && from->cls) {
+            // oggetto di una classe che realizza l'interfaccia funzionale: chiusura legata al suo metodo
+            // (scelto a tempo di esecuzione dalla classe dell'oggetto: le sottoclassi lo sovrascrivono)
+            if (const std::string* sam = javaLibSam(from->cls, to)) { emit(Op::MkClosure, selector(*sam, to->args.size()), 1, 2); return; }
+        }
         break;
     case TK::Native:
         if (from->k == TK::Null && !isValueType(to)) return;
@@ -822,6 +829,16 @@ EV Compiler::expr(Node* n) {
         break;
     }
     case K::This: {
+        if (lang_ == Dialect::Java && n->sym) {
+            // Esterna.this: l'oggetto della classe esterna (this$0, anche su piu' livelli)
+            const std::string want = syms_[n->sym];
+            ClassInfo* target = nullptr;
+            for (ClassInfo* k = cls_; k && !target; k = k->outer) if (k->name == want || k->name.rfind(want + "<", 0) == 0) target = k;
+            if (!target) error(want + ".this: la classe " + want + " non racchiude questo codice", n->pos);
+            (void)javaLoadOuter(target, n->pos, true);
+            e.type = classType(target);
+            break;
+        }
         if (!fn_ || !fn_->hasThis) {
             if (!lambdas_.empty() && lambdas_.back()->outerFn && lambdas_.back()->outerFn->hasThis) { e = captureThis(n->pos); break; }
             error("this fuori da un metodo", n->pos);
@@ -1005,6 +1022,11 @@ EV Compiler::name(Node* n) {
             return e;
         }
     }
+    // Java: variabili catturate dalle classi locali e anonime, membri delle classi esterne (this$0)
+    if (lang_ == Dialect::Java && cls_) {
+        EV je;
+        if (javaEnclosingMember(nm, n, je)) return je;
+    }
     // namespace, classi, globali, funzioni
     NsEntry* ent = lookupGlobalName(nm, ns_, cls_);
     if (ent) return entryValue(ent, nm, n);
@@ -1068,6 +1090,7 @@ EV Compiler::entryValue(NsEntry* ent, const std::string& nm, Node* n) {
         e.type = ent->global->type;
         e.lvalue = true;
         e.isConst = ent->global->isConst;
+        if (ent->global->owner && !ent->global->javaConst) javaTouch(ent->global->owner);
         if (ent->global->hasConstValue) { e.hasConst = true; e.constValue = ent->global->constValue; }
         if (e.type->k == TK::Dynamic && e.type->size == -2) error("'" + nm + "' usata prima del suo valore (auto)", n->pos);
         return e;
@@ -1259,7 +1282,11 @@ EV Compiler::staticMember(EV& left, const std::string& member, Node* n) {
             checkAccess(f->access, owner, member, n->pos);
             if (f->isStatic) {
                 e.cat = EV::Global; e.slot = f->slot; e.type = f->type; e.lvalue = true; e.isConst = f->isConst;
-                if (GlobalVar* g = globalFor(f->slot)) if (g->hasConstValue) { e.hasConst = true; e.constValue = g->constValue; }
+                if (GlobalVar* g = globalFor(f->slot)) {
+                    if (g->hasConstValue) { e.hasConst = true; e.constValue = g->constValue; }
+                    if (g->javaConst) e.isConst = true;
+                    else javaTouch(owner);
+                }
                 return e;
             }
             // C++: Base::campo dentro un metodo (this implicito)

@@ -472,7 +472,7 @@ std::vector<std::string> javaOwnerChain(const std::string& o) {
     if (o == "PrintStream") return {"PrintStream", "Writer", "object"};
     if (o == "Integer" || o == "Long" || o == "Double" || o == "Float" || o == "Short" || o == "Byte" || o == "Character" || o == "Boolean" ||
         o == "StringBuilder" || o == "Scanner" || o == "Random" || o == "Optional" || o == "Iterator" || o == "Map.Entry" || o == "StringJoiner" ||
-        o == "File" || o == "Class" || o == "funzione" || o == "Exception" || o == "string")
+        o == "File" || o == "Class" || o == "funzione" || o == "Exception" || o == "string" || o == "array")
         return {o, "object"};
     return {o};
 }

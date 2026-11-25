@@ -460,8 +460,29 @@ void cContainsAll(Vm& vm, NativeCall& c) {
     }
     c.ret = Value::boolean(true);
 }
+bool userImpl(Vm& vm, NativeCall& c, const char* sel, const char* missing = nullptr);
+void itHasNext(Vm& vm, NativeCall& c);
+void itNext(Vm& vm, NativeCall& c);
 void cForEach(Vm& vm, NativeCall& c) {
     Obj* o = objArg(vm, c.args[0]);
+    if (o->kind == OK::Inst) {
+        // Iterable dell'utente: forEach di default (iterator(), hasNext(), next())
+        NativeCall q = c;
+        q.argc = 1;
+        if (!userImpl(vm, q, "iterator/0")) return;
+        Value itv[1] = {q.ret};
+        if (itv[0].holdsObj()) vm.root(itv[0].o);
+        NativeCall h = c;
+        h.args = itv;
+        h.argc = 1;
+        for (;;) {
+            itHasNext(vm, h);
+            if (!h.ret.i) break;
+            itNext(vm, h);
+            (void)call(vm, c.args[1], {h.ret});
+        }
+        return;
+    }
     if (o->kind == OK::Vec) {
         VecObj* l = static_cast<VecObj*>(o);
         const std::uint32_t ver = l->version;
@@ -653,12 +674,30 @@ Value makeIterator(Vm& vm, const Value& coll) {
     if (m) for (std::uint32_t cell : javaMapOrder(vm, m)) it->state.push_back(cell);
     return Value::ref(it);
 }
-void itNew(Vm& vm, NativeCall& c) { if (c.args[0].isNull()) npe(vm, "iterator() su null"); c.ret = makeIterator(vm, c.args[0]); }
+void itNew(Vm& vm, NativeCall& c) {
+    if (c.args[0].isNull()) npe(vm, "iterator() su null");
+    if (userImpl(vm, c, "iterator/0")) return;
+    c.ret = makeIterator(vm, c.args[0]);
+}
 std::uint32_t versionOf(Vm& vm, const Value& coll) {
     Obj* o = objArg(vm, coll);
     return o->kind == OK::Map ? static_cast<MapObj*>(o)->version : static_cast<VecObj*>(o)->version;
 }
+// Iterator e Iterable realizzati da una classe dell'utente: il suo metodo (per il selettore)
+bool userImpl(Vm& vm, NativeCall& c, const char* sel, const char* missing) {
+    if (c.argc < 1 || !c.args[0].holdsObj() || c.args[0].o->kind != OK::Inst) return false;
+    const ClassInfo* cls = static_cast<InstObj*>(c.args[0].o)->cls;
+    auto it = cls->selectors.find(sel);
+    if (it == cls->selectors.end()) {
+        if (missing) vm.raise("UnsupportedOperationException", missing);
+        vm.raise("AbstractMethodError", std::string(sel).substr(0, std::string(sel).find('/')));
+    }
+    const Function* f = it->second;
+    c.ret = vm.invokeFunction(f, c.args, c.argc, f->ret && f->ret->k != TK::Void);
+    return true;
+}
 void itHasNext(Vm& vm, NativeCall& c) {
+    if (userImpl(vm, c, "hasNext/0")) return;
     NativeObj* it = nativeArg(vm, c.args[0]);
     const std::int64_t cursor = it->state[1];
     if (it->state[0] == 1) c.ret = Value::boolean(static_cast<std::size_t>(cursor) != jvec(vm, it->slots[0])->items.size());
@@ -674,6 +713,7 @@ Value entryFor(Vm& vm, const Value& mapV, std::uint32_t cell) {
     return Value::ref(e);
 }
 void itNext(Vm& vm, NativeCall& c) {
+    if (userImpl(vm, c, "next/0")) return;
     NativeObj* it = nativeArg(vm, c.args[0]);
     if (versionOf(vm, it->slots[0]) != static_cast<std::uint32_t>(it->state[3])) vm.raise("ConcurrentModificationException", "");
     const std::int64_t cursor = it->state[1];
@@ -695,6 +735,7 @@ void itNext(Vm& vm, NativeCall& c) {
     else c.ret = entryFor(vm, it->slots[0], cell);
 }
 void itRemove(Vm& vm, NativeCall& c) {
+    if (userImpl(vm, c, "remove/0", "remove")) return;
     NativeObj* it = nativeArg(vm, c.args[0]);
     if (it->state[2] < 0) vm.raise("IllegalStateException", "");
     if (versionOf(vm, it->slots[0]) != static_cast<std::uint32_t>(it->state[3])) vm.raise("ConcurrentModificationException", "");

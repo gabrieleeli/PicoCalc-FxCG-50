@@ -157,6 +157,8 @@ struct ClassInfo {
     bool javaRecord{false};     // Java: record
     bool javaInner{false};      // Java: classe interna (con l'oggetto esterno in this$0)
     std::int32_t outerSlot{-1}; // Java: slot del campo this$0
+    bool javaAnon{false};       // Java: classe anonima (nome binario Esterna$1, getSimpleName() vuoto)
+    std::uint16_t javaLocal{0}; // Java: classe locale n. (nome binario Esterna$1Locale)
     bool complete{false};
     std::int32_t id{0};
     std::int32_t slotCount{0};                           // campi d'istanza (con quelli della base)
@@ -165,7 +167,7 @@ struct ClassInfo {
     std::vector<Function*> methods;                      // dichiarati qui (anche static)
     std::vector<Function*> ctors;
     Function* dtor{nullptr};
-    Function* staticInit{nullptr};                       // C#: costruttore statico e inizializzatori static
+    Function* staticInit{nullptr};                       // C#: costruttore statico; Java: <clinit> (al primo uso)
     Function* fieldInit{nullptr};                        // inizializzatori dei campi d'istanza
     std::vector<Function*> vtable;
     std::unordered_map<std::string, Function*> selectors;   // "nome/arita'" -> implementazione (interfacce)

@@ -6,6 +6,7 @@
 #include "program_compile.hpp"
 #include <algorithm>
 #include <cstring>
+#include <set>
 
 namespace fx::prog {
 using namespace ast;
@@ -725,6 +726,296 @@ void Compiler::setupJavaClasses() {
     f[static_cast<int>(FaultKind::NotImplemented)] = uoe;
     f[static_cast<int>(FaultKind::Generic) + 20] = fxe;
     (void)nsf;
+}
+
+// ---------------------------------------------------------------- inizializzazione delle classi
+// JLS 12.4: una classe si inizializza al primo new, alla prima chiamata di un suo metodo
+// static e al primo uso di un suo campo static che non sia una variabile costante; prima
+// la superclasse. <clinit> esegue gli inizializzatori static e i blocchi static { }
+// nell'ordine del sorgente; fino ad allora i campi valgono zero (0, false, null).
+bool Compiler::javaConstExpr(Node* a) {
+    if (!a) return false;
+    switch (a->k) {
+    case K::IntLit: case K::FloatLit: case K::CharLit: case K::StrLit: case K::BoolLit: return true;
+    case K::Unary: return javaConstExpr(a->a);
+    case K::Binary: return javaConstExpr(a->a) && javaConstExpr(a->b);
+    case K::Cond: return javaConstExpr(a->a) && javaConstExpr(a->b) && javaConstExpr(a->c);
+    case K::Cast: {
+        TypeP t = nullptr;
+        try { t = a->type ? resolveType(a->type, false) : nullptr; } catch (const Error&) { t = nullptr; }
+        if (!t || t->boxed || !(isNumeric(t) || t->k == TK::Str)) return false;
+        return javaConstExpr(a->a);
+    }
+    case K::Name: {
+        NsEntry* e = nullptr;
+        try { e = lookupGlobalName(syms_[a->sym], ns_, cls_); } catch (const Error&) { e = nullptr; }
+        return e && e->kind == NsEntry::Global && e->global && e->global->javaConst;
+    }
+    case K::Member: {
+        // Classe.COSTANTE di una classe dell'utente
+        if (!a->a || a->a->k != K::Name) return false;
+        NsEntry* e = nullptr;
+        try { e = lookupGlobalName(syms_[a->a->sym], ns_, cls_); } catch (const Error&) { e = nullptr; }
+        if (!e || e->kind != NsEntry::Class || !e->cls) return false;
+        auto sc = classScope_.find(e->cls);
+        if (sc == classScope_.end() || !sc->second) return false;
+        NsEntry* m = lookupScoped(sc->second, syms_[a->sym]);
+        return m && m->kind == NsEntry::Global && m->global && m->global->javaConst;
+    }
+    default: return false;
+    }
+}
+bool Compiler::javaConstantInit(Node* a, TypeP t) {
+    if (!a || !t || t->boxed) return false;
+    if (!(isNumeric(t) || t->k == TK::Str)) return false;
+    return javaConstExpr(a);
+}
+bool Compiler::javaNeedsInit(const ClassInfo* c) const {
+    for (; c; c = c->base) {
+        if (c->isNative || c->lang != Dialect::Java) return false;
+        if (c->staticInit) return true;
+    }
+    return false;
+}
+void Compiler::javaTouch(ClassInfo* c) {
+    if (lang_ != Dialect::Java || !c || !javaNeedsInit(c)) return;
+    // il codice della classe (o di una sua sottoclasse) gira solo a classe gia' inizializzata;
+    // cosi' anche le classi locali e anonime dentro i suoi metodi
+    for (ClassInfo* k = cls_; k; k = (k->javaAnon || k->javaLocal) ? k->outer : nullptr)
+        for (ClassInfo* b = k; b; b = b->base) if (b == c) return;
+    emit(Op::ClassInit, c->id);
+}
+void Compiler::compileJavaClinit(ClassInfo* c) {
+    Function* f = c->staticInit;
+    const UnitCtx uc = classUnit_[c];
+    enterUnitContext(uc.lang, uc.unit, uc.library, uc.ns, c);
+    tbind_.clear();
+    if (classTbind_.count(c)) tbind_ = classTbind_[c];
+    beginFunction(f);
+    csCaptured_.clear();
+    for (const JavaClinitPart& p : javaClinit_[c]) {
+        Node* d = p.node;
+        setPos(d->pos);
+        markStatement();
+        if (!p.g) { statement(d); continue; }
+        if (d->a && d->a->k == K::InitList) initFromList(p.g->type, d->a, d->pos);
+        else rvalue(d->a, p.g->type);
+        emit(Op::StoreG, p.g->slot);
+    }
+    emit(Op::Ret, 0, 0);
+    endFunction();
+}
+
+// ---------------------------------------------------------------- classi interne, locali e anonime
+// Una classe interna (non static) ha l'oggetto esterno nel campo nascosto this$0; una classe
+// locale o anonima anche le variabili locali che usa (effettivamente final) nei campi val$x,
+// copiati alla creazione (JLS 8.1.3, 15.9.2). I nomi binari sono quelli di javac: Esterna$Interna,
+// Esterna$1 (anonima), Esterna$1Locale (JLS 13.1).
+namespace {
+void collectNames(Node* n, std::set<std::string>& out, const Symbols& syms, int depth = 0) {
+    if (!n || depth > 400) return;
+    if (n->k == K::Name && n->sym) out.insert(syms[n->sym]);
+    for (Node* x : {n->a, n->b, n->c, n->d}) collectNames(x, out, syms, depth + 1);
+    for (Node* x : n->list) collectNames(x, out, syms, depth + 1);
+    for (Node* x : n->list2) collectNames(x, out, syms, depth + 1);
+}
+const char* javaSamByName(const std::string& nm) {
+    for (const JavaFunc& f : kJavaFuncs) if (nm == f.name) return f.sam;
+    return nullptr;
+}
+} // namespace
+bool Compiler::javaThisAvailable() const {
+    if (fn_ && fn_->hasThis) return true;
+    return !lambdas_.empty() && lambdas_.back()->outerFn && lambdas_.back()->outerFn->hasThis;
+}
+bool Compiler::javaLoadThis(Pos at) {
+    if (fn_ && fn_->hasThis) { emit(Op::LoadL, 0); return true; }
+    if (!lambdas_.empty() && lambdas_.back()->outerFn && lambdas_.back()->outerFn->hasThis) { EV t = captureThis(at); load(t, at); return true; }
+    return false;
+}
+bool Compiler::javaLoadOuter(ClassInfo* want, Pos at, bool required) {
+    std::vector<std::int32_t> path;
+    ClassInfo* k = cls_;
+    bool ok = k && want && javaThisAvailable();
+    while (ok && !k->derivesFrom(want)) {
+        if (!k->javaInner || k->outerSlot < 0 || !k->outer) { ok = false; break; }
+        path.push_back(k->outerSlot);
+        k = k->outer;
+    }
+    if (!ok) {
+        if (required) error("non c'e' un oggetto di " + (want ? want->name : std::string("?")) + " che racchiude questo codice (contesto static)", at);
+        return false;
+    }
+    (void)javaLoadThis(at);
+    for (std::int32_t s : path) emit(Op::GetF, s);
+    return true;
+}
+void Compiler::javaInitHidden(ClassInfo* c, Node* outerExpr, Pos at) {
+    if (lang_ != Dialect::Java || !c) return;
+    if (outerExpr && !(c->javaInner && c->outerSlot >= 0)) error("esterno.new " + c->name + "(): " + c->name + " non e' una classe interna", at);
+    for (ClassInfo* b = c; b && !b->isNative; b = b->base) {
+        if (!b->javaInner || b->outerSlot < 0 || !b->outer) continue;
+        emit(Op::Dup);
+        if (b == c && outerExpr) {
+            rvalue(outerExpr, classType(b->outer));
+            // Objects.requireNonNull dell'esterno (come javac)
+            emit(Op::Dup);
+            emit(Op::CallN, nativeIndex("java.util", "Objects", "requireNonNull", "arg0(object)"), 1, 1);
+            emit(Op::Pop);
+        } else (void)javaLoadOuter(b->outer, at, true);
+        emit(Op::SetF, b->outerSlot);
+    }
+    for (const JavaCapture& k : javaCaps_[c]) {
+        emit(Op::Dup);
+        Node* nm = pool_.node(K::Name, at);
+        nm->sym = syms_.intern(k.name);
+        rvalue(nm, k.type);
+        emit(Op::SetF, k.slot);
+    }
+}
+bool Compiler::javaEnclosingMember(const std::string& nm, Node* n, EV& e) {
+    if (lang_ != Dialect::Java || !cls_) return false;
+    const bool javaCall = n == javaCallee_;
+    for (ClassInfo* o = cls_; o; o = o->outer) {
+        if (!javaCall) {
+            auto ck = javaCaps_.find(o);
+            if (ck != javaCaps_.end()) for (const JavaCapture& k : ck->second) {
+                if (k.name != nm) continue;
+                (void)javaLoadOuter(o, n->pos, true);
+                e.cat = EV::Field;
+                e.slot = k.slot;
+                e.type = k.type;
+                e.lvalue = true;
+                e.isConst = true;
+                return true;
+            }
+        }
+        if (o == cls_) continue;                          // i membri della classe li ha gia' cercati name()
+        ClassInfo* owner = nullptr;
+        const FieldInfo* f = javaCall ? nullptr : findField(o, nm, &owner);
+        if (f) {
+            checkAccess(f->access, owner, nm, n->pos);
+            if (f->isStatic) {
+                e.cat = EV::Global; e.slot = f->slot; e.type = f->type; e.lvalue = true; e.isConst = f->isConst;
+                if (GlobalVar* g = globalFor(f->slot)) {
+                    if (g->hasConstValue) { e.hasConst = true; e.constValue = g->constValue; }
+                    if (!g->javaConst) javaTouch(owner);
+                }
+                return true;
+            }
+            if (!javaLoadOuter(o, n->pos, false)) error("il campo '" + nm + "' di " + o->name + " vuole un oggetto (contesto static)", n->pos);
+            e.cat = EV::Field;
+            e.slot = f->slot;
+            e.type = f->type;
+            e.lvalue = true;
+            return true;
+        }
+        bool found = false;
+        std::vector<Function*> ms = findMethods(o, nm, &found);
+        if (found) {
+            e.cat = EV::FuncGroup;
+            e.fns = ms;
+            e.templates = methodTemplates(o, nm);
+            e.type = tDyn_;
+            bool inst = false;
+            for (Function* m : ms) if (!m->isStatic) inst = true;
+            e.hasReceiver = inst && javaLoadOuter(o, n->pos, false);
+            return true;
+        }
+    }
+    return false;
+}
+ClassInfo* Compiler::javaLocalClass(Node* cn, TypeP anonBase, const std::string& anonBaseName) {
+    ClassInfo* encl = cls_;
+    if (!encl) error("classe locale fuori da una classe", cn->pos);
+    std::string key = std::to_string(reinterpret_cast<std::uintptr_t>(cn)) + "|" + std::to_string(encl->id) + "|";
+    for (const auto& b : tbind_) key += std::to_string(b.second ? b.second->index : -1) + ",";
+    auto hit = javaLocalByKey_.find(key);
+    if (hit != javaLocalByKey_.end()) return hit->second;
+    const bool anon = cn->sym == 0;
+    const std::string simple = anon ? std::string() : syms_[cn->sym];
+    const int idx = ++javaLocalCount_[{encl, simple}];
+    // variabili locali usate dal corpo: si copiano nei campi val$x
+    std::set<std::string> names;
+    for (Node* m : cn->list) collectNames(m, names, syms_);
+    std::vector<JavaCapture> caps;
+    for (const std::string& nm : names) {
+        TypeP vt = nullptr;
+        if (LocalVar* v = findLocal(nm)) { if (v->global < 0 && !nm.empty() && nm[0] != '$') vt = v->type; }
+        else for (auto it = lambdas_.rbegin(); it != lambdas_.rend() && !vt; ++it)
+            for (const BlockScope& sc : (*it)->outerScopes) for (const LocalVar& v : sc.vars) if (v.name == nm && v.global < 0) vt = v.type;
+        if (vt) caps.push_back({nm, stripRef(vt), -1});
+    }
+    Node* copy = pool_.node(K::Class, cn->pos);
+    *copy = *cn;
+    copy->sym = syms_.intern(anon ? "$anon" + std::to_string(idx) : "$local" + std::to_string(idx) + simple);
+    copy->mods &= ~static_cast<std::uint32_t>(MStatic);
+    copy->op = 0;
+    ClassInfo* c = declareClass(ns_, copy, encl);
+    c->name = anon ? std::to_string(idx) : simple;
+    c->javaAnon = anon;
+    c->javaLocal = anon ? 0 : static_cast<std::uint16_t>(idx);
+    c->javaInner = javaThisAvailable();
+    c->isSealed = anon;
+    javaCaps_[c] = caps;
+    classUnit_[c] = {lang_, unit_, library_, ns_};
+    if (!tbind_.empty()) classTbind_[c] = tbind_;
+    // le classi locali visibili qui (e la classe stessa) si vedono anche dentro i suoi metodi
+    Namespace* sc = classScope_[c];
+    for (const BlockScope& b : scopes_) for (const auto& lt : b.localTypes) { NsEntry e; e.kind = NsEntry::Class; e.cls = lt.second; sc->members[lt.first] = e; }
+    if (!anon) { NsEntry e; e.kind = NsEntry::Class; e.cls = c; sc->members[simple] = e; }
+    if (anon) { javaAnonBase_[c] = anonBase; javaAnonBaseName_[c] = anonBaseName; }
+    javaLocalByKey_[key] = c;
+    // contesto del metodo che la contiene: si salva e si rimette (completeClass lo cambia)
+    Function* saveFn = fn_;
+    ClassInfo* saveCls = cls_;
+    completeClass(c);
+    fn_ = saveFn;
+    cls_ = saveCls;
+    return c;
+}
+void Compiler::javaLibBase(ClassInfo* c, TypeP bt, const std::string& nm, Pos at) {
+    if (bt->k == TK::Native && !(bt->nk == NK::JIterator || (bt->nk == NK::JCollection && nm == "Iterable")))
+        error("una classe dell'utente non puo' estendere o realizzare " + nm + " della libreria (si': Iterator, Iterable, Comparable e le interfacce funzionali)", at);
+    std::string sam;
+    if (bt->k == TK::Func) {
+        const char* s = javaSamByName(nm);
+        if (!s) error("interfaccia funzionale " + nm + " non realizzabile da una classe", at);
+        sam = s;
+    }
+    javaLibIfaces_[c].push_back({bt, sam});
+}
+const std::string* Compiler::javaLibSam(const ClassInfo* c, TypeP f) const {
+    std::vector<const ClassInfo*> todo{c};
+    for (std::size_t i = 0; i < todo.size() && i < 64; ++i) {
+        const ClassInfo* k = todo[i];
+        if (!k) continue;
+        auto it = javaLibIfaces_.find(const_cast<ClassInfo*>(k));
+        if (it != javaLibIfaces_.end()) for (const auto& p : it->second)
+            if (p.first->k == TK::Func && p.first->args.size() == f->args.size()) return &p.second;
+        todo.push_back(k->base);
+        for (const ClassInfo* x : k->interfaces) todo.push_back(x);
+    }
+    return nullptr;
+}
+bool Compiler::javaLibImplements(const ClassInfo* c, TypeP n) const {
+    std::vector<const ClassInfo*> todo{c};
+    for (std::size_t i = 0; i < todo.size() && i < 64; ++i) {
+        const ClassInfo* k = todo[i];
+        if (!k) continue;
+        auto it = javaLibIfaces_.find(const_cast<ClassInfo*>(k));
+        if (it != javaLibIfaces_.end()) for (const auto& p : it->second) {
+            TypeP t = p.first;
+            if (t->k != TK::Native || !(t->nk == n->nk || javaNativeSub(t->nk, n->nk))) continue;
+            bool ok = true;
+            for (std::size_t a = 0; a < std::min(t->args.size(), n->args.size()); ++a)
+                if (t->args[a] != n->args[a] && t->args[a]->k != TK::Dynamic && n->args[a]->k != TK::Dynamic) ok = false;
+            if (ok) return true;
+        }
+        todo.push_back(k->base);
+        for (const ClassInfo* x : k->interfaces) todo.push_back(x);
+    }
+    return false;
 }
 
 } // namespace fx::prog

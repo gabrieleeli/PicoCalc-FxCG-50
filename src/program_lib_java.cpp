@@ -78,7 +78,7 @@ std::string identityHex(const Value& v) {
 }
 std::string javaName(const ClassInfo* c) {
     if (!c) return "java.lang.Object";
-    if (c->outer) return javaName(c->outer) + "$" + c->name.substr(0, c->name.find('<'));
+    if (c->outer) return javaName(c->outer) + "$" + (c->javaLocal ? std::to_string(c->javaLocal) : std::string()) + c->name.substr(0, c->name.find('<'));
     std::string q = c->qualified;
     std::string out;
     for (std::size_t i = 0; i < q.size(); ++i) {
@@ -179,6 +179,7 @@ std::string className(Vm& vm, const Value& v) {
 std::string simpleName(Vm& vm, const Value& v) {
     std::string n = className(vm, v);
     if (v.holdsObj() && v.o->kind == OK::Inst && static_cast<InstObj*>(v.o)->cls) {
+        if (static_cast<InstObj*>(v.o)->cls->javaAnon) return std::string();
         const std::string& s = static_cast<InstObj*>(v.o)->cls->name;
         return s.substr(0, s.find('<'));
     }

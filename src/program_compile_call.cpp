@@ -407,6 +407,7 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
     EV r;
     if (f) {
         if (f->isAbstract && superCall) error("chiamata di un metodo astratto della base", at);
+        if (f->isStatic && !f->isCtor && f->owner) javaTouch(f->owner);   // Java: inizializzazione al primo uso
         const bool iface = f->owner && f->owner->isInterface && !f->isStatic;
         if (iface && !superCall) emit(Op::CallI, selector(f->simple, f->params.size()), total);
         else if (f->isVirtual && f->vslot >= 0 && !superCall && !f->isCtor) emit(Op::CallV, f->vslot, total);
@@ -1415,6 +1416,24 @@ EV Compiler::newExpr(Node* n) {
     TypeP t = resolveType(n->type, false);
     diamondHint_ = nullptr;
     if (lang_ == Dialect::C) error("new non esiste in C: usa malloc", n->pos);
+    if (lang_ == Dialect::Java && n->b && n->b->k == K::Class) {
+        // classe anonima: new T(argomenti) { corpo } estende la classe T o realizza l'interfaccia T
+        ClassInfo* ac = javaLocalClass(n->b, t, n->type ? syms_[n->type->name] : std::string());
+        emit(Op::New, ac->id);
+        javaInitHidden(ac, n->a, n->pos);
+        ClassInfo* bc = ac->base;
+        if (bc && !bc->isNative) {
+            emit(Op::Dup);
+            callOverloads(bc->ctors, {}, {}, n->list, {}, n->pos, true, classType(bc), true, bc->name);
+        } else if (bc && bc->isNative && bc->isException) {
+            if (!n->list.empty()) { emit(Op::Dup); rvalue(n->list[0], tCsStr_); emit(Op::SetF, 0); }
+            if (n->list.size() > 1) { emit(Op::Dup); rvalue(n->list[1], tObject_); emit(Op::SetF, 1); }
+        } else if (!n->list.empty()) error("new " + typeName(t) + "(...) { }: un'interfaccia non ha costruttori (niente argomenti)", n->pos);
+        ensureFieldInit(ac);
+        if (ac->fieldInit) { emit(Op::Dup); emit(Op::Call, ac->fieldInit->index, 1); }
+        r.type = classType(ac);
+        return r;
+    }
     if (t->k == TK::Class && t->cls && !t->cls->isEnum) {
         ClassInfo* c = t->cls;
         completeClass(c);
@@ -1451,7 +1470,9 @@ EV Compiler::newExpr(Node* n) {
             if (c->isAbstract) error("la classe " + c->name + " e' astratta: non si puo' creare", n->pos);
             if (c->isInterface) error("non si crea un'interfaccia", n->pos);
             if (c->isStaticClass) error("una classe static non si crea", n->pos);
+            javaTouch(c);
             emit(Op::New, c->id, 0, static_cast<std::uint16_t>(cfam ? 1 : 0));
+            javaInitHidden(c, n->a, n->pos);
             if (c->ctors.empty()) {
                 if (!n->list.empty()) error("la classe " + c->name + " non ha costruttori con argomenti", n->pos);
                 if (n->a && cfam) {

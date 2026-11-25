@@ -14,6 +14,7 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace fx::prog {
@@ -37,6 +38,8 @@ struct GlobalVar {
     bool isConst{false};
     bool hasConstValue{false};
     Value constValue;                         // costanti di compilazione (enum, const int)
+    ClassInfo* owner{nullptr};                // campo static: classe che lo dichiara
+    bool javaConst{false};                    // Java: variabile costante (final con espressione costante, JLS 4.12.4)
 };
 struct OverloadSet;
 // Voce di un namespace (o della radice).
@@ -85,6 +88,7 @@ struct SwitchBuild {
 };
 struct BlockScope {
     std::vector<LocalVar> vars;
+    std::vector<std::pair<std::string, ClassInfo*>> localTypes;   // Java: classi locali del blocco
     std::int32_t cleanupStart{-1};            // prima istruzione coperta dal gestore dei distruttori
     bool transparent{false};
 };
@@ -467,6 +471,35 @@ public:
     struct YieldCtx { std::int32_t slot{-1}; TypeP type{nullptr}; std::vector<std::int32_t> jumps; std::size_t scopeDepth{0}; std::int32_t finallyDepth{0}; };
     std::vector<YieldCtx> yields_;
     std::vector<TypeP> diamondArgs(std::size_t n);             // argomenti di tipo di new X<>()
+    // inizializzazione delle classi (JLS 12.4): campi static e blocchi static { } nell'ordine del sorgente
+    struct JavaClinitPart { ast::Node* node; GlobalVar* g; };
+    std::unordered_map<ClassInfo*, std::vector<JavaClinitPart>> javaClinit_;
+    std::unordered_set<const GlobalVar*> javaLazy_;           // static calcolati in <clinit> (zero fino ad allora)
+    bool javaNeedsInit(const ClassInfo* c) const;
+    void javaTouch(ClassInfo* c);                              // Op::ClassInit se qui la classe puo' non essere inizializzata
+    void compileJavaClinit(ClassInfo* c);
+    bool javaConstantInit(ast::Node* a, TypeP t);             // variabile costante (final con un'espressione costante)
+    bool javaConstExpr(ast::Node* a);
+    // classi interne, locali e anonime: this$0 (oggetto esterno) e val$x (variabili catturate)
+    struct JavaCapture { std::string name; TypeP type; std::int32_t slot{-1}; };
+    std::unordered_map<ClassInfo*, std::vector<JavaCapture>> javaCaps_;
+    std::unordered_map<ast::Node*, ClassInfo*> javaLocalNodes_;   // nodo K::Class locale/anonimo -> classe
+    std::unordered_map<ClassInfo*, int> javaAnonCount_;       // Esterna$1, Esterna$2... e Esterna$1Locale
+    std::map<std::pair<ClassInfo*, std::string>, int> javaLocalCount_;
+    ClassInfo* javaLocalClass(ast::Node* n, TypeP anonBase, const std::string& anonBaseName = std::string());   // classe locale o anonima
+    bool javaLoadOuter(ClassInfo* want, ast::Pos at, bool required);   // carica l'oggetto di tipo want che racchiude il codice
+    void javaInitHidden(ClassInfo* c, ast::Node* outerExpr, ast::Pos at);   // dopo Op::New: this$0 e catture
+    bool javaEnclosingMember(const std::string& nm, ast::Node* n, EV& e);   // campi e metodi delle classi esterne
+    bool javaLoadThis(ast::Pos at);                            // this (anche dentro una lambda); false se non c'e'
+    bool javaThisAvailable() const;
+    std::map<std::string, ClassInfo*> javaLocalByKey_;         // nodo + classe + generici -> classe locale/anonima
+    std::unordered_map<ClassInfo*, TypeP> javaAnonBase_;       // classe anonima -> tipo di new T() { }
+    std::unordered_map<ClassInfo*, std::string> javaAnonBaseName_;
+    // Iterator, Iterable e interfacce funzionali della libreria realizzate da una classe dell'utente
+    std::unordered_map<ClassInfo*, std::vector<std::pair<TypeP, std::string>>> javaLibIfaces_;
+    void javaLibBase(ClassInfo* c, TypeP bt, const std::string& nm, ast::Pos at);
+    const std::string* javaLibSam(const ClassInfo* c, TypeP f) const;   // metodo da chiamare per l'interfaccia funzionale f
+    bool javaLibImplements(const ClassInfo* c, TypeP n) const;          // la classe realizza Iterator<T>/Iterable<T>
     std::size_t polls_{0};
 };
 

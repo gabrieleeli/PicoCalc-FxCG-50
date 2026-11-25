@@ -386,6 +386,7 @@ void Compiler::emitCtorPrologue(Function* f, Node* decl) {
 }
 void Compiler::emitFieldInits(ClassInfo* c, Node* at) {
     for (Node* d : fieldInits_[c]) {
+        if (d->k == K::Block) { setPos(d->pos); markStatement(); statement(d); continue; }   // Java: blocco { } d'istanza
         const FieldInfo* fi = nullptr;
         for (const FieldInfo& f : c->fields) if (f.name == syms_[d->sym] && !f.isStatic) fi = &f;
         if (!fi) continue;
@@ -623,6 +624,12 @@ void Compiler::statement(Node* n) {
     }
     case K::UsingStmt: usingStmt(n); return;
     case K::Class: {
+        if (lang_ == Dialect::Java) {
+            // classe locale: visibile nel blocco da qui in poi
+            ClassInfo* c = javaLocalClass(n, nullptr);
+            scopes_.back().localTypes.push_back({syms_[n->sym], c});
+            return;
+        }
         // struct/class/enum locale (C/C++): come una dichiarazione del namespace
         ClassInfo* c = declareClass(ns_, n, nullptr);
         classUnit_[c] = {lang_, unit_, library_, ns_};
@@ -1278,7 +1285,9 @@ void Compiler::constructObject(ClassInfo* c, const std::vector<Node*>& args, Pos
     completeClass(c);
     if (c->isAbstract) error("la classe " + c->name + " e' astratta: non si puo' creare", at);
     if (c->isInterface) error("non si crea un'interfaccia", at);
+    javaTouch(c);
     emit(Op::New, c->id);
+    javaInitHidden(c, nullptr, at);
     if (c->ctors.empty()) {
         if (!args.empty()) {
             // aggregato (struct senza costruttori): T x{a, b} / T(a, b) non e' ammesso

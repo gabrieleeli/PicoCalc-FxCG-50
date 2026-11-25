@@ -1080,11 +1080,13 @@ void Vm::execute(std::size_t stopDepth) {
                     break;
                 }
                 case Op::ClassInit: {
-                    const std::size_t id = static_cast<std::size_t>(in.a);
-                    if (id >= classReady.size()) classReady.resize(prog_->classes.size() + 1, 0);
-                    if (!classReady[id]) {
+                    // JLS 12.4.2: la classe e poi, prima, le superclassi non ancora inizializzate
+                    // (i <clinit> si impilano: l'ultimo messo, la superclasse piu' alta, gira per primo)
+                    if (classReady.size() < prog_->classes.size()) classReady.resize(prog_->classes.size(), 0);
+                    for (const ClassInfo* c = prog_->classes[static_cast<std::size_t>(in.a)].get(); c && !c->isNative; c = c->base) {
+                        const std::size_t id = static_cast<std::size_t>(c->id);
+                        if (classReady[id]) break;
                         classReady[id] = 1;
-                        const ClassInfo* c = prog_->classes[id].get();
                         if (c->staticInit) pushFrame(c->staticInit, 0);
                     }
                     break;
@@ -1111,6 +1113,25 @@ void Vm::execute(std::size_t stopDepth) {
                     break;
                 }
                 case Op::MkClosure: {
+                    if (in.c == 2) {
+                        // Java: oggetto -> interfaccia funzionale della libreria; a = selettore del metodo,
+                        // cercato nella classe dell'oggetto (le sottoclassi lo sovrascrivono); null resta null
+                        const Value recv = S[sp - 1];
+                        if (recv.isNull()) break;
+                        Obj* ro = objOf(recv);
+                        if (!ro || ro->kind != OK::Inst) fault(FaultKind::Cast, "l'oggetto non realizza l'interfaccia funzionale");
+                        const ClassInfo* rc = static_cast<InstObj*>(ro)->cls;
+                        const std::string& sel = prog_->selectors[static_cast<std::size_t>(in.a)];
+                        auto it = rc->selectors.find(sel);
+                        if (it == rc->selectors.end()) fault(FaultKind::Cast, "l'oggetto non implementa " + sel.substr(0, sel.find('/')));
+                        ClosureObj* c = heap_.make<ClosureObj>(heap_.resource());
+                        root(c);
+                        c->fn = it->second->index;
+                        c->bound = true;
+                        c->caps.push_back(recv);
+                        S[sp - 1] = Value::closure(c);
+                        break;
+                    }
                     ClosureObj* c = heap_.make<ClosureObj>(heap_.resource());
                     root(c);
                     c->fn = in.a;

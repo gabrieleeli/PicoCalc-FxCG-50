@@ -721,6 +721,14 @@ TypeP Compiler::resolveType(TypeNode* t, bool allowVoid) {
     if (t->qual.empty() && !t->inner) {
         for (auto it = tbind_.rbegin(); it != tbind_.rend(); ++it) if (it->first == w) return it->second;
     }
+    // Java: classi locali del blocco
+    if (lang_ == Dialect::Java && t->qual.empty() && !t->inner && fn_) {
+        for (auto s = scopes_.rbegin(); s != scopes_.rend(); ++s)
+            for (auto lt = s->localTypes.rbegin(); lt != s->localTypes.rend(); ++lt) if (lt->first == w) {
+                if (!t->args.empty()) error("'" + w + "' non e' generica", t->pos);
+                return classType(lt->second);
+            }
+    }
     std::string path;
     for (Sym q : t->qual) path += syms_[q] + "::";
     // C: struct X / enum X (spazio dei tag)
@@ -801,7 +809,13 @@ TypeP Compiler::resolveType(TypeNode* t, bool allowVoid) {
         }
     }
     if (lang_ == Dialect::Java) {
-        if (TypeP jt = javaType(t, path, w)) return jt;
+        // le classi dell'utente (anche annidate) nascondono quelle importate con import x.y.* (JLS 6.4.1)
+        bool userType = false;
+        if (path.empty()) {
+            NsEntry* ue = lookupGlobalName(w, ns_, cls_);
+            userType = ue && ((ue->kind == NsEntry::Class && ue->cls && !ue->cls->isNative) || ue->kind == NsEntry::Template);
+        }
+        if (!userType) if (TypeP jt = javaType(t, path, w)) return jt;
     }
     // Fx.Stat1, Fx.Stat2, Fx.Reg (C#, Java): i risultati della libreria fx
     if ((lang_ == Dialect::CSharp || lang_ == Dialect::Java) && path == "Fx::") {
