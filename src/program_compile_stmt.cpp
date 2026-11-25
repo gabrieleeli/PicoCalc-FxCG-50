@@ -1272,6 +1272,18 @@ void Compiler::constructNative(TypeP t, const std::vector<Node*>& args, Pos at) 
         if (args.empty()) { defaultInit(t, at); return; }
         error("inizializzazione non valida per " + typeName(t), at);
     }
+    if (lang_ == Dialect::Java) {
+        // Java: il costruttore nativo crea l'oggetto (fabbrica statica con il tipo in NativeCall::type)
+        std::vector<std::int32_t> ctors = nativeCtors(t);
+        if (ctors.empty()) {
+            if (!args.empty()) error(typeName(t) + " non ha costruttori con argomenti", at);
+            emit(Op::NewNative, t->index);
+            return;
+        }
+        EV r = callOverloads({}, ctors, {}, args, {}, at, false, t, false, typeName(t));
+        (void)r;
+        return;
+    }
     emit(Op::NewNative, t->index);
     if (args.empty()) return;
     std::vector<std::int32_t> ctors = nativeCtors(t);

@@ -92,7 +92,7 @@ EV Compiler::callValue(EV fv, const std::vector<Node*>& args, Pos at) {
             if (pt->k == TK::Ref) { EV a = expr(args[i]); if (!a.lvalue) error("argomento per riferimento: serve una variabile", args[i]->pos); addressOfEV(a, args[i]->pos); }
             else rvalue(args[i], pt);
         }
-        emit(Op::CallFn, 0, static_cast<std::uint8_t>(args.size()));
+        emit(Op::CallFn, 0, static_cast<std::uint8_t>(args.size()), static_cast<std::uint16_t>(t->ret && t->ret->k != TK::Void ? 1 : 0));
         r.type = t->ret ? t->ret : tDyn_;
     } else {
         for (Node* a : args) rvalue(a, nullptr);
@@ -169,6 +169,7 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
     for (Node* a : args) {
         EV p;
         if (a->k == K::Lambda) { p.cat = EV::FuncGroup; p.slot = static_cast<std::int32_t>(a->list.size()); p.type = nullptr; }
+        else if (a->k == K::MethodRef) { p.cat = EV::FuncGroup; p.slot = -1; p.type = nullptr; }   // Java: arita' dal parametro
         else if (a->k == K::InitList) { p.type = nullptr; p.cat = EV::Void; }
         else if (a->k == K::Declarator) {
             // out var x / out int x
@@ -183,8 +184,14 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
     auto argCost = [&](std::size_t i, TypeP pt, bool byRef) -> int {
         const EV& p = probes[i];
         Node* a = args[i];
+        if (a->k == K::MethodRef) {
+            TypeP base = stripRef(substMarkers(pt, probes));
+            if (base->k == TK::Func || (base->k == TK::Class && javaFunctional(base))) return 1;
+            return base->k == TK::Dynamic ? 2 : -1;
+        }
         if (a->k == K::Lambda) {
             TypeP base = stripRef(substMarkers(pt, probes));
+            if (lang_ == Dialect::Java && base->k == TK::Class) { TypeP fnT = javaFunctional(base); if (fnT && fnT->args.size() == static_cast<std::size_t>(p.slot)) return 0; return -1; }
             if (base->k == TK::Func && base->args.size() == static_cast<std::size_t>(p.slot)) return 0;
             if (base->k == TK::Dynamic) return 2;
             if (base->k == TK::Ptr && base->elem && base->elem->k == TK::Func && base->elem->args.size() == static_cast<std::size_t>(p.slot)) return 0;
@@ -435,6 +442,7 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
 
 void Compiler::emitArg(Node* arg, const EV& probe, TypeP param, bool byRef, Pos at) {
     (void)probe;
+    if (arg->k == K::MethodRef) { lambda(javaMethodRef(arg, stripRef(param)), stripRef(param)); return; }
     if (arg->k == K::Declarator) {
         // out var x: la variabile nasce qui
         TypeP t = resolveType(arg->type, false);
@@ -752,6 +760,26 @@ EV Compiler::binary(Node* n) {
         emit(Op::Concat);
         r.type = tCsStr_;
         return r;
+    }
+    // Java: == tra riferimenti (stringhe, wrapper, oggetti) confronta l'identita'
+    if ((op == EqEq || op == Ne) && lang_ == Dialect::Java) {
+        const bool primA = isNumeric(ta) && !ta->boxed && ta->k != TK::Enum, primB = isNumeric(tb) && !tb->boxed && tb->k != TK::Enum;
+        if (!primA && !primB) {
+            rvalue(n->a, nullptr);
+            rvalue(n->b, nullptr);
+            emit(op == EqEq ? Op::Eq : Op::Ne, 0, 0, 1);
+            r.type = tBool_;
+            return r;
+        }
+        if (!isNumeric(ta) || !isNumeric(tb)) error("confronto tra " + typeName(ta) + " e " + typeName(tb) + " non ammesso", n->pos);
+        if ((ta->k == TK::Bool) != (tb->k == TK::Bool)) error("confronto tra " + typeName(ta) + " e " + typeName(tb) + " non ammesso", n->pos);
+        if (ta->k == TK::Bool) {
+            rvalue(n->a, tBool_);
+            rvalue(n->b, tBool_);
+            emit(op == EqEq ? Op::Eq : Op::Ne);
+            r.type = tBool_;
+            return r;
+        }
     }
     // confronti tra stringhe di C#/Java e con null
     if ((op == EqEq || op == Ne) && cs) {
@@ -1141,9 +1169,11 @@ EV Compiler::incdec(Node* n, bool pre, bool dec) {
     if (!target.lvalue) error("++/-- vuole una variabile", n->pos);
     if (target.isConst) error("++/-- su una costante", n->pos);
     const std::uint8_t flags = static_cast<std::uint8_t>((pre ? 0 : 1) | (dec ? 2 : 0));
-    if (target.cat == EV::Local) { emit(Op::IncL, target.slot, flags); r.type = t; return r; }
-    if (target.cat == EV::Global) { emit(Op::IncG, target.slot, flags); r.type = t; return r; }
-    if (target.cat == EV::Ptr) { emit(Op::IncP, 0, flags); r.type = t; return r; }
+    if (!t->boxed) {                                     // Java: Integer x; x++ = unboxing, +1, boxing
+        if (target.cat == EV::Local) { emit(Op::IncL, target.slot, flags); r.type = t; return r; }
+        if (target.cat == EV::Global) { emit(Op::IncG, target.slot, flags); r.type = t; return r; }
+        if (target.cat == EV::Ptr) { emit(Op::IncP, 0, flags); r.type = t; return r; }
+    }
     // generico: componenti, valore, +1, scrittura
     const std::int32_t comps = componentsOf(target);
     dupComponents(*this, target);
@@ -1315,6 +1345,20 @@ EV Compiler::newExpr(Node* n) {
             return r;
         }
         TypeP et = resolveType(n->type, false);
+        if (lang_ == Dialect::Java && n->op == 1) {
+            // Java: new int[3][4] = array di array, tutti creati; new int[3][] = elementi null
+            TypeP at = arrayOf(et, -1, 1);
+            if (n->list.empty()) { initFromList(at, n->a, n->pos); r.type = at; return r; }
+            for (Node* d : n->list) {
+                EV p = exprType(d);
+                TypeP dt = unboxedOf(stripRef(p.type));
+                if (!isIntegral(dt) || dt->k == TK::I64 || dt->k == TK::Bool) error("la dimensione dell'array deve essere int", d->pos);
+                rvalue(d, tI32_);
+            }
+            emit(Op::NewArr, at->index, static_cast<std::uint8_t>(n->list.size()), 8);
+            r.type = at;
+            return r;
+        }
         if (!cfam) {
             const std::uint8_t rank = static_cast<std::uint8_t>(n->ival > 0 ? n->ival : 1);
             TypeP at = arrayOf(et, -1, rank);
@@ -1365,6 +1409,7 @@ EV Compiler::newExpr(Node* n) {
         return r;
     }
     TypeP t = resolveType(n->type, false);
+    diamondHint_ = nullptr;
     if (lang_ == Dialect::C) error("new non esiste in C: usa malloc", n->pos);
     if (t->k == TK::Class && t->cls && !t->cls->isEnum) {
         ClassInfo* c = t->cls;
@@ -1686,6 +1731,17 @@ EV Compiler::lambda(Node* n, TypeP want) {
         if (!n->list2.empty() || n->flags) error("una lambda con catture non diventa un puntatore a funzione", n->pos);
         want = want->elem;
     }
+    // Java: lambda verso un'interfaccia funzionale dell'utente (il tipo resta l'interfaccia)
+    TypeP ifaceType = nullptr;
+    if (lang_ == Dialect::Java && want && want->k == TK::Class) {
+        TypeP fnT = javaFunctional(want);
+        if (!fnT) error(typeName(want) + " non e' un'interfaccia funzionale (serve un solo metodo astratto)", n->pos);
+        ifaceType = want;
+        want = fnT;
+    }
+    if (lang_ == Dialect::Java && want && want->k == TK::Func && n->list.size() != want->args.size())
+        error("la lambda ha " + std::to_string(n->list.size()) + " parametri, " + javaSam(want) + " ne vuole " + std::to_string(want->args.size()), n->pos);
+    if (lang_ == Dialect::Java && want && want->k != TK::Func && want->k != TK::Dynamic) error("una lambda va assegnata a un'interfaccia funzionale, non a " + typeName(want), n->pos);
     // tipi dei parametri e del risultato
     std::vector<TypeP> ps;
     for (std::size_t i = 0; i < n->list.size(); ++i) {
@@ -1820,6 +1876,8 @@ EV Compiler::lambda(Node* n, TypeP want) {
     std::vector<TypeP> fps;
     for (const Param& p : f->params) fps.push_back(p.type);
     r.type = funcOf(f->ret, fps);
+    if (lang_ == Dialect::Java && want && want->k == TK::Func) r.type = want;   // il tipo dell'interfaccia (anche con i wrapper)
+    if (ifaceType) r.type = ifaceType;
     return r;
 }
 

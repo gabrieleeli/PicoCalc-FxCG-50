@@ -171,6 +171,7 @@ TypeP Compiler::parseSig(const char* sig, std::vector<TypeP>& params, bool& vari
         if (recvBase->nk == NK::MapEntry) targs = recvBase->args;
     }
     if (recvBase && (recvBase->k == TK::Nullable || recvBase->k == TK::Array) && recvBase->elem) targs.assign(1, recvBase->elem);
+    if (recvBase && recvBase->k == TK::Func && d == Dialect::Java) targs = recvBase->args;   // Comparator<T>.thenComparing: T
     std::function<TypeP(std::string)> one;
     one = [&](std::string t) -> TypeP {
         bool ref = false;
@@ -210,6 +211,11 @@ TypeP Compiler::parseSig(const char* sig, std::vector<TypeP>& params, bool& vari
         else if (t == "manip") r = nativeOf(NK::Manip, {});
         else if (t == "pair<arg0,arg1>") r = nativeOf(NK::Pair, {tArg_[0], tArg_[1]});
         else if (t == "E0") r = tElem_[0];
+        else if (t == "H0" || t == "H1") {
+            // Java: argomenti della funzione voluta (Comparator<Persona> c = Comparator.comparing(...))
+            const std::size_t hi = t == "H0" ? 0 : 1;
+            r = javaFnHint_ && javaFnHint_->k == TK::Func && hi < javaFnHint_->args.size() ? javaFnHint_->args[hi] : tObject_;
+        }
         else if (t == "cmp<T>") r = funcOf(tI32_, {targs.size() > 0 ? targs[0] : tDyn_, targs.size() > 0 ? targs[0] : tDyn_});
         else if (t == "pred<T>") r = funcOf(tBool_, {targs.size() > 0 ? targs[0] : tDyn_});
         else if (t == "action<T>") r = funcOf(tVoid_, {targs.size() > 0 ? targs[0] : tDyn_});
@@ -481,9 +487,15 @@ std::vector<std::int32_t> Compiler::nativeMembers(const std::string& owner, cons
             const NativeEntry& e = es[i];
             if (!(e.langs & mask) || o != e.owner || nm != e.name) continue;
             if ((e.flags & needFlags) != needFlags || (e.flags & avoidFlags)) continue;
+            // Java: gli overload sono sparsi sulla catena (List.add(int, T) e Collection.add(T)); la firma piu' vicina vince
+            if (lang_ == Dialect::Java) {
+                bool dup = false;
+                for (std::int32_t k : out) if (std::strcmp(es[static_cast<std::size_t>(k)].sig, e.sig) == 0) dup = true;
+                if (dup) continue;
+            }
             out.push_back(static_cast<std::int32_t>(i));
         }
-        if (!out.empty()) break;
+        if (!out.empty() && lang_ != Dialect::Java) break;
     }
     return out;
 }
@@ -553,6 +565,26 @@ bool Compiler::nativeConstant(const std::string& nm, EV& out, ast::Pos at) {
         // opzioni di string.Split (enum di .NET come int)
         {L::Cs, "", "StringSplitOptions.None", 'i', 0}, {L::Cs, "", "StringSplitOptions.RemoveEmptyEntries", 'i', 1},
         {L::Cs, "", "StringSplitOptions.TrimEntries", 'i', 2},
+        // Java
+        {L::Java, "", "Integer.MAX_VALUE", 'i', 2147483647.0}, {L::Java, "", "Integer.MIN_VALUE", 'i', -2147483648.0},
+        {L::Java, "", "Integer.SIZE", 'i', 32}, {L::Java, "", "Integer.BYTES", 'i', 4},
+        {L::Java, "", "Long.MAX_VALUE", 'l', 9223372036854775807.0}, {L::Java, "", "Long.MIN_VALUE", 'l', -9223372036854775808.0},
+        {L::Java, "", "Long.SIZE", 'i', 64}, {L::Java, "", "Long.BYTES", 'i', 8},
+        {L::Java, "", "Short.MAX_VALUE", 's', 32767}, {L::Java, "", "Short.MIN_VALUE", 's', -32768},
+        {L::Java, "", "Byte.MAX_VALUE", 'y', 127}, {L::Java, "", "Byte.MIN_VALUE", 'y', -128},
+        {L::Java, "", "Character.MAX_VALUE", 'c', 65535}, {L::Java, "", "Character.MIN_VALUE", 'c', 0},
+        {L::Java, "", "Character.MIN_RADIX", 'i', 2}, {L::Java, "", "Character.MAX_RADIX", 'i', 36},
+        {L::Java, "", "Double.MAX_VALUE", 'd', 1.7976931348623157e308}, {L::Java, "", "Double.MIN_VALUE", 'd', 4.9406564584124654e-324},
+        {L::Java, "", "Double.MIN_NORMAL", 'd', 2.2250738585072014e-308},
+        {L::Java, "", "Double.POSITIVE_INFINITY", 'd', std::numeric_limits<double>::infinity()},
+        {L::Java, "", "Double.NEGATIVE_INFINITY", 'd', -std::numeric_limits<double>::infinity()},
+        {L::Java, "", "Double.NaN", 'd', std::numeric_limits<double>::quiet_NaN()},
+        {L::Java, "", "Float.MAX_VALUE", 'F', 3.4028234663852886e38}, {L::Java, "", "Float.MIN_VALUE", 'F', 1.401298464324817e-45},
+        {L::Java, "", "Float.POSITIVE_INFINITY", 'F', std::numeric_limits<double>::infinity()},
+        {L::Java, "", "Float.NEGATIVE_INFINITY", 'F', -std::numeric_limits<double>::infinity()},
+        {L::Java, "", "Float.NaN", 'F', std::numeric_limits<double>::quiet_NaN()},
+        {L::Java, "", "Math.PI", 'd', 3.14159265358979323846}, {L::Java, "", "Math.E", 'd', 2.7182818284590452354},
+        {L::Java, "", "Boolean.TRUE", 'T', 1}, {L::Java, "", "Boolean.FALSE", 'T', 0},
     };
     const std::uint8_t mask = static_cast<std::uint8_t>(1u << static_cast<unsigned>(lang_));
     for (const C& c : kConst) {
@@ -565,6 +597,9 @@ bool Compiler::nativeConstant(const std::string& nm, EV& out, ast::Pos at) {
         case 'u': out.type = tU32_; pushInt(static_cast<std::int64_t>(c.v), VK::U32); out.constValue = Value::ofInt(VK::U32, static_cast<std::int64_t>(c.v)); break;
         case 's': out.type = tI16_; pushInt(static_cast<std::int64_t>(c.v), VK::I16); out.constValue = Value::ofInt(VK::I16, static_cast<std::int64_t>(c.v)); break;
         case 'b': out.type = tU8_; pushInt(static_cast<std::int64_t>(c.v), VK::U8); out.constValue = Value::ofInt(VK::U8, static_cast<std::int64_t>(c.v)); break;
+        case 'y': out.type = tI8_; pushInt(static_cast<std::int64_t>(c.v), VK::I8); out.constValue = Value::ofInt(VK::I8, static_cast<std::int64_t>(c.v)); break;
+        case 'F': out.type = tF32_; pushDouble(c.v, VK::F32); out.hasConst = false; break;
+        case 'T': out.type = boxedOf(TK::Bool); pushInt(static_cast<std::int64_t>(c.v), VK::Bool); out.hasConst = false; break;
         case 'c': out.type = tChar16_; pushInt(static_cast<std::int64_t>(c.v), VK::C16); out.constValue = Value::ofInt(VK::C16, static_cast<std::int64_t>(c.v)); break;
         case 'l': {
             const std::int64_t v = c.v >= 9.2233720368547758e18 ? INT64_MAX : c.v <= -9.2233720368547758e18 ? INT64_MIN : static_cast<std::int64_t>(c.v);

@@ -550,6 +550,7 @@ void Vm::execute(std::size_t stopDepth) {
                     if (a->ek == VK::Void) fault(FaultKind::Generic, "memoria di malloc usata prima di avere un tipo (manca il cast?)");
                     if (i < 0 || static_cast<std::uint64_t>(i) >= a->count) {
                         const Dialect d = f->lang;
+                        if (d == Dialect::Java) fault(FaultKind::Index, "Index " + std::to_string(i) + " out of bounds for length " + std::to_string(a->count));
                         fault(FaultKind::Index, d == Dialect::CSharp ? "l'indice era fuori dai limiti della matrice" :
                               "indice " + std::to_string(i) + " fuori da [0, " + std::to_string(a->count == 0 ? -1 : static_cast<std::int64_t>(a->count) - 1) + "]");
                     }
@@ -719,6 +720,18 @@ void Vm::execute(std::size_t stopDepth) {
                 case Op::Not: S[sp - 1] = Value::boolean(!truthy(S[sp - 1])); break;
                 case Op::BitNot: { Value& a = S[sp - 1]; if (!isInt(a.k)) fault(FaultKind::Generic, "~ su un valore non intero"); a.i = wrap(a.k, ~a.i); break; }
                 case Op::Eq: case Op::Ne: case Op::Lt: case Op::Le: case Op::Gt: case Op::Ge: {
+                    if (in.c == 1) {
+                        // Java ==: identita' (riferimenti, wrapper con la cache, stringhe)
+                        const Value a = S[sp - 2], b = S[sp - 1];
+                        --sp;
+                        bool eq;
+                        if (a.isNull() || b.isNull()) eq = a.isNull() && b.isNull();
+                        else if (isNum(a.k) || a.k == VK::Bool) eq = a.k == b.k && a.i == b.i && a.idx == b.idx;
+                        else if (a.k == VK::Fn) eq = b.k == VK::Fn && a.f == b.f && (a.f == 0 ? a.i == b.i : a.o == b.o);
+                        else eq = a.holdsObj() && b.holdsObj() && a.o == b.o;
+                        S[sp - 1] = Value::boolean(in.op == Op::Eq ? eq : !eq);
+                        break;
+                    }
                     const Value a = S[sp - 2], b = S[sp - 1];
                     --sp;
                     int c = 0;
@@ -758,8 +771,9 @@ void Vm::execute(std::size_t stopDepth) {
                     break;
                 }
                 case Op::Concat: {
-                    const std::u16string a = S[sp - 2].isNull() ? std::u16string() : utf16(S[sp - 2]);
-                    const std::u16string b = S[sp - 1].isNull() ? std::u16string() : utf16(S[sp - 1]);
+                    const bool jnull = f->lang == Dialect::Java;
+                    const std::u16string a = S[sp - 2].isNull() ? (jnull ? std::u16string(u"null") : std::u16string()) : utf16(S[sp - 2]);
+                    const std::u16string b = S[sp - 1].isNull() ? (jnull ? std::u16string(u"null") : std::u16string()) : utf16(S[sp - 1]);
                     if (a.size() + b.size() > 4u * 1024u * 1024u) fault(FaultKind::Memory, "stringa troppo lunga");
                     StrWObj* s = newStrW(a + b);
                     --sp;
@@ -810,6 +824,30 @@ void Vm::execute(std::size_t stopDepth) {
                 }
                 case Op::CallV: case Op::CallI: {
                     const Value& recv = S[sp - in.b];
+                    if (in.op == Op::CallI && f->lang == Dialect::Java &&
+                        (recv.k == VK::Fn || (recv.holdsObj() && recv.o->kind == OK::Native && static_cast<NativeObj*>(recv.o)->nk == NK::JFunc))) {
+                        // Java: interfaccia funzionale dell'utente realizzata da una lambda
+                        if (in.c) { pushFrame(prog_->functions[static_cast<std::size_t>(in.c - 1)].get(), in.b); break; }   // metodo default
+                        const std::size_t fnPos = sp - in.b;
+                        const Value fv = recv;
+                        const int argc = in.b - 1;
+                        if (fv.k == VK::Ref) {
+                            const Value res = javaInvokeNative(*this, fv, S + fnPos + 1, argc);
+                            sp = fnPos;
+                            if (res.k != VK::Void) FX_PUSH(res);
+                            break;
+                        }
+                        if (fv.f == 0) {
+                            for (std::size_t i = fnPos; i + 1 < sp; ++i) S[i] = S[i + 1];
+                            --sp;
+                            pushFrame(prog_->functions[static_cast<std::size_t>(fv.i)].get(), argc);
+                        } else {
+                            ClosureObj* cl = static_cast<ClosureObj*>(fv.o);
+                            S[fnPos] = cl->bound ? cl->caps[0] : Value::ref(cl);
+                            pushFrame(prog_->functions[static_cast<std::size_t>(cl->fn)].get(), argc + 1);
+                        }
+                        break;
+                    }
                     Obj* o = objOf(recv);
                     if (o->kind != OK::Inst) fault(FaultKind::Generic, "metodo su un valore che non e' un oggetto");
                     ClassInfo* c = static_cast<InstObj*>(o)->cls;
@@ -820,8 +858,9 @@ void Vm::execute(std::size_t stopDepth) {
                     } else {
                         const std::string& sel = prog_->selectors[static_cast<std::size_t>(in.a)];
                         auto it = c->selectors.find(sel);
-                        if (it == c->selectors.end()) fault(FaultKind::Cast, "l'oggetto non implementa " + sel.substr(0, sel.find('/')));
-                        g = it->second;
+                        if (it == c->selectors.end() && in.c) g = prog_->functions[static_cast<std::size_t>(in.c - 1)].get();   // metodo default dell'interfaccia
+                        else if (it == c->selectors.end()) fault(FaultKind::Cast, "l'oggetto non implementa " + sel.substr(0, sel.find('/')));
+                        else g = it->second;
                     }
                     if (g->isAbstract && !g->defined) fault(FaultKind::NotImplemented, "metodo astratto " + g->name);
                     pushFrame(g, in.b);
@@ -857,6 +896,13 @@ void Vm::execute(std::size_t stopDepth) {
                 case Op::CallFn: {
                     const std::size_t fnPos = sp - in.b - 1;
                     const Value fv = S[fnPos];
+                    if (fv.k == VK::Ref && fv.o && fv.o->kind == OK::Native && static_cast<NativeObj*>(fv.o)->nk == NK::JFunc) {
+                        // Java: combinatore nativo (Comparator.comparing...)
+                        const Value res = javaInvokeNative(*this, fv, S + fnPos + 1, in.b);
+                        sp = fnPos;
+                        if (in.c & 1) FX_PUSH(res);
+                        break;
+                    }
                     if (fv.k != VK::Fn) fault(FaultKind::NullPointer, f->lang == Dialect::C || f->lang == Dialect::Cpp ? "chiamata di un puntatore a funzione NULL" : "delegato null");
                     if (fv.f == 0) {
                         for (std::size_t i = fnPos; i + 1 < sp; ++i) S[i] = S[i + 1];
@@ -886,6 +932,30 @@ void Vm::execute(std::size_t stopDepth) {
                 case Op::NewArr: {
                     TypeP et = prog_->typeAt(in.a);
                     const std::size_t dims = in.b ? in.b : 1;
+                    if (in.c & 8) {
+                        // Java: a = tipo dell'array risultato; ogni livello ha il tipo dei suoi elementi
+                        std::int64_t n[8];
+                        for (std::size_t i = 0; i < dims && i < 8; ++i) {
+                            n[i] = S[sp - dims + i].integer();
+                            if (n[i] < 0) raise("NegativeArraySizeException", std::to_string(n[i]));
+                            if (n[i] > 50000000) fault(FaultKind::Memory, "Java heap space");
+                        }
+                        sp -= dims;
+                        std::function<ArrayObj*(std::size_t, TypeP)> build = [&](std::size_t d, TypeP t) -> ArrayObj* {
+                            ArrayObj* a = newArray(t->elem, static_cast<std::uint32_t>(n[d]));
+                            a->type = t;
+                            if (d + 1 < dims) {
+                                root(a);
+                                for (std::int64_t k = 0; k < n[d]; ++k) a->set(static_cast<std::uint32_t>(k), Value::ref(build(d + 1, t->elem)));
+                            }
+                            return a;
+                        };
+                        const std::size_t mark = rootMark();
+                        ArrayObj* a = build(0, et);
+                        unroot(mark);
+                        FX_PUSH(Value::ref(a));
+                        break;
+                    }
                     const bool explicitAlloc = (in.c & 1) != 0;
                     if (in.c == 2) {
                         const std::int64_t r = S[sp - 2].integer(), c = S[sp - 1].integer();
@@ -986,6 +1056,39 @@ void Vm::execute(std::size_t stopDepth) {
                     S[sp - 1] = Value::boolean(r);
                     break;
                 }
+                case Op::Box: {
+                    Value& v = S[sp - 1];
+                    if (v.k == VK::Bool || v.k == VK::I8) v.idx = 0;
+                    else if (v.k == VK::C16) v.idx = v.i <= 127 ? 0 : ++boxSerial;
+                    else if (v.k == VK::I16 || v.k == VK::I32 || v.k == VK::I64) v.idx = (v.i >= -128 && v.i <= 127) ? 0 : ++boxSerial;
+                    else if (v.k == VK::F32 || v.k == VK::F64) v.idx = ++boxSerial;
+                    break;
+                }
+                case Op::Unbox: {
+                    Value& v = S[sp - 1];
+                    if (v.isNull()) fault(FaultKind::NullPointer, in.c ? prog_->strings[in.c].bytes : std::string("Cannot unbox a null value"));
+                    v.idx = 0;
+                    break;
+                }
+                case Op::CastBox: {
+                    const Value v = S[sp - 1];
+                    if (!v.isNull() && v.k != static_cast<VK>(in.b)) {
+                        Value want;
+                        want.k = static_cast<VK>(in.b);
+                        fault(FaultKind::Cast, javaCastMessage(jv::className(*this, v), jv::className(*this, want)));
+                    }
+                    break;
+                }
+                case Op::ClassInit: {
+                    const std::size_t id = static_cast<std::size_t>(in.a);
+                    if (id >= classReady.size()) classReady.resize(prog_->classes.size() + 1, 0);
+                    if (!classReady[id]) {
+                        classReady[id] = 1;
+                        const ClassInfo* c = prog_->classes[id].get();
+                        if (c->staticInit) pushFrame(c->staticInit, 0);
+                    }
+                    break;
+                }
                 case Op::CastCk: case Op::DynCast: {
                     const Value v = S[sp - 1];
                     ClassInfo* c = prog_->classes[static_cast<std::size_t>(in.a)].get();
@@ -995,6 +1098,7 @@ void Vm::execute(std::size_t stopDepth) {
                     if (!ok) {
                         if (in.op == Op::DynCast) { S[sp - 1] = v.k == VK::Ptr ? Value::null() : Value::null(); break; }
                         if (in.b == 1) raise("bad_cast", "std::bad_cast");
+                        if (f->lang == Dialect::Java) fault(FaultKind::Cast, javaCastMessage(jv::className(*this, v), jv::javaName(c)));
                         if (f->lang == Dialect::CSharp) {
                             std::string from = o && o->kind == OK::Inst && static_cast<InstObj*>(o)->cls ? static_cast<InstObj*>(o)->cls->qualified : std::string("System.Object");
                             if (o && (o->kind == OK::StrW || o->kind == OK::StrB)) from = "System.String";

@@ -341,6 +341,12 @@ std::string formatCsSpec(Vm& vm, const Value& v, const std::string& spec);   // 
 std::string formatComposite(Vm& vm, const std::string& fmt, const Value* args, int argc);  // string.Format
 // Java (program_lib_java*.cpp): combinatori nativi (Comparator.comparing...) e toString() degli oggetti.
 Value javaInvokeNative(Vm& vm, const Value& fn, const Value* args, int argc);
-namespace jv { std::string formatRef(Vm& vm, const Value& v); std::string realToString(double d, bool isFloat); }
+namespace jv {
+std::string formatRef(Vm& vm, const Value& v);
+std::string realToString(double d, bool isFloat);
+std::string className(Vm& vm, const Value& v);
+std::string javaName(const ClassInfo* c);
+}
+std::string javaCastMessage(const std::string& from, const std::string& to);   // ClassCastException del JDK
 
 } // namespace fx::prog

@@ -238,6 +238,10 @@ enum class Op : std::uint8_t {
     Throw,                  // [eccezione]
     Rethrow,                // a: slot con l'eccezione catturata
     Fault,                  // a: FaultKind, b: 0; messaggio in strings[c]
+    Box,                    // Java: identita' del wrapper (cache -128..127)
+    Unbox,                  // Java: null -> NullPointerException (messaggio in strings[c] se c > 0)
+    CastBox,                // Java: (Integer) oggetto: b = VK voluto, altrimenti ClassCastException
+    ClassInit,              // Java: a = classe: inizializzazione al primo uso (JLS 12.4)
     Halt,
 };
 struct Instr {

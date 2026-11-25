@@ -113,6 +113,36 @@ const char* Compiler::javaSam(TypeP f) const {
     return "apply";
 }
 
+bool Compiler::javaNativeSub(NK from, NK to) {
+    if (from == to) return true;
+    auto list = [](NK k) { return k == NK::JArrayList || k == NK::JLinkedList || k == NK::JStack || k == NK::JList; };
+    auto set = [](NK k) { return k == NK::JHashSet || k == NK::JLinkedHashSet || k == NK::JTreeSet || k == NK::JSortedSet || k == NK::JSet; };
+    auto deque = [](NK k) { return k == NK::JArrayDeque || k == NK::JLinkedList || k == NK::JDeque; };
+    auto queue = [&](NK k) { return deque(k) || k == NK::JPriorityQueue || k == NK::JQueue; };
+    auto map = [](NK k) { return k == NK::JHashMap || k == NK::JLinkedHashMap || k == NK::JTreeMap || k == NK::JSortedMap || k == NK::JMap; };
+    switch (to) {
+    case NK::JList: return list(from);
+    case NK::JSet: return set(from);
+    case NK::JSortedSet: return from == NK::JTreeSet;
+    case NK::JDeque: return deque(from);
+    case NK::JQueue: return queue(from);
+    case NK::JCollection: return list(from) || set(from) || queue(from);
+    case NK::JMap: return map(from);
+    case NK::JSortedMap: return from == NK::JTreeMap;
+    case NK::JReader: return from == NK::JReader;
+    case NK::JWriter: return from == NK::JWriter || from == NK::JPrintStream;
+    case NK::JPrintStream: return from == NK::JPrintStream;
+    default: return false;
+    }
+}
+std::vector<TypeP> Compiler::diamondArgs(std::size_t n) {
+    // new X<>(): gli argomenti del tipo voluto (List<Integer> l = new ArrayList<>()), altrimenti Object
+    TypeP h = diamondHint_ ? stripRef(diamondHint_) : nullptr;
+    if (h && h->k == TK::Native && h->args.size() == n) return h->args;
+    if (h && h->k == TK::Class && h->cls && h->cls->typeArgs.size() == n) return h->cls->typeArgs;
+    return std::vector<TypeP>(n, tObject_);
+}
+
 // Tipo di Java per nome (nullptr: non e' un nome di Java, si cercano le classi dell'utente).
 TypeP Compiler::javaType(TypeNode* t, const std::string& path, const std::string& w) {
     // wildcard: ? extends T -> T; ? super T -> T; ? -> Object
@@ -128,6 +158,7 @@ TypeP Compiler::javaType(TypeNode* t, const std::string& path, const std::string
     if (!pkg.empty() && !qualifiedJava && pkg != "Map") return nullptr;
     auto args = [&](std::size_t want, const std::string& nm) {
         std::vector<TypeP> as;
+        if (t->args.size() == 1 && syms_[t->args[0]->name] == "<>") return diamondArgs(want);
         for (TypeNode* a : t->args) {
             TypeP x = resolveType(a, false);
             if (x->k != TK::Dynamic && !x->boxed && isNumeric(x)) error("un argomento di tipo non puo' essere primitivo (" + typeName(x) + "): usa " + typeName(boxedFor(x)), a->pos);
@@ -219,6 +250,199 @@ TypeP Compiler::javaSigType(const std::string& name, const std::vector<TypeP>& a
     }
     for (const JavaNative& n : kJavaTypes) if (name == n.name) return nativeOf(n.nk, want(n.typeArgs));
     error("tipo della libreria '" + name + "' sconosciuto", Pos{});
+}
+
+// ---------------------------------------------------------------- wrapper (Integer...): boxing e unboxing
+bool Compiler::javaBoxing(TypeP from, TypeP to, Pos at, bool explicitCast, const EV* src) {
+    const bool fb = from->boxed, tb = to->boxed;
+    // primitivo -> Object/Number/T: boxing con l'identita'
+    if (to->k == TK::Dynamic && !fb && isNumeric(from) && from->k != TK::Enum) { emit(Op::Box, 0, static_cast<std::uint8_t>(vkOf(from))); return true; }
+    // Object -> primitivo: (int) o = (Integer) o poi unboxing
+    if (from->k == TK::Dynamic && !tb && isNumeric(to) && to->k != TK::Enum) {
+        emit(Op::CastBox, 0, static_cast<std::uint8_t>(vkOf(to)));
+        emit(Op::Unbox, 0, 0, static_cast<std::uint16_t>(constString("Cannot unbox a null value", false)));
+        return true;
+    }
+    if (from->k == TK::Dynamic && tb) { emit(Op::CastBox, 0, static_cast<std::uint8_t>(vkOf(unboxedOf(to)))); return true; }
+    if (!fb && !tb) return false;
+    if (from->k == TK::Null) { if (tb) return true; error("null non e' un valore di " + typeName(to), at); }
+    if (fb && tb) {
+        if (from->k == to->k) return true;
+        error("conversione da " + typeName(from) + " a " + typeName(to) + " non possibile", at);
+    }
+    if (tb) {
+        if (!isNumeric(from) || from->k == TK::Enum) error("conversione da " + typeName(from) + " a " + typeName(to) + " non possibile", at);
+        TypeP p = unboxedOf(to);
+        if (from->k != p->k) {
+            const bool constFits = src && src->hasConst && (p->k == TK::I8 || p->k == TK::I16 || p->k == TK::C16) && isIntegral(from) && from->k != TK::Bool;
+            if (!constFits && !explicitCast) error("conversione implicita da " + typeName(from) + " a " + typeName(to) + " non possibile (in Java " + typeName(from) + " diventa " + typeName(boxedFor(from)) + ")", at);
+            if (explicitCast && from->k != p->k && !constFits) error("cast da " + typeName(from) + " a " + typeName(to) + " non possibile in Java", at);
+            convert(from, p, at, true, src);
+        }
+        emit(Op::Box, 0, static_cast<std::uint8_t>(vkOf(p)));
+        return true;
+    }
+    // da wrapper
+    if (to->k == TK::Dynamic) return true;                                    // Integer -> Object
+    if (isNumeric(to) && to->k != TK::Enum) {
+        const std::string msg = "Cannot invoke \"" + std::string(from->k == TK::I32 ? "java.lang.Integer.intValue()" : from->k == TK::I64 ? "java.lang.Long.longValue()" :
+                                from->k == TK::F64 ? "java.lang.Double.doubleValue()" : from->k == TK::F32 ? "java.lang.Float.floatValue()" :
+                                from->k == TK::Bool ? "java.lang.Boolean.booleanValue()" : from->k == TK::C16 ? "java.lang.Character.charValue()" :
+                                from->k == TK::I16 ? "java.lang.Short.shortValue()" : "java.lang.Byte.byteValue()") + "\"" +
+                                (nullName_.empty() ? std::string() : " because \"" + nullName_ + "\" is null");
+        emit(Op::Unbox, 0, 0, static_cast<std::uint16_t>(constString(msg, false)));
+        TypeP p = unboxedOf(from);
+        if (p != to) convert(p, to, at, explicitCast, nullptr);
+        return true;
+    }
+    error("conversione da " + typeName(from) + " a " + typeName(to) + " non possibile", at);
+}
+
+// ---------------------------------------------------------------- interfacce funzionali e riferimenti a metodi
+Function* Compiler::javaSamOf(ClassInfo* c) {
+    if (!c || !c->isInterface) return nullptr;
+    completeClass(c);
+    Function* sam = nullptr;
+    std::vector<ClassInfo*> todo{c};
+    for (std::size_t i = 0; i < todo.size(); ++i) {
+        for (Function* m : todo[i]->methods) {
+            if (m->isStatic || !m->isAbstract || m->defined) continue;
+            // i metodi di Object dichiarati nell'interfaccia non contano
+            if ((m->simple == "equals" && m->params.size() == 1) || (m->simple == "hashCode" && m->params.empty()) || (m->simple == "toString" && m->params.empty())) continue;
+            if (sam && (sam->simple != m->simple || sam->params.size() != m->params.size())) return nullptr;
+            if (!sam) sam = m;
+        }
+        for (ClassInfo* b : todo[i]->interfaces) todo.push_back(b);
+    }
+    return sam;
+}
+TypeP Compiler::javaFunctional(TypeP t) {
+    t = stripRef(t);
+    if (!t) return nullptr;
+    if (t->k == TK::Func) return t;
+    if (t->k != TK::Class || !t->cls) return nullptr;
+    Function* sam = javaSamOf(t->cls);
+    if (!sam) return nullptr;
+    std::vector<TypeP> ps;
+    for (const Param& p : sam->params) ps.push_back(p.type);
+    return funcOf(sam->ret, ps);
+}
+// Tipo::metodo, oggetto::metodo, Tipo::new -> la lambda equivalente
+// (p0, p1...) -> Tipo.metodo(p0, p1...) | p0.metodo(p1...) | oggetto.metodo(p0...) | new Tipo(p0...)
+Node* Compiler::javaMethodRef(Node* ref, TypeP want) {
+    TypeP fnT = javaFunctional(want);
+    if (!fnT) error("un riferimento a metodo va assegnato a un'interfaccia funzionale", ref->pos);
+    const std::size_t n = fnT->args.size();
+    const std::string m = syms_[ref->sym];
+    Node* recv = ref->a;
+    auto param = [&](std::size_t i) { Node* p = pool_.node(K::Param, ref->pos); p->sym = syms_.intern("$p" + std::to_string(i)); return p; };
+    auto pname = [&](std::size_t i) { Node* x = pool_.node(K::Name, ref->pos); x->sym = syms_.intern("$p" + std::to_string(i)); return x; };
+    Node* lam = pool_.node(K::Lambda, ref->pos);
+    lam->flags = 1;
+    lam->op = 1;
+    for (std::size_t i = 0; i < n; ++i) lam->list.push_back(param(i));
+    Node* call = nullptr;
+    // il ricevente e' un tipo? (nome di classe dell'utente o della libreria, String, Integer...)
+    bool isType = false;
+    ClassInfo* userCls = nullptr;
+    std::string libOwner;
+    if (recv->k == K::TypeExpr) isType = true;
+    else if (recv->k == K::Name || recv->k == K::Member) {
+        const std::string nm = syms_[recv->sym];
+        bool local = false;
+        if (recv->k == K::Name) {
+            if (findLocal(nm)) local = true;
+            if (!local && cls_ && findField(cls_, nm)) local = true;
+        }
+        if (!local) {
+            EV probe = exprType(recv);
+            if (probe.cat == EV::TypeName) {
+                isType = true;
+                if (probe.type && probe.type->k == TK::Class) userCls = probe.type->cls;
+                libOwner = staticClass_.empty() ? ownerKey(probe.type) : staticClass_;
+                staticClass_.clear();
+            }
+        }
+    }
+    if (m == "new") {
+        if (!isType) error("::new vuole un tipo", ref->pos);
+        Node* nw = pool_.node(K::New, ref->pos);
+        nw->type = pool_.type(TF::Named, ref->pos);
+        nw->type->name = recv->sym;
+        if (recv->k == K::Member) {
+            std::vector<Sym> q;
+            for (Node* x = recv->a; x; x = x->k == K::Member ? x->a : nullptr) { q.insert(q.begin(), x->sym); if (x->k != K::Member) break; }
+            nw->type->qual = q;
+        }
+        if (!recv->targs.empty()) nw->type->args = recv->targs;
+        else {
+            // ArrayList::new -> new ArrayList<>() con gli argomenti del tipo voluto (diamond)
+            TypeNode* d = pool_.type(TF::Named, ref->pos);
+            d->name = syms_.intern("<>");
+            TypeP probeT = nullptr;
+            try { TypeNode tn = *nw->type; probeT = resolveType(&tn, false); } catch (const Error&) { probeT = nullptr; }
+            if (!probeT || (probeT->k == TK::Native && !probeT->args.empty()) || (probeT->k == TK::Class && probeT->cls && !probeT->cls->typeArgs.empty())) nw->type->args.push_back(d);
+        }
+        for (std::size_t i = 0; i < n; ++i) nw->list.push_back(pname(i));
+        call = nw;
+    } else if (isType) {
+        // statico con n argomenti, altrimenti metodo d'istanza del primo argomento
+        bool isStatic = false;
+        if (userCls) {
+            bool found = false;
+            for (Function* f : findMethods(userCls, m, &found)) if (f->isStatic && f->params.size() == n) isStatic = true;
+        } else {
+            for (std::int32_t k : nativeMembers(libOwner, m, NF::Static, 0)) {
+                std::vector<TypeP> ps;
+                bool variadic = false;
+                (void)parseSig(nativeEntry(k).sig, ps, variadic, nullptr, lang_);
+                if (ps.size() == n || variadic) isStatic = true;
+            }
+        }
+        Node* c = pool_.node(K::Call, ref->pos);
+        Node* mem = pool_.node(K::Member, ref->pos);
+        mem->sym = ref->sym;
+        if (isStatic) {
+            mem->a = recv;
+            for (std::size_t i = 0; i < n; ++i) c->list.push_back(pname(i));
+        } else {
+            if (n == 0) error("Tipo::" + m + " vuole il ricevente come primo parametro", ref->pos);
+            mem->a = pname(0);
+            for (std::size_t i = 1; i < n; ++i) c->list.push_back(pname(i));
+        }
+        c->a = mem;
+        call = c;
+    } else {
+        // oggetto::metodo (anche this::m, super::m, System.out::println): il ricevente si valuta una volta
+        Node* r = recv;
+        if (recv->k != K::This && recv->k != K::Base && !(recv->k == K::Name && findLocal(syms_[recv->sym]))) {
+            const bool simple = recv->k == K::Member && recv->a && recv->a->k == K::Name && syms_[recv->a->sym] == "System";
+            if (!simple) {
+                const std::string tmp = "$mr" + std::to_string(++lambdaCount_);
+                EV probe = exprType(recv);
+                TypeP rt = stripRef(probe.type);
+                LocalVar& v = addLocal(tmp, rt, ref->pos);
+                rvalue(recv, rt);
+                emit(Op::StoreL, v.slot);
+                r = pool_.node(K::Name, ref->pos);
+                r->sym = syms_.intern(tmp);
+            }
+        }
+        Node* c = pool_.node(K::Call, ref->pos);
+        Node* mem = pool_.node(K::Member, ref->pos);
+        mem->a = r;
+        mem->sym = ref->sym;
+        c->a = mem;
+        for (std::size_t i = 0; i < n; ++i) c->list.push_back(pname(i));
+        call = c;
+    }
+    Node* body = pool_.node(K::Block, ref->pos);
+    Node* ret = pool_.node(K::Return, ref->pos);
+    ret->a = call;
+    ret->op = 1;
+    body->list.push_back(ret);
+    lam->b = body;
+    return lam;
 }
 
 // Classi delle eccezioni di Java (java.lang, java.util, java.io), con i nomi

@@ -149,6 +149,17 @@ const char* nativeJavaName(NK nk) {
     }
 }
 } // namespace
+} // namespace jv
+std::string javaCastMessage(const std::string& from, const std::string& to) {
+    auto where = [](const std::string& n) {
+        const std::string base = n.rfind("[", 0) == 0 ? n.substr(n.find_first_not_of('[')) : n;
+        return base.rfind("java.", 0) == 0 || base.rfind("Ljava.", 0) == 0 || base.size() <= 1 ? std::string("module java.base of loader 'bootstrap'")
+                                                                                              : std::string("unnamed module of loader 'app'");
+    };
+    const std::string a = where(from), b = where(to);
+    return "class " + from + " cannot be cast to class " + to + " (" + (a == b ? from + " and " + to + " are in " + a : from + " is in " + a + "; " + to + " is in " + b) + ")";
+}
+namespace jv {
 std::string className(Vm& vm, const Value& v) {
     (void)vm;
     if (v.isNull()) return "null";
@@ -385,7 +396,7 @@ bool equals(Vm& vm, const Value& a, const Value& b) {
     return false;
 }
 int compare(Vm& vm, const Value& a, const Value& b, const Value* cmp) {
-    if (cmp && !cmp->isNull()) {
+    if (cmp && cmp->k != VK::Void && !cmp->isNull()) {
         const Value r = call(vm, *cmp, {a, b});
         return static_cast<int>(r.integer());
     }
@@ -1591,8 +1602,8 @@ const NativeEntry kJava[] = {
     JS("java.lang", "string", "#new", "string(array<char>)", strNew), JS("java.lang", "string", "#new", "string(array<char>,int,int)", strNew),
     JS("java.lang", "string", "#new", "string(j:StringBuilder)", strNew),
     // StringBuilder
-    {L::Java, "java.lang", "StringBuilder", "#ctor", "self()", sbNew, Ct}, {L::Java, "java.lang", "StringBuilder", "#ctor", "self(int)", sbNew, Ct},
-    {L::Java, "java.lang", "StringBuilder", "#ctor", "self(string)", sbNew, Ct}, {L::Java, "java.lang", "StringBuilder", "#ctor", "self(j:StringBuilder)", sbNew, Ct},
+    {L::Java, "java.lang", "StringBuilder", "#ctor", "self()", sbNew, Ct | St}, {L::Java, "java.lang", "StringBuilder", "#ctor", "self(int)", sbNew, Ct | St},
+    {L::Java, "java.lang", "StringBuilder", "#ctor", "self(string)", sbNew, Ct | St}, {L::Java, "java.lang", "StringBuilder", "#ctor", "self(j:StringBuilder)", sbNew, Ct | St},
     J_("java.lang", "StringBuilder", "append", "self(bool)", sbAppend), J_("java.lang", "StringBuilder", "append", "self(char)", sbAppend),
     J_("java.lang", "StringBuilder", "append", "self(int)", sbAppend), J_("java.lang", "StringBuilder", "append", "self(long)", sbAppend),
     J_("java.lang", "StringBuilder", "append", "self(float)", sbAppend), J_("java.lang", "StringBuilder", "append", "self(double)", sbAppend),

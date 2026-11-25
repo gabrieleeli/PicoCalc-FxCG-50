@@ -452,6 +452,14 @@ public:
     std::vector<std::string> imports_;                         // Java: import dell'unita' ("java.util.*", "java.util.List", "static java.lang.Math.*")
     std::string package_;                                      // Java: pacchetto dell'unita'
     TypeP diamondHint_{nullptr};                               // Java: tipo voluto per new X<>()
+    TypeP javaFnHint_{nullptr};                                // Java: funzione voluta (Comparator.comparing(...): H0)
+    static bool javaNativeSub(NK from, NK to);                 // ArrayList <: List <: Collection...
+    ast::Node* javaMethodRef(ast::Node* ref, TypeP want);      // Tipo::metodo -> lambda equivalente
+    Function* javaSamOf(ClassInfo* iface);                     // unico metodo astratto di un'interfaccia funzionale
+    TypeP javaFunctional(TypeP t);                             // tipo funzione di un'interfaccia funzionale (o del tipo funzione)
+    bool javaBoxing(TypeP from, TypeP to, ast::Pos at, bool explicitCast, const EV* src);   // conversioni con i wrapper (true se fatte)
+    std::string nullName_;                                     // Java: nome dell'espressione per i messaggi di NullPointerException
+    std::vector<TypeP> diamondArgs(std::size_t n);             // argomenti di tipo di new X<>()
     std::size_t polls_{0};
 };
 
