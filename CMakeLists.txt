@@ -106,8 +106,11 @@ if(FXAI_BOARD STREQUAL "PICO2W")
 endif()
 # v1.20.0: sulla Plus il codice di Program fuori dal ciclo della macchina (vedi
 # FXAI_PLUS_SIZE_SOURCES in cmake/fxai_sources.cmake).
+# v1.21.0: sulla Plus anche i sorgenti a -Os sul Pico 2 W dalla v1.16.0
+# (eActivity, editor di testo, workspace, file, SYSTEM, MEMORY, AI Chat, shell
+# delle modalita'): codice d'interfaccia e di I/O, non di calcolo.
 if(FXAI_BOARD STREQUAL "PICO_PLUS_2W")
-  set_property(SOURCE ${FXAI_PLUS_SIZE_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -Os)
+  set_property(SOURCE ${FXAI_PLUS_SIZE_SOURCES} ${FXAI_PICO2W_SIZE_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -Os)
 endif()
 if(FXAI_ENABLE_LTO)
   # Whole-target LTO breaks the SDK's -Wl,--wrap mechanism (pico_stdio,
