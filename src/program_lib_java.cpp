@@ -7,11 +7,13 @@
 // Comportamento dal javadoc di Java 17 e confrontato con OpenJDK 21
 // (docs/reports/ANALISI_FONTI_v1.21.0.md §5).
 #include "program_lib_java.hpp"
+#include "program_fdlibm.hpp"
 #include "program_regex.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <charconv>
 #include <cstring>
 #include <limits>
 
@@ -34,15 +36,14 @@ std::string realToString(double d, bool isFloat) {
     if (std::isnan(d)) return "NaN";
     if (std::isinf(d)) return d > 0 ? "Infinity" : "-Infinity";
     if (d == 0) return std::signbit(d) ? "-0.0" : "0.0";
+    // il decimale piu' corto che identifica il valore (Ryu di std::to_chars, come l'algoritmo di Giulietti
+    // del JDK 19+); con una sola cifra il JDK scrive il decimale di due cifre piu' vicino (4.9E-324)
     char buf[64];
-    int prec = 1;
     const float f = static_cast<float>(d);
-    for (; prec <= 17; ++prec) {
-        std::snprintf(buf, sizeof buf, "%.*e", prec - 1, d);
-        if (isFloat ? std::strtof(buf, nullptr) == f : std::strtod(buf, nullptr) == d) break;
-    }
-    // una sola cifra: si considerano anche le decimali di due cifre (la piu' vicina)
-    if (prec == 1) std::snprintf(buf, sizeof buf, "%.1e", d);
+    std::to_chars_result tr = isFloat ? std::to_chars(buf, buf + sizeof buf - 1, f, std::chars_format::scientific)
+                                      : std::to_chars(buf, buf + sizeof buf - 1, d, std::chars_format::scientific);
+    *tr.ptr = 0;
+    if (buf[1] == 'e' || (buf[0] == '-' && buf[2] == 'e')) std::snprintf(buf, sizeof buf, "%.1e", isFloat ? static_cast<double>(f) : d);
     std::string s = buf;
     const std::size_t e = s.find('e');
     std::string mant = s.substr(0, e);
@@ -1148,39 +1149,12 @@ void sbCompareTo(Vm& vm, NativeCall& c) {
 // ================================================================ Math
 template <double (*F)(double)> void m1(Vm&, NativeCall& c) { c.ret = Value::f64(F(D(c, 0))); }
 double mSqrt(double x) { return std::sqrt(x); }
-// Math.cbrt del JDK (StrictMath.cbrt, fdlibm s_cbrt.c): cbrt(27) = 3.0 esatto (la libm del C puo' dare 3.0000000000000004)
-double mCbrt(double x) {
-    auto hi = [](double d) { std::uint64_t u; std::memcpy(&u, &d, 8); return static_cast<std::int32_t>(u >> 32); };
-    auto lo = [](double d) { std::uint64_t u; std::memcpy(&u, &d, 8); return static_cast<std::uint32_t>(u); };
-    auto make = [](std::int32_t h, std::uint32_t l) { const std::uint64_t u = (static_cast<std::uint64_t>(static_cast<std::uint32_t>(h)) << 32) | l; double d; std::memcpy(&d, &u, 8); return d; };
-    const std::uint32_t B1 = 715094163, B2 = 696219795;
-    const double C = 5.42857142857142815906e-01, D = -7.05306122448979611050e-01, E = 1.41428571428571436819e+00,
-                 F = 1.60714285714285720630e+00, G = 3.57142857142857150787e-01;
-    std::int32_t hx = hi(x);
-    const std::uint32_t sign = static_cast<std::uint32_t>(hx) & 0x80000000u;
-    hx = static_cast<std::int32_t>(static_cast<std::uint32_t>(hx) ^ sign);
-    if (hx >= 0x7ff00000) return x + x;
-    if ((static_cast<std::uint32_t>(hx) | lo(x)) == 0) return x;
-    x = make(hx, lo(x));
-    double t = 0.0;
-    if (hx < 0x00100000) {
-        t = make(0x43500000, 0);
-        t *= x;
-        t = make(static_cast<std::int32_t>(static_cast<std::uint32_t>(hi(t)) / 3 + B2), lo(t));
-    } else {
-        t = make(static_cast<std::int32_t>(static_cast<std::uint32_t>(hx) / 3 + B1), 0);
-    }
-    double r = t * t / x;
-    double s = C + r * t;
-    t *= G + F / (s + E + D / s);
-    t = make(hi(t) + 1, 0);
-    s = t * t;
-    r = x / s;
-    const double w = t + t;
-    r = (r - t) / (w + r);
-    t = t + t * r;
-    return make(static_cast<std::int32_t>(static_cast<std::uint32_t>(hi(t)) | sign), lo(t));
-}
+// Math.cbrt del JDK 21 = StrictMath.cbrt (fdlibm: cbrt(27) = 3.0). Math.pow e Math.log: le funzioni intrinseche di
+// HotSpot sono quasi sempre arrotondate correttamente come la libm del C (99,4% e 99,98% uguali su 20000 casi), fdlibm no
+// (90,6% e 97,2%): Math usa la libm, StrictMath fdlibm (anche Random.nextGaussian, che usa StrictMath.log).
+double mCbrt(double x) { return fdlibm::cbrt(x); }
+void smPow(Vm&, NativeCall& c) { c.ret = Value::f64(fdlibm::pow(D(c, 0), D(c, 1))); }
+void smLog(Vm&, NativeCall& c) { c.ret = Value::f64(fdlibm::log(D(c, 0))); }
 double mSin(double x) { return std::sin(x); }
 double mCos(double x) { return std::cos(x); }
 double mTan(double x) { return std::tan(x); }
@@ -1202,7 +1176,17 @@ double mToRad(double x) { return x / 180.0 * 3.14159265358979323846; }
 double mToDeg(double x) { return x * 180.0 / 3.14159265358979323846; }
 double mSignum(double x) { return std::isnan(x) || x == 0 ? x : (x > 0 ? 1.0 : -1.0); }
 void mSignumF(Vm&, NativeCall& c) { c.ret = Value::f32(mSignum(D(c, 0))); }
-void mPow(Vm&, NativeCall& c) { c.ret = Value::f64(std::pow(D(c, 0), D(c, 1))); }
+void mPow(Vm&, NativeCall& c) {
+    const double x = D(c, 0), y = D(c, 1);
+    // 10^k intero: il double piu' vicino (come HotSpot; la libm puo' sbagliare i casi a meta', 10^23)
+    if (x == 10.0 && y == std::floor(y) && y >= -340 && y <= 310) {
+        char b[16];
+        std::snprintf(b, sizeof b, "1e%d", static_cast<int>(y));
+        c.ret = Value::f64(std::strtod(b, nullptr));
+        return;
+    }
+    c.ret = Value::f64(std::pow(x, y));
+}
 void mAtan2(Vm&, NativeCall& c) { c.ret = Value::f64(std::atan2(D(c, 0), D(c, 1))); }
 void mHypot(Vm&, NativeCall& c) { c.ret = Value::f64(std::hypot(D(c, 0), D(c, 1))); }
 void mIEEE(Vm&, NativeCall& c) { c.ret = Value::f64(std::remainder(D(c, 0), D(c, 1))); }
@@ -1783,6 +1767,7 @@ const NativeEntry kJava[] = {
     JS("java.lang", "Integer", "max", "int(int,int)", mMaxI<true>), JS("java.lang", "Integer", "min", "int(int,int)", mMaxI<false>),
     JS("java.lang", "Integer", "signum", "int(int)", wSignum), JS("java.lang", "Integer", "bitCount", "int(int)", wBitCount),
     JS("java.lang", "Integer", "reverse", "int(int)", wReverse), JS("java.lang", "Integer", "reverseBytes", "int(int)", wReverseBytes),
+    JS("java.lang", "StrictMath", "pow", "double(double,double)", smPow), JS("java.lang", "StrictMath", "log", "double(double)", smLog),
     JS("java.lang", "Integer", "rotateLeft", "int(int,int)", wRotate<true>), JS("java.lang", "Integer", "rotateRight", "int(int,int)", wRotate<false>),
     JS("java.lang", "Long", "rotateLeft", "long(long,int)", wRotateL<true>), JS("java.lang", "Long", "rotateRight", "long(long,int)", wRotateL<false>),
     JS("java.lang", "Long", "reverse", "long(long)", wReverseL), JS("java.lang", "Long", "highestOneBit", "long(long)", wHighestOneL),

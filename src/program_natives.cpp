@@ -467,6 +467,7 @@ std::vector<std::string> javaOwnerChain(const std::string& o) {
     if (o == "HashSet" || o == "LinkedHashSet" || o == "Set") return {o, "Set", "Collection", "object"};
     if (o == "TreeSet") return {"TreeSet", "Set", "Collection", "object"};
     if (o == "Collection") return {"Collection", "object"};
+    if (o == "StrictMath") return {"StrictMath", "Math"};          // StrictMath: pow e log di fdlibm, il resto come Math
     if (o == "Writer") return {"Writer", "PrintStream", "object"};
     if (o == "Reader") return {"Reader", "object"};
     if (o == "PrintStream") return {"PrintStream", "Writer", "object"};

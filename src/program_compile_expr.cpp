@@ -1007,7 +1007,7 @@ bool Compiler::javaStaticClassRef(const std::string& pkg, const std::string& nm,
         e = EV();
         e.cat = EV::TypeName;
         e.type = tDyn_;
-        staticClass_ = nm == "String" ? "string" : nm == "StrictMath" ? "Math" : nm;
+        staticClass_ = nm == "String" ? "string" : nm;
         return true;
     }
     return false;

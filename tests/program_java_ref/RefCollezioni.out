@@ -1,0 +1,244 @@
+{jq=-596, rz=-252, riqrayy=459, yb=198, qzyqry=717, jaazybzb=55, yarrzzbz=-614, ibarab=599, zabybai=-860, bzqr=-175, qj=-873, qbia=318, rbbzq=-766, yz=-255, a=117, yryqaj=-435, qay=572, i=646, aiaqy=-390, j=-708, rizqqqiy=-129, q=-30, ayaqbijb=147, zr=73, jb=-441, y=-651, iaija=205, bjbrqyrr=267, iiibab=-72}
+[-129, -708, -390, 198, 646, -72, 73, -651, 267, 459, 717, 205, -596, 147, 599, -860, -30, -614, -873, -175, -435, 117, 55, -441, -252, 572, -766, 318, -255]
+[-873, -614, -860, -596, -435, -766, -494, -255, -441, 89, 198, -560, -708, -252, -390, -125, -129, 480, -72, 717, 459, 599, 572, 318, -175, 147, -651, 646, 267, 73, 117, -30, 55, 205]
+{-873=qj, -860=zabybai, -766=rbbzq, -708=j, -651=y, -614=yarrzzbz, -596=jq, -560=qizy, -494=qjaraqz, -441=jb, -435=yryqaj, -390=aiaqy, -255=yz, -252=rz, -175=bzqr, -129=rizqqqiy, -125=b, -72=iiibab, -30=q, 55=jaazybzb, 73=zr, 89=qybqjyr, 117=a, 147=ayaqbijb, 198=yb, 205=iaija, 267=bjbrqyrr, 318=qbia, 459=riqrayy, 480=arizbrjj, 572=qay, 599=ibarab, 646=i, 717=qzyqry}
+{iiibab=0, q=1, bjbrqyrr=2, qjaraqz=3, riqrayy=4, qbia=5, jq=6, yz=7, zabybai=8, yb=9, qybqjyr=10, ayaqbijb=11, bzqr=12, j=13, zr=14, jb=15, rizqqqiy=16, arizbrjj=17, yarrzzbz=18, qzyqry=19, yryqaj=20, ibarab=21, qay=22, y=23, qizy=24, rbbzq=25, qj=26, i=27, rz=28, aiaqy=29, a=30, b=31, jaazybzb=32, iaija=33}
+-1209817969 -2874 [jq, rz, riqrayy, yb, qzyqry, jaazybzb, yarrzzbz, ibarab, zabybai, bzqr, qj, qbia, rbbzq, yz, a, yryqaj, qay, i, aiaqy, j, rizqqqiy, q, ayaqbijb, zr, jb, y, iaija, bjbrqyrr, iiibab] [-596, -252, 459, 198, 717, 55, -614, 599, -860, -175, -873, 318, -766, -255, 117, -435, 572, 646, -390, -708, -129, -30, 147, 73, -441, -651, 205, 267, -72]
+{qirryq=431, aa=751, a=-833, ybzjbb=484, bbb=-42, brjrzjz=-823, iaqzr=794, zbiqar=-649, bbi=-881, yra=-248, i=0, yiaziazy=-362, ijq=-526, ybbzbzq=73, r=118, ryz=219, zjrjb=974, bizziq=179, bbbbjab=805, qyryzaza=-697, ijiqzqqb=241}
+[-833, 0, 484, 805, -649, 73, -42, -362, -526, 974, 431, 751, -881, 241, 179, -823, 118, -248, -697, 794, 219]
+[-881, -833, -697, -823, -526, -649, -42, 73, 0, -362, -326, -248, 219, 794, 118, 751, 431, 977, 82, 241, 974, 484, 179, 805]
+{-881=bbi, -833=a, -823=brjrzjz, -697=qyryzaza, -649=zbiqar, -526=ijq, -362=yiaziazy, -326=bia, -248=yra, -42=bbb, 0=i, 73=ybbzbzq, 82=azzqqqr, 118=r, 179=bizziq, 219=ryz, 241=ijiqzqqb, 431=qirryq, 484=ybzjbb, 751=aa, 794=iaqzr, 805=bbbbjab, 974=zjrjb, 977=iiy}
+{yra=0, ybbzbzq=1, brjrzjz=2, azzqqqr=3, ijiqzqqb=4, bbbbjab=5, r=6, qirryq=7, a=8, ijq=9, bia=10, ryz=11, qyryzaza=12, iaqzr=13, bbb=14, aa=15, i=16, iiy=17, bbi=18, yiaziazy=19, zjrjb=20, ybzjbb=21, bizziq=22, zbiqar=23}
+813727349 8 [qirryq, aa, a, ybzjbb, bbb, brjrzjz, iaqzr, zbiqar, bbi, yra, i, yiaziazy, ijq, ybbzbzq, r, ryz, zjrjb, bizziq, bbbbjab, qyryzaza, ijiqzqqb] [431, 751, -833, 484, -42, -823, 794, -649, -881, -248, 0, -362, -526, 73, 118, 219, 974, 179, 805, -697, 241]
+{jjjib=711, izrqqr=139, bir=-580, qqqi=-625, bq=322, zbbb=784, jz=-70, brrbyy=-749, ajb=-869, yr=-685, ybrryqab=96, zqqbyzr=788, rzqbbq=228, qq=-939, ibiayjia=-30, zqzbiza=-381, aj=46, aibaj=-682, q=-599, yjzr=-325, ibayjyj=-65, rj=407, y=892, qrjbbz=960, riyab=37, bazjbib=883}
+[960, -65, 322, -580, -325, -70, 711, 139, 784, 788, -599, 407, -30, 96, 228, -869, 37, 486, -682, -939, -749, -685, 46, -625, 883, -381, 892]
+[-939, -869, -685, -749, -780, -609, -607, 96, -682, -381, -625, -599, -65, -580, -325, 459, 228, 486, -30, 711, -70, 883, -341, 788, 139, 784, 322, 407, 37, 46, 892, 960]
+{-939=qq, -869=ajb, -780=r, -749=brrbyy, -685=yr, -682=aibaj, -625=qqqi, -609=qijjjz, -607=b, -599=q, -580=bir, -381=zqzbiza, -341=yyr, -325=yjzr, -70=jz, -65=ibayjyj, -30=ibiayjia, 37=riyab, 46=aj, 96=ybrryqab, 139=izrqqr, 228=rzqbbq, 322=bq, 407=rj, 459=b, 486=b, 711=jjjib, 784=zbbb, 788=zqqbyzr, 883=bazjbib, 892=y, 960=qrjbbz}
+{zbbb=0, qrjbbz=1, jjjib=2, b=31, rj=5, qq=6, brrbyy=7, aibaj=8, qqqi=9, yyr=10, zqqbyzr=11, q=12, yr=13, aj=14, rzqbbq=15, ybrryqab=16, r=17, ibiayjia=18, jz=19, zqzbiza=20, bazjbib=21, ajb=22, izrqqr=23, qijjjz=24, bq=25, ibayjyj=26, riyab=27, bir=28, yjzr=29, y=30}
+-1088734455 180 [jjjib, izrqqr, bir, qqqi, bq, zbbb, jz, brrbyy, ajb, yr, ybrryqab, zqqbyzr, rzqbbq, qq, ibiayjia, zqzbiza, aj, aibaj, q, yjzr, ibayjyj, rj, y, qrjbbz, riyab, bazjbib] [711, 139, -580, -625, 322, 784, -70, -749, -869, -685, 96, 788, 228, -939, -30, -381, 46, -682, -599, -325, -65, 407, 892, 960, 37, 883]
+{qaq=666, zbbqyqbq=-117, yz=739, i=904, jqiabyar=935, jrzyi=491, jibzb=866, zajzaia=-316, zbiqyajr=-208, yyrzab=83, yi=610, yj=-990, q=948, byizizzj=367, qbyrqza=-38, zrbabaa=347, ib=652, raj=-664, rbj=-234, qyyyii=612, iaazy=754, jqiq=367}
+[866, 610, 739, 612, -38, 935, 904, -234, 491, 652, 367, -208, 754, 83, 948, -117, -664, 666, -316, 411, 347, -990]
+[-990, -664, -775, -393, -234, -401, -208, -38, -316, 367, 27, 367, -117, 935, 83, 739, 666, 411, 612, 904, 652, 347, 948, 866, 754, 491, 610]
+{-990=yj, -775=zq, -664=raj, -401=ajjzq, -393=qryz, -316=zajzaia, -234=rbj, -208=zbiqyajr, -117=zbbqyqbq, -38=qbyrqza, 27=ir, 83=yyrzab, 347=zrbabaa, 367=byizizzj, 411=i, 491=jrzyi, 610=yi, 612=qyyyii, 652=ib, 666=qaq, 739=yz, 754=iaazy, 866=jibzb, 904=i, 935=jqiabyar, 948=q}
+{zajzaia=0, i=9, jqiq=2, ajjzq=3, rbj=4, yyrzab=5, jqiabyar=6, qaq=7, qbyrqza=8, ir=10, jibzb=11, jrzyi=12, yj=13, zbiqyajr=14, yz=15, raj=16, qryz=17, qyyyii=18, byizizzj=19, ib=20, zrbabaa=21, q=22, iaazy=23, zq=24, zbbqyqbq=25, yi=26}
+1854863171 6818 [qaq, zbbqyqbq, yz, i, jqiabyar, jrzyi, jibzb, zajzaia, zbiqyajr, yyrzab, yi, yj, q, byizizzj, qbyrqza, zrbabaa, ib, raj, rbj, qyyyii, iaazy, jqiq] [666, -117, 739, 904, 935, 491, 866, -316, -208, 83, 610, -990, 948, 367, -38, 347, 652, -664, -234, 612, 754, 367]
+{byyjzyry=-709, b=-790, ryaq=524, jr=153, jz=646, qzrrjr=-343, q=833, baqyj=-927, qjjiq=452, iabri=84, qbiz=-461, yjbbrj=-566, zbay=-717, yzyazqrz=167, y=930, qriq=242, zbrra=435, byyzz=406, ayyaqi=-542}
+[833, 930, -709, 452, 646, 167, -461, 524, -717, 242, 435, 84, -790, -566, 406, -343, 153, -542, -927]
+[-927, -790, -566, -709, -717, -542, 84, 242, -461, -380, -343, 646, 153, 524, 435, 930, 833, 977, 406, 475, 167, 452]
+{-927=baqyj, -790=b, -717=zbay, -709=byyjzyry, -566=yjbbrj, -542=ayyaqi, -461=qbiz, -380=zra, -343=qzrrjr, 84=iabri, 153=jr, 167=yzyazqrz, 242=qriq, 406=byyzz, 435=zbrra, 452=qjjiq, 475=a, 524=ryaq, 646=jz, 833=q, 930=y, 977=izijy}
+{byyzz=0, y=1, jz=2, a=3, ayyaqi=4, iabri=5, b=6, qriq=7, qbiz=8, qzrrjr=9, zra=10, yjbbrj=11, jr=12, ryaq=13, zbrra=14, q=15, baqyj=16, izijy=17, byyjzyry=18, zbay=19, yzyazqrz=20, qjjiq=21}
+1414076863 -183 [byyjzyry, b, ryaq, jr, jz, qzrrjr, q, baqyj, qjjiq, iabri, qbiz, yjbbrj, zbay, yzyazqrz, y, qriq, zbrra, byyzz, ayyaqi] [-709, -790, 524, 153, 646, -343, 833, -927, 452, 84, -461, -566, -717, 167, 930, 242, 435, 406, -542]
+{ibj=202, zry=765, yayj=-985, bjyqzrbq=548, iqriiiyr=138, qbzj=566, qzq=478}
+[548, 566, -985, 202, 138, 765, 478]
+[-985, 85, 478, 138, 202, 765, 566, 548]
+{-985=yayj, 85=qarbairi, 138=iqriiiyr, 202=ibj, 478=qzq, 548=bjyqzrbq, 566=qbzj, 765=zry}
+{bjyqzrbq=0, ibj=1, qbzj=2, qarbairi=3, iqriiiyr=4, zry=5, qzq=6, yayj=7}
+1039280887 1712 [ibj, zry, yayj, bjyqzrbq, iqriiiyr, qbzj, qzq] [202, 765, -985, 548, 138, 566, 478]
+{aaa=279, jbz=557, qzzqbaby=-158, biiyaz=-447, baiijrq=86, qzijzijy=-368, azzaabqy=759, iizrrja=828, aijjz=954, yaiir=-504, azjzzrba=-329, bzib=737, irj=81, a=208, b=-320, jyqzzjrz=926, jbbiqb=-989, irziar=591, raqr=150, yrarriyi=281, qjb=543, qz=-94, ryijqr=561, zyjzyarz=723, ijiqq=127, qirbb=-560, zzrqbzri=734, yji=-479, iqbrjiyy=-346, z=-631, ybjiq=312}
+[-329, 591, 208, 81, 723, 150, 86, 279, 281, -346, -989, -158, -94, -479, 926, 734, 543, 737, 557, -368, -560, 561, -631, -504, 759, 312, 954, 828, -447, -320, 127]
+[-989, -743, -631, -479, -594, -560, -320, -329, 348, -447, -368, -314, -504, 86, -94, 208, 127, 723, 926, 543, 81, 281, 150, 561, -158, 279, -346, 828, 734, 759, 312, 737, 632, 591, 557, 954]
+{-989=jbbiqb, -743=a, -631=z, -594=r, -560=qirbb, -504=yaiir, -479=yji, -447=biiyaz, -368=qzijzijy, -346=iqbrjiyy, -329=azjzzrba, -320=b, -314=i, -158=qzzqbaby, -94=qz, 81=irj, 86=baiijrq, 127=ijiqq, 150=raqr, 208=a, 279=aaa, 281=yrarriyi, 312=ybjiq, 348=biyqar, 543=qjb, 557=jbz, 561=ryijqr, 591=irziar, 632=zybbaibr, 723=zyjzyarz, 734=zzrqbzri, 737=bzib, 759=azzaabqy, 828=iizrrja, 926=jyqzzjrz, 954=aijjz}
+{zyjzyarz=0, ryijqr=1, qjb=2, r=3, qzijzijy=4, aaa=5, iizrrja=6, bzib=7, irziar=8, jbbiqb=9, a=32, b=11, qzzqbaby=12, yaiir=13, qz=14, yji=15, ijiqq=16, biyqar=17, jyqzzjrz=18, biiyaz=19, irj=20, yrarriyi=21, raqr=22, qirbb=23, i=24, z=25, iqbrjiyy=26, zzrqbzri=27, baiijrq=28, azzaabqy=29, ybjiq=30, zybbaibr=31, azjzzrba=33, jbz=34, aijjz=35}
+501918518 4212 [aaa, jbz, qzzqbaby, biiyaz, baiijrq, qzijzijy, azzaabqy, iizrrja, aijjz, yaiir, azjzzrba, bzib, irj, a, b, jyqzzjrz, jbbiqb, irziar, raqr, yrarriyi, qjb, qz, ryijqr, zyjzyarz, ijiqq, qirbb, zzrqbzri, yji, iqbrjiyy, z, ybjiq] [279, 557, -158, -447, 86, -368, 759, 828, 954, -504, -329, 737, 81, 208, -320, 926, -989, 591, 150, 281, 543, -94, 561, 723, 127, -560, 734, -479, -346, -631, 312]
+{bbiqbjy=-790, qriaa=-69, jbyibjzb=762, aiq=-272, ayq=683, yqa=-272, izjbr=462, bqqqbyyy=-400, jy=-9, jjyjy=280}
+[-69, -790, -9, 280, 762, 683, 462, -272, -400]
+[-790, -272, -400, -69, 152, -272, -9, 495, 462, 683, 280, 762]
+{-790=bbiqbjy, -400=bqqqbyyy, -272=yqa, -69=qriaa, -9=jy, 152=iy, 280=jjyjy, 462=izjbr, 495=bjriij, 683=ayq, 762=jbyibjzb}
+{aiq=0, izjbr=1, jy=2, bjriij=3, ayq=4, jbyibjzb=5, yqa=6, qriaa=7, bbiqbjy=8, jjyjy=9, iy=10, bqqqbyyy=11}
+1258318305 647 [bbiqbjy, qriaa, jbyibjzb, aiq, ayq, yqa, izjbr, bqqqbyyy, jy, jjyjy] [-790, -69, 762, -272, 683, -272, 462, -400, -9, 280]
+{azz=500, iiirq=-949, jjyjq=-965, bqaqr=380}
+[500, -949, -965, 380]
+[-965, -158, -949, 500, 380]
+{-965=jjyjq, -949=iiirq, -158=jrqz, 380=bqaqr, 500=azz}
+{azz=0, iiirq=1, jjyjq=2, jrqz=3, bqaqr=4}
+-107307262 -1034 [azz, iiirq, jjyjq, bqaqr] [500, -949, -965, 380]
+{iqaziqy=813, ij=-58, qr=422, jqrrbiiy=80, i=-774, j=-285, bjr=-198, bqiqi=775, aabqz=-80, iiq=25, qb=-220, q=-999, qqab=591, arqy=820, rjiqqiaj=249, arjq=-407, jaiy=-770, iyzqzjy=990, y=-635, iqb=843}
+[-770, -198, -774, -999, 422, 775, 843, 813, 591, -80, 80, 820, -407, 249, 25, -58, -635, -220, -285, 990]
+[-999, -932, -770, -635, -774, 80, 25, -220, -324, -80, -407, 843, 249, 813, 820, 378, -58, -198, 422, 990, 775, 591, -285]
+{-999=q, -932=zbijaz, -774=i, -770=jaiy, -635=y, -407=arjq, -324=yjq, -285=j, -220=qb, -198=bjr, -80=aabqz, -58=ij, 25=iiq, 80=jqrrbiiy, 249=rjiqqiaj, 378=jryy, 422=qr, 591=qqab, 775=bqiqi, 813=iqaziqy, 820=arqy, 843=iqb, 990=iyzqzjy}
+{bjr=0, qb=1, iqb=2, jryy=3, iyzqzjy=4, jqrrbiiy=5, iqaziqy=6, y=7, j=8, qqab=9, zbijaz=10, rjiqqiaj=11, iiq=12, jaiy=13, arqy=14, q=15, ij=16, yjq=17, qr=18, bqiqi=19, aabqz=20, arjq=21, i=22}
+164624288 1182 [iqaziqy, ij, qr, jqrrbiiy, i, j, bjr, bqiqi, aabqz, iiq, qb, q, qqab, arqy, rjiqqiaj, arjq, jaiy, iyzqzjy, y, iqb] [813, -58, 422, 80, -774, -285, -198, 775, -80, 25, -220, -999, 591, 820, 249, -407, -770, 990, -635, 843]
+{riyyiz=36, rr=424, ybiiir=460, jzqiaa=-802, rz=-905, qbiyrba=-332, bzzzayqq=-198, zjyjai=-690, jbryq=-919, yjiyia=704, irzy=-791, yr=-976, qra=33, jraaiya=-225, jyabayb=232, i=-924, zjziiya=-482, rji=-819, baqiziiy=529, qjqz=423, ri=-848, qibjjz=481, z=-835, ajqjzb=348, jaqi=-686}
+[704, -835, -198, -905, -332, 460, -848, -976, 529, -791, -919, -924, 348, -225, 33, -482, 481, -802, 36, 423, 232, 424, -686, -690, -819]
+[-976, -924, -905, -919, -819, -835, -802, -848, 36, -690, 423, -225, -686, -791, 460, 616, -198, 702, 424, 232, 33, 874, 481, 348, -73, -332, -482, 704, 529]
+{-976=yr, -924=i, -919=jbryq, -905=rz, -848=ri, -835=z, -819=rji, -802=jzqiaa, -791=irzy, -690=zjyjai, -686=jaqi, -482=zjziiya, -332=qbiyrba, -225=jraaiya, -198=bzzzayqq, -73=iz, 33=qra, 36=riyyiz, 232=jyabayb, 348=ajqjzb, 423=qjqz, 424=rr, 460=ybiiir, 481=qibjjz, 529=baqiziiy, 616=zyjyayj, 702=ybjq, 704=yjiyia, 874=ijiirr}
+{jyabayb=0, ri=1, irzy=2, zyjyayj=3, riyyiz=4, jraaiya=5, z=6, jbryq=7, yr=8, qra=9, ijiirr=10, qbiyrba=11, zjziiya=12, yjiyia=13, ybiiir=14, i=15, bzzzayqq=16, ybjq=17, rr=18, zjyjai=19, rji=20, qjqz=21, qibjjz=22, ajqjzb=23, iz=24, jaqi=25, rz=26, jzqiaa=27, baqiziiy=28}
+605050294 -6762 [riyyiz, rr, ybiiir, jzqiaa, rz, qbiyrba, bzzzayqq, zjyjai, jbryq, yjiyia, irzy, yr, qra, jraaiya, jyabayb, i, zjziiya, rji, baqiziiy, qjqz, ri, qibjjz, z, ajqjzb, jaqi] [36, 424, 460, -802, -905, -332, -198, -690, -919, 704, -791, -976, 33, -225, 232, -924, -482, -819, 529, 423, -848, 481, -835, 348, -686]
+{a=-217, b=884, zai=-302, bbqizr=-667, aqrrqbj=-776, i=-215, rjqjaajq=476, ybbqrra=248, yqrzza=-684, ijaiqbqz=-865, qyyjybq=591, z=-436, rrz=306, jbyrj=768, azri=226}
+[768, -865, 226, -776, -684, -302, 591, 306, -436, 884, -215, -217, 248, -667, 476]
+[-866, -865, -667, -776, 248, -302, 476, -684, 306, 591, 913, -217, 226, 884, 768, -215, -436]
+{-866=ba, -865=ijaiqbqz, -776=aqrrqbj, -684=yqrzza, -667=bbqizr, -436=z, -302=zai, -217=a, -215=i, 226=azri, 248=ybbqrra, 306=rrz, 476=rjqjaajq, 591=qyyjybq, 768=jbyrj, 884=b, 913=irrzjyqy}
+{yqrzza=0, i=1, a=2, ba=3, qyyjybq=4, bbqizr=5, jbyrj=6, ijaiqbqz=7, rrz=8, ybbqrra=9, irrzjyqy=10, zai=11, azri=12, b=13, rjqjaajq=14, z=15, aqrrqbj=16}
+1355033695 -663 [a, b, zai, bbqizr, aqrrqbj, i, rjqjaajq, ybbqrra, yqrzza, ijaiqbqz, qyyjybq, z, rrz, jbyrj, azri] [-217, 884, -302, -667, -776, -215, 476, 248, -684, -865, 591, -436, 306, 768, 226]
+{jia=-881, rz=-913, qiiyji=-319, qibibbra=-178, iybybryr=952, yryj=781, zyq=-778, qijy=-485, yjjiabq=-707, iay=-891, ararbrb=-967, arqirqbb=12, yzzbyjzq=-31, qyjaqzzr=85, ijqyyb=-952, aaqabi=27, zjab=-492, iq=829, ziiqy=442, jqjbijb=-661, ar=-258, r=-674, abjbjq=-974, qbay=-541, aajjizzr=595, jqya=631}
+[-258, -707, -967, -778, 12, 781, -974, -913, 595, -661, 85, 27, -541, -31, -674, -485, -492, -881, -178, -952, 631, 952, 442, -891, 829, -319]
+[-974, -952, -967, -621, -913, -778, -891, -258, -474, -178, -541, -94, -674, -492, -881, 595, 829, 27, 952, 781, 442, 608, -319, 85, -31, -661, 631, -485, 12, -707]
+{-974=abjbjq, -967=ararbrb, -952=ijqyyb, -913=rz, -891=iay, -881=jia, -778=zyq, -707=yjjiabq, -674=r, -661=jqjbijb, -621=yiiqrar, -541=qbay, -492=zjab, -485=qijy, -474=qi, -319=qiiyji, -258=ar, -178=qibibbra, -94=qayaybyb, -31=yzzbyjzq, 12=arqirqbb, 27=aaqabi, 85=qyjaqzzr, 442=ziiqy, 595=aajjizzr, 608=byyybbz, 631=jqya, 781=yryj, 829=iq, 952=iybybryr}
+{ar=0, ararbrb=1, jia=2, qi=3, qibibbra=4, jqjbijb=5, yjjiabq=6, aajjizzr=7, aaqabi=8, ziiqy=9, byyybbz=10, qyjaqzzr=11, r=12, zjab=13, iay=14, ijqyyb=15, iq=16, yiiqrar=17, iybybryr=18, yryj=19, qiiyji=20, qbay=21, rz=22, yzzbyjzq=23, qayaybyb=24, zyq=25, jqya=26, qijy=27, arqirqbb=28, abjbjq=29}
+-1636704090 -6348 [jia, rz, qiiyji, qibibbra, iybybryr, yryj, zyq, qijy, yjjiabq, iay, ararbrb, arqirqbb, yzzbyjzq, qyjaqzzr, ijqyyb, aaqabi, zjab, iq, ziiqy, jqjbijb, ar, r, abjbjq, qbay, aajjizzr, jqya] [-881, -913, -319, -178, 952, 781, -778, -485, -707, -891, -967, 12, -31, 85, -952, 27, -492, 829, 442, -661, -258, -674, -974, -541, 595, 631]
+{rqbiaj=-625, qrarzbq=145, qaqbiza=868, arz=193, bza=-938, iaaqaq=-88, zjz=63, yjqjzybb=-907, bqiiy=972, rarrbjr=-195, yibr=371, z=800, yayzqaz=-893, bqjbar=786}
+[800, 193, -195, 868, -938, -907, 972, -625, 145, 786, 371, -88, -893, 63]
+[-938, -893, -907, 193, -625, 63, -195, 800, 371, 573, 637, 868, 145, -88, 786, 972]
+{-938=bza, -907=yjqjzybb, -893=yayzqaz, -625=rqbiaj, -195=rarrbjr, -88=iaaqaq, 63=zjz, 145=qrarzbq, 193=arz, 371=yibr, 573=airiqrz, 637=qb, 786=bqjbar, 800=z, 868=qaqbiza, 972=bqiiy}
+{bqiiy=0, iaaqaq=1, rarrbjr=2, airiqrz=3, yibr=4, qrarzbq=5, rqbiaj=6, arz=7, yayzqaz=8, yjqjzybb=9, qb=10, qaqbiza=11, zjz=12, bza=13, bqjbar=14, z=15}
+-1447897442 552 [rqbiaj, qrarzbq, qaqbiza, arz, bza, iaaqaq, zjz, yjqjzybb, bqiiy, rarrbjr, yibr, z, yayzqaz, bqjbar] [-625, 145, 868, 193, -938, -88, 63, -907, 972, -195, 371, 800, -893, 786]
+{bzbairrq=-878, ij=-772, byiabyrq=631, qiz=-104, iyyjry=-695, abziay=569}
+[-772, -695, -104, 631, 569, -878]
+[-878, -645, -772, 569, -104, 631, -695]
+{-878=bzbairrq, -772=ij, -695=iyyjry, -645=i, -104=qiz, 569=abziay, 631=byiabyrq}
+{abziay=0, bzbairrq=1, ij=2, i=3, qiz=4, byiabyrq=5, iyyjry=6}
+-937663128 -1249 [bzbairrq, ij, byiabyrq, qiz, iyyjry, abziay] [-878, -772, 631, -104, -695, 569]
+{bb=-549, jbz=-62, izzjaqq=105, jrzrzjq=304, ybai=115, jjrbyyr=463, abryq=-580, yqzjjbbj=-257, qa=-460, yzjr=-143, ayzqj=997, yqijb=564, yq=525, qir=694, jjizibjb=-393, yjqbzza=139, za=-324, ryqjzi=-53, j=-531, jaajbaqa=-358, iy=375, rb=689, bbqrzjrz=-243, r=-318, aarj=-272, yiiayz=330, abjijq=154}
+[-257, -580, -324, -393, 330, 139, -460, 525, -143, -272, 463, -531, 154, -549, 997, -358, 105, 304, 689, -243, 115, 564, -53, 694, 375, -318, -62]
+[-580, -549, -393, -531, -460, -358, -272, 139, -439, 330, -318, -53, -324, -243, -257, 915, 375, 304, 115, 835, 689, 372, 154, 694, -26, 525, 463, 564, 105, -62, -143, 997]
+{-580=abryq, -549=bb, -531=j, -460=qa, -439=iiarjzz, -393=jjizibjb, -358=jaajbaqa, -324=za, -318=r, -272=aarj, -257=yqzjjbbj, -243=bbqrzjrz, -143=yzjr, -62=jbz, -53=ryqjzi, -26=rza, 105=izzjaqq, 115=ybai, 139=yjqbzza, 154=abjijq, 304=jrzrzjq, 330=yiiayz, 372=abq, 375=iy, 463=jjrbyyr, 525=yq, 564=yqijb, 689=rb, 694=qir, 835=qzrqri, 915=zjjarzr, 997=ayzqj}
+{abryq=0, ayzqj=1, yq=2, qzrqri=3, yjqbzza=4, qir=5, yqijb=6, ybai=7, jrzrzjq=8, yiiayz=9, abq=10, za=11, ryqjzi=12, aarj=13, yzjr=14, j=15, iy=16, iiarjzz=17, bb=18, rb=19, r=20, abjijq=21, qa=22, jjizibjb=23, rza=24, jaajbaqa=25, jjrbyyr=26, bbqrzjrz=27, izzjaqq=28, jbz=29, yqzjjbbj=30, zjjarzr=31}
+-496836544 911 [bb, jbz, izzjaqq, jrzrzjq, ybai, jjrbyyr, abryq, yqzjjbbj, qa, yzjr, ayzqj, yqijb, yq, qir, jjizibjb, yjqbzza, za, ryqjzi, j, jaajbaqa, iy, rb, bbqrzjrz, r, aarj, yiiayz, abjijq] [-549, -62, 105, 304, 115, 463, -580, -257, -460, -143, 997, 564, 525, 694, -393, 139, -324, -53, -531, -358, 375, 689, -243, -318, -272, 330, 154]
+{jj=219, b=-17, qjizjjq=-916, i=143, qiyrriyq=309, rjyiaayr=-150, qiij=-931, jbbbzyrr=-291, zbbq=-699, rb=316, q=-362, yja=990, azi=108, iyjjryja=-198, yyyiqjib=-314, yq=-727, qqrzqa=519}
+[-291, -931, -198, 519, -362, 108, 143, -17, -916, -150, 309, -727, -314, -699, 219, 316, 990]
+[-942, -916, -931, -727, -873, -291, 219, -198, -699, -314, -362, 143, -17, 990, 316, 519, 108, 432, -150, 309]
+{-942=aybzy, -931=qiij, -916=qjizjjq, -873=izrb, -727=yq, -699=zbbq, -362=q, -314=yyyiqjib, -291=jbbbzyrr, -198=iyjjryja, -150=rjyiaayr, -17=b, 108=azi, 143=i, 219=jj, 309=qiyrriyq, 316=rb, 432=a, 519=qqrzqa, 990=yja}
+{yyyiqjib=0, qqrzqa=1, i=2, aybzy=3, qjizjjq=4, jbbbzyrr=5, jj=6, zbbq=7, rjyiaayr=8, q=9, izrb=10, b=11, qiij=12, yja=13, rb=14, iyjjryja=15, azi=16, a=17, yq=18, qiyrriyq=19}
+-536238594 -2001 [jj, b, qjizjjq, i, qiyrriyq, rjyiaayr, qiij, jbbbzyrr, zbbq, rb, q, yja, azi, iyjjryja, yyyiqjib, yq, qqrzqa] [219, -17, -916, 143, 309, -150, -931, -291, -699, 316, -362, 990, 108, -198, -314, -727, 519]
+{bjbyzay=153, bar=-749, rzrjy=834, ajaqrj=-4, jaabr=-439, y=204, zzrjay=196}
+[834, -4, 196, -439, 153, -749, 204, 174]
+[-749, -439, 153, -4, 306, 196, 174, 834, 204]
+{-749=bar, -439=jaabr, -4=ajaqrj, 153=bjbyzay, 174=y, 196=zzrjay, 204=y, 306=rjq, 834=rzrjy}
+{rzrjy=0, zzrjay=1, ajaqrj=2, rjq=3, jaabr=4, y=8, bjbyzay=6, bar=7}
+649024270 369 [bjbyzay, bar, rzrjy, ajaqrj, jaabr, y, zzrjay] [153, -749, 834, -4, -439, 204, 196]
+{ybziizrb=-13, a=-145, zjjr=-97, iqj=347, zjr=649, bzazqza=466, iirjbyzi=73, ajq=-203, i=786, iaqbrya=806, zqqzbr=-24, jaayirba=-223, qyzy=-33, yayqaz=566, rii=816, bbbiq=-849, y=74, jqzirara=35, yiqrzr=-367, ji=617}
+[-33, -97, 35, 806, 617, 73, 649, -203, 74, -13, -367, 816, -849, -145, 466, 786, 566, -24, 347, 861, -223]
+[-849, -367, -203, -33, -223, -145, -97, 566, -24, -76, 74, -13, 466, 617, 347, 786, 816, 558, 73, 861, 35, 401, 649, 806, 817]
+{-849=bbbiq, -367=yiqrzr, -223=jaayirba, -203=ajq, -145=a, -97=zjjr, -76=arzba, -33=qyzy, -24=zqqzbr, -13=ybziizrb, 35=jqzirara, 73=iirjbyzi, 74=y, 347=iqj, 401=zra, 466=bzazqza, 558=zqiqbza, 566=yayqaz, 617=ji, 649=zjr, 786=i, 806=iaqbrya, 816=rii, 817=abqbjizr, 861=a}
+{yayqaz=0, zqqzbr=1, iaqbrya=2, arzba=3, jqzirara=4, iqj=5, ybziizrb=6, ajq=7, qyzy=8, a=23, zra=10, jaayirba=11, bzazqza=12, ji=13, zjjr=14, i=15, rii=16, zqiqbza=17, iirjbyzi=18, yiqrzr=19, bbbiq=20, y=21, zjr=22, abqbjizr=24}
+-167658510 4142 [ybziizrb, a, zjjr, iqj, zjr, bzazqza, iirjbyzi, ajq, i, iaqbrya, zqqzbr, jaayirba, qyzy, yayqaz, rii, bbbiq, y, jqzirara, yiqrzr, ji] [-13, -145, -97, 347, 649, 466, 73, -203, 786, 806, -24, -223, -33, 566, 816, -849, 74, 35, -367, 617]
+{yibrbby=-149, r=411, jba=-324, qijiji=-774, bbj=-210, iajzaaqj=769}
+[769, -210, -324, -149, -774, 411]
+[-774, -324, -210, 175, -149, 769, 411]
+{-774=qijiji, -324=jba, -210=bbj, -149=yibrbby, 175=qz, 411=r, 769=iajzaaqj}
+{jba=0, yibrbby=1, r=2, qz=3, qijiji=4, iajzaaqj=5, bbj=6}
+-504035584 -277 [yibrbby, r, jba, qijiji, bbj, iajzaaqj] [-149, 411, -324, -774, -210, 769]
+{yay=-937, iaiab=-434, yiqzjjzb=551, yzjayyq=-416, ra=608, brar=-717}
+[608, -434, 551, -937, -717, -416]
+[-937, -864, -717, -434, -416, 608, 551]
+{-937=yay, -864=yibbzjyy, -717=brar, -434=iaiab, -416=yzjayyq, 551=yiqzjjzb, 608=ra}
+{iaiab=0, yay=1, ra=2, yibbzjyy=3, yzjayyq=4, yiqzjjzb=5, brar=6}
+-1234248702 -1345 [yay, iaiab, yiqzjjzb, yzjayyq, ra, brar] [-937, -434, 551, -416, 608, -717]
+{jj=-953, rqarj=-314, azyar=160, zbzbq=-626, bi=-171, qbrryjr=-958, jr=425, iqqir=-14, iza=185, yj=-434, qjbqa=877, brayzri=357, zizbjbjr=-863, qjrz=-956, jarb=3, qj=-48, jqbqi=632, ibjjzir=-58, aabzzrja=-201, bqzibyq=-757, yyraq=-876, ibaybyby=-409, i=-48, iyaaz=946, z=-457, zzz=89, byzbab=787}
+[3, -201, -457, -14, 787, -409, 89, -863, 160, 357, 425, -171, -876, 877, -48, -626, -434, 946, -757, -953, 632, 185, -314, -58, -956, -958]
+[-958, -953, -956, -876, -564, -626, -863, -434, -757, -201, -457, -375, -457, -409, -58, 877, -48, 946, 787, 632, -48, 357, 160, 185, -314, -14, 946, 425, -171, 3, 89]
+{-958=qbrryjr, -956=qjrz, -953=jj, -876=yyraq, -863=zizbjbjr, -757=bqzibyq, -626=zbzbq, -564=qaq, -457=z, -434=yj, -409=ibaybyby, -375=yqbz, -314=rqarj, -201=aabzzrja, -171=bi, -58=ibjjzir, -48=qj, -14=iqqir, 3=jarb, 89=zzz, 160=azyar, 185=iza, 357=brayzri, 425=jr, 632=jqbqi, 787=byzbab, 877=qjbqa, 946=iyaaz}
+{qjrz=0, i=1, ibaybyby=2, r=3, yyraq=4, iza=5, bi=6, qjbqa=7, byzbab=8, qj=9, qaq=10, rqarj=11, iqqir=12, zbzbq=13, jarb=14, yj=15, bqzibyq=16, baaqr=17, jj=18, jqbqi=19, aabzzrja=20, brayzri=21, azyar=22, z=23, yqbz=24, zizbjbjr=25, iyaaz=26, jr=27, qbrryjr=28, ibjjzir=29, zzz=30}
+-1642236904 -3634 [jj, rqarj, azyar, zbzbq, bi, qbrryjr, jr, iqqir, iza, yj, qjbqa, brayzri, zizbjbjr, qjrz, jarb, qj, jqbqi, ibjjzir, aabzzrja, bqzibyq, yyraq, ibaybyby, i, iyaaz, z, zzz, byzbab] [-953, -314, 160, -626, -171, -958, 425, -14, 185, -434, 877, 357, -863, -956, 3, -48, 632, -58, -201, -757, -876, -409, -48, 946, -457, 89, 787]
+{rybayiq=-697, ya=57, rj=-341, bbja=658, zyaara=264, jjabi=-422, arab=650}
+[658, -341, -422, -697, 264, 57, 650]
+[-697, -576, -422, -341, 264, 658, 650, 57]
+{-697=rybayiq, -576=jqqrr, -422=jjabi, -341=rj, 57=ya, 264=zyaara, 650=arab, 658=bbja}
+{rybayiq=0, ya=1, bbja=2, jqqrr=3, zyaara=4, jjabi=5, arab=6, rj=7}
+1858516053 169 [rybayiq, ya, rj, bbja, zyaara, jjabi, arab] [-697, 57, -341, 658, 264, -422, 650]
+{abrzay=661, rzz=23, izbzqri=220, yrarrbj=-746, qriz=156, zqrarzjy=-889, z=-820, zrqqazij=-554, iqzbij=71}
+[-820, 661, 23, 71, -889, -554, -746, 220, 156]
+[-889, -820, -746, 71, -703, 23, -554, 220, 661, 156, -91]
+{-889=zqrarzjy, -820=z, -746=yrarrbj, -703=rjbrzizq, -554=zrqqazij, -91=ijz, 23=rzz, 71=iqzbij, 156=qriz, 220=izbzqri, 661=abrzay}
+{izbzqri=0, zqrarzjy=1, zrqqazij=2, rjbrzizq=3, z=4, rzz=5, yrarrbj=6, iqzbij=7, abrzay=8, qriz=9, ijz=10}
+-1439284166 -1878 [abrzay, rzz, izbzqri, yrarrbj, qriz, zqrarzjy, z, zrqqazij, iqzbij] [661, 23, 220, -746, 156, -889, -820, -554, 71]
+{jqbzyrji=259, qiaqyy=621, r=-60, byrizy=-76, bzazi=836, yybb=-116, bj=429, qj=448, aaaq=736, ziaiqzr=-98}
+[448, 736, -98, 259, -116, 836, -60, -76, 429, 621]
+[-954, -116, -98, -60, -76, 448, 836, 259, 429, 621, 255, 736]
+{-954=qaya, -116=yybb, -98=ziaiqzr, -76=byrizy, -60=r, 255=ryrzbb, 259=jqbzyrji, 429=bj, 448=qj, 621=qiaqyy, 736=aaaq, 836=bzazi}
+{jqbzyrji=0, yybb=1, qj=2, ryrzbb=3, r=4, ziaiqzr=5, bzazi=6, byrizy=7, bj=8, qiaqyy=9, qaya=10, aaaq=11}
+987533162 2979 [jqbzyrji, qiaqyy, r, byrizy, bzazi, yybb, bj, qj, aaaq, ziaiqzr] [259, 621, -60, -76, 836, -116, 429, 448, 736, -98]
+{yjjrja=236, jqqzqj=-512, aqrqjyq=-807, qy=-726, ay=18, jr=-855, iajyqqr=-48}
+[18, -726, -807, -855, 236, -512, -48]
+[-855, -807, -512, -726, 236, -48, 18, 345]
+{-855=jr, -807=aqrqjyq, -726=qy, -512=jqqzqj, -48=iajyqqr, 18=ay, 236=yjjrja, 345=qrrqaqy}
+{jqqzqj=0, yjjrja=1, aqrqjyq=2, qrrqaqy=3, qy=4, iajyqqr=5, ay=6, jr=7}
+-391882985 -2694 [yjjrja, jqqzqj, aqrqjyq, qy, ay, jr, iajyqqr] [236, -512, -807, -726, 18, -855, -48]
+{qrbjab=301, qiji=-565, rrjz=985, yyiarzaq=369, rarzrz=-136}
+[369, -565, -136, 985, 301]
+[-565, -136, 301, 685, 369, 985]
+{-565=qiji, -136=rarzrz, 301=qrbjab, 369=yyiarzaq, 685=i, 985=rrjz}
+{rarzrz=0, yyiarzaq=1, rrjz=2, i=3, qiji=4, qrbjab=5}
+-768776684 954 [qrbjab, qiji, rrjz, yyiarzaq, rarzrz] [301, -565, 985, 369, -136]
+{yzb=-308, zbyaqyjj=409, a=708, ab=905, iby=-218, jjbazibr=866, zrjaqyy=-123, bj=876, biqj=451, abrqiy=114, q=808, jjyy=256, ibq=-285, zzzbqi=182, rq=-938}
+[256, 866, 451, 708, 808, -938, 905, 876, 114, -308, 182, 409, -218, -123, -285]
+[-938, -735, -218, -308, 182, 451, 114, -123, -285, 409, 239, 905, 876, 866, 808, 708, 256]
+{-938=rq, -735=rb, -308=yzb, -285=ibq, -218=iby, -123=zrjaqyy, 114=abrqiy, 182=zzzbqi, 239=yzqyqqz, 256=jjyy, 409=zbyaqyjj, 451=biqj, 708=a, 808=q, 866=jjbazibr, 876=bj, 905=ab}
+{abrqiy=0, a=1, ibq=2, rb=3, zzzbqi=4, bj=5, jjbazibr=6, yzb=7, rq=8, zbyaqyjj=9, yzqyqqz=10, ab=11, biqj=12, q=13, iby=14, zrjaqyy=15, jjyy=16}
+-1322561248 3703 [yzb, zbyaqyjj, a, ab, iby, jjbazibr, zrjaqyy, bj, biqj, abrqiy, q, jjyy, ibq, zzzbqi, rq] [-308, 409, 708, 905, -218, 866, -123, 876, 451, 114, 808, 256, -285, 182, -938]
+{yyarr=90, ijyiqz=998, zyar=213, jbrr=-507, qz=-310, ibbjz=-770, rqrrj=-280, ajz=18, bbjib=-648, rbjz=-2, zq=-605, ja=613, rrabb=883, qayiyr=-386, ji=495}
+[-770, -386, -2, 613, 998, -648, 495, 18, 883, 213, -310, -280, -507, 90, -605]
+[-770, -648, -605, -414, -280, -507, 18, -386, -304, 495, 4, -310, 998, 613, 90, 213, -2, 883]
+{-770=ibbjz, -648=bbjib, -605=zq, -507=jbrr, -414=b, -386=qayiyr, -310=qz, -304=qiiyiiri, -280=rqrrj, -2=rbjz, 4=qjy, 18=ajz, 90=yyarr, 213=zyar, 495=ji, 613=ja, 883=rrabb, 998=ijyiqz}
+{ibbjz=0, zyar=1, jbrr=2, b=3, rqrrj=4, zq=5, ajz=6, bbjib=7, rrabb=8, ji=9, qjy=10, qz=11, ijyiqz=12, ja=13, yyarr=14, qayiyr=15, rbjz=16, qiiyiiri=17}
+-301676559 -198 [yyarr, ijyiqz, zyar, jbrr, qz, ibbjz, rqrrj, ajz, bbjib, rbjz, zq, ja, rrabb, qayiyr, ji] [90, 998, 213, -507, -310, -770, -280, 18, -648, -2, -605, 613, 883, -386, 495]
+{jyr=46, brqrj=-633, yiyy=17, qjrjrqaq=-913, yi=297, bbrbr=-448, raja=770, bizzi=737, izi=-765, yij=711, ybrrba=206, zaqzaab=-141, qaibzbii=-169, zqqyrqii=340, qr=-745, b=-413, bzbijrqb=-296, rayyzj=132, zqrqz=81, aj=833, j=-198, yiz=997, bbbyjbzr=603, zay=-283, arrjqiqa=-395}
+[833, 770, 132, -198, 711, -395, -141, 206, -913, 81, 17, 340, 344, -283, 603, -413, 672, 737, 997, -296, -169, -745, 297, 46, -633, -765, 381, -448]
+[-913, -745, -782, -633, -413, -765, -283, -448, 381, -395, -169, 81, -296, 46, -141, 17, 132, 778, 603, 737, -198, 672, 410, 833, 770, 711, 340, 344, 297, 997, 206, 923, 808]
+{-913=qjrjrqaq, -782=ybza, -765=izi, -745=qr, -633=brqrj, -448=bbrbr, -413=b, -395=arrjqiqa, -296=bzbijrqb, -283=zay, -198=j, -169=qaibzbii, -141=zaqzaab, 17=yiyy, 46=jyr, 81=zqrqz, 132=rayyzj, 206=ybrrba, 297=yi, 340=zqqyrqii, 344=r, 381=r, 410=z, 603=bbbyjbzr, 672=aj, 711=yij, 737=bizzi, 770=raja, 778=ajzajqb, 808=barb, 833=aj, 923=r, 997=yiz}
+{arrjqiqa=0, bizzi=1, yij=2, barb=3, bbbyjbzr=4, r=31, zqrqz=6, yiyy=7, bbrbr=8, brqrj=9, z=10, raja=11, zaqzaab=12, bzbijrqb=13, ybrrba=14, rayyzj=15, qjrjrqaq=16, ajzajqb=17, j=19, b=20, aj=23, qaibzbii=22, ybza=24, zqqyrqii=25, izi=26, yi=27, jyr=28, yiz=29, zay=30, qr=32}
+-1911874703 1768 [jyr, brqrj, yiyy, qjrjrqaq, yi, bbrbr, raja, bizzi, izi, yij, ybrrba, zaqzaab, qaibzbii, zqqyrqii, qr, b, bzbijrqb, rayyzj, zqrqz, aj, j, yiz, bbbyjbzr, zay, arrjqiqa] [46, -633, 17, -913, 297, -448, 770, 737, -765, 711, 206, -141, -169, 340, -745, -413, -296, 132, 81, 833, -198, 997, 603, -283, -395]
+{zz=186, jiijqyyq=-130, ry=-893, yaazr=416, ria=571, azqy=455, razbyyy=-433, qa=-812, iijij=160, by=186, yr=-367, ayaqz=657, a=440, bbzzr=-875, ayrrazyj=-257, jiqbr=-183, qqaqbabi=71, i=522, jbqbbqq=-438, qijbi=395, iiaya=63, zyyb=-638, ar=267, q=-791, yyryyjij=-559, y=67}
+[-257, -130, 67, 71, 455, 522, 395, 267, 655, 657, -791, 160, -875, -812, -559, -367, -433, -438, -183, 440, 186, 571, 60, -893, -638]
+[-893, -875, -812, -791, -433, -638, -438, -322, -61, 63, -367, 160, -559, -130, -183, 67, 416, 655, 455, 522, 440, 71, -257, 571, 416, 63, 60, 395, 186, 267, 186, 657, 125]
+{-893=ry, -875=bbzzr, -812=qa, -791=q, -638=zyyb, -559=yyryyjij, -438=jbqbbqq, -433=razbyyy, -367=yr, -322=b, -257=ayrrazyj, -183=jiqbr, -130=jiijqyyq, -61=rqqjqqqz, 60=a, 63=qqbqbjb, 67=y, 71=qqaqbabi, 125=qiq, 160=iijij, 186=by, 267=ar, 395=qijbi, 416=ybbqarbr, 440=a, 455=azqy, 522=i, 571=ria, 655=i, 657=ayaqz}
+{yyryyjij=0, ayaqz=1, iiaya=2, rqqjqqqz=3, qqaqbabi=4, iijij=5, zz=6, razbyyy=7, i=9, qqbqbjb=10, a=19, jbqbbqq=12, ry=13, jiqbr=14, yaazr=15, y=16, b=17, azqy=18, bbzzr=20, yr=21, ayrrazyj=22, ria=23, ybbqarbr=24, qa=25, zyyb=26, qijbi=27, jiijqyyq=28, ar=29, by=30, qiq=31, q=32}
+-1434912019 -1870 [zz, jiijqyyq, ry, yaazr, ria, azqy, razbyyy, qa, iijij, by, yr, ayaqz, a, bbzzr, ayrrazyj, jiqbr, qqaqbabi, i, jbqbbqq, qijbi, iiaya, zyyb, ar, q, yyryyjij, y] [186, -130, -893, 416, 571, 455, -433, -812, 160, 186, -367, 657, 440, -875, -257, -183, 71, 522, -438, 395, 63, -638, 267, -791, -559, 67]
+{jry=210, yijbr=646, qiaaq=707, jyqrbijb=-629, j=-508, rbijqaib=-255, bzrjqzi=-466, rrarr=-352, z=-879}
+[-466, 210, 707, -629, 646, -508, -255, -879, -352]
+[-879, -629, -508, -466, 60, -255, -352, 210, 646, 707]
+{-879=z, -629=jyqrbijb, -508=j, -466=bzrjqzi, -352=rrarr, -255=rbijqaib, 60=rz, 210=jry, 646=yijbr, 707=qiaaq}
+{j=0, jry=1, rbijqaib=2, rz=3, bzrjqzi=4, rrarr=5, jyqrbijb=6, z=7, yijbr=8, qiaaq=9}
+-385307328 -1526 [jry, yijbr, qiaaq, jyqrbijb, j, rbijqaib, bzrjqzi, rrarr, z] [210, 646, 707, -629, -508, -255, -466, -352, -879]
+{azjazr=-677, bbzzy=-401, jbazrrza=671, zirjzbjz=373, izaazjyz=820, yyj=93, yabzjz=338, rb=-630, izra=81, rjj=-586, abrjjiba=158, biqiayai=-227, yizbaqab=701, rj=193, yrbi=717, az=-789, zzqay=-144, zazibq=-815, zbryza=-876}
+[193, -227, -677, -586, -876, 717, -815, -144, -401, 81, 338, 820, -789, 373, -630, 701, 93, 158, 671]
+[-952, -876, -815, -745, -677, -586, -789, -144, -630, -401, 93, 820, 193, 81, 338, 717, 677, 701, -227, 373, 158, 671]
+{-952=y, -876=zbryza, -815=zazibq, -789=az, -745=zqajzj, -677=azjazr, -630=rb, -586=rjj, -401=bbzzy, -227=biqiayai, -144=zzqay, 81=izra, 93=yyj, 158=abrjjiba, 193=rj, 338=yabzjz, 373=zirjzbjz, 671=jbazrrza, 677=i, 701=yizbaqab, 717=yrbi, 820=izaazjyz}
+{zazibq=0, azjazr=1, zbryza=2, i=3, zirjzbjz=4, izaazjyz=5, izra=6, biqiayai=7, yizbaqab=8, yyj=9, y=10, rj=11, rjj=12, az=13, yabzjz=14, yrbi=15, zzqay=16, zqajzj=17, rb=18, bbzzy=19, abrjjiba=20, jbazrrza=21}
+-1586006690 -1000 [azjazr, bbzzy, jbazrrza, zirjzbjz, izaazjyz, yyj, yabzjz, rb, izra, rjj, abrjjiba, biqiayai, yizbaqab, rj, yrbi, az, zzqay, zazibq, zbryza] [-677, -401, 671, 373, 820, 93, 338, -630, 81, -586, 158, -227, 701, 193, 717, -789, -144, -815, -876]
+{bqr=-842, bjbyjrzq=-717, aaziaqrq=402, jz=117, yi=556, iirjbaz=-550, qyz=-424, qqyiqq=-371, jzizzri=7, azq=-521, jrizry=916, yz=-213, zzqyy=330, b=-202, qiaaqjj=948, j=293, qziqzy=-656, rbyrarj=-484, byzybajy=-957, bzbbbaiz=677, rjbq=-919, zyarayr=-367, yjyzyryi=-476, abyry=98, zyrz=-591, byaz=655, ba=282}
+[7, -521, -842, -202, 330, -717, -591, 655, -656, 402, -213, 916, -919, 282, -476, 98, -484, 293, 677, -550, -424, 556, -367, -371, 948, 117, -957]
+[-957, -842, -919, -650, -717, -484, -866, -521, -424, -367, -591, 117, 7, -550, -656, 576, 916, 677, 177, -213, -202, 113, 655, 556, 402, 282, 98, 293, -476, 330, -371, 948]
+{-957=byzybajy, -919=rjbq, -866=jaryaz, -842=bqr, -717=bjbyjrzq, -656=qziqzy, -650=rqzia, -591=zyrz, -550=iirjbaz, -521=azq, -484=rbyrarj, -476=yjyzyryi, -424=qyz, -371=qqyiqq, -367=zyarayr, -213=yz, -202=b, 7=jzizzri, 98=abyry, 113=baq, 117=jz, 177=ibbqrja, 282=ba, 293=j, 330=zzqyy, 402=aaziaqrq, 556=yi, 576=ryaybz, 655=byaz, 677=bzbbbaiz, 916=jrizry, 948=qiaaqjj}
+{zyrz=0, yz=1, j=2, ryaybz=3, azq=4, aaziaqrq=5, jz=6, qyz=7, bzbbbaiz=8, zyarayr=9, baq=10, ba=11, qqyiqq=12, rbyrarj=13, yjyzyryi=14, qiaaqjj=15, jrizry=16, ibbqrja=17, bqr=18, rjbq=19, b=20, bjbyjrzq=21, byaz=22, yi=23, jaryaz=24, jzizzri=25, abyry=26, iirjbaz=27, byzybajy=28, zzqyy=29, qziqzy=30, rqzia=31}
+1854169437 -3009 [bqr, bjbyjrzq, aaziaqrq, jz, yi, iirjbaz, qyz, qqyiqq, jzizzri, azq, jrizry, yz, zzqyy, b, qiaaqjj, j, qziqzy, rbyrarj, byzybajy, bzbbbaiz, rjbq, zyarayr, yjyzyryi, abyry, zyrz, byaz, ba] [-842, -717, 402, 117, 556, -550, -424, -371, 7, -521, 916, -213, 330, -202, 948, 293, -656, -484, -957, 677, -919, -367, -476, 98, -591, 655, 282]
+{ybjy=967, a=-235, azjyybi=-799, qqi=-915, jqrjary=331, i=911, qibiizz=119, yyiqjbb=282, bqibqq=-397, ybqqb=-92, br=-985, iibbybry=123, ijjbbjb=-301, r=-621, ijbiyizz=-407, jjqqbz=863, yii=960, zziiayr=-71, yybybyaa=870, rzrjb=257, rijrrziq=747, jjyzz=233, bbqbzar=-324}
+[960, 257, -324, 870, -71, 967, 233, -235, 331, 747, -301, -397, -621, 911, 367, -915, -407, 119, -985, 282, 123, -92, -799, 863]
+[-985, -915, -799, -725, -301, -621, -407, -71, -324, 257, 119, 18, -397, 233, 967, 747, 271, 123, -235, 870, 911, 383, 367, 960, 282, 331, -92, 863]
+{-985=br, -915=qqi, -799=azjyybi, -725=brzaz, -621=r, -407=ijbiyizz, -397=bqibqq, -324=bbqbzar, -301=ijjbbjb, -235=a, -92=ybqqb, -71=zziiayr, 18=iqiqri, 119=qibiizz, 123=iibbybry, 233=jjyzz, 257=rzrjb, 271=q, 282=yyiqjbb, 331=jqrjary, 367=r, 383=rar, 747=rijrrziq, 863=jjqqbz, 870=yybybyaa, 911=i, 960=yii, 967=ybjy}
+{jjyzz=0, rzrjb=1, azjyybi=2, q=3, bbqbzar=4, yii=5, br=6, iibbybry=7, a=8, yybybyaa=9, rar=10, yyiqjbb=11, jqrjary=12, ijbiyizz=13, ybjy=14, rijrrziq=15, zziiayr=16, brzaz=17, qqi=18, ijjbbjb=19, i=20, qibiizz=21, r=26, ybqqb=23, iqiqri=24, bqibqq=25, jjqqbz=27}
+-1541000877 1883 [ybjy, a, azjyybi, qqi, jqrjary, i, qibiizz, yyiqjbb, bqibqq, ybqqb, br, iibbybry, ijjbbjb, r, ijbiyizz, jjqqbz, yii, zziiayr, yybybyaa, rzrjb, rijrrziq, jjyzz, bbqbzar] [967, -235, -799, -915, 331, 911, 119, 282, -397, -92, -985, 123, -301, -621, -407, 863, 960, -71, 870, 257, 747, 233, -324]
+{rii=559, rirryzr=609, qrabz=-805, jqjbzzz=37, qi=436, ijayiaqi=-563, ryqib=753, izbjyayi=251}
+[753, 609, -563, 436, -805, 37, 251, 559]
+[-927, -805, 251, -563, 436, 753, 559, 609, 37]
+{-927=rzbjrb, -805=qrabz, -563=ijayiaqi, 37=jqjbzzz, 251=izbjyayi, 436=qi, 559=rii, 609=rirryzr, 753=ryqib}
+{jqjbzzz=0, ijayiaqi=1, rii=2, rzbjrb=3, qi=4, ryqib=5, izbjyayi=6, rirryzr=7, qrabz=8}
+1169908293 1277 [rii, rirryzr, qrabz, jqjbzzz, qi, ijayiaqi, ryqib, izbjyayi] [559, 609, -805, 37, 436, -563, 753, 251]
+{za=176, yar=-774, bbz=-665, qqajrbqa=180}
+[176, 180, -774, -665]
+[-867, -774, -665, 180, 176]
+{-867=abz, -774=yar, -665=bbz, 176=za, 180=qqajrbqa}
+{yar=0, qqajrbqa=1, bbz=2, abz=3, za=4}
+-544025023 -1083 [za, yar, bbz, qqajrbqa] [176, -774, -665, 180]
+{brrira=-120, baibya=-283, zqzabqb=-643, bai=479, yiyjqbi=-417, ajaz=-790, zja=314, q=-311, jjqyiz=-889, ja=280, qbjrj=994, qjqbbqi=-678, y=-802, z=721, qayq=460, abqb=884}
+[-417, -802, 994, -643, -678, 460, 721, 884, -790, -311, -120, 280, -889, 314, -283, 479]
+[-889, -790, -802, -643, -311, -678, 280, -283, -611, 721, 840, 994, 314, 479, 884, 460, -120, 299, -417]
+{-889=jjqyiz, -802=y, -790=ajaz, -678=qjqbbqi, -643=zqzabqb, -611=ibb, -417=yiyjqbi, -311=q, -283=baibya, -120=brrira, 280=ja, 299=byyzaqbq, 314=zja, 460=qayq, 479=bai, 721=z, 840=b, 884=abqb, 994=qbjrj}
+{q=0, ajaz=1, zja=2, byyzaqbq=3, z=4, qjqbbqi=5, ja=6, qayq=7, baibya=8, y=9, b=10, qbjrj=11, jjqyiz=12, bai=13, abqb=14, brrira=15, zqzabqb=16, ibb=17, yiyjqbi=18}
+604334361 -801 [brrira, baibya, zqzabqb, bai, yiyjqbi, ajaz, zja, q, jjqyiz, ja, qbjrj, qjqbbqi, y, z, qayq, abqb] [-120, -283, -643, 479, -417, -790, 314, -311, -889, 280, 994, -678, -802, 721, 460, 884]
+{ziiiib=-91, rziaar=-794, a=771, bij=445, jyr=-782, rb=-282, qiabbja=-501, jbbbiqq=-967, biqziiqj=-890, zyibrby=-603, azaqaj=-119, z=-336, rajiqaj=-904}
+[771, -967, -904, -782, -336, -501, -119, -794, -890, -282, -603, -91, 445]
+[-967, -904, -798, -890, -829, -603, -782, 445, -794, -336, -501, -119, -91, 771, -282]
+{-967=jbbbiqq, -904=rajiqaj, -890=biqziiqj, -829=bzyrraai, -798=ybqa, -794=rziaar, -782=jyr, -603=zyibrby, -501=qiabbja, -336=z, -282=rb, -119=azaqaj, -91=ziiiib, 445=bij, 771=a}
+{zyibrby=0, bij=1, rziaar=2, ybqa=3, z=4, biqziiqj=5, jyr=6, jbbbiqq=7, rajiqaj=8, qiabbja=9, bzyrraai=10, azaqaj=11, ziiiib=12, a=13, rb=14}
+-1964157606 -5053 [ziiiib, rziaar, a, bij, jyr, rb, qiabbja, jbbbiqq, biqziiqj, zyibrby, azaqaj, z, rajiqaj] [-91, -794, 771, 445, -782, -282, -501, -967, -890, -603, -119, -336, -904]
+{yrz=965, zbyi=168, baqjra=846, iriijai=-943, qjyaiai=-972, rz=58, zrizi=-91, ryzzrizy=-623, aqbir=314, bjrazjq=-349, zarjqa=-290, aijjz=801, a=203, b=581, rararqb=-352, yra=-948, qzq=-273, j=385, ziz=-341, rabyazzz=790, aq=-68, qzy=-569, yjqzaaj=-325, yrqzzy=-989, ybrj=112, ziqbarqz=-844}
+[385, -68, -325, 581, 965, -972, 203, -844, 846, -273, -341, 790, -91, -349, -989, -352, -290, 801, 168, -623, -943, -49, 112, -948, -569, 58, 314]
+[-989, -943, -972, -569, -867, -844, -948, -341, -352, -49, 314, -290, -623, 58, -91, 332, 112, -325, 581, 965, 203, 846, 464, -68, 174, -273, -349, 168, 801, 385, 790, 577]
+{-989=yrqzzy, -972=qjyaiai, -948=yra, -943=iriijai, -867=qb, -844=ziqbarqz, -623=ryzzrizy, -569=qzy, -352=rararqb, -349=bjrazjq, -341=ziz, -325=yjqzaaj, -290=zarjqa, -273=qzq, -91=zrizi, -68=aq, -49=j, 58=rz, 112=ybrj, 168=zbyi, 174=ii, 203=a, 314=aqbir, 332=aqrbq, 385=j, 464=ajaa, 577=jbrr, 581=b, 790=rabyazzz, 801=aijjz, 846=baqjra, 965=yrz}
+{j=29, ryzzrizy=1, zarjqa=2, aqrbq=3, rararqb=4, qjyaiai=5, rz=6, yjqzaaj=7, qzy=8, a=9, ajaa=10, yra=11, bjrazjq=12, zrizi=13, yrqzzy=14, ziz=15, ybrj=16, qb=17, b=18, yrz=19, iriijai=20, baqjra=21, aqbir=22, aq=23, ii=24, qzq=25, ziqbarqz=26, zbyi=27, aijjz=28, rabyazzz=30, jbrr=31}
+1803441710 -2803 [yrz, zbyi, baqjra, iriijai, qjyaiai, rz, zrizi, ryzzrizy, aqbir, bjrazjq, zarjqa, aijjz, a, b, rararqb, yra, qzq, j, ziz, rabyazzz, aq, qzy, yjqzaaj, yrqzzy, ybrj, ziqbarqz] [965, 168, 846, -943, -972, 58, -91, -623, 314, -349, -290, 801, 203, 581, -352, -948, -273, 385, -341, 790, -68, -569, -325, -989, 112, -844]
+qqyryq=-951797231 rqyr=3508632 babiq=93492331 y=121 i=105 yr=3865 yybbb=115448066 y=121 byzyba=-1373810539 yyrr=3724640 aqr=96834 bya=98026 zzqia=116416009 zaybiia=-501903151 a=97 yaa=119385 ajaq=2994713 j=106 iqbyrjy=2027922786 abqqjz=-1423956207 ayyz=3009881 qbib=3463914 qiqziby=322858143 ybiz=3702266 ar=3121 qjqqy=107627936 zyjjb=116379523 qbzaiayj=-264317151 qqrryj=-952005775 jbjq=3255423 iirjbiay=374737431 yijya=114979810 qyrj=3486304 bqi=97786 i=105 zryabiyj=-472566312 yq=3864 ir=3369 zqjbyyii=-1787883665 bi=3143 ybrrq=114778760 iqjqa=100441554 izy=104808 yb=3849 qrqzib=-951104861 aiabj=92805953 yy=3872 raziay=-937924010 zz=3904 zyjy=3754190 qrz=112249 yrq=119928 byjqq=94215251 r=114 iaryabry=1878459399 ay=3128 ajrjrqi=-963213751 zay=120370 rb=3632 yajzja=-737980017 riaiyq=-931279881 jiar=3261872 y=121 bbrybri=-304311758 rjzb=3501920 ijb=104289 rarqq=108284291 izi=104792 zaabyzaz=934264994 byjzrjai=-2133622585 a=97 jijqzbbi=1895687477 ijb=104289 by=3159 rjzqbrj=1247028299 yb=3849 ibjyaji=1605857336 zizr=3739303 i=105 raab=3492496 irriq=100478801 bbyr=3017561 iqryyjaj=-1100628759 b=98 arqjyb=-1409186157 qijriiri=1210882231 bqiaqrby=-695456673 b=98 byziqzz=361084907 z=122 zjiyy=115932185 yjzarzri=-696349577 ya=3848 z=122 jbyjjr=-1166062255 raqjb=108283098 rbzjr=108321554 irijba=-1180391991 q=113 ibz=104065 qbbzaia=108593776 jayiq=100902602 ibj=104049 iaazza=-1196314056 a=97 yi=3856 j=106 qabyzr=-967252001 riqb=3500680 i=105 rrrbr=108790274 qjbizqj=337144819 ryy=113426 ab=3105 jjzyjai=-1557788365 q=113 qb=3601 azjabizq=1282473198 iyirbrzz=1439629673 bzqayzbj=-1068578927 ziyjyj=-701530735 aayjjya=-1214418911 yq=3864 bijqjqr=-111526531 yab=119386 zyj=121099 jajaiqa=-1830942517 iqrqajj=2042444442 ijriby=-1187512977 bjr=97578 qrzj=3479825 aji=96608 byzjzaib=-1690102585 br=3152 yjzrjr=-729199343 i=105 zr=3896 jq=3399 jqjajrzi=390545461 yrrariiy=1879662767 yrirjarq=1637454520 rbqiq=108312873 yrribqqy=1886582215 iaqzaiz=1583722609 jqajryya=141439807 q=113 jbyyyb=-1166047391 jiyaj=101140675 ajz=96625 yary=3701583 yi=3856 yrjyjzzr=1672572592 rqayr=108744859 jqabjbyy=133791232 bb=3136 a=97 bibq=3023574 raiyq=108275890 iyiiiyiq=1431532712 rar=112675 jq=3399 yyj=120138 qajz=3463008 azryaaq=-504717295 azayzi=-1402260192 qyjai=108067562 jzyaaqzr=217312192 jr=3400 jqqyjqi=-1365695501 irrj=3241249 iarabyrq=1856346781 yi=3856 yza=120160 ri=3639 qaa=111697 jqairz=-1152925129 b=98 bqbir=93968988 ziaya=115894682 i=105 rjjzaryb=-446612350 qb=3601 bz=3160 bayrbaaj=-1537310656 ryj=113411 rjq=112953 rjjqrbr=1232266851 azrqbajr=1526274559 aaqjzbza=779141640 aarz=2986600 aaz=96346 jyyyrbyr=-647534984 yjiaaz=-729722398 yijbjaq=-1174225710 zrybyzja=-470941735 bjzy=3025287 rq=3647 a=97 jbzyjayi=443106686 qb=3601 
+-7 6 -1071775744 1075838976 1237 113 30817 30817 123039 106 106
+[k31, k30, k33, k32, k35, k34, k37, k36, k39, k260, k38, k141, k262, k140, k261, k143, k264, k142, k263, k145, k266, k144, k265, k147, k268, k146, k267, k149, k148, k269, k40, k42, k41, k44, k43, k46, k45, k48, k47, k49, k130, k251, k250, k132, k253, k131, k252, k134, k255, k133, k254, k136, k257, k135, k256, k138, k259, k137, k258, k139, k51, k50, k53, k52, k55, k54, k57, k56, k59, k170, k291, k58, k290, k161, k282, k160, k281, k163, k284, k162, k283, k165, k286, k164, k285, k167, k288, k166, k287, k169, k168, k289, k60, k62, k61, k64, k63, k66, k65, k68, k67, k280, k69, k150, k271, k270, k152, k273, k151, k272, k154, k275, k153, k274, k156, k277, k155, k276, k158, k279, k157, k278, k159, k71, k70, k73, k72, k75, k74, k77, k76, k79, k190, k78, k192, k191, k183, k182, k185, k184, k187, k186, k189, k188, k80, k82, k81, k84, k83, k86, k85, k88, k87, k89, k181, k180, k172, k293, k171, k292, k174, k295, k173, k294, k176, k297, k175, k296, k178, k299, k177, k298, k179, k91, k90, k93, k92, k95, k94, k97, k96, k99, k98, k194, k193, k196, k195, k198, k197, k199, k0, k1, k2, k3, k4, k5, k6, k7, k8, k9, k209, k200, k202, k201, k204, k203, k206, k205, k208, k207, k220, k101, k222, k100, k221, k103, k224, k102, k223, k105, k226, k104, k225, k107, k228, k106, k227, k109, k108, k229, k211, k210, k213, k212, k215, k214, k217, k216, k219, k218, k11, k10, k13, k12, k15, k14, k17, k16, k19, k240, k18, k121, k242, k120, k241, k123, k244, k122, k243, k125, k246, k124, k245, k127, k248, k126, k247, k129, k128, k249, k20, k22, k21, k24, k23, k26, k25, k28, k27, k29, k110, k231, k230, k112, k233, k111, k232, k114, k235, k113, k234, k116, k237, k115, k236, k118, k239, k117, k238, k119]
+{13000039=13, -5000015=-5, 16000048=16, 10000030=10, -11000033=-11, -20000060=-20, 1000003=1, -8000024=-8, -17000051=-17, 4000012=4, 19000057=19, -2000006=-2, -14000042=-14, 7000021=7}

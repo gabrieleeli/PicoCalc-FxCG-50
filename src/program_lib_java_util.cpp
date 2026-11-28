@@ -8,6 +8,7 @@
 // JDK), combinatori di Comparator/Function/Predicate, File, BufferedReader,
 // FileWriter, PrintWriter, Files. docs/reports/ANALISI_FONTI_v1.21.0.md §5.4-§5.6.
 #include "program_lib_java.hpp"
+#include "program_fdlibm.hpp"
 #include "program_regex.hpp"
 #include "file_store.hpp"
 #include <algorithm>
@@ -1582,7 +1583,7 @@ void rnNextGaussian(Vm& vm, NativeCall& c) {
         v2 = 2 * nextDouble(r) - 1;
         s = v1 * v1 + v2 * v2;
     } while (s >= 1 || s == 0);
-    const double mul = std::sqrt(-2 * std::log(s) / s);   // StrictMath.sqrt/log
+    const double mul = std::sqrt(-2 * fdlibm::log(s) / s);   // StrictMath.sqrt/log (fdlibm come il JDK)
     const double next = v2 * mul;
     std::int64_t b;
     std::memcpy(&b, &next, 8);
