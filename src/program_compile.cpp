@@ -132,6 +132,14 @@ bool ClassInfo::derivesFrom(const ClassInfo* other) const noexcept {
     }
     return false;
 }
+bool ClassInfo::derivesErased(const ClassInfo* other) const noexcept {
+    if (!other) return false;
+    for (const ClassInfo* c = this; c; c = c->base) {
+        if (c == other || (other->erased && c->erased == other->erased)) return true;
+        for (const ClassInfo* i : c->interfaces) if (i->derivesErased(other)) return true;
+    }
+    return false;
+}
 const FieldInfo* ClassInfo::findField(const std::string& n) const noexcept {
     for (const ClassInfo* c = this; c; c = c->base)
         for (const FieldInfo& f : c->fields) if (f.name == n) return &f;

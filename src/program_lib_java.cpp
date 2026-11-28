@@ -524,6 +524,7 @@ std::string formatRef(Vm& vm, const Value& v) {
         case NK::JCollection: return javaViewToString(vm, n);
         case NK::JStringJoiner: return javaJoinerText(vm, n);
         case NK::JRandom: return "java.util.Random@" + identityHex(v);
+        case NK::JClass: return std::string(n->state.size() > 2 && n->state[2] == 1 ? "interface " : "class ") + (n->slots.empty() ? std::string("?") : vm.utf8(n->slots[0]));
         default: return std::string(nativeJavaName(n->nk)) + "@" + identityHex(v);
         }
     }
@@ -1507,19 +1508,51 @@ void bCompare(Vm&, NativeCall& c) { const bool a = c.args[0].i != 0, b = c.args[
 void objToString(Vm& vm, NativeCall& c) { if (c.args[0].isNull()) npe(vm, "Cannot invoke \"Object.toString()\" because the value is null"); c.ret = jstr(vm, toStr16(vm, c.args[0])); }
 void objEquals(Vm& vm, NativeCall& c) { if (c.args[0].isNull()) npe(vm, "Cannot invoke \"Object.equals(Object)\" because the value is null"); c.ret = Value::boolean(equals(vm, c.args[0], c.args[1])); }
 void objHashCode(Vm& vm, NativeCall& c) { if (c.args[0].isNull()) npe(vm, "Cannot invoke \"Object.hashCode()\" because the value is null"); c.ret = Value::i32(hash(vm, c.args[0])); }
+// Un oggetto Class per nome (uno solo per classe: getClass() == getClass()); state: -1, la classe
+// del programma (o -1) e 1 per un'interfaccia. Le istanze di un generico hanno lo stesso nome (cancellazione).
+Value classObject(Vm& vm, const std::string& n, const std::string& simple, std::int32_t id, bool iface) {
+    for (const auto& e : vm.typeCache) if (e.first == "java:" + n) return Value::ref(e.second);
+    NativeObj* o = vm.newNativeObj(NK::JClass);
+    o->flags |= FRoot;
+    o->state.push_back(-1);
+    o->state.push_back(id);
+    o->state.push_back(iface ? 1 : 0);
+    o->slots.push_back(jstr8(vm, n));
+    o->slots.push_back(jstr8(vm, simple));
+    vm.typeCache.push_back({"java:" + n, o});
+    return Value::ref(o);
+}
 void objGetClass(Vm& vm, NativeCall& c) {
     if (c.args[0].isNull()) npe(vm, "Cannot invoke \"Object.getClass()\" because the value is null");
-    const std::string n = className(vm, c.args[0]);
-    for (const auto& e : vm.typeCache) if (e.first == "java:" + n) { c.ret = Value::ref(e.second); return; }
-    NativeObj* o = vm.newNativeObj(NK::JClass);
-    o->state.push_back(-1);                               // Class
-    o->slots.push_back(jstr8(vm, n));
-    o->slots.push_back(jstr8(vm, simpleName(vm, c.args[0])));
-    o->flags |= FRoot;
-    vm.typeCache.push_back({"java:" + n, o});
-    c.ret = Value::ref(o);
+    const ClassInfo* k = c.args[0].holdsObj() && c.args[0].o->kind == OK::Inst ? static_cast<InstObj*>(c.args[0].o)->cls : nullptr;
+    c.ret = classObject(vm, className(vm, c.args[0]), simpleName(vm, c.args[0]), k ? k->id : -1, k && k->isInterface);
 }
 void classGetName(Vm& vm, NativeCall& c) { NativeObj* o = nativeArg(vm, c.args[0]); c.ret = o->slots.size() > 0 ? o->slots[0] : jstr8(vm, "?"); }
+// toString(): "class Nome" o "interface Nome" come il JDK
+void classToString(Vm& vm, NativeCall& c) {
+    NativeObj* o = nativeArg(vm, c.args[0]);
+    const bool iface = o->state.size() > 2 && o->state[2] == 1;
+    c.ret = jstr8(vm, std::string(iface ? "interface " : "class ") + (o->slots.empty() ? std::string("?") : vm.utf8(o->slots[0])));
+}
+// getSuperclass(): la base della classe del programma, java.lang.Object per le altre; null per Object e le interfacce
+void classGetSuperclass(Vm& vm, NativeCall& c) {
+    NativeObj* o = nativeArg(vm, c.args[0]);
+    const std::int32_t id = o->state.size() > 1 ? static_cast<std::int32_t>(o->state[1]) : -1;
+    const bool iface = o->state.size() > 2 && o->state[2] == 1;
+    const std::string name = o->slots.empty() ? std::string() : vm.utf8(o->slots[0]);
+    if (iface || name == "java.lang.Object") { c.ret = Value::null(); return; }
+    const auto& classes = vm.program().classes;
+    const ClassInfo* k = id >= 0 && static_cast<std::size_t>(id) < classes.size() ? classes[static_cast<std::size_t>(id)].get() : nullptr;
+    if (k && k->base && !k->base->isNative) {
+        const ClassInfo* b = k->base;
+        const std::string& s = b->name;
+        c.ret = classObject(vm, javaName(b), b->javaAnon ? std::string() : s.substr(0, s.find('<')), b->id, b->isInterface);
+        return;
+    }
+    const bool number = name == "java.lang.Integer" || name == "java.lang.Long" || name == "java.lang.Double" || name == "java.lang.Float" ||
+                        name == "java.lang.Short" || name == "java.lang.Byte";
+    c.ret = number ? classObject(vm, "java.lang.Number", "Number", -1, false) : classObject(vm, "java.lang.Object", "Object", -1, false);
+}
 void classGetSimpleName(Vm& vm, NativeCall& c) { NativeObj* o = nativeArg(vm, c.args[0]); c.ret = o->slots.size() > 1 ? o->slots[1] : jstr8(vm, "?"); }
 void objsEquals(Vm& vm, NativeCall& c) { c.ret = Value::boolean(equals(vm, c.args[0], c.args[1])); }
 void objsHashCode(Vm& vm, NativeCall& c) { c.ret = Value::i32(hash(vm, c.args[0])); }
@@ -1868,7 +1901,7 @@ const NativeEntry kJava[] = {
     J_("java.lang", "Integer", "getClass", "j:Class()", objGetClass), J_("java.lang", "string", "getClass", "j:Class()", objGetClass),
     J_("java.lang", "Exception", "getClass", "j:Class()", objGetClass),
     J_("java.lang", "Class", "getName", "string()", classGetName), J_("java.lang", "Class", "getSimpleName", "string()", classGetSimpleName),
-    J_("java.lang", "Class", "toString", "string()", classGetName),
+    J_("java.lang", "Class", "toString", "string()", classToString), J_("java.lang", "Class", "getSuperclass", "j:Class()", classGetSuperclass),
     JS("java.util", "Objects", "equals", "bool(object,object)", objsEquals), JS("java.util", "Objects", "hashCode", "int(object)", objsHashCode),
     JS("java.util", "Objects", "hash", "int(object,...)", objsHash), JS("java.util", "Objects", "toString", "string(object)", objsToString),
     JS("java.util", "Objects", "toString", "string(object,string)", objsToString), JS("java.util", "Objects", "isNull", "bool(object)", objsIsNull),

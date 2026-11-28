@@ -1213,7 +1213,14 @@ EV Compiler::entryValue(NsEntry* ent, const std::string& nm, Node* n) {
         e.cat = EV::TypeName;
         if (ent->kind == NsEntry::Class) { completeClass(ent->cls); e.type = classType(ent->cls); e.typeCls = ent->cls; }
         else if (ent->kind == NsEntry::Typedef) { e.type = ent->type; if (e.type->k == TK::Class) e.typeCls = e.type->cls; }
-        else { e.type = tDyn_; templateName_ = ent->tmpl; }
+        else if (lang_ == Dialect::Java && ent->tmpl->node && ent->tmpl->node->a && ent->tmpl->node->a->k == K::Class) {
+            // Java: il nome grezzo di una classe generica (Box.n, Box.conta()) e' la classe cancellata
+            const std::size_t np = ent->tmpl->node->list.size();
+            ClassInfo* raw = instantiateClass(ent->tmpl, std::vector<TypeP>(np, tObject_), n->pos);
+            completeClass(raw);
+            e.type = classType(raw);
+            e.typeCls = raw;
+        } else { e.type = tDyn_; templateName_ = ent->tmpl; }
         return e;
     case NsEntry::Namespace:
         e.cat = EV::NsName;

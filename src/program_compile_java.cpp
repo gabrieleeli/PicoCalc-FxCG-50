@@ -791,7 +791,7 @@ bool Compiler::javaConstantInit(Node* a, TypeP t) {
 bool Compiler::javaNeedsInit(const ClassInfo* c) const {
     for (; c; c = c->base) {
         if (c->isNative || c->lang != Dialect::Java) return false;
-        if (c->staticInit) return true;
+        if (c->staticInit || (c->erased && c->erased->staticInit)) return true;   // istanza di un generico: la classe cancellata
     }
     return false;
 }
@@ -800,7 +800,7 @@ void Compiler::javaTouch(ClassInfo* c) {
     // il codice della classe (o di una sua sottoclasse) gira solo a classe gia' inizializzata;
     // cosi' anche le classi locali e anonime dentro i suoi metodi
     for (ClassInfo* k = cls_; k; k = (k->javaAnon || k->javaLocal) ? k->outer : nullptr)
-        for (ClassInfo* b = k; b; b = b->base) if (b == c) return;
+        for (ClassInfo* b = k; b; b = b->base) if (b == c || (c->erased && b->erased == c->erased)) return;
     emit(Op::ClassInit, c->id);
 }
 void Compiler::compileJavaClinit(ClassInfo* c) {
@@ -1332,6 +1332,11 @@ bool Compiler::javaSameGeneric(const ClassInfo* from, const ClassInfo* to) const
     if (!from || !to || from == to || from->typeArgs.empty() || from->typeArgs.size() != to->typeArgs.size()) return false;
     const std::size_t a = from->name.find('<'), b = to->name.find('<');
     if (a == std::string::npos || b == std::string::npos || from->name.compare(0, a, to->name, 0, b) != 0 || a != b || from->outer != to->outer) return false;
+    // un tipo grezzo (gli argomenti sono Object: Box, new Box<>(x) senza un tipo voluto) va in ogni
+    // istanza dello stesso generico, come la conversione non controllata di javac (JLS 5.1.9)
+    bool raw = true;
+    for (TypeP t : from->typeArgs) if (t != tObject_) raw = false;
+    if (raw) return true;
     for (std::size_t i = 0; i < from->typeArgs.size(); ++i) if (!javaArgCovariant(from->typeArgs[i], to->typeArgs[i])) return false;
     return true;
 }

@@ -1080,7 +1080,7 @@ void Vm::execute(std::size_t stopDepth) {
                     const Value v = S[sp - 1];
                     ClassInfo* c = prog_->classes[static_cast<std::size_t>(in.a)].get();
                     bool r = false;
-                    if (v.holdsObj() && v.o->kind == OK::Inst) r = static_cast<InstObj*>(v.o)->cls->derivesFrom(c);
+                    if (v.holdsObj() && v.o->kind == OK::Inst) r = static_cast<InstObj*>(v.o)->cls->derivesErased(c);   // Java: Box<A> e' un Box
                     S[sp - 1] = Value::boolean(r);
                     break;
                 }
@@ -1111,11 +1111,13 @@ void Vm::execute(std::size_t stopDepth) {
                     // JLS 12.4.2: la classe e poi, prima, le superclassi non ancora inizializzate
                     // (i <clinit> si impilano: l'ultimo messo, la superclasse piu' alta, gira per primo)
                     if (classReady.size() < prog_->classes.size()) classReady.resize(prog_->classes.size(), 0);
+                    // Java: le istanze di un generico sono una classe sola (quella cancellata: un <clinit>)
                     for (const ClassInfo* c = prog_->classes[static_cast<std::size_t>(in.a)].get(); c && !c->isNative; c = c->base) {
-                        const std::size_t id = static_cast<std::size_t>(c->id);
+                        const ClassInfo* k = c->erased ? c->erased : c;
+                        const std::size_t id = static_cast<std::size_t>(k->id);
                         if (classReady[id]) break;
                         classReady[id] = 1;
-                        if (c->staticInit) pushFrame(c->staticInit, 0);
+                        if (k->staticInit) pushFrame(k->staticInit, 0);
                     }
                     break;
                 }
@@ -1124,7 +1126,7 @@ void Vm::execute(std::size_t stopDepth) {
                     ClassInfo* c = prog_->classes[static_cast<std::size_t>(in.a)].get();
                     if (v.isNull()) break;
                     Obj* o = v.k == VK::Ptr && v.f != 2 && v.idx != Whole ? objOf(loadPtr(v), true) : v.o;
-                    const bool ok = o && o->kind == OK::Inst && static_cast<InstObj*>(o)->cls->derivesFrom(c);
+                    const bool ok = o && o->kind == OK::Inst && static_cast<InstObj*>(o)->cls->derivesErased(c);
                     if (!ok) {
                         if (in.op == Op::DynCast) { S[sp - 1] = v.k == VK::Ptr ? Value::null() : Value::null(); break; }
                         if (in.b == 1) raise("bad_cast", "std::bad_cast");

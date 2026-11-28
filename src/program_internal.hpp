@@ -159,6 +159,9 @@ struct ClassInfo {
     std::int32_t outerSlot{-1}; // Java: slot del campo this$0
     bool javaAnon{false};       // Java: classe anonima (nome binario Esterna$1, getSimpleName() vuoto)
     std::uint16_t javaLocal{0}; // Java: classe locale n. (nome binario Esterna$1Locale)
+    // Java (v1.21.0): la classe "cancellata" di un generico, la prima istanza di Box<...>: tutte le
+    // istanze ne condividono i campi static, l'inizializzazione (<clinit> una volta), instanceof e i cast
+    ClassInfo* erased{nullptr};
     bool complete{false};
     std::int32_t id{0};
     std::int32_t slotCount{0};                           // campi d'istanza (con quelli della base)
@@ -181,6 +184,8 @@ struct ClassInfo {
     int line{0}, column{0}, file{0};
     std::int64_t sizeBytes{0};                           // sizeof (modello LP64), per malloc e sizeof a tempo di esecuzione
     bool derivesFrom(const ClassInfo* other) const noexcept;
+    // a tempo di esecuzione: come derivesFrom, con le istanze di un generico di Java uguali (cancellazione)
+    bool derivesErased(const ClassInfo* other) const noexcept;
     const FieldInfo* findField(const std::string& n) const noexcept;    // anche nelle basi
     std::int32_t fieldSlot(std::int32_t localIndex) const noexcept;
 };

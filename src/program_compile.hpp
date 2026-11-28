@@ -32,6 +32,7 @@ struct TemplateDef {
     std::map<std::string, ClassInfo*> classes;     // istanze di classe per argomenti
     std::map<std::string, std::vector<Function*>> functions;   // istanze di funzione
     std::vector<ast::Node*> outOfClass;       // definizioni fuori dalla classe (Pila<T>::f)
+    ClassInfo* javaErased{nullptr};           // Java: la prima istanza, la classe dopo la cancellazione
 };
 struct GlobalVar {
     std::string name;

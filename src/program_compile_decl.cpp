@@ -319,6 +319,20 @@ void Compiler::declareVariables(Namespace* ns, Node* n, ClassInfo* owner) {
             if (d->a || !d->list.empty()) fieldInits_[owner].push_back(d);
             continue;
         }
+        // Java: i campi static di un'istanza di un generico sono quelli della classe cancellata
+        // (Box<String>.n e Box<Integer>.n sono lo stesso campo, inizializzato una volta)
+        if (lang_ == Dialect::Java && owner && owner->erased && owner->erased != owner) {
+            auto sc = classScope_.find(owner->erased);
+            NsEntry* shared = sc == classScope_.end() ? nullptr : lookupScoped(sc->second, nm);
+            if (shared && shared->kind == NsEntry::Global && shared->global->owner == owner->erased) {
+                NsEntry& e = classScope_[owner]->members[nm];
+                if (e.kind != NsEntry::None) error("'" + nm + "' gia' dichiarato", d->pos);
+                e = *shared;
+                for (const FieldInfo& f : owner->erased->fields)
+                    if (f.isStatic && f.name == nm) { FieldInfo copy = f; copy.owner = owner; owner->fields.push_back(copy); }
+                continue;
+            }
+        }
         // globale o static
         auto g = std::make_unique<GlobalVar>();
         g->name = owner ? owner->name + "::" + nm : qualify(ns, nm);
@@ -606,7 +620,8 @@ void Compiler::completeClass(ClassInfo* c) {
                 // Java: blocchi { } (con gli inizializzatori dei campi, nell'ordine) e static { } (in <clinit>)
                 if (lang_ != Dialect::Java) error("membro non valido nella classe", m->pos);
                 if (c->isInterface) error("un'interfaccia non ha blocchi d'inizializzazione", m->pos);
-                if (m->mods & MStatic) javaClinit_[c].push_back({m, nullptr});
+                // static { } di un'istanza di un generico: e' nel <clinit> della classe cancellata
+                if (m->mods & MStatic) { if (!c->erased || c->erased == c) javaClinit_[c].push_back({m, nullptr}); }
                 else fieldInits_[c].push_back(m);
                 break;
             case K::Field: declareVariables(classNs_[c], m, c); break;
@@ -791,6 +806,7 @@ ClassInfo* Compiler::instantiateClass(TemplateDef* t, const std::vector<TypeP>& 
     ClassInfo* c = newClass(nm, t->lang);
     t->classes[key] = c;
     c->typeArgs = args;
+    if (t->lang == Dialect::Java) c->erased = t->javaErased ? t->javaErased : (t->javaErased = c);
     Namespace* declNs = t->owner ? classScope_[t->owner] : root_.get();
     // namespace della dichiarazione del template
     {
@@ -943,12 +959,21 @@ void Compiler::compileBodies() {
     init->defined = true;
     prog_.init = init->index;
     initPending_ = true;
-    // Java: <clinit> delle classi (prima dei corpi: le sue lambda e classi anonime vanno in pending_)
-    for (std::size_t i = 0; i < prog_.classes.size(); ++i) {
-        ClassInfo* c = prog_.classes[i].get();
-        if (c->lang == Dialect::Java && !c->isNative && c->staticInit && javaClinit_.count(c)) compileJavaClinit(c);
-    }
-    for (std::size_t i = 0; i < pending_.size(); ++i) {
+    // Java: <clinit> delle classi (prima dei corpi: le sue lambda e classi anonime vanno in pending_);
+    // v1.21.0: anche delle classi create durante i corpi (le istanze dei generici usate da main)
+    std::size_t clinitDone = 0;
+    auto clinits = [&] {
+        for (; clinitDone < prog_.classes.size(); ++clinitDone) {
+            ClassInfo* c = prog_.classes[clinitDone].get();
+            if (c->lang == Dialect::Java && !c->isNative && c->staticInit && javaClinit_.count(c)) compileJavaClinit(c);
+        }
+    };
+    clinits();
+    for (std::size_t i = 0;; ++i) {
+        if (i >= pending_.size()) {
+            clinits();
+            if (i >= pending_.size()) break;
+        }
         if (++polls_ % 16 == 0 && poll_) poll_();
         Pending p = pending_[i];
         enterUnitContext(p.lang, p.unit, p.fn->library, p.ns, p.fn->owner);
