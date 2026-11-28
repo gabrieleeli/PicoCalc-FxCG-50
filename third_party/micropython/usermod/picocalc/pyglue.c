@@ -10,6 +10,9 @@
 #include "py/runtime.h"
 #include "py/stackctrl.h"
 #include "shared/runtime/gchelper.h"
+#include "py/builtin.h"
+#include "py/lexer.h"
+#include "py/mperrno.h"
 
 void pc_py_write(const char *s, size_t n);
 void pc_py_fatal(void);
@@ -61,4 +64,29 @@ void nlr_jump_fail(void *val) {
     pc_py_fatal();
     for (;;) {
     }
+}
+
+/* v1.22.0: import dei file .py (CODE/PY, LIB/PY e i moduli turtle e matplotl scritti in
+ * Python): python_port.cpp risolve i percorsi di sys.path e legge i file. */
+int pc_py_file_stat(const char *path);                         /* 0 nessuno, 1 file, 2 cartella */
+long pc_py_file_size(const char *path);                         /* -1 se non c'e' */
+int pc_py_file_read(const char *path, char *buf, size_t len);   /* 1 letto */
+mp_import_stat_t mp_import_stat(const char *path) {
+    switch (pc_py_file_stat(path)) {
+    case 1: return MP_IMPORT_STAT_FILE;
+    case 2: return MP_IMPORT_STAT_DIR;
+    default: return MP_IMPORT_STAT_NO_EXIST;
+    }
+}
+mp_lexer_t *mp_lexer_new_from_file(qstr filename) {
+    const char *path = qstr_str(filename);
+    const long n = pc_py_file_size(path);
+    if (n < 0) mp_raise_OSError(MP_ENOENT);
+    const size_t len = (size_t)n;
+    char *buf = m_new(char, len ? len : 1);
+    if (!pc_py_file_read(path, buf, len)) {
+        m_del(char, buf, len ? len : 1);
+        mp_raise_OSError(MP_EIO);
+    }
+    return mp_lexer_new_from_str_len(filename, buf, len, len ? len : 1);
 }

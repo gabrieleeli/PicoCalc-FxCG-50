@@ -375,3 +375,10 @@ void pc_py_show_screen(void) {
     g_impl->toMain();                            // il firmware ridisegna lo schermo
 }
 }
+// v1.22.0 (prova del budget): seme di random e file importabili (ancora nessuno)
+extern "C" {
+unsigned int pc_py_random_seed(void) { return 0x2545F491u; }
+int pc_py_file_stat(const char*) { return 0; }
+long pc_py_file_size(const char*) { return -1; }
+int pc_py_file_read(const char*, char*, std::size_t) { return 0; }
+}
