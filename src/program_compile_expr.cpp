@@ -1387,7 +1387,9 @@ EV Compiler::staticMember(EV& left, const std::string& member, Node* n) {
             error("l'enum " + c->name + " non ha il valore '" + member + "'", n->pos);
         }
         ClassInfo* owner = nullptr;
-        if (const FieldInfo* f = findField(c, member, &owner)) {
+        // Java: Classe.x() e' il metodo x anche con un campo static x (spazi dei nomi separati)
+        const bool javaCall = lang_ == Dialect::Java && n == javaCallee_ && (!findMethods(c, member, nullptr).empty() || !methodTemplates(c, member).empty());
+        if (const FieldInfo* f = javaCall ? nullptr : findField(c, member, &owner)) {
             checkAccess(f->access, owner, member, n->pos);
             if (f->isStatic) {
                 e.cat = EV::Global; e.slot = f->slot; e.type = f->type; e.lvalue = true; e.isConst = f->isConst;

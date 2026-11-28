@@ -1,0 +1,22 @@
+[Il gatto, il cane, e il topo]
+il_gatto,_il_cane;_e_il_topo|false|ababab
+a-b-c 23
+   42|ab    |0003.142|ff|z|false|1,234,567|1.23e+04|      abcd|
+Q--YXba 3 7
+[0, 1, 2, 3] 0 3 [0, 1, 2]
+b a bb ccc aaa 
+{a=1, b=2, d=4} a d {a=1, b=2} {d=4, b=2, a=1}
+[50, 30, 10] 50 1
+SOMMA + 13 0
+PRODOTTO * 42 1
+Punto[x=3, y=4] 5.0 true Punto[x=0, y=0]
+x<0
+1.0
+2048 12
+[z]CIAO
+-2147483648 1099511627776 137438953472 -2 -3 3 c 65
+3 -2 2.0 0.0 0.0 -0.0
+00 01 10 11 
+TRE
+grande 43
+{p=2, s=4, i=4, m=1}
