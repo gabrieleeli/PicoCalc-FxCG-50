@@ -126,7 +126,9 @@ key DOWN
 key EXE
 key F3
 key EXE
+key EXE
 type CIAO
+key EXE
 key EXE
 shot 141_program_editor.png
 key F1

@@ -459,6 +459,8 @@ struct ProgramApp::View {
     bool debugging{false};
     std::string runStatus;
     std::string runFolder;                              // cartella del programma in esecuzione
+    prog::Dialect runDialect{prog::Dialect::Cpp};
+    std::string runName;                                // nome mostrato durante l'esecuzione
     std::map<std::string, std::vector<std::string>> runSources;   // file (relativo) -> righe, per il debug
     int errLine{0}, errColumn{0};
     std::string errFile;                                // percorso completo del file con l'errore
@@ -674,7 +676,7 @@ void saveFile(Context& ctx, V& v) {
         rs = st.spliceBlock(v.file, v.blockOffset, v.blockLength, t);
         if (rs == files::Status::Ok) { v.fileSize = v.fileSize - v.blockLength + t.size(); v.blockLength = t.size(); }
     } else rs = st.writeText(v.file, v.editor.text());
-    if (rs != files::Status::Ok) storeError(ctx, rs, "salvataggio non riuscito (il file sulla SD e' quello di prima)");
+    if (rs != files::Status::Ok) storeError(ctx, rs, "non salvato");   // il file sulla SD resta quello di prima (scrittura atomica)
     v.modified = false;
 }
 void openEditor(Context& ctx, V& v, const std::string& path, int line = 0, int column = 0) {
@@ -1026,6 +1028,8 @@ void startRun(Context& ctx, V& v, const std::string& path, bool debug) {
         if (!code::loadProject(st, what, project, v.sources, folder, err, edited, edited.empty() ? nullptr : &editedText)) throw MathError(err);
     }
     v.runFolder = folder;
+    v.runDialect = project.dialect;
+    v.runName = unnamed ? std::string() : baseName(projectFor(st, path));   // il programma (o il progetto) eseguito
     std::shared_ptr<const prog::Program> program;
     try {
         program = prog::compile(project);
@@ -1391,11 +1395,14 @@ bool ProgramApp::tick(Context& ctx) {
         v.runStatus = "Errore" + (e.file.empty() ? std::string() : " in " + e.file) + " alla riga " + std::to_string(e.line);
         std::string trace;
         for (std::size_t i = 0; i < e.trace.size() && i < 4; ++i) trace += "\n  " + e.trace[i];
-        if (v.host) v.host->output += std::string("\n") + e.what() + trace + "\n";
+        // Java: l'eccezione non catturata e' gia' nella console come la stampa il JDK (con la pila)
+        if (v.host && v.runDialect != prog::Dialect::Java) v.host->output += std::string("\n") + e.what() + trace + "\n";
+        v.shell.fkeys.set(&kRunMenu);
         throw MathError(std::string(e.what()) + " (" + (e.file.empty() ? std::string() : e.file + ", ") + "riga " + std::to_string(e.line) + ", colonna " + std::to_string(e.column) + ")");
     }
     if (!v.runner.running()) {
         v.finished = true;
+        v.shell.fkeys.set(&kRunMenu);                   // anche dopo un DEBUG: EDIT e GRAPH
         v.runStatus = v.runner.state() == step::State::Break ? "Break" : "Fine (codice " + std::to_string(v.machine ? v.machine->exitCode() : 0) + ")";
     }
     return true;
@@ -1440,7 +1447,7 @@ void ProgramApp::key(Context& ctx, const KeyEvent& ev) {
             if (st.exists(v.dir + "/" + n)) throw MathError("nome gia' usato: " + n);
             v.newName = name;
             v.ask = AskNewPass;
-            v.prompt.open("Password di " + n, "Password:", "EXE crea (vuota: nessuna), al piu' 8 caratteri", "", 8, true, passChar);
+            v.prompt.open("Password di " + n, "Password:", "EXE crea (vuota: nessuna password)", "", 8, true, passChar);
             return;
         }
         case AskNewPass: {
@@ -1870,7 +1877,7 @@ void ProgramApp::key(Context& ctx, const KeyEvent& ev) {
         case ActFind:
             if (!v.findText.empty() && ctx.shift()) { if (!findText(v, v.findText, ctx.ws.program.caseSensitive)) ctx.toast("non trovato"); ensureVisible(v); return; }
             v.ask = AskFind;
-            v.prompt.open("Trova", "Testo:", ctx.ws.program.caseSensitive ? "EXE cerca dal cursore (Aa\xE2\x89\xA0" "aa)" : "EXE cerca dal cursore (Aa=aa)", v.findText, 64, false, printable);
+            v.prompt.open("Trova", "Testo:", ctx.ws.program.caseSensitive ? "EXE cerca dal cursore (SHIFT+FIND: ancora)" : "EXE cerca, Aa=aa (SHIFT+FIND: ancora)", v.findText, 64, false, printable);
             return;
         case ActReplace:
             v.ask = AskReplaceWhat;
@@ -1981,6 +1988,7 @@ void ProgramApp::key(Context& ctx, const KeyEvent& ev) {
             v.runner.interrupt();
             v.finished = true;
             v.runStatus = "Break";
+            v.shell.fkeys.set(&kRunMenu);
             throw MathError("Break: programma interrotto (file del programma chiusi)");
         }
         if (paused) {
@@ -2280,7 +2288,7 @@ void ProgramApp::draw(Context& ctx, gfx::Canvas& c) {
                     if (inRepl) c.rect(x, y, charW, 16, SelectSoft, true);
                     else if (loneHere) c.rect(x, y, charW, 16, rgb888To565(255, 200, 200), true);
                     else if (match == 1 && ((li == ml0 && k == mc0) || (li == ml1 && k == mc1))) c.rect(x, y, charW, 16, Highlight, true);
-                    font::draw(c, font::Face::Medium, x, y, line.substr(k, n).c_str(), loneHere ? Error : tokColor(cls[k]));
+                    if (line[k] != '\t') font::draw(c, font::Face::Medium, x, y, line.substr(k, n).c_str(), loneHere ? Error : tokColor(cls[k]));
                 }
                 k += n;
             }
@@ -2290,7 +2298,7 @@ void ProgramApp::draw(Context& ctx, gfx::Canvas& c) {
     }
     case Run: {
         const bool paused = v.machine && v.machine->state() == prog::Machine::State::Paused && v.runner.running();
-        drawModeHeader(c, (v.file.empty() ? std::string(v.unnamed ? "(senza nome)" : "programma") : baseName(v.file)) + "  " + (paused ? std::string("pausa") : v.runStatus));
+        drawModeHeader(c, (v.runName.empty() ? std::string(v.unnamed ? "(senza nome)" : "programma") : v.runName) + "  " + (paused ? std::string("pausa") : v.runStatus));
         if (paused) {
             // debug: righe attorno alla riga della cornice mostrata (DB-05: quella scelta in CALLS) e le sue variabili
             const auto stack = v.machine->callStack();
@@ -2324,7 +2332,11 @@ void ProgramApp::draw(Context& ctx, gfx::Canvas& c) {
         }
         const std::string& out = v.host ? v.host->output : std::string();
         std::vector<std::string> lines(1);
-        for (char ch : out) { if (ch == '\n') lines.emplace_back(); else lines.back() += ch; }
+        for (char ch : out) {
+            if (ch == '\n') lines.emplace_back();
+            else if (ch == '\t') lines.back().append(4 - glyphCol(lines.back(), lines.back().size()) % 4, ' ');   // tabulazioni ogni 4 colonne
+            else lines.back() += ch;
+        }
         const bool waiting = !v.finished && v.machine && v.machine->state() == prog::Machine::State::WaitingInput;
         const int rows = 15 - (waiting ? 1 : 0);
         const std::size_t from = lines.size() > static_cast<std::size_t>(rows) ? lines.size() - static_cast<std::size_t>(rows) : 0;
