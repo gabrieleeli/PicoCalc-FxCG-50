@@ -10,6 +10,7 @@
 #include "mem_pools.hpp"
 #include "picture_plot.hpp"
 #include "program_mode.hpp"
+#include "mode_codec.hpp"
 #include "python_port.hpp"
 #include "recursion.hpp"
 #include "spreadsheet.hpp"
@@ -436,6 +437,27 @@ void program() {
     progmode::encode(st, b);
     progmode::State back;
     CHECK(progmode::decode(back, b.data(), b.size()) && back == st);
+    // v1.21.0: record 3 (numeri di riga, maiuscole, riga e colonna dei recenti); la versione 2 si legge ancora
+    progmode::addRecent(st, "PICOCALC/CODE/C/a.c", 3, 1);
+    progmode::addRecent(st, "PICOCALC/CODE/JAVA/Main.java", 10, 4);
+    progmode::addRecent(st, "PICOCALC/CODE/C/a.c", 7, 2);
+    st.lineNumbers = false; st.caseSensitive = false;
+    CHECK(st.recent.size() == 2 && st.recent[0] == "PICOCALC/CODE/C/a.c" && st.recentPos[0].first == 7 && st.recentPos[1].first == 10);
+    b.clear();
+    progmode::encode(st, b);
+    CHECK(b[0] == 3 && progmode::decode(back, b.data(), b.size()) && back == st && !back.lineNumbers && back.recentPos[1].second == 4);
+    progmode::forgetRecent(st, "PICOCALC/CODE/C/a.c");
+    CHECK(st.recent.size() == 1 && st.recentPos.size() == 1 && st.recentPos[0].first == 10);
+    {
+        // versione 2 (v1.20.0): stessi campi senza le opzioni nuove
+        std::vector<std::uint8_t> v2;
+        codec::Writer w{v2};
+        w.u8(2); w.str("x.c"); w.u32(1); w.u32(2); w.u8(1); w.u8(1); w.str("PICOCALC/CODE/C/x.c"); w.str("PICOCALC/CODE/C"); w.str("https://e/i.json"); w.u8(1); w.u8(2);
+        progmode::State old;
+        CHECK(progmode::decode(old, v2.data(), v2.size()) && old.recent.size() == 1 && old.lineNumbers && old.caseSensitive && old.sort == 2);
+        v2[0] = 4;
+        CHECK(!progmode::decode(old, v2.data(), v2.size()));   // versione futura: la sezione si isola (Data ERROR)
+    }
 }
 
 void linkProtocol() {

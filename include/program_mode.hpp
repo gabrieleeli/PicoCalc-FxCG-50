@@ -42,12 +42,21 @@ struct State {
     std::string libIndexUrl{DefaultLibraryIndex};
     bool migrationAsked{false};                       // migrazione della v1.17.0 gia' proposta
     std::uint8_t sort{0};                             // code::SortBy
+    // v1.21.0 (record 3): SET UP dell'editor e la posizione di ogni file recente (RECENT la riapre)
+    bool lineNumbers{true};                           // ED-01: numeri di riga
+    bool caseSensitive{true};                         // ED-06: FIND e REPL distinguono le maiuscole
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> recentPos;   // riga e colonna (0-based) di recent[i]
     bool operator==(const State& o) const noexcept {
         return lastFile == o.lastFile && cursorLine == o.cursorLine && cursorColumn == o.cursorColumn && newDialect == o.newDialect &&
-               recent == o.recent && folder == o.folder && libIndexUrl == o.libIndexUrl && migrationAsked == o.migrationAsked && sort == o.sort;
+               recent == o.recent && folder == o.folder && libIndexUrl == o.libIndexUrl && migrationAsked == o.migrationAsked && sort == o.sort &&
+               lineNumbers == o.lineNumbers && caseSensitive == o.caseSensitive && posOf(recentPos, recent.size()) == posOf(o.recentPos, o.recent.size());
     }
+    // le posizioni mancanti valgono (0, 0): uguali a quelle scritte e rilette
+    static std::vector<std::pair<std::uint32_t, std::uint32_t>> posOf(std::vector<std::pair<std::uint32_t, std::uint32_t>> p, std::size_t n) { p.resize(n); return p; }
 };
-void addRecent(State& s, const std::string& path);
+// Il file in cima ai recenti (con la riga e la colonna del cursore, se date).
+void addRecent(State& s, const std::string& path, std::uint32_t line = 0, std::uint32_t column = 0);
+void forgetRecent(State& s, const std::string& path);   // RECENT: file sparito
 void reset(State& s);
 void encode(const State& s, std::vector<std::uint8_t>& out);
 bool decode(State& s, const std::uint8_t* data, std::size_t size);

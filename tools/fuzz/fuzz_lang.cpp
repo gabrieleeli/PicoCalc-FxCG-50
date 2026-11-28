@@ -1,5 +1,5 @@
-// v1.20.0 — Fuzzing del nucleo condiviso per un linguaggio (FUZZ_DIALECT: C, C++
-// o C#; un eseguibile per linguaggio): preprocessore, lexer, parser, analisi,
+// v1.20.0 — Fuzzing del nucleo condiviso per un linguaggio (FUZZ_DIALECT: C, C++,
+// C# o, dalla v1.21.0, Java; un eseguibile per linguaggio): preprocessore, lexer, parser, analisi,
 // generazione del codice ed esecuzione con limiti stretti (heap, pila,
 // chiamate, istruzioni), file confinati su una SD in RAM, input finito con la
 // fine dell'input. Nessun crash, nessuna lettura fuori dai limiti (ASan/UBSan).
