@@ -962,7 +962,7 @@ ClassInfo* Compiler::javaLocalClass(Node* cn, TypeP anonBase, const std::string&
         if (LocalVar* v = findLocal(nm)) { if (v->global < 0 && !nm.empty() && nm[0] != '$') vt = v->type; }
         else for (auto it = lambdas_.rbegin(); it != lambdas_.rend() && !vt; ++it)
             for (const BlockScope& sc : (*it)->outerScopes) for (const LocalVar& v : sc.vars) if (v.name == nm && v.global < 0) vt = v.type;
-        if (vt) caps.push_back({nm, stripRef(vt), -1});
+        if (vt) { caps.push_back({nm, stripRef(vt), -1}); javaNoteCapture(nm, cn->pos, false); }
     }
     Node* copy = pool_.node(K::Class, cn->pos);
     *copy = *cn;
@@ -1415,6 +1415,31 @@ void Compiler::javaDeduceLambdas(Node* fnDecl, const std::vector<Node*>& args, s
             bind.push_back({syms_[pt->args[ri]->name], r});
         }
     }
+}
+
+// ---------------------------------------------------------------- effettivamente final (JLS 4.12.4)
+void Compiler::javaNoteAssign(std::int32_t slot, Pos at) {
+    if (probing_) return;
+    for (std::size_t i = scopes_.size(); i-- > 0;)
+        for (auto it = scopes_[i].vars.rbegin(); it != scopes_[i].vars.rend(); ++it) {
+            if (it->slot != slot || it->global >= 0 || it->isRef) continue;
+            it->unassigned = false;
+            ++it->assigns;
+            if (it->javaCaptured && (it->hasInit || it->assigns > 1))
+                error("la variabile '" + it->name + "' e' usata da una lambda o da una classe interna: deve essere final o effettivamente final "
+                      "(javac: local variables referenced from a lambda expression must be final or effectively final)", at);
+            return;
+        }
+}
+void Compiler::javaNoteCapture(const std::string& name, Pos at, bool lambda) {
+    if (probing_) return;
+    LocalVar* v = findLocal(name);
+    if (!v || v->global >= 0) return;
+    if (v->hasInit ? v->assigns > 0 : v->assigns > 1)
+        error("la variabile '" + name + "' cambia valore: per usarla in " + std::string(lambda ? "una lambda" : "una classe interna") +
+              " deve essere final o effettivamente final (javac: local variables referenced from " + std::string(lambda ? "a lambda expression" : "an inner class") +
+              " must be final or effectively final)", at);
+    v->javaCaptured = true;
 }
 
 } // namespace fx::prog

@@ -85,6 +85,12 @@ EV Compiler::call(Node* n) {
         return construct(f.type, n->list, n->pos, false);
     }
     if (f.cat == EV::FuncGroup) {
+        if (lang_ == Dialect::Java && f.fns.empty() && !f.natives.empty() && callee->k == K::Member) {
+            // java.util.stream non c'e' (LJ-29): un errore chiaro invece di un tipo void
+            const std::string m = syms_[callee->sym];
+            if (m == "stream" || m == "parallelStream" || m == "chars" || m == "codePoints" || m == "ints" || m == "doubles" || m == "longs" || m == "lines")
+                error("gli stream (" + m + "()) non sono supportati sulla PicoCalc: usa un ciclo for o for-each (LJ-29)", n->pos);
+        }
         std::vector<TypeP> targs;
         for (TypeNode* t : callee->targs) targs.push_back(resolveType(t, false));
         const bool recv = f.hasReceiver && !selfRecv;
@@ -145,6 +151,8 @@ bool Compiler::deduce(TypeNode* pt, TypeP at, std::vector<std::pair<std::string,
         return false;
     case TF::Named: {
         const std::string& w = syms_[pt->name];
+        // Java: List<? extends T> / <? super T>: si deduce dal limite
+        if (lang_ == Dialect::Java && w == "?" && pt->qual.empty()) return pt->inner ? deduce(pt->inner, at, bind, names) : true;
         if (pt->qual.empty() && pt->args.empty() && std::find(names.begin(), names.end(), w) != names.end()) {
             TypeP v = at;
             if (v->k == TK::Array && (lang_ == Dialect::Cpp || lang_ == Dialect::C)) v = ptrTo(v->elem);   // decadimento per valore
@@ -275,7 +283,8 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
                     TypeP et = c.params.back()->elem;
                     const int k = argCost(i, et, false);
                     if (k < 0) return;
-                    total += k + 1;
+                    // Java: i varargs solo nella fase 3 della JLS 15.12.2 (dopo allargamenti e boxing)
+                    total += k + (lang_ == Dialect::Java ? 1000 : 1);
                     c.expandParams = true;
                     continue;
                 }
@@ -1009,6 +1018,9 @@ EV Compiler::assign(Node* n) { return assignImpl(n, true); }
 EV Compiler::assignImpl(Node* n, bool needValue) {
     const P op = static_cast<P>(n->op);
     EV r;
+    // Java: x = ... non legge x (assegnazione definita)
+    struct TargetGuard { Node*& slot; Node* save; ~TargetGuard() { slot = save; } } tg{javaAssignTarget_, javaAssignTarget_};
+    if (op == Assign && lang_ == Dialect::Java) javaAssignTarget_ = n->a;
     if (op == Assign) {
         EV probeT = exprType(n->a);
         TypeP tt = stripRef(probeT.type);
@@ -1235,7 +1247,7 @@ EV Compiler::incdec(Node* n, bool pre, bool dec) {
     if (target.isConst) error("++/-- su una costante", n->pos);
     const std::uint8_t flags = static_cast<std::uint8_t>((pre ? 0 : 1) | (dec ? 2 : 0));
     if (!t->boxed) {                                     // Java: Integer x; x++ = unboxing, +1, boxing
-        if (target.cat == EV::Local) { emit(Op::IncL, target.slot, flags); r.type = t; return r; }
+        if (target.cat == EV::Local) { if (lang_ == Dialect::Java) javaNoteAssign(target.slot, n->pos); emit(Op::IncL, target.slot, flags); r.type = t; return r; }
         if (target.cat == EV::Global) { emit(Op::IncG, target.slot, flags); r.type = t; return r; }
         if (target.cat == EV::Ptr) { emit(Op::IncP, 0, flags); r.type = t; return r; }
     }
@@ -1260,6 +1272,16 @@ EV Compiler::incdec(Node* n, bool pre, bool dec) {
     return r;
 }
 
+namespace {
+bool fitsSmall(std::int64_t v, TK k) {
+    switch (k) {
+    case TK::C16: return v >= 0 && v <= 0xFFFF;
+    case TK::I8: return v >= -128 && v <= 127;
+    case TK::I16: return v >= -32768 && v <= 32767;
+    default: return false;
+    }
+}
+} // namespace
 EV Compiler::conditional(Node* n) {
     // prima la condizione: i nomi dei pattern (o is Q q ? q.Area() : 0) valgono nei rami
     condition(n->a);
@@ -1268,8 +1290,21 @@ EV Compiler::conditional(Node* n) {
     EV pb = exprType(n->c);
     TypeP ta = stripRef(pa.type), tb = stripRef(pb.type);
     TypeP rt = ta;
-    if (ta != tb) {
+    // Java (JLS 15.25): char/byte/short con una costante int che ci sta restano del loro tipo ('x' : 0 e' char)
+    auto smallWithConst = [&](TypeP small, const EV& other, TypeP ot) {
+        return lang_ == Dialect::Java && small && ot && !small->boxed && !ot->boxed && ot->k == TK::I32 && other.hasConst &&
+               (small->k == TK::C16 || small->k == TK::I8 || small->k == TK::I16) && fitsSmall(other.constValue.i, small->k);
+    };
+    if (ta != tb && smallWithConst(ta, pb, tb)) rt = ta;
+    else if (ta != tb && smallWithConst(tb, pa, ta)) rt = tb;
+    else if (ta != tb) {
         if (isNumeric(ta) && isNumeric(tb)) rt = arithmetic(ta, tb, n->pos);
+        else if (lang_ == Dialect::Java && ta->k == TK::Null && (tb->boxed || isRefLike(tb) || tb->k == TK::Native || tb->k == TK::Array || tb->k == TK::Func || tb->k == TK::Dynamic)) rt = tb;
+        else if (lang_ == Dialect::Java && tb->k == TK::Null && (ta->boxed || isRefLike(ta) || ta->k == TK::Native || ta->k == TK::Array || ta->k == TK::Func || ta->k == TK::Dynamic)) rt = ta;
+        else if (lang_ == Dialect::Java && ta->k == TK::Null && isNumeric(tb)) rt = boxedFor(tb);     // c ? null : 1 -> Integer
+        else if (lang_ == Dialect::Java && tb->k == TK::Null && isNumeric(ta)) rt = boxedFor(ta);
+        else if (lang_ == Dialect::Java && !(ta->k == TK::Class && tb->k == TK::Class && ta->cls && tb->cls && (ta->cls->derivesFrom(tb->cls) || tb->cls->derivesFrom(ta->cls))) &&
+                 ta->k != TK::Void && tb->k != TK::Void) rt = tObject_;   // tipi riferimento diversi: Object (lub semplificato)
         else if (ta->k == TK::Null) rt = tb->k == TK::Array && (lang_ == Dialect::C || lang_ == Dialect::Cpp) ? ptrTo(tb->elem) : tb;
         else if (tb->k == TK::Null) rt = ta->k == TK::Array && (lang_ == Dialect::C || lang_ == Dialect::Cpp) ? ptrTo(ta->elem) : ta;
         else if (ta->k == TK::Array && tb->k == TK::Array && ta->elem == tb->elem) rt = ptrTo(ta->elem);
@@ -1930,6 +1965,8 @@ EV Compiler::lambda(Node* n, TypeP want) {
         // nomi delle pile come javac; i riferimenti a metodi non hanno una cornice propria
         if (n->ival == 7) f->javaHidden = true;
         else f->name = javaLambdaName(n);
+        // le locali catturate devono essere effettivamente final
+        for (const auto& cap : lc.captured) if (cap.first != "#this" && !cap.first.empty() && cap.first[0] != '$') javaNoteCapture(cap.first, n->pos, true);
     }
     // creazione della chiusura nella funzione esterna: i valori catturati
     for (std::size_t i = 0; i < lc.sources.size(); ++i) {

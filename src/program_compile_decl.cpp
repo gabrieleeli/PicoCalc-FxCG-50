@@ -307,8 +307,8 @@ void Compiler::declareVariables(Namespace* ns, Node* n, ClassInfo* owner) {
             f.name = nm;
             f.type = t;
             f.owner = owner;
-            f.isConst = isConst;
-            f.isReadonly = (d->mods & MReadonly) != 0;
+            f.isConst = isConst || (lang_ == Dialect::Java && (d->mods & MFinal) && d->a);
+            f.isReadonly = (d->mods & MReadonly) != 0 || (lang_ == Dialect::Java && (d->mods & MFinal) && !d->a);   // final senza valore: nei costruttori
             f.access = (d->mods & MPrivate) ? Access::Private : (d->mods & MProtected) ? Access::Protected : (d->mods & MPublic) ? Access::Public :
                        (cs && lang_ == Dialect::CSharp) ? Access::Private : Access::Public;
             if (d->mods & MInternal) f.access = Access::Public;
@@ -334,6 +334,7 @@ void Compiler::declareVariables(Namespace* ns, Node* n, ClassInfo* owner) {
             // gli altri static si calcolano in <clinit> al primo uso della classe (JLS 12.4)
             g->javaConst = (d->mods & MFinal) && d->a && javaConstantInit(d->a, t);
             if (g->javaConst) { g->isConst = true; g->constInit = d->a; g->constUnit = unit_; }
+            else if ((d->mods & MFinal) && d->a) g->isConst = true;       // static final con il valore: solo <clinit> lo scrive
         }
         // costante intera di compilazione: const int N = 10;
         std::int64_t cv = 0;

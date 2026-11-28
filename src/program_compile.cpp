@@ -1012,8 +1012,8 @@ ClassInfo* Compiler::declareClass(Namespace* ns, Node* n, ClassInfo* outer) {
             // struct senza typedef: in C serve "struct X"; il compilatore usa la stessa classe
         }
     }
-    if (n->list.empty() && n->list2.empty() && n->op < 4 && lang_ != Dialect::CSharp) {
-        if (!classNodes_.count(c)) classNodes_[c] = nullptr;    // dichiarazione anticipata
+    if (n->list.empty() && n->list2.empty() && n->op < 4 && lang_ != Dialect::CSharp && lang_ != Dialect::Java) {
+        if (!classNodes_.count(c)) classNodes_[c] = nullptr;    // dichiarazione anticipata (C/C++; in Java { } e' una classe vuota)
         return c;
     }
     if (classNodes_.count(c) && classNodes_[c] && lang_ == Dialect::CSharp && (n->mods & MPartial)) {

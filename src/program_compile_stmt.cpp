@@ -868,6 +868,20 @@ bool Compiler::hasCleanups() const {
 }
 
 void Compiler::tryStmt(Node* n) {
+    if (lang_ == Dialect::Java) {
+        // javac: un catch dopo quello di una sua superclasse non si raggiunge mai
+        std::vector<std::pair<ClassInfo*, Node*>> seen;
+        for (Node* c : n->list) {
+            if (!c->type) continue;
+            TypeP ct = nullptr;
+            try { ct = stripRef(resolveType(c->type, false)); } catch (const Error&) { ct = nullptr; }
+            if (!ct || ct->k != TK::Class || !ct->cls) continue;
+            for (const auto& s : seen)
+                if (ct->cls != s.first && ct->cls->derivesFrom(s.first))
+                    error("Syntax ERROR: l'eccezione " + ct->cls->name + " e' gia' catturata da catch (" + s.first->name + ") (javac: exception has already been caught)", c->pos);
+            seen.push_back({ct->cls, c});
+        }
+    }
     if (lang_ == Dialect::C) error("try non esiste in C", n->pos);
     const std::int32_t tryStart = here();
     const std::size_t handlerBase = fn_->handlers.size();
@@ -1123,6 +1137,7 @@ void Compiler::declareLocalVars(Node* n) {
         std::int64_t cv = 0;
         if (isConst && d->a && isIntegral(t) && d->a->k != K::InitList && constInt(d->a, cv)) { v.hasConstValue = true; v.constValue = Value::ofInt(vkOf(t), cv); }
         if (lang_ == Dialect::Java && (d->mods & MFinal) && d->a && javaConstantInit(d->a, t)) v.constInit = d->a;
+        if (lang_ == Dialect::Java) { v.hasInit = d->a != nullptr || !d->list.empty(); v.unassigned = !v.hasInit; }
         initVariable(v, d, d->pos);
         if (boxed) emit(Op::NewBox, v.slot);
         if (v.needsDtor && scopes_.back().cleanupStart < 0) scopes_.back().cleanupStart = here();

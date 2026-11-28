@@ -8,6 +8,8 @@
 // separato. Ricorsione sull'albero limitata dalla profondita' del parser.
 #include "program_ast.hpp"
 #include "program_natives.hpp"
+#include <list>
+#include <type_traits>
 #include <functional>
 #include <map>
 #include <memory>
@@ -81,6 +83,10 @@ struct LocalVar {
     bool hasConstValue{false};
     Value constValue;
     ast::Node* constInit{nullptr};            // Java: variabile final con un'espressione costante (stringhe)
+    bool unassigned{false};                   // Java: dichiarata senza valore e non ancora assegnata (javac: might not have been initialized)
+    bool hasInit{false};                      // Java: con il valore iniziale
+    bool javaCaptured{false};                 // Java: usata da una lambda o da una classe locale/anonima
+    std::int32_t assigns{0};                  // Java: assegnamenti dopo la dichiarazione (effettivamente final se 0, o 1 senza valore iniziale)
 };
 struct SwitchBuild {
     bool strings{false};
@@ -90,11 +96,14 @@ struct SwitchBuild {
     std::int32_t defaultTarget{-1};
 };
 struct BlockScope {
-    std::vector<LocalVar> vars;
+    // list: i LocalVar& restano validi quando se ne aggiungono altri (initVariable con uno switch-espressione,
+    // un instanceof con il nome...) e lo spostamento non lancia (scopes_ si rialloca spostando, non copiando)
+    std::list<LocalVar> vars;
     std::vector<std::pair<std::string, ClassInfo*>> localTypes;   // Java: classi locali del blocco
     std::int32_t cleanupStart{-1};            // prima istruzione coperta dal gestore dei distruttori
     bool transparent{false};
 };
+static_assert(std::is_nothrow_move_constructible<BlockScope>::value, "BlockScope deve spostarsi senza copiare i LocalVar");
 // Destinazione di break/continue.
 struct LoopCtx {
     std::vector<std::int32_t> breaks, continues;
@@ -529,6 +538,9 @@ public:
     std::unordered_map<ClassInfo*, int> javaLambdaNext_;       // lambda$metodo$n per classe (come javac)
     std::unordered_map<ast::Node*, int> javaLambdaIdx_;
     std::string javaLambdaName(ast::Node* n);
+    ast::Node* javaAssignTarget_{nullptr};                     // Java: destinazione di x = ... (non e' una lettura)
+    void javaNoteAssign(std::int32_t slot, ast::Pos at);      // assegnamento di una locale (effettivamente final)
+    void javaNoteCapture(const std::string& name, ast::Pos at, bool lambda);   // locale catturata da una lambda o da una classe
     std::size_t polls_{0};
 };
 

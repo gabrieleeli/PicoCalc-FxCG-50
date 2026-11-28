@@ -4,7 +4,8 @@
 // controllati, struct, classi, ereditarieta', template e generici,
 // eccezioni, librerie standard, file confinati, errori con riga e colonna,
 // GC e limiti. I risultati attesi sono quelli dei compilatori reali (gcc,
-// g++, dotnet) per gli stessi programmi.
+// g++, dotnet) per gli stessi programmi. v1.21.0: la sezione LJ di Java
+// (javac/java 21).
 #include "file_store.hpp"
 #include "program.hpp"
 #include "test_util.hpp"
@@ -40,6 +41,7 @@ Run run(const std::string& src, Dialect d, std::vector<std::string> input = {}, 
         } catch (...) {
             r.state = m->state();
             r.openFiles = m->openFiles();
+            r.exit = m->exitCode();
             throw;
         }
         r.state = m->state();
@@ -673,12 +675,167 @@ void testDebugger() {
         CHECK(d.host.output.empty());
     }
 }
+// ================================================================ Java (v1.21.0)
+// Una prova per voce delle tabelle LJ di docs/reports/ANALISI_FONTI_v1.21.0.md; le uscite attese sono
+// quelle di javac -g / java 21 (Locale en_US, UTF-8) per gli stessi programmi (Main.java).
+std::string java(const std::string& src, std::vector<std::string> in = {}) {
+    Run r = run(src, Dialect::Java, std::move(in));
+    // eccezione non catturata: la console ha gia' Exception in thread "main" ... come il JDK
+    if (!r.error.empty() && r.host.output.find("Exception in thread \"main\"") == std::string::npos)
+        return r.host.output + "ERR[" + r.error + "@" + std::to_string(r.line) + ":" + std::to_string(r.column) + "]";
+    return r.host.output;
+}
+int javaExit(const std::string& src) { Run r = run(src, Dialect::Java); return r.exit; }
+void testJava() {
+    // LJ-01 commenti, $ e _, annotazioni
+    CHECK_EQ_STR(java(R"J(class Main { /** doc */ @SuppressWarnings("x") public static void main(String[] args) { int $a = 1, _b = 2; /* c */ System.out.println($a + _b); } })J"), R"J(3
+)J");
+    // LJ-02 letterali
+    CHECK_EQ_STR(java(R"J(class Main { public static void main(String[] args) { System.out.println(0x1F + " " + 0b101 + " " + 017 + " " + 1_000_000 + " " + 0x1p3 + " " + 2.5e-3f + " " + '\u0041' + " " + "\101\t|"); } })J"), R"J(31 5 15 1000000 8.0 0.0025 A A	|
+)J");
+    // LJ-02 blocco di testo
+    CHECK_EQ_STR(java(R"J(class Main { public static void main(String[] args) { String t = """
+      a
+        b \
+      c
+      """; System.out.print(t); } })J"), R"J(a
+  b c
+)J");
+    // LJ-04 main con varargs e exit
+    CHECK_EQ_STR(java(R"J(class Main { public static void main(String... args) { System.out.println(args.length); System.exit(4); } })J"), R"J(0
+)J");
+    CHECK(javaExit(R"J(class Main { public static void main(String... args) { System.out.println(args.length); System.exit(4); } })J") == 4);
+    // LJ-05 tipi e valori iniziali
+    CHECK_EQ_STR(java(R"J(class Main { static int i; static boolean b; static char c; static double d; static String s; public static void main(String[] args) { byte x = (byte) 130; short y = (short) -40000; char z = (char) 66; long w = 1L << 62; float f = 1.1f; System.out.println(i + " " + b + " " + (int) c + " " + d + " " + s + " " + x + " " + y + " " + z + " " + w + " " + f * 3); } })J"), R"J(0 false 0 0.0 null -126 25536 B 4611686018427387904 3.3000002
+)J");
+    // LJ-06 aritmetica di Java
+    CHECK_EQ_STR(java(R"J(class Main { public static void main(String[] args) { int m = Integer.MIN_VALUE; System.out.println((m / -1) + " " + (-7 / 2) + " " + (-7 % 3) + " " + (1 << 33) + " " + (1L << 65) + " " + (-16 >>> 28) + " " + (5.0 % -3) + " " + (0.0 / 0 != 0.0 / 0)); try { System.out.println(1 / (m - m)); } catch (ArithmeticException e) { System.out.println(e.getMessage()); } } })J"), R"J(-2147483648 -3 -1 2 2 15 2.0 true
+/ by zero
+)J");
+    // LJ-07 conversioni
+    CHECK_EQ_STR(java(R"J(class Main { public static void main(String[] args) { byte b = 10; b += 300; char c = 'a'; c += 2; System.out.println(b + " " + c + " " + (int) 3.9e10 + " " + (long) -0.5 + " " + (int) Float.NaN + " " + (char) -1 + 0 + " " + (short) 1e10 + " " + (byte) 1e10); } })J"), R"J(54 c 2147483647 0 0 ￿0 -1 -1
+)J");
+    // LJ-08 operatori e ternario
+    CHECK_EQ_STR(java(R"J(class Main { public static void main(String[] args) { int i = 3; i = i++ + ++i; boolean t = true; System.out.println(i + " " + (t ? 1 : 2.0) + " " + (t ? 'x' : 0) + " " + (t & !t | t ^ t) + " " + (~5) + " " + (7 & 3 | 8 ^ 2)); } })J"), R"J(8 1.0 x false -6 11
+)J");
+    // LJ-09 concatenazione
+    CHECK_EQ_STR(java(R"J(class Main { public static void main(String[] args) { Object o = null; String s = null; System.out.println(1 + 2 + "a" + 1 + 2 + 'c' + o + s + 1.0 + 1.5f + true); String t = "x"; t += 1 + 1; t += 'y'; System.out.println(t); } })J"), R"J(3a12cnullnull1.01.5true
+x2y
+)J");
+    // LJ-10 identita' di stringhe e wrapper
+    CHECK_EQ_STR(java(R"J(class Main { public static void main(String[] args) { String a = "ab", b = "a" + "b", c = new String("ab"); final String d = "a"; String e = d + "b"; Integer x = 127, y = 127, p = 1000, q = 1000; System.out.println((a == b) + " " + (a == c) + " " + (a == e) + " " + (a == c.intern()) + " " + (x == y) + " " + (p == q) + " " + p.equals(q)); } })J"), R"J(true false true true true false true
+)J");
+    // LJ-11 boxing e overload
+    CHECK_EQ_STR(java(R"J(class Main { static String f(long x) { return "long"; } static String f(Integer x) { return "Integer"; } static String f(Object x) { return "Object"; } static String g(int... x) { return "varargs " + x.length; } static String g(double x) { return "double"; } public static void main(String[] args) { System.out.println(f(1) + " " + f(Integer.valueOf(1)) + " " + f("s") + " " + g(1) + " " + g() + " " + g(1, 2)); Integer n = null; try { int k = n; } catch (NullPointerException e) { System.out.println("NPE"); } } })J"), R"J(long Integer Object double varargs 0 varargs 2
+NPE
+)J");
+    // LJ-12 cicli ed etichette
+    CHECK_EQ_STR(java(R"J(class Main { public static void main(String[] args) { int s = 0; fuori: for (int i = 0, j = 10; i < j; i++, j--) { for (int k = 0; k < 3; k++) { if (k == 1) continue fuori; if (i == 4) break fuori; s += i * 10 + k; } } int n = 0; do n += 2; while (n < 7); for (var v : new int[]{1, 2}) s += v; System.out.println(s + " " + n); } })J"), R"J(63 8
+)J");
+    // LJ-13 switch classico
+    CHECK_EQ_STR(java(R"J(class Main { enum E { A, B, C } static final int K = 2; public static void main(String[] args) { StringBuilder sb = new StringBuilder(); for (int i = 0; i < 4; i++) { switch (i) { case 0: sb.append("zero "); case 1: sb.append("uno "); break; case K: sb.append("K "); break; default: sb.append("altro "); } } switch ("b") { case "a": sb.append("A"); break; case "b": sb.append("B"); } E e = E.C; switch (e) { case A: sb.append(1); break; case C: sb.append(3); } System.out.println(sb); } })J"), R"J(zero uno uno K altro B3
+)J");
+    // LJ-14 switch con le frecce
+    CHECK_EQ_STR(java(R"J(class Main { public static void main(String[] args) { for (String s : new String[]{"lun", "sab", "x"}) { int n = switch (s) { case "lun", "mar" -> 1; case "sab" -> { int t = 6; yield t; } default -> -1; }; System.out.print(n + " "); } char c = '+'; switch (c) { case '+' -> System.out.println("piu"); default -> System.out.println("?"); } } })J"), R"J(1 6 -1 piu
+)J");
+    // LJ-15 assert non eseguito
+    CHECK_EQ_STR(java(R"J(class Main { public static void main(String[] args) { assert 1 > 2 : "mai"; System.out.println("ok"); } })J"), R"J(ok
+)J");
+    // LJ-16 classi, costruttori, blocchi
+    CHECK_EQ_STR(java(R"J(class Main { int a = 1; { a *= 10; } final int b; static int n; static { n = 5; } Main() { this(2); } Main(int b) { this.b = b + a; } public static void main(String[] args) { Main m = new Main(); System.out.println(m.a + " " + m.b + " " + n + " " + new Main(7).b); } })J"), R"J(10 12 5 17
+)J");
+    // LJ-17 inizializzazione pigra
+    CHECK_EQ_STR(java(R"J(class Main { static class A { static { System.out.println("init A"); } static int x = 1; static final int K = 9; static void f() { } } public static void main(String[] args) { System.out.println("main"); System.out.println(A.K); System.out.println("dopo K"); A.f(); System.out.println(A.x); } })J"), R"J(main
+9
+dopo K
+init A
+1
+)J");
+    // LJ-18 ereditarieta' e cast
+    CHECK_EQ_STR(java(R"J(class Main { static class B { String n() { return "B"; } B() { System.out.print(n() + " "); } } static class D extends B { String s = "set"; String n() { return "D:" + s; } } public static void main(String[] args) { B b = new D(); System.out.println(b.n()); try { Object o = new B(); D d = (D) o; } catch (ClassCastException e) { System.out.println(e.getMessage()); } } })J"), R"J(D:null D:set
+B class Main$B cannot be cast to class Main$D (Main$B and Main$D are in unnamed module of loader 'app')
+)J");
+    // LJ-19 Object
+    CHECK_EQ_STR(java(R"J(class Main { static class P { } static class Q { public String toString() { return "Q!"; } public int hashCode() { return 255; } } public static void main(String[] args) { P a = new P(); System.out.println(a.equals(a) + " " + a.equals(new P()) + " " + new Q() + " " + new Q().hashCode() + " " + a.getClass().getName() + " " + a.getClass().getSimpleName() + " " + new int[0].getClass().getSimpleName()); Object q = new Q() { }; System.out.println(q.toString().length()); } })J"), R"J(true false Q! 255 Main$P P int[]
+2
+)J");
+    // LJ-20 interfacce
+    CHECK_EQ_STR(java(R"J(import java.util.*; class Main { interface I { int K = 3; int f(); default int g() { return f() * K; } static I of(int v) { return () -> v; } } static class C implements I, Comparable<C> { int v; C(int v) { this.v = v; } public int f() { return v; } public int compareTo(C o) { return v - o.v; } public String toString() { return "C" + v; } } public static void main(String[] args) { List<C> l = new ArrayList<>(List.of(new C(3), new C(1), new C(2))); Collections.sort(l); System.out.println(l + " " + l.get(0).g() + " " + I.of(5).g() + " " + new TreeSet<>(l).first()); } })J"), R"J([C1, C2, C3] 3 15 C1
+)J");
+    // LJ-21 classi annidate
+    CHECK_EQ_STR(java(R"J(class Main { int x = 5; class In { int y = 2; int s() { return x + y + Main.this.x; } } static class St { int z = 1; } public static void main(String[] args) { Main m = new Main(); Main.In i = m.new In(); final int k = 10; Runnable r = new Runnable() { public void run() { System.out.println(i.s() + k + new St().z); } }; r.run(); class Loc { int v() { return k * 2; } } System.out.println(new Loc().v()); } })J"), R"J(23
+20
+)J");
+    // LJ-22 enum
+    CHECK_EQ_STR(java(R"J(class Main { enum Pianeta { MERCURIO(3.3e23), TERRA(5.97e24); final double massa; Pianeta(double m) { massa = m; } double doppia() { return massa * 2; } } public static void main(String[] args) { for (Pianeta p : Pianeta.values()) System.out.print(p + " " + p.ordinal() + " " + p.doppia() + "; "); System.out.println(Pianeta.valueOf("TERRA").name() + " " + Pianeta.TERRA.compareTo(Pianeta.MERCURIO)); try { Pianeta.valueOf("PLUTONE"); } catch (IllegalArgumentException e) { System.out.println(e.getMessage()); } } })J"), R"J(MERCURIO 0 6.6E23; TERRA 1 1.194E25; TERRA 1
+No enum constant Main.Pianeta.PLUTONE
+)J");
+    // LJ-23 record
+    CHECK_EQ_STR(java(R"J(class Main { record P(int x, int y) { P { if (x < 0) throw new IllegalArgumentException("x"); } int somma() { return x + y; } static P zero() { return new P(0, 0); } } public static void main(String[] args) { P p = new P(1, 2); System.out.println(p + " " + p.x() + " " + p.somma() + " " + p.equals(new P(1, 2)) + " " + (p.hashCode() == new P(1, 2).hashCode()) + " " + P.zero()); try { new P(-1, 0); } catch (IllegalArgumentException e) { System.out.println("no " + e.getMessage()); } } })J"), R"J(P[x=1, y=2] 1 3 true true P[x=0, y=0]
+no x
+)J");
+    // LJ-24 sealed
+    CHECK_EQ_STR(java(R"J(class Main { sealed interface F permits Q, C { } record Q(int l) implements F { } record C(int r) implements F { } static int area(F f) { if (f instanceof Q q) return q.l() * q.l(); if (f instanceof C c) return 3 * c.r() * c.r(); return 0; } public static void main(String[] args) { System.out.println(area(new Q(2)) + area(new C(1))); } })J"), R"J(7
+)J");
+    // LJ-25 generici
+    CHECK_EQ_STR(java(R"J(import java.util.*; class Main { static class Box<T extends Comparable<T>> { T v; Box(T v) { this.v = v; } boolean maggiore(Box<T> o) { return v.compareTo(o.v) > 0; } } static <T> T ultimo(List<? extends T> l) { return l.get(l.size() - 1); } static double somma(List<? extends Number> l) { double s = 0; for (Number n : l) s += n.doubleValue(); return s; } public static void main(String[] args) { System.out.println(new Box<>(5).maggiore(new Box<>(3)) + " " + ultimo(List.of("a", "b")) + " " + somma(List.of(1, 2.5))); Box raw = new Box<Integer>(1); System.out.println(raw.v); } })J"), R"J(true b 3.5
+1
+)J");
+    // LJ-26 lambda e riferimenti a metodi
+    CHECK_EQ_STR(java(R"J(import java.util.*; import java.util.function.*; class Main { interface Op { double f(double a, double b); } static int doppio(int x) { return 2 * x; } public static void main(String[] args) { Op somma = (a, b) -> a + b; Function<Integer, Integer> d = Main::doppio; Supplier<List<String>> s = ArrayList::new; BiFunction<String, Integer, Character> at = String::charAt; List<String> l = s.get(); l.add("z"); l.add("a"); l.sort(String::compareTo); l.forEach(System.out::print); System.out.println(" " + somma.f(1, 2) + " " + d.apply(4) + " " + at.apply("abc", 1)); } })J"), R"J(az 3.0 8 b
+)J");
+    // LJ-27 try, multi-catch, risorse
+    CHECK_EQ_STR(java(R"J(class Main { static class R implements AutoCloseable { String n; R(String n) { this.n = n; } public void close() { System.out.print("chiudo " + n + " "); } } public static void main(String[] args) { try (R a = new R("a"); R b = new R("b")) { throw new IllegalStateException("x"); } catch (IllegalStateException | IllegalArgumentException e) { System.out.println("preso " + e.getMessage()); } finally { System.out.println("finally"); } } })J"), R"J(chiudo b chiudo a preso x
+finally
+)J");
+    // LJ-28 gerarchia delle eccezioni
+    CHECK_EQ_STR(java(R"J(class Main { static class Mia extends Exception { Mia(String m, Throwable c) { super(m, c); } } public static void main(String[] args) { try { try { int[] a = new int[1]; a[1] = 0; } catch (IndexOutOfBoundsException e) { throw new Mia("avvolta", e); } } catch (Mia e) { System.out.println(e + " | " + e.getCause().getClass().getName() + " | " + (e.getCause() instanceof RuntimeException) + " " + e.getStackTrace().length); } } })J"), R"J(Main$Mia: avvolta | java.lang.ArrayIndexOutOfBoundsException | true 1
+)J");
+    // LJ-30 ricorsione infinita
+    CHECK_EQ_STR(java(R"J(class Main { static int f(int n) { return f(n + 1) + 1; } public static void main(String[] args) { try { f(0); } catch (StackOverflowError e) { System.out.println("StackOverflowError"); } } })J"), R"J(StackOverflowError
+)J");
+    // RN-05 eccezione non catturata
+    CHECK_EQ_STR(java(R"J(class Main { static void f(Object o) { o.toString(); } public static void main(String[] args) { System.out.println("prima"); f(null); } })J"), R"J(prima
+Exception in thread "main" java.lang.NullPointerException: Cannot invoke "Object.toString()" because "o" is null
+	at Main.f(Main.java:1)
+	at Main.main(Main.java:1)
+)J");
+    CHECK(javaExit(R"J(class Main { static void f(Object o) { o.toString(); } public static void main(String[] args) { System.out.println("prima"); f(null); } })J") == 1);
+    // LJ-03 classe pubblica nel file con il suo nome, import richiesti
+    CHECK(err("public class Altro { public static void main(String[] a) { } }", Dialect::Java).find("Altro.java") != std::string::npos);
+    CHECK(err("class Main { public static void main(String[] a) {\n  List<Integer> l = new ArrayList<>();\n} }", Dialect::Java).find("@2") != std::string::npos);
+    CHECK(err("class Main { public static void main(String[] a) {\n  Scanner s = new Scanner(System.in);\n} }", Dialect::Java).find("import") != std::string::npos);
+    // LJ-05 variabile letta prima di un valore (javac: might not have been initialized)
+    CHECK(err("class Main { public static void main(String[] a) {\n  int x;\n  System.out.println(x);\n} }", Dialect::Java).find("@3") != std::string::npos);
+    CHECK_EQ_STR(java("class Main { public static void main(String[] a) { int y; if (a.length > 0) y = 1; else y = 2; System.out.println(y); } }"), "2\n");
+    // LJ-16 final non riassegnabile (locali, campi)
+    CHECK(err("class Main { public static void main(String[] a) {\n  final int k = 1;\n  k = 2;\n} }", Dialect::Java).find("@3") != std::string::npos);
+    CHECK(err("class Main { final int f = 1;\n void m() { f = 3; }\n public static void main(String[] a) { } }", Dialect::Java).find("@2") != std::string::npos);
+    CHECK_EQ_STR(java("class Main { final int g; Main() { g = 5; } public static void main(String[] a) { System.out.println(new Main().g); } }"), "5\n");
+    // LJ-21 catture effettivamente final (lambda e classi interne)
+    CHECK(err("class Main { public static void main(String[] a) {\n  int x = 1;\n  Runnable r = () -> System.out.println(x);\n  x = 2;\n} }", Dialect::Java).find("final") != std::string::npos);
+    CHECK(err("class Main { public static void main(String[] a) {\n  for (int i = 0; i < 3; i++) { Runnable r = () -> System.out.println(i); }\n} }", Dialect::Java).find("@2") != std::string::npos);
+    CHECK(err("class Main { public static void main(String[] a) {\n  int n = 0;\n  Runnable r = new Runnable() { public void run() { System.out.println(n); } };\n  n++;\n} }", Dialect::Java).find("final") != std::string::npos);
+    // LJ-27 catch irraggiungibile dopo la sua superclasse
+    CHECK(err("class Main { public static void main(String[] a) {\n  try { int x = 1 / 0; } catch (RuntimeException e) { }\n  catch (ArithmeticException e) { }\n} }", Dialect::Java).find("gia' catturata") != std::string::npos);
+    // LJ-29 non supportati: errore chiaro alla compilazione
+    CHECK(err("import java.util.*; class Main { public static void main(String[] a) {\n  System.out.println(List.of(1).stream().count());\n} }", Dialect::Java).find("stream") != std::string::npos);
+    CHECK(err("import java.util.stream.*; class Main { public static void main(String[] a) {\n  System.out.println(IntStream.range(0, 3).sum());\n} }", Dialect::Java).find("@2") != std::string::npos);
+    CHECK(err("class Main { public static void main(String[] a) {\n  new Thread(() -> {}).start();\n} }", Dialect::Java).find("Thread") != std::string::npos);
+    CHECK(err("class Main { public static void main(String[] a) {\n  Object o = new Object();\n  synchronized (o) { }\n} }", Dialect::Java).find("synchronized") != std::string::npos);
+    CHECK(err("import java.math.BigInteger; class Main { public static void main(String[] a) {\n  BigInteger b = BigInteger.ONE;\n} }", Dialect::Java).find("BigInteger") != std::string::npos);
+    CHECK(err("class Main { public static void main(String[] a) {\n  System.out.println(\"abc\".chars().count());\n} }", Dialect::Java).find("stream") != std::string::npos);
+    // LJ-30 heap limitato: OutOfMemoryError catturabile
+    CHECK_EQ_STR(java("import java.util.*; class Main { public static void main(String[] a) { List<int[]> l = new ArrayList<>(); try { while (true) l.add(new int[10000]); } catch (OutOfMemoryError e) { int n = l.size(); l.clear(); System.out.println(n > 0); } } }"), "true\n");
+}
+
 } // namespace
 
 int main() {
     testC();
     testCpp();
     testCs();
+    testJava();
     testFx();
     testCore();
     testDebugger();

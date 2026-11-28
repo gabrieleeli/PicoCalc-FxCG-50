@@ -80,6 +80,7 @@ void Compiler::load(EV& e, Pos at) {
 void Compiler::store(EV& e, bool keep, Pos at) {
     if (e.isConst) error("assegnazione a una costante", at);
     const std::uint8_t k = keep ? 1 : 0;
+    if (lang_ == Dialect::Java && (e.cat == EV::Local || e.cat == EV::LocalBox)) javaNoteAssign(e.slot, at);
     switch (e.cat) {
     case EV::Local: emit(Op::StoreL, e.slot, k); return;
     case EV::LocalBox: emit(Op::StoreBox, e.slot, k); return;
@@ -227,7 +228,7 @@ int Compiler::convCost(TypeP from, TypeP to, const EV* src) const {
         }
         if (fk == TK::Bool || tk == TK::Bool) return -1;
         if (cs ? csImplicit(fk, tk) : javaImplicit(fk, tk)) return rankOf(tk) == rankOf(fk) + 1 ? 1 : 2;
-        if (src && src->hasConst && intK(fk) && intK(tk) && tk != TK::C16 && fitsIn(src->constValue.i, tk)) return 2;
+        if (src && src->hasConst && intK(fk) && intK(tk) && (tk != TK::C16 || java) && fitsIn(src->constValue.i, tk)) return 2;   // Java: char c = 65
         return -1;
     }
     switch (toBase->k) {
@@ -407,6 +408,7 @@ void Compiler::convert(TypeP from, TypeP to, Pos at, bool explicitCast, const EV
             }
             if (explicitCast && to->cls->derivesFrom(from->cls)) { emit(Op::CastCk, to->cls->id); return; }
             if (explicitCast && (to->cls->isInterface || from->cls->isInterface)) { emit(Op::CastCk, to->cls->id); return; }
+            if (java && javaSameGeneric(from->cls, to->cls)) return;   // Box<Integer> -> Box (grezzo) / Box<? extends Number>
         }
         if (to->cls && to->cls->valueType && lang_ == Dialect::Cpp && !to->cls->ctors.empty() && cost == 3) {
             // costruttore di conversione: temporaneo
@@ -1020,6 +1022,8 @@ EV Compiler::name(Node* n) {
         std::size_t depth = 0;
         if (LocalVar* v = findLocal(nm, &depth)) {
             if (v->global >= 0) { e.cat = EV::Global; e.slot = v->global; e.type = v->type; e.lvalue = true; return e; }
+            if (lang_ == Dialect::Java && v->unassigned && !probing_ && n != javaAssignTarget_)
+                error("la variabile '" + nm + "' non ha ancora un valore (javac: variable " + nm + " might not have been initialized)", n->pos);
             if (v->hasConstValue && !probing_) {}
             e.local = v;
             e.type = v->type;
@@ -1056,7 +1060,7 @@ EV Compiler::name(Node* n) {
             e.slot = f->slot;
             e.type = f->type;
             e.lvalue = true;
-            e.isConst = (f->isConst || (f->isReadonly && !(fn_ && fn_->isCtor))) && lang_ != Dialect::Cpp;
+            e.isConst = (f->isConst || (f->isReadonly && !(fn_ && (fn_->isCtor || fn_->simple == "<fields>")))) && lang_ != Dialect::Cpp;
             if (lang_ == Dialect::Cpp && f->isConst && !(fn_ && fn_->isCtor)) e.isConst = true;
             if (fn_ && fn_->isConst && lang_ == Dialect::Cpp) e.isConst = true;
             return e;
@@ -1129,6 +1133,8 @@ EV Compiler::name(Node* n) {
     if (lang_ == Dialect::Java) {
         if (javaStaticClassRef(std::string(), nm, e, n->pos)) return e;
         if (nm == "Thread" || nm == "Runtime" || nm == "ProcessBuilder") error(nm + " non supportato sulla PicoCalc", n->pos);
+        if (nm == "IntStream" || nm == "Stream" || nm == "LongStream" || nm == "DoubleStream" || nm == "Collectors" || nm == "StreamSupport")
+            error(nm + ": gli stream (java.util.stream) non sono supportati sulla PicoCalc: usa un ciclo for (LJ-29)", n->pos);
     }
     if (lang_ == Dialect::CSharp && (nm == "Console" || nm == "Math" || nm == "Convert" || nm == "File" || nm == "Directory" || nm == "Path" ||
                                      nm == "Array" || nm == "Fx" || nm == "String" || nm == "Char" || nm == "Int32" || nm == "Double" || nm == "Environment" || nm == "Enum")) {
@@ -1624,7 +1630,7 @@ EV Compiler::memberOfType(EV& base, TypeP t, const std::string& m, Node* n) {
             e.slot = f->slot;
             e.type = f->type;
             e.lvalue = true;
-            e.isConst = (f->isConst || (f->isReadonly && !(fn_ && fn_->isCtor && fn_->owner == owner)));
+            e.isConst = (f->isConst || (f->isReadonly && !(fn_ && (fn_->isCtor || fn_->simple == "<fields>") && fn_->owner == owner)));
             if (lang_ == Dialect::Java && n && n->k == K::Member) e.npe = javaNpeInfo(m, n->a);
             return e;
         }
