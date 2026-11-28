@@ -491,6 +491,19 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
             }
             if (changed) rt = nativeOf(rt->nk, as);
         } else rt = substMarkers(rt, probes);
+        // Java: Optional<Object> di Optional.map dal risultato della lambda o del riferimento a metodo
+        // (opt.map(v -> v * 2) e' Optional<Integer>, come la deduzione di javac); un corpo a blocco resta Object
+        if (lang_ == Dialect::Java && rt->k == TK::Native && rt->nk == NK::JOptional && rt->args.size() == 1 && rt->args[0] == tObject_ &&
+            args.size() == 1 && (args[0]->k == K::Lambda || args[0]->k == K::MethodRef) && c.params.size() == 1) {
+            const TypeP pt = stripRef(c.params[0]);
+            if (pt && pt->k == TK::Func && pt->args.size() == 1) {
+                Node* lam = args[0];
+                if (lam->k == K::MethodRef) { try { lam = javaMethodRef(lam, funcOf(tObject_, pt->args)); } catch (const Error&) { lam = nullptr; } }
+                TypeP r = lam ? javaLambdaReturn(lam, pt->args) : nullptr;
+                if (r && isNumeric(r) && !r->boxed && r->k != TK::Enum) r = boxedFor(r);
+                if (r && r->k != TK::Null) rt = nativeOf(NK::JOptional, {r});
+            }
+        }
         c.ret = rt;
         emit(Op::CallN, c.native, total, rt->k == TK::Void ? 0 : 1);
         // tipo per i nativi: il ricevente (contenitore) per i metodi, il tipo del risultato per le funzioni
