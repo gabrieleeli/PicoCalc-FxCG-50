@@ -194,7 +194,8 @@ std::vector<Tok> highlightCode(const std::string& line, int lang, int& state) {
         if (py && c == '#') { for (std::size_t k = i; k < line.size(); ++k) out[k] = Tok::Comment; break; }
         if (!py && c == '/' && i + 1 < line.size() && line[i + 1] == '/') { for (std::size_t k = i; k < line.size(); ++k) out[k] = Tok::Comment; break; }
         if (!py && c == '/' && i + 1 < line.size() && line[i + 1] == '*') { state = 1; out[i] = out[i + 1] = Tok::Comment; i += 2; continue; }
-        if (py && (line.compare(i, 3, kTripleD) == 0 || line.compare(i, 3, kTripleS) == 0)) {
+        // stringhe su piu' righe: in Python tre virgolette o tre apici, in Java (v1.21.0) i blocchi di testo
+        if ((py && (line.compare(i, 3, kTripleD) == 0 || line.compare(i, 3, kTripleS) == 0)) || (lang == 3 && line.compare(i, 3, kTripleD) == 0)) {
             state = line[i] == '"' ? 2 : 3;
             out[i] = out[i + 1] = out[i + 2] = Tok::String;
             i += 3;

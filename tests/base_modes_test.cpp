@@ -419,6 +419,19 @@ void program() {
     const auto h3 = progmode::highlight("c */ \"s\"", prog::Dialect::C, inComment);
     CHECK(!inComment && h3[0] == progmode::Tok::Comment && h3[5] == progmode::Tok::String);
     CHECK(progmode::highlight("#include <x>", prog::Dialect::C, inComment)[3] == progmode::Tok::Preproc);
+    {
+        // v1.21.0: i blocchi di testo di Java sono stringhe su piu' righe (le parentesi dentro non contano per MATCH)
+        int st = 0;
+        const auto j1 = progmode::highlightCode("String t = \"\"\"", 3, st);
+        CHECK(st == 2 && j1[11] == progmode::Tok::String && j1[0] == progmode::Tok::Keyword);
+        const auto j2 = progmode::highlightCode("  a ( b", 3, st);
+        CHECK(st == 2 && j2[4] == progmode::Tok::String);
+        const auto j3 = progmode::highlightCode("  \"\"\"; int x;", 3, st);
+        CHECK(st == 0 && j3[2] == progmode::Tok::String && j3[7] == progmode::Tok::Keyword);
+        int sc = 0;                                       // in C++ tre virgolette restano due stringhe
+        (void)progmode::highlightCode("auto s = \"\"\"", 1, sc);
+        CHECK(sc == 0);
+    }
     // le liste del workspace dal programma (C++, C#, C)
     Workspace ws;
     ws.setList(0, {1, 2, 3});

@@ -146,9 +146,10 @@ constexpr AppInfo kApps[AppCount] = {
      nullptr, s::Expression | s::Exact | Ui | s::MathRender | s::RunCore | s::Solvers | s::Storage | s::EquationCore,
      d::Settings | d::Memory | d::Equation, 0, kEquationSrc},
 #if FXAI_BOARD_PICO_PLUS_2W
-    {AppId::Program, "Program", "B", rgb888To565(170, 160, 20), BaseStatus,
-     "Programmi C, C++ e C# interpretati dal sorgente, salvati come file standard sulla microSD (PICOCALC/CODE, progetti = cartelle): gestore dei file (NEW, EDIT, DEL, DEL-ALL, SEARCH, RENAME, COPY, MOVE, password), editor con numeri di riga, evidenziazione, rientro, trova/sostituisci, annulla; RUN e DEBUG passo passo con variabili e punti d'interruzione; librerie in PICOCALC/LIB (LIB: INSTALL dal Wi-Fi o dalla SD, UPDATE, REMOVE, VERIFY); libreria fx; errori con file, riga e colonna",
-     "Base v1.20.0: Java in Program arriva nella v1.21.0 (la modalita' diventa Available con i quattro linguaggi).",
+    // v1.21.0: parita' con il capitolo 8 nei quattro linguaggi (docs/reports/ANALISI_FONTI_v1.21.0.md).
+    {AppId::Program, "Program", "B", rgb888To565(170, 160, 20), AppStatus::Available,
+     "Programmi C, C++, C# e Java interpretati dal sorgente, salvati come file standard sulla microSD (PICOCALC/CODE, progetti = cartelle, pacchetti Java = sottocartelle): gestore dei file (NEW dai modelli con password, EDIT, DEL, DEL-ALL, SEARCH, RENAME, COPY, MOVE, password con '*', RECENT; senza SD un file senza nome); editor con numeri di riga, evidenziazione, rientro, JUMP con MATCH, parentesi senza compagna in rosso, trova/sostituisci uno per volta o tutti, MENU dei costrutti e delle funzioni fx, CHAR, annulla; RUN e DEBUG passo passo con variabili, CALLS e punti d'interruzione; librerie in PICOCALC/LIB (LIB: INSTALL dal Wi-Fi o dalla SD, UPDATE, REMOVE, VERIFY); libreria fx; errori con file, riga e colonna",
+     nullptr,
      s::Expression | Ui | s::Storage | Shell | s::TextEdit | s::StepTask | s::Binding | s::Interp | s::GraphCmd | s::Network | s::Hardware | Core,
      d::Settings | d::Memory | d::Lists | d::Program, linkTo(AppId::Graph), FXAI_SRC(Program), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica

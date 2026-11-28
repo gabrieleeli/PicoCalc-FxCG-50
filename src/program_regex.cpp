@@ -45,9 +45,9 @@ struct Program {
 };
 
 namespace {
-class Parser {
+class PatternCompiler {             // analisi del modello (non un parser di espressioni: quello e' uno solo)
 public:
-    Parser(Vm& vm, const std::u16string& p, Program& out) : vm_(vm), p_(p), out_(out) {}
+    PatternCompiler(Vm& vm, const std::u16string& p, Program& out) : vm_(vm), p_(p), out_(out) {}
     std::unique_ptr<RNode> parse() {
         auto n = alt();
         if (i_ < p_.size()) {
@@ -437,7 +437,7 @@ bool runAt(Vm& vm, const Program& p, const std::u16string& s, int pc0, std::size
 
 std::shared_ptr<Program> compile(Vm& vm, const std::u16string& pattern) {
     auto p = std::make_shared<Program>();
-    Parser ps(vm, pattern, *p);
+    PatternCompiler ps(vm, pattern, *p);
     auto tree = ps.parse();
     Emitter em(vm, *p);
     em.emit(tree.get());

@@ -212,7 +212,9 @@ void program(std::unique_ptr<testrig::Rig>& r) {
     CHECK(r->fw.apps().activeId() == AppId::Program && screen<ProgramApp>(*r) == "list");
     r->key(pk::Home); r->key(pk::Down); r->key(pk::Enter);                  // CODE/CPP (C, CPP, CS, JAVA, PY)
     r->key(pk::F3); r->key(pk::Enter);                                      // NEW > File
+    r->key(pk::Enter);                                                      // v1.21.0: modello Ciao
     r->enter("HELLO");
+    r->enter("");                                                           // nessuna password
     CHECK(screen<ProgramApp>(*r) == "edit" && fileExists("PICOCALC/CODE/CPP/HELLO.cpp"));
     {
         std::vector<std::uint8_t> data;

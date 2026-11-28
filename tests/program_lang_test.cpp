@@ -662,6 +662,47 @@ void testDebugger() {
         CHECK_EQ(e.next(StepMode::Run), -1);
         CHECK_EQ_STR(e.host.output, "1");
     }
+    // DB-05 (v1.21.0) CALLS: la pila delle chiamate (funzione, file, riga) e le variabili della
+    // cornice scelta, nei quattro linguaggi; i passi riprendono dalla cornice in cima
+    {
+        struct Case { const char* file; const char* src; Dialect d; int bp, callF, callMain; };
+        const Case cases[] = {
+            {"Pila.c", "int g(int y) {\n  int z = y * 2;\n  return z;\n}\nint f(int x) {\n  int w = g(x + 1);\n  return w;\n}\nint main(void) {\n  int r = f(5);\n  return r;\n}\n",
+             Dialect::C, 3, 6, 10},
+            {"Pila.cpp", "int g(int y) {\n  int z = y * 2;\n  return z;\n}\nint f(int x) {\n  int w = g(x + 1);\n  return w;\n}\nint main() {\n  int r = f(5);\n  return r;\n}\n",
+             Dialect::Cpp, 3, 6, 10},
+            {"Pila.cs", "class P {\n  static int g(int y) {\n    int z = y * 2;\n    return z;\n  }\n  static int f(int x) {\n    int w = g(x + 1);\n    return w;\n  }\n"
+                        "  static void Main() {\n    int r = f(5);\n    System.Environment.Exit(r);\n  }\n}\n",
+             Dialect::CSharp, 4, 7, 11},
+            {"Main.java", "public class Main {\n  static int g(int y) {\n    int z = y * 2;\n    return z;\n  }\n  static int f(int x) {\n    int w = g(x + 1);\n    return w;\n  }\n"
+                          "  public static void main(String[] a) {\n    int r = f(5);\n    System.exit(r);\n  }\n}\n",
+             Dialect::Java, 4, 7, 11},
+        };
+        for (const Case& k : cases) {
+            Dbg d(k.file, k.src, k.d, {k.bp});
+            (void)d.go();                                        // prima fermata in main
+            CHECK_EQ(d.next(StepMode::Run), k.bp);               // in g
+            const auto st = d.m->callStack();
+            const bool shape = st.size() == 3 && st[0].line == k.bp && st[1].line == k.callF && st[2].line == k.callMain && st[0].file == k.file &&
+                               st[0].function.find('g') != std::string::npos && st[1].function.find('f') != std::string::npos;
+            if (!shape) for (const auto& f : st) std::printf("  %s %s:%d\n", f.function.c_str(), f.file.c_str(), f.line);
+            CHECK(shape);
+            auto value = [&](std::size_t frame, const std::string& n) {
+                for (const VarInfo& v : d.m->variables(frame)) if (v.name == n) return v.value;
+                return std::string("<assente>");
+            };
+            CHECK_EQ_STR(value(0, "z"), "12");                   // g: y = 6, z = 12
+            CHECK_EQ_STR(value(0, "y"), "6");
+            CHECK_EQ_STR(value(1, "x"), "5");                    // la cornice di f
+            CHECK_EQ_STR(value(1, "z"), "<assente>");
+            CHECK_EQ_STR(value(2, "x"), "<assente>");            // main
+            CHECK(d.m->variables(9).empty());                    // una cornice che non c'e': solo i globali (qui nessuno)
+            CHECK_EQ(d.next(StepMode::Out), k.callF);            // fuori da g: di nuovo in f
+            CHECK_EQ_STR(d.var("x"), "5");
+            CHECK_EQ(d.next(StepMode::Run), -1);
+            CHECK_EQ(d.m->exitCode(), 12);
+        }
+    }
     // DB-07 AC in pausa: Break, nessun file aperto, niente altro output
     {
         const std::string f = "#include <stdio.h>\nint main() {\n  FILE* o = fopen(\"dbg.txt\", \"w\");\n  fprintf(o, \"x\");\n  printf(\"dopo\");\n  fclose(o);\n  return 0;\n}\n";
