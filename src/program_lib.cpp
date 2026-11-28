@@ -825,7 +825,12 @@ void objIs(Vm& vm, NativeCall& c) {
         if (t->k == TK::Nullable && t->elem) t = t->elem;          // x is int? / x as int?
         if (t->k == TK::Str) r = v.holdsObj() && (v.o->kind == OK::StrW || v.o->kind == OK::StrB);
         else if (t->k == TK::Enum) r = v.k == VK::I32 && v.f == 0x45 && t->cls && v.aux == static_cast<std::uint32_t>(t->cls->id);
-        else if (isNumeric(t) || t->k == TK::Bool) r = v.k == vkOf(t) && v.f != 0x45;
+        else if (isNumeric(t) || t->k == TK::Bool) {
+            // Java: Integer, Double... (il tipo con il boxing ha vkOf = Ref: si guarda il primitivo)
+            TypeRef prim = *t;
+            prim.boxed = false;
+            r = v.k == vkOf(&prim) && v.f != 0x45;
+        }
         else if (t->k == TK::Array) r = v.holdsObj() && v.o->kind == OK::Array && (!t->elem || static_cast<const ArrayObj*>(v.o)->elem == t->elem);
         else if (t->k == TK::Class && t->cls) r = v.holdsObj() && v.o->kind == OK::Inst && static_cast<const InstObj*>(v.o)->cls && static_cast<const InstObj*>(v.o)->cls->derivesFrom(t->cls);
         else if (t->k == TK::Native) {
@@ -837,6 +842,8 @@ void objIs(Vm& vm, NativeCall& c) {
                 case NK::CsStringBuilder: r = v.o->kind == OK::Sb; break;
                 default: r = v.o->kind == OK::Native && static_cast<const NativeObj*>(v.o)->nk == t->nk; break;
                 }
+                // Java: collezioni (ArrayList instanceof List...)
+                if (!r && v.o->type && v.o->type->k == TK::Native && javaNativeKindSub(v.o->type->nk, t->nk)) r = true;
             }
         } else if (t->k == TK::Dynamic) r = !v.isNull();
     }
@@ -1165,9 +1172,6 @@ const NativeEntry kCore[] = {
     {L::Cs, "", "object", "GetType", "class:Type()", objGetType, 0},
     {L::Cs, "", "Type", "#make", "class:Type(string,string)", typeMake, St},
     {L::Cs, "", "object", "CompareTo", "int(object)", objCompareTo, 0},
-    {L::Java, "", "object", "equals", "bool(object)", objEquals, 0},
-    {L::Java, "", "object", "hashCode", "int()", objHash, 0},
-    {L::Java, "", "object", "toString", "string()", objToString, 0},
     {L::Java, "", "object", "compareTo", "int(object)", objCompareTo, 0},
     {L::Cs | L::Java, "", "#format", "#hole", "string(any,string,int)", formatHole, St},
     {L::Cs, "", "nullable", "HasValue", "bool(any)", nullableHas, St},
@@ -1202,7 +1206,6 @@ const NativeEntry kCore[] = {
     {L::Cs, "System", "Exception", "ParamName", "string()", excParam, P},
     {L::Cs, "System", "Exception", "#argInit", "void(any,int,string,string)", excArgInit, St},
     {L::Cs, "System", "Exception", "ToString", "string()", excToString, 0},
-    {L::Java, "java.lang", "Exception", "getMessage", "string()", excMessage, 0},
     // array di C#/Java
     {L::Cs, "", "enum", "#box", "any(self)", enumBox, St},
     {L::Cs, "", "enum", "ToString", "string()", enumToString, 0},

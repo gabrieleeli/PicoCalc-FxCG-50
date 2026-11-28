@@ -4,6 +4,8 @@
 # riga e cursore, DEBUG con punto d'interruzione e VARS, SEARCH, PASS, LIB
 # (il repository libraries/ copiato in LIB/IMPORT: LOCAL, conferma, INFO,
 # VERIFY) e SET UP. Screenshot 203-223.
+# v1.21.0: NEW chiede il modello (EXE: Ciao) e la password (EXE: nessuna), JUMP e'
+# un sottomenu (F3 LINE).
 sdcopy libraries PICOCALC/LIB/IMPORT
 type b
 shot 203_program_files_root.png
@@ -13,15 +15,20 @@ key F3
 shot 204_program_new_menu.png
 key DOWN
 key EXE
+key EXE
 type Geo
+key EXE
 key EXE
 shot 205_program_project.png
 key EXIT
 key F3
 key EXE
+key EXE
 type Media
 key EXE
+key EXE
 key F5
+key F3
 type 4
 key EXE
 key END
@@ -55,6 +62,7 @@ wait 200
 shot 209_program_output.png
 key EXIT
 key F5
+key F3
 type 5
 key EXE
 key HOME
@@ -75,9 +83,12 @@ key HOME
 key EXE
 key F3
 key EXE
+key EXE
 type Fatt
 key EXE
+key EXE
 key F5
+key F3
 type 3
 key EXE
 key END
@@ -88,6 +99,7 @@ type for (int i = 1; i <= 5; i++) f *= i;
 key EXE
 type printf("%d\n", f);
 key F5
+key F3
 type 6
 key EXE
 key F6

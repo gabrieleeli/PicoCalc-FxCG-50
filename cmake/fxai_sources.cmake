@@ -154,6 +154,7 @@ fxai_feature(SERVICE INTERP     BOARDS PICO_PLUS_2W SYMBOLS 4prog
           src/program_compile.cpp src/program_compile_decl.cpp src/program_compile_stmt.cpp src/program_compile_expr.cpp
           src/program_compile_call.cpp src/program_natives.cpp src/program_vm.cpp src/program_heap.cpp src/program_format.cpp
           src/program_lib.cpp src/program_lib_c.cpp src/program_lib_cpp.cpp src/program_lib_cs.cpp src/program_fx.cpp
+          src/program_compile_java.cpp src/program_lib_java.cpp src/program_lib_java_util.cpp src/program_regex.cpp src/program_fdlibm.cpp
           src/program_project.cpp src/sha256.cpp src/json_lite.cpp src/lib_manager.cpp src/lib_fetch.cpp src/code_store.cpp)
 # Modalita' non ancora realizzate (nessun sorgente fino alla loro milestone):
 # l'opzione esiste gia' perche' il registro dichiara su quali schede possono esistere.
@@ -223,8 +224,17 @@ set(FXAI_PLUS_SIZE_SOURCES
   ${FXAI_ROOT}/src/program_natives.cpp ${FXAI_ROOT}/src/program_format.cpp ${FXAI_ROOT}/src/program_lib.cpp
   ${FXAI_ROOT}/src/program_lib_c.cpp ${FXAI_ROOT}/src/program_lib_cpp.cpp ${FXAI_ROOT}/src/program_lib_cs.cpp
   ${FXAI_ROOT}/src/program_fx.cpp ${FXAI_ROOT}/src/program_project.cpp ${FXAI_ROOT}/src/json_lite.cpp
+  ${FXAI_ROOT}/src/program_compile_java.cpp ${FXAI_ROOT}/src/program_lib_java.cpp ${FXAI_ROOT}/src/program_lib_java_util.cpp
+  ${FXAI_ROOT}/src/program_regex.cpp ${FXAI_ROOT}/src/program_fdlibm.cpp
   ${FXAI_ROOT}/src/lib_manager.cpp ${FXAI_ROOT}/src/lib_fetch.cpp ${FXAI_ROOT}/src/code_store.cpp
   ${FXAI_ROOT}/src/program_mode.cpp ${FXAI_ROOT}/src/apps/program_app.cpp)
+# v1.21.0: sulla Plus anche i controller d'interfaccia di Statistics, Geometry e Table
+# (menu, elenchi, moduli: un tasto alla volta) sono ottimizzati per dimensione, come
+# previsto in ANALISI_FONTI_v1.21.0.md §7; i motori di calcolo (stat_engine, geometry_*,
+# table), il disegno (graph_plot, geometry_view, stat_plot) e il ciclo dell'interprete
+# restano a FXAI_OPT_LEVEL.
+set(FXAI_PLUS_UI_SIZE_SOURCES
+  ${FXAI_ROOT}/src/apps/statistics_plus_app.cpp ${FXAI_ROOT}/src/apps/geometry_app.cpp ${FXAI_ROOT}/src/apps/table_app.cpp)
 # Sorgenti compilati (relativi al repository), per architecture_test.
 set(FXAI_COMPILED_SOURCES)
 foreach(_s ${FXAI_CORE_SOURCES})

@@ -8,12 +8,15 @@
 // separato. Ricorsione sull'albero limitata dalla profondita' del parser.
 #include "program_ast.hpp"
 #include "program_natives.hpp"
+#include <list>
+#include <type_traits>
 #include <functional>
 #include <map>
 #include <memory>
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace fx::prog {
@@ -29,6 +32,7 @@ struct TemplateDef {
     std::map<std::string, ClassInfo*> classes;     // istanze di classe per argomenti
     std::map<std::string, std::vector<Function*>> functions;   // istanze di funzione
     std::vector<ast::Node*> outOfClass;       // definizioni fuori dalla classe (Pila<T>::f)
+    ClassInfo* javaErased{nullptr};           // Java: la prima istanza, la classe dopo la cancellazione
 };
 struct GlobalVar {
     std::string name;
@@ -37,6 +41,10 @@ struct GlobalVar {
     bool isConst{false};
     bool hasConstValue{false};
     Value constValue;                         // costanti di compilazione (enum, const int)
+    ClassInfo* owner{nullptr};                // campo static: classe che lo dichiara
+    bool javaConst{false};                    // Java: variabile costante (final con espressione costante, JLS 4.12.4)
+    ast::Node* constInit{nullptr};            // Java: la sua espressione (stringhe costanti, JLS 15.29)
+    std::uint16_t constUnit{0};
 };
 struct OverloadSet;
 // Voce di un namespace (o della radice).
@@ -75,18 +83,28 @@ struct LocalVar {
     std::int32_t global{-1};                  // static locale: slot globale (alias)
     bool hasConstValue{false};
     Value constValue;
+    ast::Node* constInit{nullptr};            // Java: variabile final con un'espressione costante (stringhe)
+    bool unassigned{false};                   // Java: dichiarata senza valore e non ancora assegnata (javac: might not have been initialized)
+    bool hasInit{false};                      // Java: con il valore iniziale
+    bool javaCaptured{false};                 // Java: usata da una lambda o da una classe locale/anonima
+    std::int32_t assigns{0};                  // Java: assegnamenti dopo la dichiarazione (effettivamente final se 0, o 1 senza valore iniziale)
 };
 struct SwitchBuild {
     bool strings{false};
+    ClassInfo* enumCls{nullptr};              // Java: switch su un enum (valori = ordinal)
     std::vector<std::pair<std::int64_t, std::int32_t>> cases;
     std::vector<std::pair<std::string, std::int32_t>> strCases;
     std::int32_t defaultTarget{-1};
 };
 struct BlockScope {
-    std::vector<LocalVar> vars;
+    // list: i LocalVar& restano validi quando se ne aggiungono altri (initVariable con uno switch-espressione,
+    // un instanceof con il nome...) e lo spostamento non lancia (scopes_ si rialloca spostando, non copiando)
+    std::list<LocalVar> vars;
+    std::vector<std::pair<std::string, ClassInfo*>> localTypes;   // Java: classi locali del blocco
     std::int32_t cleanupStart{-1};            // prima istruzione coperta dal gestore dei distruttori
     bool transparent{false};
 };
+static_assert(std::is_nothrow_move_constructible<BlockScope>::value, "BlockScope deve spostarsi senza copiare i LocalVar");
 // Destinazione di break/continue.
 struct LoopCtx {
     std::vector<std::int32_t> breaks, continues;
@@ -125,6 +143,7 @@ struct EV {
     ClassInfo* typeCls{nullptr};              // TypeName: classe
     Namespace* ns{nullptr};                   // NsName
     LocalVar* local{nullptr};
+    std::int32_t npe{-1};                     // Java: campo o array di un oggetto (Compiler::npeInfo_) per i messaggi
 };
 
 // Valori sulla pila che descrivono un luogo (oggetto, indice...).
@@ -439,6 +458,90 @@ public:
     bool sameParams(const Function* f, const std::vector<TypeP>& ps) const;
     std::vector<TypeP> paramTypes(ast::Node* fn);
     std::set<std::string> csCaptured_;                        // nomi catturati dalle lambda (C#: in una Box)
+    // ------------------------------------------------------------ Java (program_compile_java.cpp, v1.21.0)
+    TypeP javaType(ast::TypeNode* t, const std::string& path, const std::string& w);
+    TypeP javaSigType(const std::string& name, const std::vector<TypeP>& args);   // tipi delle firme native ("j:List<T>")
+    TypeP boxedOf(TK k);
+    TypeP unboxedOf(TypeP t) const;
+    TypeP boxedFor(TypeP prim);                                // int -> Integer
+    bool javaImported(const std::string& scope, const std::string& name) const;
+    bool javaStaticClassRef(const std::string& pkg, const std::string& nm, EV& e, ast::Pos at);   // System, Math, Arrays...
+    bool javaArgCovariant(TypeP from, TypeP to) const;        // argomento di un generico verso il limite di una wildcard
+    TypeP javaLambdaReturn(ast::Node* lam, const std::vector<TypeP>& ps);   // tipo del risultato di una lambda con questi parametri
+    void javaDeduceLambdas(ast::Node* fnDecl, const std::vector<ast::Node*>& args, std::vector<std::pair<std::string, TypeP>>& bind,
+                           const std::vector<std::string>& names);       // <T, R> f(List<T>, Function<T, R>): R dalla lambda
+    bool javaSameGeneric(const ClassInfo* from, const ClassInfo* to) const;   // due istanze dello stesso generico compatibili
+
+    void setupJavaClasses();
+    const char* javaSam(TypeP f) const;                        // nome del metodo dell'interfaccia funzionale (per i messaggi)
+    bool javaSamName(const std::string& m) const;              // apply, test, accept... chiamano la funzione
+    std::vector<std::string> imports_;                         // Java: import dell'unita' ("java.util.*", "java.util.List", "static java.lang.Math.*")
+    std::string package_;                                      // Java: pacchetto dell'unita'
+    TypeP diamondHint_{nullptr};                               // Java: tipo voluto per new X<>()
+    TypeP javaFnHint_{nullptr};                                // Java: funzione voluta (Comparator.comparing(...): H0)
+    ast::Node* javaCallee_{nullptr};                           // Java: nome chiamato (metodi prima dei campi)
+    TypeP switchWant_{nullptr};                                // Java: tipo voluto per uno switch-espressione
+    static bool javaNativeSub(NK from, NK to);                 // ArrayList <: List <: Collection...
+    ast::Node* javaMethodRef(ast::Node* ref, TypeP want);      // Tipo::metodo -> lambda equivalente
+    Function* javaSamOf(ClassInfo* iface);                     // unico metodo astratto di un'interfaccia funzionale
+    TypeP javaFunctional(TypeP t);                             // tipo funzione di un'interfaccia funzionale (o del tipo funzione)
+    bool javaBoxing(TypeP from, TypeP to, ast::Pos at, bool explicitCast, const EV* src);   // conversioni con i wrapper (true se fatte)
+    std::string nullName_;                                     // Java: nome dell'espressione per i messaggi di NullPointerException
+    EV javaSwitch(ast::Node* n, bool asExpression);            // switch di Java (istruzione o espressione)
+    ast::Node* javaForEachLowered(ast::Node* n);               // for-each su un Iterable -> ciclo con l'iteratore
+    struct YieldCtx { std::int32_t slot{-1}; TypeP type{nullptr}; std::vector<std::int32_t> jumps; std::size_t scopeDepth{0}; std::int32_t finallyDepth{0}; };
+    std::vector<YieldCtx> yields_;
+    std::vector<TypeP> diamondArgs(std::size_t n);             // argomenti di tipo di new X<>()
+    // inizializzazione delle classi (JLS 12.4): campi static e blocchi static { } nell'ordine del sorgente
+    struct JavaClinitPart { ast::Node* node; GlobalVar* g; };
+    std::unordered_map<ClassInfo*, std::vector<JavaClinitPart>> javaClinit_;
+    std::unordered_set<const GlobalVar*> javaLazy_;           // static calcolati in <clinit> (zero fino ad allora)
+    bool javaNeedsInit(const ClassInfo* c) const;
+    void javaTouch(ClassInfo* c);                              // Op::ClassInit se qui la classe puo' non essere inizializzata
+    void compileJavaClinit(ClassInfo* c);
+    bool javaConstantInit(ast::Node* a, TypeP t);             // variabile costante (final con un'espressione costante)
+    bool javaConstExpr(ast::Node* a);
+    bool javaConstString(ast::Node* n, std::string& out, int depth = 0);   // espressione costante di tipo String (JLS 15.29)
+    bool javaConstText(ast::Node* n, std::string& out, int depth);         // operando costante come testo
+    // classi interne, locali e anonime: this$0 (oggetto esterno) e val$x (variabili catturate)
+    struct JavaCapture { std::string name; TypeP type; std::int32_t slot{-1}; };
+    std::unordered_map<ClassInfo*, std::vector<JavaCapture>> javaCaps_;
+    std::unordered_map<ast::Node*, ClassInfo*> javaLocalNodes_;   // nodo K::Class locale/anonimo -> classe
+    std::unordered_map<ClassInfo*, int> javaAnonCount_;       // Esterna$1, Esterna$2... e Esterna$1Locale
+    std::map<std::pair<ClassInfo*, std::string>, int> javaLocalCount_;
+    ClassInfo* javaLocalClass(ast::Node* n, TypeP anonBase, const std::string& anonBaseName = std::string());   // classe locale o anonima
+    bool javaLoadOuter(ClassInfo* want, ast::Pos at, bool required);   // carica l'oggetto di tipo want che racchiude il codice
+    void javaInitHidden(ClassInfo* c, ast::Node* outerExpr, ast::Pos at);   // dopo Op::New: this$0 e catture
+    bool javaEnclosingMember(const std::string& nm, ast::Node* n, EV& e);   // campi e metodi delle classi esterne
+    bool javaLoadThis(ast::Pos at);                            // this (anche dentro una lambda); false se non c'e'
+    bool javaThisAvailable() const;
+    std::map<std::string, ClassInfo*> javaLocalByKey_;         // nodo + classe + generici -> classe locale/anonima
+    std::unordered_map<ClassInfo*, TypeP> javaAnonBase_;       // classe anonima -> tipo di new T() { }
+    std::unordered_map<ClassInfo*, std::string> javaAnonBaseName_;
+    // Iterator, Iterable e interfacce funzionali della libreria realizzate da una classe dell'utente
+    std::unordered_map<ClassInfo*, std::vector<std::pair<TypeP, std::string>>> javaLibIfaces_;
+    void javaLibBase(ClassInfo* c, TypeP bt, const std::string& nm, ast::Pos at);
+    const std::string* javaLibSam(const ClassInfo* c, TypeP f) const;   // metodo da chiamare per l'interfaccia funzionale f
+    bool javaLibImplements(const ClassInfo* c, TypeP n) const;          // la classe realizza Iterator<T>/Iterable<T>
+    // messaggi delle NullPointerException come il JDK (JEP 358, con i nomi di javac -g)
+    void javaNpeNote(const std::string& msg);                  // messaggio per l'ultima istruzione emessa
+    std::string javaNpePath(ast::Node* e, int depth);          // "p.nome", "a[i]", "#Classe.m()" (valore restituito)
+    std::string javaNpeBecause(ast::Node* e);                  // " because ... is null" (o niente)
+    std::string javaErasedName(TypeP t);                       // tipi nelle firme dei messaggi: String, int, java.util.List
+    std::string javaUserMethodDesc(Function* f, ClassInfo* qual);   // Classe.metodo(Tipi cancellati)
+    std::string javaNativeDesc(std::int32_t native, TypeP recv);
+    std::string javaArrayWord(TypeP arrayType);                // int, object, byte/boolean
+    std::int32_t javaNpeInfo(const std::string& what, ast::Node* obj);   // indice in npeInfo_ (-1 se non serve)
+    std::vector<std::pair<std::string, std::string>> npeInfo_; // campo o tipo dell'elemento, " because ..."
+    std::unordered_map<ast::Node*, std::string> javaCallDesc_; // chiamata -> "Classe.metodo(Tipi)"
+    ast::Node* javaCallNode_{nullptr};                         // chiamata in corso (letta all'inizio di callOverloads)
+    ast::Node* javaConvSrc_{nullptr};                          // espressione convertita (unboxing: because ...)
+    std::unordered_map<ClassInfo*, int> javaLambdaNext_;       // lambda$metodo$n per classe (come javac)
+    std::unordered_map<ast::Node*, int> javaLambdaIdx_;
+    std::string javaLambdaName(ast::Node* n);
+    ast::Node* javaAssignTarget_{nullptr};                     // Java: destinazione di x = ... (non e' una lettura)
+    void javaNoteAssign(std::int32_t slot, ast::Pos at);      // assegnamento di una locale (effettivamente final)
+    void javaNoteCapture(const std::string& name, ast::Pos at, bool lambda);   // locale catturata da una lambda o da una classe
     std::size_t polls_{0};
 };
 

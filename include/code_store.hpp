@@ -44,6 +44,21 @@ bool isSource(const std::string& fileName) noexcept;     // sorgente o intestazi
 prog::Dialect dialectOf(Lang l) noexcept;
 // Messaggio per l'utente di uno stato dell'archivio.
 std::string message(files::Status st);
+// SD-03 (v1.21.0): come message(), ma una scrittura rifiutata (IoError) con la
+// SD presente si distingue con una scrittura di controllo (CODE/.probe): se
+// anche questa e' rifiutata la SD e' protetta ("SD in sola lettura
+// (protezione)"), distinta dalla SD piena; il livello dei file (comune con il
+// Pico 2 W) non cambia.
+std::string message(files::Status st, files::FileSystem* fs);
+bool writeProtected(files::FileSystem& fs);
+// PM-05 (v1.21.0): modelli di NEW (Ciao, Input e calcolo, Funzioni, Classi,
+// Collezioni, File, Grafico fx), uguali nei quattro linguaggi di Program; per
+// Python soltanto Ciao fino alla v1.22.0.
+constexpr int TemplateCount = 7;
+const char* templateName(int index) noexcept;
+int templateCount(Lang l) noexcept;
+// Nome di un tipo Java (il nome del file .java): identificatore, non riservato.
+bool javaTypeName(const std::string& name) noexcept;
 // Nome di file o cartella valido sulla SD (1..40 caratteri A-Z a-z 0-9 _ - . , niente '.' iniziale).
 bool validItemName(const std::string& name) noexcept;
 
@@ -84,9 +99,10 @@ public:
     bool checkPassword(const std::string& path, const std::string& password);
     files::Status setPassword(const std::string& path, const std::string& password);   // vuota = toglie
     // ---- nuovi file e progetti dai modelli
-    files::Status newFile(Lang l, const std::string& dir, const std::string& name, std::string& path);
-    files::Status newProject(Lang l, const std::string& dir, const std::string& name, std::string& path);
-    static std::string templateFor(Lang l, const std::string& name, bool project);
+    // `index`: modello (0..templateCount(l)-1); in Java il nome deve essere javaTypeName (InvalidName)
+    files::Status newFile(Lang l, const std::string& dir, const std::string& name, std::string& path, int index = 0);
+    files::Status newProject(Lang l, const std::string& dir, const std::string& name, std::string& path, int index = 0);
+    static std::string templateFor(Lang l, const std::string& name, bool project, int index = 0);
     // ---- migrazione della v1.17.0
     struct Migration {
         int converted{0}, skipped{0}, failed{0};

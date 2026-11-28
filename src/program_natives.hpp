@@ -57,4 +57,7 @@ std::vector<std::string> impliedHeaders(Dialect d, const std::string& name);
 // Intestazioni standard che la PicoCalc non offre (<thread>, <memory>...): errore chiaro.
 bool unsupportedHeader(const std::string& name) noexcept;
 
+// Java: sottotipi dei tipi della libreria (ArrayList <: List <: Collection...), anche a tempo di esecuzione
+bool javaNativeKindSub(NK from, NK to);
+
 } // namespace fx::prog

@@ -15,7 +15,12 @@ void Compiler::enterUnitContext(Dialect d, std::uint16_t unit, std::int32_t libr
     library_ = library;
     ns_ = ns ? ns : root_.get();
     cls_ = cls;
-    if (unit < units_.size()) { headers_ = units_[unit].standardHeaders; usings_ = units_[unit].usings; }
+    if (unit < units_.size()) {
+        headers_ = units_[unit].standardHeaders;
+        usings_ = units_[unit].usings;
+        imports_ = units_[unit].imports;
+        package_ = units_[unit].package;
+    }
 }
 
 std::string Compiler::templateKey(const std::vector<TypeP>& args) const {
@@ -302,8 +307,8 @@ void Compiler::declareVariables(Namespace* ns, Node* n, ClassInfo* owner) {
             f.name = nm;
             f.type = t;
             f.owner = owner;
-            f.isConst = isConst;
-            f.isReadonly = (d->mods & MReadonly) != 0;
+            f.isConst = isConst || (lang_ == Dialect::Java && (d->mods & MFinal) && d->a);
+            f.isReadonly = (d->mods & MReadonly) != 0 || (lang_ == Dialect::Java && (d->mods & MFinal) && !d->a);   // final senza valore: nei costruttori
             f.access = (d->mods & MPrivate) ? Access::Private : (d->mods & MProtected) ? Access::Protected : (d->mods & MPublic) ? Access::Public :
                        (cs && lang_ == Dialect::CSharp) ? Access::Private : Access::Public;
             if (d->mods & MInternal) f.access = Access::Public;
@@ -314,6 +319,20 @@ void Compiler::declareVariables(Namespace* ns, Node* n, ClassInfo* owner) {
             if (d->a || !d->list.empty()) fieldInits_[owner].push_back(d);
             continue;
         }
+        // Java: i campi static di un'istanza di un generico sono quelli della classe cancellata
+        // (Box<String>.n e Box<Integer>.n sono lo stesso campo, inizializzato una volta)
+        if (lang_ == Dialect::Java && owner && owner->erased && owner->erased != owner) {
+            auto sc = classScope_.find(owner->erased);
+            NsEntry* shared = sc == classScope_.end() ? nullptr : lookupScoped(sc->second, nm);
+            if (shared && shared->kind == NsEntry::Global && shared->global->owner == owner->erased) {
+                NsEntry& e = classScope_[owner]->members[nm];
+                if (e.kind != NsEntry::None) error("'" + nm + "' gia' dichiarato", d->pos);
+                e = *shared;
+                for (const FieldInfo& f : owner->erased->fields)
+                    if (f.isStatic && f.name == nm) { FieldInfo copy = f; copy.owner = owner; owner->fields.push_back(copy); }
+                continue;
+            }
+        }
         // globale o static
         auto g = std::make_unique<GlobalVar>();
         g->name = owner ? owner->name + "::" + nm : qualify(ns, nm);
@@ -323,9 +342,17 @@ void Compiler::declareVariables(Namespace* ns, Node* n, ClassInfo* owner) {
         prog_.globalNames.push_back(g->name);
         prog_.globalTypes.push_back(t);
         prog_.globalFile.push_back(d->pos.file);
+        g->owner = owner;
+        if (lang_ == Dialect::Java && owner) {
+            // Java: le variabili costanti (final con un'espressione costante) valgono da subito;
+            // gli altri static si calcolano in <clinit> al primo uso della classe (JLS 12.4)
+            g->javaConst = (d->mods & MFinal) && d->a && javaConstantInit(d->a, t);
+            if (g->javaConst) { g->isConst = true; g->constInit = d->a; g->constUnit = unit_; }
+            else if ((d->mods & MFinal) && d->a) g->isConst = true;       // static final con il valore: solo <clinit> lo scrive
+        }
         // costante intera di compilazione: const int N = 10;
         std::int64_t cv = 0;
-        if (isConst && d->a && isIntegral(t) && constInt(d->a, cv)) { g->hasConstValue = true; g->constValue = Value::ofInt(vkOf(t), cv); }
+        if ((isConst || g->javaConst) && d->a && isIntegral(t) && constInt(d->a, cv)) { g->hasConstValue = true; g->constValue = Value::ofInt(vkOf(t), cv); }
         Namespace* scopeNs = owner ? classScope_[owner] : ns;
         NsEntry& e = scopeNs->members[nm];
         if (e.kind == NsEntry::Global) {
@@ -337,12 +364,17 @@ void Compiler::declareVariables(Namespace* ns, Node* n, ClassInfo* owner) {
         }
         if (e.kind != NsEntry::None) error("'" + nm + "' gia' dichiarato", d->pos);
         e.kind = NsEntry::Global;
+        if (lang_ == Dialect::Java && owner && d->flags == 2) owner->enumValues.push_back({nm, d->ival});   // costante dell'enum: ordinal
         e.global = g.get();
         if (owner) { FieldInfo f; f.name = nm; f.type = t; f.isStatic = true; f.isConst = isConst; f.slot = g->slot; f.owner = owner;
                      f.access = (d->mods & MPrivate) ? Access::Private : (d->mods & MProtected) ? Access::Protected : (d->mods & MPublic) ? Access::Public :
                                 (cs && lang_ == Dialect::CSharp) ? Access::Private : Access::Public;
                      owner->fields.push_back(f); }
         inits_.push_back({d, g.get(), ns, lang_, unit_, owner});
+        if (lang_ == Dialect::Java && owner && !g->javaConst && d->a) {
+            javaLazy_.insert(g.get());
+            javaClinit_[owner].push_back({d, g.get()});
+        }
         globals_.push_back(std::move(g));
     }
 }
@@ -505,6 +537,12 @@ void Compiler::completeClass(ClassInfo* c) {
                 }
             }
             TypeP bt = resolveType(b->type, false);
+            if (lang_ == Dialect::Java && (bt->k == TK::Func || bt->k == TK::Native)) {
+                // Iterator<T>, Iterable<T>, Comparator<T>, Runnable, Function<T,R>... della libreria
+                javaLibBase(c, bt, b->type ? syms_[b->type->name] : std::string(), b->pos);
+                continue;
+            }
+            if (lang_ == Dialect::Java && bt->k == TK::Dynamic) continue;   // extends Object
             if (bt->k != TK::Class || !bt->cls) error("la base deve essere una classe", b->pos);
             ClassInfo* bc = bt->cls;
             completeClass(bc);
@@ -521,12 +559,71 @@ void Compiler::completeClass(ClassInfo* c) {
                 if ((b->mods & MPrivate) || (lang_ == Dialect::Cpp && !c->isStruct && !(b->mods & (MPublic | MProtected)))) privateBase_.insert(c);
             }
         }
+        if (lang_ == Dialect::Java) {
+            // classe anonima: new T(...) { } estende la classe T o realizza l'interfaccia T
+            auto ab = javaAnonBase_.find(c);
+            if (ab != javaAnonBase_.end() && ab->second) {
+                TypeP bt = ab->second;
+                if (bt->k == TK::Func || bt->k == TK::Native) javaLibBase(c, bt, javaAnonBaseName_[c], n->pos);
+                else if (bt->k == TK::Class && bt->cls) {
+                    completeClass(bt->cls);
+                    if (bt->cls->isInterface) c->interfaces.push_back(bt->cls);
+                    else {
+                        if (bt->cls->isSealed && !bt->cls->javaEnum) error("la classe " + bt->cls->name + " e' final", n->pos);
+                        c->base = bt->cls;
+                    }
+                } else if (bt->k != TK::Dynamic) error("new " + typeName(bt) + "() { }: serve una classe o un'interfaccia", n->pos);
+            }
+        }
         if (c->base) { c->isException = c->base->isException; c->valueType = c->valueType || (c->base->valueType && lang_ == Dialect::Cpp); }
         std::vector<Node*> members = n->list;
         for (Node* part : partialParts_[c]) for (Node* m : part->list) members.push_back(m);
         for (Node* part : partialParts_[c]) for (Node* b : part->list2) { (void)b; }
+        if (lang_ == Dialect::Java && !c->isInterface) {
+            // classe interna: l'oggetto esterno in this$0; locale o anonima: anche le variabili catturate
+            if (c->javaInner && c->outer) {
+                FieldInfo f;
+                f.name = "this$0";
+                f.type = classType(c->outer);
+                f.owner = c;
+                f.access = Access::Private;
+                f.line = c->line;
+                c->fields.push_back(f);
+            }
+            for (const JavaCapture& k : javaCaps_[c]) {
+                FieldInfo f;
+                f.name = "val$" + k.name;
+                f.type = k.type;
+                f.owner = c;
+                f.access = Access::Private;
+                f.line = c->line;
+                c->fields.push_back(f);
+            }
+            // costruttore predefinito implicito (JLS 8.8.9): chiama super() e gli inizializzatori
+            bool anyCtor = false;
+            for (Node* m : members) {
+                Node* fm = m->k == K::Template ? m->a : m;
+                if (fm && fm->k == K::Func && fm->op == 1) anyCtor = true;
+            }
+            if (!anyCtor && !c->javaAnon) {
+                Node* ct = pool_.node(K::Func, n->pos);
+                ct->op = 1;
+                ct->sym = n->sym;
+                ct->mods = c->javaEnum ? static_cast<std::uint32_t>(MPrivate) : static_cast<std::uint32_t>(MPublic);
+                ct->b = pool_.node(K::Block, n->pos);
+                members.push_back(ct);
+            }
+        }
         for (Node* m : members) {
             switch (m->k) {
+            case K::Block:
+                // Java: blocchi { } (con gli inizializzatori dei campi, nell'ordine) e static { } (in <clinit>)
+                if (lang_ != Dialect::Java) error("membro non valido nella classe", m->pos);
+                if (c->isInterface) error("un'interfaccia non ha blocchi d'inizializzazione", m->pos);
+                // static { } di un'istanza di un generico: e' nel <clinit> della classe cancellata
+                if (m->mods & MStatic) { if (!c->erased || c->erased == c) javaClinit_[c].push_back({m, nullptr}); }
+                else fieldInits_[c].push_back(m);
+                break;
             case K::Field: declareVariables(classNs_[c], m, c); break;
             case K::Func: declareFunction(classNs_[c], m, c); break;
             case K::Property: declareProperty(c, m); break;
@@ -554,11 +651,37 @@ void Compiler::completeClass(ClassInfo* c) {
             cls_ = c;
         }
         layoutClass(c);
+        if (lang_ == Dialect::Java) {
+            for (const FieldInfo& f : c->fields) if (f.name == "this$0" && f.owner == c && !f.isStatic) c->outerSlot = f.slot;
+            for (JavaCapture& k : javaCaps_[c]) for (const FieldInfo& f : c->fields) if (f.name == "val$" + k.name && !f.isStatic) k.slot = f.slot;
+            if (!javaClinit_[c].empty() && !c->staticInit) {
+                Function* ci = newFunction("<clinit>", Dialect::Java, c);
+                ci->isStatic = true;
+                ci->hasThis = false;
+                ci->defined = true;
+                ci->file = c->file;
+                ci->line = c->line;
+                ci->column = c->column;
+                c->staticInit = ci;
+            }
+        }
         c->complete = true;
         bool dtor = c->dtor != nullptr || (c->base && c->base->hasDtorChain);
         for (const FieldInfo& f : c->fields) if (!f.isStatic && needsDtor(f.type)) dtor = true;
         c->hasDtorChain = dtor && lang_ == Dialect::Cpp;
         buildVtable(c);
+        if (lang_ == Dialect::Java && !c->isInterface && !c->isAbstract) {
+            // le interfacce della libreria vogliono i loro metodi
+            for (const auto& li : javaLibIfaces_[c]) {
+                std::vector<std::string> need;
+                if (li.first->k == TK::Func) need.push_back(li.second + "/" + std::to_string(li.first->args.size()));
+                else if (li.first->nk == NK::JIterator) need = {"hasNext/0", "next/0"};
+                else need = {"iterator/0"};
+                for (const std::string& sel : need)
+                    if (!c->selectors.count(sel)) error("la classe " + (c->javaAnon ? std::string("anonima") : c->name) + " non implementa " + sel.substr(0, sel.find('/')) + "()",
+                                                        Pos{static_cast<std::uint16_t>(c->file), static_cast<std::uint16_t>(c->column), static_cast<std::uint32_t>(c->line)});
+            }
+        }
         // classi annidate
         for (Node* m : members) if (m->k == K::Class) {
             NsEntry* e = lookupScoped(classScope_[c], syms_[m->sym]);
@@ -683,6 +806,7 @@ ClassInfo* Compiler::instantiateClass(TemplateDef* t, const std::vector<TypeP>& 
     ClassInfo* c = newClass(nm, t->lang);
     t->classes[key] = c;
     c->typeArgs = args;
+    if (t->lang == Dialect::Java) c->erased = t->javaErased ? t->javaErased : (t->javaErased = c);
     Namespace* declNs = t->owner ? classScope_[t->owner] : root_.get();
     // namespace della dichiarazione del template
     {
@@ -727,7 +851,10 @@ ClassInfo* Compiler::instantiateClass(TemplateDef* t, const std::vector<TypeP>& 
     const std::uint16_t saveUnit = unit_;
     const std::int32_t saveLib = library_;
     lang_ = t->lang; unit_ = t->unitIndex; library_ = t->library;
-    for (Node* m : cn->list) if (m->k == K::Class) declareClass(declNs, m, c);
+    for (Node* m : cn->list) {
+        if (m->k == K::Class) declareClass(declNs, m, c);
+        else if (m->k == K::Template && t->lang == Dialect::Java) declareIn(declNs, m, c);   // metodi generici (<C> Coppia<A, C> f(C c))
+    }
     lang_ = saveLang; unit_ = saveUnit; library_ = saveLib;
     completeClass(c);
     // membri definiti fuori dalla classe: template<class T> T Pila<T>::f()
@@ -832,7 +959,21 @@ void Compiler::compileBodies() {
     init->defined = true;
     prog_.init = init->index;
     initPending_ = true;
-    for (std::size_t i = 0; i < pending_.size(); ++i) {
+    // Java: <clinit> delle classi (prima dei corpi: le sue lambda e classi anonime vanno in pending_);
+    // v1.21.0: anche delle classi create durante i corpi (le istanze dei generici usate da main)
+    std::size_t clinitDone = 0;
+    auto clinits = [&] {
+        for (; clinitDone < prog_.classes.size(); ++clinitDone) {
+            ClassInfo* c = prog_.classes[clinitDone].get();
+            if (c->lang == Dialect::Java && !c->isNative && c->staticInit && javaClinit_.count(c)) compileJavaClinit(c);
+        }
+    };
+    clinits();
+    for (std::size_t i = 0;; ++i) {
+        if (i >= pending_.size()) {
+            clinits();
+            if (i >= pending_.size()) break;
+        }
         if (++polls_ % 16 == 0 && poll_) poll_();
         Pending p = pending_[i];
         enterUnitContext(p.lang, p.unit, p.fn->library, p.ns, p.fn->owner);
@@ -850,6 +991,12 @@ void Compiler::compileBodies() {
         setPos(gi.decl->pos);
         Node* d = gi.decl;
         TypeP t = gi.g->type;
+        if (javaLazy_.count(gi.g)) {
+            // Java: zero fino a <clinit>
+            zeroValue(t, d->pos);
+            emit(Op::StoreG, gi.g->slot);
+            continue;
+        }
         if (t->k == TK::Dynamic && t->size == -2) {
             TypeP vt = rvalue(d->a, nullptr);
             gi.g->type = vt;
@@ -859,6 +1006,9 @@ void Compiler::compileBodies() {
         }
         if (d->a && d->a->k == K::InitList) {
             initFromList(t, d->a, d->pos);
+            emit(Op::StoreG, gi.g->slot);
+        } else if (d->a && lang_ == Dialect::Java) {
+            rvalue(d->a, t);
             emit(Op::StoreG, gi.g->slot);
         } else if (d->a) {
             EV e = expr(d->a);
@@ -878,7 +1028,12 @@ void Compiler::compileBodies() {
         }
     }
     // costruttori statici di C# (dopo gli inizializzatori static)
-    for (const auto& c : prog_.classes) if (c->staticInit) { emit(Op::Call, c->staticInit->index, 0); }
+    for (const auto& c : prog_.classes) if (c->staticInit && c->lang != Dialect::Java) { emit(Op::Call, c->staticInit->index, 0); }
+    // Java: la classe di main si inizializza prima di main (JLS 12.1.2)
+    if (prog_.dialect == Dialect::Java && prog_.entry >= 0) {
+        Function* ef = prog_.functions[static_cast<std::size_t>(prog_.entry)].get();
+        if (ef->owner && javaNeedsInit(ef->owner)) emit(Op::ClassInit, ef->owner->id);
+    }
     emit(Op::Ret, 0, 0);
     endFunction();
     // funzioni dichiarate, usate e mai definite

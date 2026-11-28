@@ -95,7 +95,8 @@ std::vector<Mode> modes() {
                  [](Workspace& w) { return str(static_cast<int>(w.conic.model)); }, static_cast<int>(eact::StripKind::ConicsGraph)});
 #endif
 #if FXAI_MODE_PROGRAM
-    m.push_back({AppId::Program, [](Rig& r) { r.key(pk::F3); r.enter("INIT"); r.key(pk::F1); r.settle(); r.key(pk::Esc); },
+    // v1.21.0: NEW > File > C > modello Ciao > nome > password vuota (senza SD: il file senza nome)
+    m.push_back({AppId::Program, [](Rig& r) { r.key(pk::F3); r.type("111"); r.enter("INIT"); r.enter(""); r.key(pk::F1); r.settle(); r.key(pk::Esc); },
                  [](Workspace& w) { return w.program.lastFile; }, -1});
 #endif
 #if FXAI_MODE_FINANCIAL

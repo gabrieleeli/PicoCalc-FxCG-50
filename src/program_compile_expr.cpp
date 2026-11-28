@@ -20,8 +20,14 @@ void Compiler::load(EV& e, Pos at) {
     case EV::Local: emit(Op::LoadL, e.slot); break;
     case EV::LocalBox: emit(Op::LoadBox, e.slot); break;
     case EV::Global: emit(Op::LoadG, e.slot); break;
-    case EV::Field: emit(Op::GetF, e.slot); break;
-    case EV::Elem: emit(Op::GetE); break;
+    case EV::Field:
+        emit(Op::GetF, e.slot);
+        if (e.npe >= 0) javaNpeNote("Cannot read field \"" + npeInfo_[static_cast<std::size_t>(e.npe)].first + "\"" + npeInfo_[static_cast<std::size_t>(e.npe)].second);
+        break;
+    case EV::Elem:
+        emit(Op::GetE);
+        if (e.npe >= 0) javaNpeNote("Cannot load from " + npeInfo_[static_cast<std::size_t>(e.npe)].first + " array" + npeInfo_[static_cast<std::size_t>(e.npe)].second);
+        break;
     case EV::Elem2: emit(Op::GetE2); break;
     case EV::Ptr: emit(Op::LoadP); break;
     case EV::Cap: emit(Op::LoadCap, e.slot); break;
@@ -74,12 +80,19 @@ void Compiler::load(EV& e, Pos at) {
 void Compiler::store(EV& e, bool keep, Pos at) {
     if (e.isConst) error("assegnazione a una costante", at);
     const std::uint8_t k = keep ? 1 : 0;
+    if (lang_ == Dialect::Java && (e.cat == EV::Local || e.cat == EV::LocalBox)) javaNoteAssign(e.slot, at);
     switch (e.cat) {
     case EV::Local: emit(Op::StoreL, e.slot, k); return;
     case EV::LocalBox: emit(Op::StoreBox, e.slot, k); return;
     case EV::Global: emit(Op::StoreG, e.slot, k); return;
-    case EV::Field: emit(Op::SetF, e.slot, k); return;
-    case EV::Elem: emit(Op::SetE, 0, k); return;
+    case EV::Field:
+        emit(Op::SetF, e.slot, k);
+        if (e.npe >= 0) javaNpeNote("Cannot assign field \"" + npeInfo_[static_cast<std::size_t>(e.npe)].first + "\"" + npeInfo_[static_cast<std::size_t>(e.npe)].second);
+        return;
+    case EV::Elem:
+        emit(Op::SetE, 0, k);
+        if (e.npe >= 0) javaNpeNote("Cannot store to " + npeInfo_[static_cast<std::size_t>(e.npe)].first + " array" + npeInfo_[static_cast<std::size_t>(e.npe)].second);
+        return;
     case EV::Elem2: emit(Op::SetE2, 0, k); return;
     case EV::Ptr: emit(Op::StoreP, 0, k); return;
     case EV::Prop: case EV::Indexer: {
@@ -180,6 +193,23 @@ int Compiler::convCost(TypeP from, TypeP to, const EV* src) const {
         if (from->k == TK::Ptr || from->k == TK::Array || (from->k == TK::Native && (from->nk == NK::Iter || from->nk == NK::MapIter))) return 1;
         return -1;
     }
+    if (lang_ == Dialect::Java && (from->boxed || toBase->boxed) && toBase->k != TK::Dynamic && from->k != TK::Dynamic) {
+        // boxing (int -> Integer) e unboxing (Integer -> int, poi allargamento): fase 2 della JLS 15.12.2
+        if (from->k == TK::Null) return toBase->boxed ? 1 : -1;
+        if (from->boxed && toBase->boxed) return from->k == toBase->k ? 0 : -1;
+        if (toBase->boxed) {
+            if (!isNumeric(from)) return -1;
+            if (from->k == toBase->k) return 3;
+            if (src && src->hasConst && (toBase->k == TK::I8 || toBase->k == TK::I16 || toBase->k == TK::C16) && intK(from->k) && fitsIn(src->constValue.i, toBase->k)) return 3;
+            return -1;
+        }
+        if (!isNumeric(toBase)) return -1;
+        if (from->k == toBase->k) return 3;
+        if (from->k == TK::Bool || toBase->k == TK::Bool) return -1;
+        return javaImplicit(from->k, toBase->k) ? 4 : -1;
+    }
+    // Java: un riferimento verso Object e' un allargamento (fase 1), un primitivo verso Object e' un boxing (fase 2)
+    if (lang_ == Dialect::Java && toBase->k == TK::Dynamic) return isNumeric(from) && !from->boxed && from->k != TK::Enum ? 3 : 1;
     if (toBase->k == TK::Dynamic) return toBase->size == -3 ? 3 : 1;   // object: dopo le conversioni vere
     if (from->k == TK::Dynamic) return 2;
     const bool cs = lang_ == Dialect::CSharp, java = lang_ == Dialect::Java, cfam = lang_ == Dialect::C || lang_ == Dialect::Cpp;
@@ -198,7 +228,7 @@ int Compiler::convCost(TypeP from, TypeP to, const EV* src) const {
         }
         if (fk == TK::Bool || tk == TK::Bool) return -1;
         if (cs ? csImplicit(fk, tk) : javaImplicit(fk, tk)) return rankOf(tk) == rankOf(fk) + 1 ? 1 : 2;
-        if (src && src->hasConst && intK(fk) && intK(tk) && tk != TK::C16 && fitsIn(src->constValue.i, tk)) return 2;
+        if (src && src->hasConst && intK(fk) && intK(tk) && (tk != TK::C16 || java) && fitsIn(src->constValue.i, tk)) return 2;   // Java: char c = 65
         return -1;
     }
     switch (toBase->k) {
@@ -232,6 +262,7 @@ int Compiler::convCost(TypeP from, TypeP to, const EV* src) const {
     case TK::Class: {
         if (from->k == TK::Null) return toBase->cls && !toBase->cls->valueType ? 1 : -1;
         if (from->k == TK::Class && from->cls && toBase->cls && from->cls->derivesFrom(toBase->cls)) return 1;
+        if (java && from->k == TK::Class && from->cls && toBase->cls && javaSameGeneric(from->cls, toBase->cls)) return 2;   // Box<Cerchio> -> Box<? extends Forma>
         if (toBase->cls && toBase->cls->valueType && lang_ == Dialect::Cpp && !toBase->cls->ctors.empty()) {
             // costruttore di conversione (non explicit) con un argomento
             for (Function* c : toBase->cls->ctors) {
@@ -254,12 +285,25 @@ int Compiler::convCost(TypeP from, TypeP to, const EV* src) const {
     case TK::Func:
         if (from->k == TK::Null) return 1;
         if (from->k == TK::Func) return from == toBase ? 0 : (from->args.size() == toBase->args.size() ? 2 : -1);
+        if (java && from->k == TK::Class && from->cls && javaLibSam(from->cls, toBase)) return 1;   // class X implements Comparator<T>
         if (from->k == TK::Ptr && from->elem && from->elem->k == TK::Func) return from->elem == toBase ? 0 : -1;
         return -1;
     case TK::Native:
         if (from->k == TK::Null) return isValueType(toBase) ? -1 : 1;
+        if (java && from->k == TK::Class && from->cls && javaLibImplements(from->cls, toBase)) return 1;   // implements Iterator<T>
+        if (java && from->k == TK::Native && javaNativeSub(from->nk, toBase->nk)) {
+            // ArrayList<Integer> -> List<Integer> -> Collection<Integer>; argomenti Object (tipi grezzi, <>) compatibili;
+            // List<Cerchio> -> List<? extends Forma> (le wildcard sono il loro limite)
+            const std::size_t na = std::min(from->args.size(), toBase->args.size());
+            for (std::size_t i = 0; i < na; ++i) {
+                TypeP fa = from->args[i], ta = toBase->args[i];
+                if (fa != ta && fa->k != TK::Dynamic && ta->k != TK::Dynamic && !javaArgCovariant(fa, ta)) return -1;
+            }
+            return from->nk == toBase->nk ? 0 : 1;
+        }
         if (from->k == TK::Native && from->nk == toBase->nk && from->args.size() == toBase->args.size()) {
-            for (std::size_t i = 0; i < from->args.size(); ++i) if (from->args[i] != toBase->args[i] && toBase->args[i]->k != TK::Dynamic) return -1;
+            for (std::size_t i = 0; i < from->args.size(); ++i)
+                if (from->args[i] != toBase->args[i] && toBase->args[i]->k != TK::Dynamic && !(java && javaArgCovariant(from->args[i], toBase->args[i]))) return -1;
             return 0;
         }
         return -1;
@@ -279,6 +323,7 @@ void Compiler::convert(TypeP from, TypeP to, Pos at, bool explicitCast, const EV
     if (from == to) return;
     if (to->k == TK::Void) { if (explicitCast) { emit(Op::Pop); emit(Op::PushVoid); return; } error("valore usato come void", at); }
     if (from->k == TK::Void) error("un'espressione void non ha valore", at);
+    if (lang_ == Dialect::Java && javaBoxing(from, to, at, explicitCast, src)) return;
     if (to->k == TK::Dynamic) {
         // C#: un enum diventa object con il suo tipo (Console.WriteLine(Giorno.Mar) stampa "Mar")
         if (lang_ == Dialect::CSharp && from->k == TK::Enum && from->cls) callBuiltinOnStack("enum", "#box", "any(self)", 1, from);
@@ -289,6 +334,12 @@ void Compiler::convert(TypeP from, TypeP to, Pos at, bool explicitCast, const EV
         // object -> tipo: controllo a tempo di esecuzione
         if (isNumeric(to)) { emit(Op::Conv, 0, static_cast<std::uint8_t>(vkOf(to)), 1); return; }
         if (to->k == TK::Class && to->cls) { emit(Op::CastCk, to->cls->id); return; }
+        if (lang_ == Dialect::Java && (to->k == TK::Native || to->k == TK::Str)) {
+            // (List<String>) o, (String) o: ClassCastException come il JDK
+            pushInt(to->k == TK::Str ? -1 : static_cast<std::int64_t>(to->nk), VK::I32);
+            emit(Op::CallN, nativeIndex("", "#jcast", "#native", "any(any,int)"), 2, 1);
+            return;
+        }
         emit(Op::ConvT, to->index);
         return;
     }
@@ -357,6 +408,7 @@ void Compiler::convert(TypeP from, TypeP to, Pos at, bool explicitCast, const EV
             }
             if (explicitCast && to->cls->derivesFrom(from->cls)) { emit(Op::CastCk, to->cls->id); return; }
             if (explicitCast && (to->cls->isInterface || from->cls->isInterface)) { emit(Op::CastCk, to->cls->id); return; }
+            if (java && javaSameGeneric(from->cls, to->cls)) return;   // Box<Integer> -> Box (grezzo) / Box<? extends Number>
         }
         if (to->cls && to->cls->valueType && lang_ == Dialect::Cpp && !to->cls->ctors.empty() && cost == 3) {
             // costruttore di conversione: temporaneo
@@ -382,10 +434,21 @@ void Compiler::convert(TypeP from, TypeP to, Pos at, bool explicitCast, const EV
         if (from->k == TK::Null) return;
         if (from->k == TK::Func) return;
         if (from->k == TK::Ptr && from->elem && from->elem->k == TK::Func) return;
+        if (java && from->k == TK::Class && from->cls) {
+            // oggetto di una classe che realizza l'interfaccia funzionale: chiusura legata al suo metodo
+            // (scelto a tempo di esecuzione dalla classe dell'oggetto: le sottoclassi lo sovrascrivono)
+            if (const std::string* sam = javaLibSam(from->cls, to)) { emit(Op::MkClosure, selector(*sam, to->args.size()), 1, 2); return; }
+        }
         break;
     case TK::Native:
         if (from->k == TK::Null && !isValueType(to)) return;
         if (cost >= 0) return;
+        if (java && explicitCast && (from->k == TK::Native || from->k == TK::Dynamic || from->k == TK::Class)) {
+            // (LinkedList<String>) lista: controllo a tempo di esecuzione
+            pushInt(static_cast<std::int64_t>(to->nk), VK::I32);
+            emit(Op::CallN, nativeIndex("", "#jcast", "#native", "any(any,int)"), 2, 1);
+            return;
+        }
         break;
     case TK::Array:
         if (from->k == TK::Null && (cs || java)) return;
@@ -448,6 +511,7 @@ TypeP Compiler::condition(Node* n) {
     EV e = expr(n);
     load(e, n->pos);
     TypeP t = stripRef(e.type);
+    if (lang_ == Dialect::Java && t && t->boxed && t->k == TK::Bool) { convert(t, tBool_, n->pos); t = tBool_; }
     if ((lang_ == Dialect::CSharp || lang_ == Dialect::Java) && t->k != TK::Bool && t->k != TK::Dynamic)
         error("la condizione deve essere bool (in " + std::string(lang_ == Dialect::Java ? "Java" : "C#") + " niente numeri come condizione)", n->pos);
     if (t->k == TK::Class && t->cls && lang_ == Dialect::Cpp) error("un oggetto non e' una condizione", n->pos);
@@ -469,10 +533,20 @@ TypeP Compiler::rvalue(Node* n, TypeP want, bool explicitCast) {
     }
     if (n->k == K::InitList && want) { initFromList(want, n, n->pos); return want; }
     if (n->k == K::Name && n->sym == 0 && convTemp_ >= 0) { emit(Op::LoadL, convTemp_); if (want) convert(convTempType_, want, n->pos, explicitCast); return want ? want : convTempType_; }
+    if (lang_ == Dialect::Java && n->k == K::MethodRef) { EV m = lambda(javaMethodRef(n, want), want); return m.type; }
+    const TypeP saveHint = diamondHint_, saveFn = javaFnHint_;
+    if (lang_ == Dialect::Java && n->k == K::New) diamondHint_ = want;
+    if (lang_ == Dialect::Java && n->k == K::Call && want) javaFnHint_ = javaFunctional(want);
+    if (lang_ == Dialect::Java && n->k == K::Switch && want) switchWant_ = want;   // switch-espressione: i rami prendono il tipo voluto
     EV e = expr(n);
+    diamondHint_ = saveHint;
+    javaFnHint_ = saveFn;
     load(e, n->pos);
     if (want) {
+        Node* const saveSrc = javaConvSrc_;
+        javaConvSrc_ = n;                                // Java: provenienza per l'unboxing (because "x" is null)
         convert(e.type, want, n->pos, explicitCast, &e);
+        javaConvSrc_ = saveSrc;
         copyIfLvalue(e, want, n->pos);
         return want;
     }
@@ -647,8 +721,16 @@ EV Compiler::expr(Node* n) {
         const bool u = (n->op & 1) != 0, l = (n->op & 2) != 0, ll = (n->op & 4) != 0;
         const std::uint64_t v = static_cast<std::uint64_t>(n->ival);
         TypeP t;
+        std::uint64_t jv = v;
         if (lang_ == Dialect::CSharp || lang_ == Dialect::Java) {
-            if (lang_ == Dialect::Java) t = l ? tI64_ : (v <= 2147483648ULL ? tI32_ : nullptr);
+            if (lang_ == Dialect::Java) {
+                // esadecimali, ottali e binari: complemento a due (0xFFFFFFFF = -1)
+                const bool nondec = (n->op & 8) != 0;
+                if (l) t = (nondec || v <= 9223372036854775808ULL) ? tI64_ : nullptr;
+                else if (nondec) { t = v <= 0xFFFFFFFFULL ? tI32_ : nullptr; jv = static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(static_cast<std::uint32_t>(v)))); }
+                else t = v <= 2147483648ULL ? tI32_ : nullptr;
+                if (!t) error("numero intero troppo grande" + std::string(l ? "" : " per int (usa il suffisso L)"), n->pos);
+            }
             else if (u && l) t = tU64_;
             else if (u) t = v <= 0xFFFFFFFFULL ? tU32_ : tU64_;
             else if (l) t = v <= 0x7FFFFFFFFFFFFFFFULL ? tI64_ : tU64_;
@@ -659,10 +741,10 @@ EV Compiler::expr(Node* n) {
             else if (l || ll) t = v <= 0x7FFFFFFFFFFFFFFFULL ? tI64_ : tU64_;
             else t = v <= 0x7FFFFFFFULL ? tI32_ : v <= 0x7FFFFFFFFFFFFFFFULL ? tI64_ : tU64_;
         }
-        if (!probing_) pushInt(static_cast<std::int64_t>(v), vkOf(t)); else pushInt(0, vkOf(t));
+        if (!probing_) pushInt(static_cast<std::int64_t>(jv), vkOf(t)); else pushInt(0, vkOf(t));
         e.type = t;
         e.hasConst = true;
-        e.constValue = Value::ofInt(vkOf(t), static_cast<std::int64_t>(v));
+        e.constValue = Value::ofInt(vkOf(t), static_cast<std::int64_t>(jv));
         break;
     }
     case K::FloatLit: {
@@ -779,6 +861,16 @@ EV Compiler::expr(Node* n) {
         break;
     }
     case K::This: {
+        if (lang_ == Dialect::Java && n->sym) {
+            // Esterna.this: l'oggetto della classe esterna (this$0, anche su piu' livelli)
+            const std::string want = syms_[n->sym];
+            ClassInfo* target = nullptr;
+            for (ClassInfo* k = cls_; k && !target; k = k->outer) if (k->name == want || k->name.rfind(want + "<", 0) == 0) target = k;
+            if (!target) error(want + ".this: la classe " + want + " non racchiude questo codice", n->pos);
+            (void)javaLoadOuter(target, n->pos, true);
+            e.type = classType(target);
+            break;
+        }
         if (!fn_ || !fn_->hasThis) {
             if (!lambdas_.empty() && lambdas_.back()->outerFn && lambdas_.back()->outerFn->hasThis) { e = captureThis(n->pos); break; }
             error("this fuori da un metodo", n->pos);
@@ -788,6 +880,21 @@ EV Compiler::expr(Node* n) {
         break;
     }
     case K::Base: {
+        if (lang_ == Dialect::Java && n->sym) {
+            // Interfaccia.super: this visto come l'interfaccia, chiamata non virtuale del suo metodo default
+            if (!fn_ || !fn_->hasThis || !cls_) error(syms_[n->sym] + ".super fuori da un metodo d'istanza", n->pos);
+            ClassInfo* target = nullptr;
+            std::vector<ClassInfo*> todo(cls_->interfaces.begin(), cls_->interfaces.end());
+            for (std::size_t i = 0; i < todo.size() && !target; ++i) {
+                if (todo[i]->name == syms_[n->sym] || todo[i]->name.rfind(syms_[n->sym] + "<", 0) == 0) target = todo[i];
+                for (ClassInfo* x : todo[i]->interfaces) todo.push_back(x);
+            }
+            if (!target) error(syms_[n->sym] + " non e' un'interfaccia di " + cls_->name, n->pos);
+            emit(Op::LoadL, 0);
+            e.type = classType(target);
+            e.superCall = true;
+            break;
+        }
         if (!fn_ || !fn_->hasThis || !fn_->owner || !fn_->owner->base) error("base fuori da un metodo di una classe derivata", n->pos);
         emit(Op::LoadL, 0);
         e.type = classType(fn_->owner->base);
@@ -872,6 +979,8 @@ EV Compiler::expr(Node* n) {
         break;
     }
     case K::ObjInit: e = objInit(n); break;
+    case K::Switch: if (lang_ == Dialect::Java && n->ival == 1) { e = javaSwitch(n, true); break; } error("switch come espressione non supportato", n->pos);
+    case K::MethodRef: error("un riferimento a metodo (::) va assegnato a un'interfaccia funzionale", n->pos);
     case K::Declarator: error("dichiarazione non valida qui", n->pos);
     default: error("espressione non supportata", n->pos);
     }
@@ -880,14 +989,41 @@ EV Compiler::expr(Node* n) {
 }
 
 // ---------------------------------------------------------------- nomi
+// Java: classi della libreria usate per i membri statici (System.out, Math.sqrt, Integer.parseInt,
+// Arrays.sort...), anche con il nome qualificato (java.util.Arrays.toString): pkg vuoto = nome semplice.
+bool Compiler::javaStaticClassRef(const std::string& pkg, const std::string& nm, EV& e, Pos at) {
+    static const char* const kJavaStatic[][2] = {
+        {"System", "java.lang"}, {"Math", "java.lang"}, {"StrictMath", "java.lang"}, {"String", "java.lang"}, {"Integer", "java.lang"},
+        {"Long", "java.lang"}, {"Double", "java.lang"}, {"Float", "java.lang"}, {"Short", "java.lang"}, {"Byte", "java.lang"},
+        {"Character", "java.lang"}, {"Boolean", "java.lang"}, {"Objects", "java.util"}, {"Arrays", "java.util"}, {"Collections", "java.util"},
+        {"List", "java.util"}, {"Set", "java.util"}, {"Map", "java.util"}, {"Optional", "java.util"}, {"Comparator", "java.util"},
+        {"Function", "java.util.function"}, {"UnaryOperator", "java.util.function"}, {"Predicate", "java.util.function"},
+        {"Files", "java.nio.file"}, {"Paths", "java.nio.file"}, {"Path", "java.nio.file"}, {"Fx", ""},
+    };
+    for (const auto& k : kJavaStatic) {
+        if (nm != k[0]) continue;
+        if (!pkg.empty() && pkg != k[1]) continue;
+        if (pkg.empty() && k[1][0] && !javaImported(k[1], nm)) error(nm + ": manca import " + k[1] + "." + nm + " (o " + k[1] + ".*)", at);
+        e = EV();
+        e.cat = EV::TypeName;
+        e.type = tDyn_;
+        staticClass_ = nm == "String" ? "string" : nm;
+        return true;
+    }
+    return false;
+}
 EV Compiler::name(Node* n) {
     const std::string nm = syms_[n->sym];
     EV e;
+    // Java: un nome chiamato e' un metodo (le variabili e i campi sono in un altro spazio dei nomi)
+    const bool javaCall = lang_ == Dialect::Java && n == javaCallee_;
     // variabili locali (e catture delle lambda)
-    if (fn_) {
+    if (fn_ && !javaCall) {
         std::size_t depth = 0;
         if (LocalVar* v = findLocal(nm, &depth)) {
             if (v->global >= 0) { e.cat = EV::Global; e.slot = v->global; e.type = v->type; e.lvalue = true; return e; }
+            if (lang_ == Dialect::Java && v->unassigned && !probing_ && n != javaAssignTarget_)
+                error("la variabile '" + nm + "' non ha ancora un valore (javac: variable " + nm + " might not have been initialized)", n->pos);
             if (v->hasConstValue && !probing_) {}
             e.local = v;
             e.type = v->type;
@@ -908,7 +1044,7 @@ EV Compiler::name(Node* n) {
     // membri della classe (campi, proprieta', metodi) con this implicito
     if (cls_) {
         ClassInfo* owner = nullptr;
-        const FieldInfo* f = findField(cls_, nm, &owner);
+        const FieldInfo* f = javaCall ? nullptr : findField(cls_, nm, &owner);
         if (f) {
             if (f->isStatic) { e.cat = EV::Global; e.slot = f->slot; e.type = f->type; e.lvalue = true; e.isConst = f->isConst; checkAccess(f->access, owner, nm, n->pos);
                 if (GlobalVar* g = globalFor(f->slot)) if (g->hasConstValue) { e.hasConst = true; e.constValue = g->constValue; }
@@ -924,7 +1060,7 @@ EV Compiler::name(Node* n) {
             e.slot = f->slot;
             e.type = f->type;
             e.lvalue = true;
-            e.isConst = (f->isConst || (f->isReadonly && !(fn_ && fn_->isCtor))) && lang_ != Dialect::Cpp;
+            e.isConst = (f->isConst || (f->isReadonly && !(fn_ && (fn_->isCtor || fn_->simple == "<fields>")))) && lang_ != Dialect::Cpp;
             if (lang_ == Dialect::Cpp && f->isConst && !(fn_ && fn_->isCtor)) e.isConst = true;
             if (fn_ && fn_->isConst && lang_ == Dialect::Cpp) e.isConst = true;
             return e;
@@ -958,9 +1094,58 @@ EV Compiler::name(Node* n) {
             return e;
         }
     }
+    // Java: variabili catturate dalle classi locali e anonime, membri delle classi esterne (this$0)
+    if (lang_ == Dialect::Java && cls_) {
+        EV je;
+        if (javaEnclosingMember(nm, n, je)) return je;
+        // metodi di Object con this implicito (getClass(), hashCode(), toString(), equals(o))
+        if (javaCall && javaThisAvailable() && (nm == "getClass" || nm == "hashCode" || nm == "toString" || nm == "equals")) {
+            std::vector<std::int32_t> nat = nativeMembers(cls_->isException ? "Exception" : "object", nm, 0, NF::Static);
+            if (nat.empty()) nat = nativeMembers("object", nm, 0, NF::Static);
+            if (!nat.empty()) {
+                (void)javaLoadThis(n->pos);
+                je.cat = EV::FuncGroup;
+                je.natives = nat;
+                je.hasReceiver = true;
+                je.type = classType(cls_);
+                return je;
+            }
+        }
+    }
     // namespace, classi, globali, funzioni
     NsEntry* ent = lookupGlobalName(nm, ns_, cls_);
     if (ent) return entryValue(ent, nm, n);
+    // Java: import static a.b.C.m / a.b.C.*: i membri static di C con il nome semplice
+    if (lang_ == Dialect::Java) {
+        for (const std::string& imp : imports_) {
+            if (imp.rfind("static ", 0) != 0) continue;
+            std::string q = imp.substr(7);
+            const bool star = q.size() > 2 && q.compare(q.size() - 2, 2, ".*") == 0;
+            if (star) q.resize(q.size() - 2);
+            else {
+                const std::size_t d = q.rfind('.');
+                if (d == std::string::npos || q.compare(d + 1, std::string::npos, nm) != 0) continue;
+                q.resize(d);
+            }
+            std::string path;
+            for (std::size_t i = 0; i < q.size(); ++i) { if (q[i] == '.') path += "::"; else path += q[i]; }
+            NsEntry* ce = lookupScoped(root_.get(), path);
+            if (!ce || ce->kind != NsEntry::Class || !ce->cls) continue;
+            ClassInfo* c = ce->cls;
+            completeClass(c);
+            ClassInfo* owner = nullptr;
+            if (!javaCall) if (const FieldInfo* f = findField(c, nm, &owner)) if (f->isStatic) {
+                e.cat = EV::Global; e.slot = f->slot; e.type = f->type; e.lvalue = true; e.isConst = f->isConst;
+                if (GlobalVar* g = globalFor(f->slot)) { if (g->hasConstValue) { e.hasConst = true; e.constValue = g->constValue; } if (!g->javaConst) javaTouch(owner); }
+                return e;
+            }
+            bool found = false;
+            std::vector<Function*> ms = findMethods(c, nm, &found);
+            std::vector<Function*> st;
+            for (Function* m : ms) if (m->isStatic) st.push_back(m);
+            if (!st.empty()) { e.cat = EV::FuncGroup; e.fns = st; e.templates = methodTemplates(c, nm); e.type = tDyn_; return e; }
+        }
+    }
     // parametri interi dei template (template<int N>)
     for (auto it = tbind_.rbegin(); it != tbind_.rend(); ++it) {
         if (it->first == nm && it->second && it->second->k == TK::Dynamic && it->second->size >= 0x10000) {
@@ -976,6 +1161,12 @@ EV Compiler::name(Node* n) {
     if (nativeConstant(nm, e, n->pos)) return e;
     std::vector<std::int32_t> nat = nativeFunctions(nm, false);
     if (!nat.empty()) { e.cat = EV::FuncGroup; e.natives = nat; e.type = tDyn_; return e; }
+    if (lang_ == Dialect::Java) {
+        if (javaStaticClassRef(std::string(), nm, e, n->pos)) return e;
+        if (nm == "Thread" || nm == "Runtime" || nm == "ProcessBuilder") error(nm + " non supportato sulla PicoCalc", n->pos);
+        if (nm == "IntStream" || nm == "Stream" || nm == "LongStream" || nm == "DoubleStream" || nm == "Collectors" || nm == "StreamSupport")
+            error(nm + ": gli stream (java.util.stream) non sono supportati sulla PicoCalc: usa un ciclo for (LJ-29)", n->pos);
+    }
     if (lang_ == Dialect::CSharp && (nm == "Console" || nm == "Math" || nm == "Convert" || nm == "File" || nm == "Directory" || nm == "Path" ||
                                      nm == "Array" || nm == "Fx" || nm == "String" || nm == "Char" || nm == "Int32" || nm == "Double" || nm == "Environment" || nm == "Enum")) {
         e.cat = EV::TypeName;
@@ -1001,6 +1192,7 @@ EV Compiler::entryValue(NsEntry* ent, const std::string& nm, Node* n) {
         e.type = ent->global->type;
         e.lvalue = true;
         e.isConst = ent->global->isConst;
+        if (ent->global->owner && !ent->global->javaConst) javaTouch(ent->global->owner);
         if (ent->global->hasConstValue) { e.hasConst = true; e.constValue = ent->global->constValue; }
         if (e.type->k == TK::Dynamic && e.type->size == -2) error("'" + nm + "' usata prima del suo valore (auto)", n->pos);
         return e;
@@ -1021,7 +1213,14 @@ EV Compiler::entryValue(NsEntry* ent, const std::string& nm, Node* n) {
         e.cat = EV::TypeName;
         if (ent->kind == NsEntry::Class) { completeClass(ent->cls); e.type = classType(ent->cls); e.typeCls = ent->cls; }
         else if (ent->kind == NsEntry::Typedef) { e.type = ent->type; if (e.type->k == TK::Class) e.typeCls = e.type->cls; }
-        else { e.type = tDyn_; templateName_ = ent->tmpl; }
+        else if (lang_ == Dialect::Java && ent->tmpl->node && ent->tmpl->node->a && ent->tmpl->node->a->k == K::Class) {
+            // Java: il nome grezzo di una classe generica (Box.n, Box.conta()) e' la classe cancellata
+            const std::size_t np = ent->tmpl->node->list.size();
+            ClassInfo* raw = instantiateClass(ent->tmpl, std::vector<TypeP>(np, tObject_), n->pos);
+            completeClass(raw);
+            e.type = classType(raw);
+            e.typeCls = raw;
+        } else { e.type = tDyn_; templateName_ = ent->tmpl; }
         return e;
     case NsEntry::Namespace:
         e.cat = EV::NsName;
@@ -1188,11 +1387,17 @@ EV Compiler::staticMember(EV& left, const std::string& member, Node* n) {
             error("l'enum " + c->name + " non ha il valore '" + member + "'", n->pos);
         }
         ClassInfo* owner = nullptr;
-        if (const FieldInfo* f = findField(c, member, &owner)) {
+        // Java: Classe.x() e' il metodo x anche con un campo static x (spazi dei nomi separati)
+        const bool javaCall = lang_ == Dialect::Java && n == javaCallee_ && (!findMethods(c, member, nullptr).empty() || !methodTemplates(c, member).empty());
+        if (const FieldInfo* f = javaCall ? nullptr : findField(c, member, &owner)) {
             checkAccess(f->access, owner, member, n->pos);
             if (f->isStatic) {
                 e.cat = EV::Global; e.slot = f->slot; e.type = f->type; e.lvalue = true; e.isConst = f->isConst;
-                if (GlobalVar* g = globalFor(f->slot)) if (g->hasConstValue) { e.hasConst = true; e.constValue = g->constValue; }
+                if (GlobalVar* g = globalFor(f->slot)) {
+                    if (g->hasConstValue) { e.hasConst = true; e.constValue = g->constValue; }
+                    if (g->javaConst) e.isConst = true;
+                    else javaTouch(owner);
+                }
                 return e;
             }
             // C++: Base::campo dentro un metodo (this implicito)
@@ -1229,6 +1434,13 @@ EV Compiler::staticMember(EV& left, const std::string& member, Node* n) {
     // tipi nativi e primitivi: int.MaxValue, string.Join, Math.Sqrt, std::string::npos
     std::string owner = left.cat == EV::TypeName && !staticClass_.empty() && t == tDyn_ ? staticClass_ : ownerKey(t);
     staticClass_.clear();
+    if (lang_ == Dialect::Java && owner == "Map" && member == "Entry") {
+        // Map.Entry.comparingByKey(): Map.Entry come nome di classe
+        e.cat = EV::TypeName;
+        e.type = tDyn_;
+        staticClass_ = "Map.Entry";
+        return e;
+    }
     if (nativeConstant(owner + "." + member, e, n->pos)) return e;
     std::vector<std::int32_t> nat = nativeMembers(owner, member, NF::Static, 0);
     if (!nat.empty()) {
@@ -1310,6 +1522,18 @@ std::vector<Function*> Compiler::findMethods(ClassInfo* c, const std::string& n,
 }
 bool Compiler::canAccess(Access a, ClassInfo* owner) const {
     if (a == Access::Public || a == Access::Internal || !owner) return true;
+    if (lang_ == Dialect::Java) {
+        // private: tutta la classe di primo livello (anche le annidate); protected: il pacchetto e le sottoclassi
+        auto top = [](ClassInfo* c) { while (c && c->outer) c = c->outer; return c; };
+        ClassInfo* here = cls_;
+        if (!here && !lambdas_.empty()) here = lambdas_.back()->outerCls;
+        if (!here) return false;
+        if (a == Access::Private) return top(here) == top(owner);
+        auto pkg = [&](ClassInfo* c) -> const Namespace* { auto it = classNs_.find(top(c)); return it == classNs_.end() ? nullptr : it->second; };
+        if (pkg(here) && pkg(here) == pkg(owner)) return true;
+        for (ClassInfo* c = here; c; c = c->outer) if (c->derivesFrom(owner)) return true;
+        return false;
+    }
     // amici (C++)
     if (fn_) {
         auto ff = friendFns_.find(owner);
@@ -1366,6 +1590,16 @@ EV Compiler::member(Node* n, bool arrow) {
                 fake.k = K::Name;
                 return name(&fake);
             }
+            if (lang_ == Dialect::Java) {
+                // java.util.Arrays.toString(...): classe della libreria con il nome qualificato
+                std::string pkg;
+                for (std::size_t i = 0; i < base.ns->name.size(); ++i) {
+                    if (base.ns->name.compare(i, 2, "::") == 0) { pkg += '.'; ++i; continue; }
+                    pkg += base.ns->name[i];
+                }
+                EV je;
+                if (javaStaticClassRef(pkg, m, je, n->pos)) return je;
+            }
             error("'" + m + "' non trovato nel namespace " + base.ns->name, n->pos);
         }
         return entryValue(e, m, n);
@@ -1410,7 +1644,22 @@ EV Compiler::memberOfType(EV& base, TypeP t, const std::string& m, Node* n) {
         completeClass(c);
         if (!c->complete && !c->isNative) error("tipo " + c->name + " incompleto", n->pos);
         ClassInfo* owner = nullptr;
-        if (const FieldInfo* f = findField(c, m, &owner)) {
+        if (lang_ == Dialect::Java && n == javaCallee_) {
+            // chiamata: i metodi prima dei campi (spazi dei nomi separati in Java)
+            bool found = false;
+            std::vector<Function*> ms = findMethods(c, m, &found);
+            std::vector<TemplateDef*> mt = methodTemplates(c, m);
+            if (found || !mt.empty()) {
+                e.cat = EV::FuncGroup;
+                e.fns = ms;
+                e.templates = mt;
+                e.hasReceiver = true;
+                e.superCall = base.superCall;
+                e.type = t;
+                return e;
+            }
+        }
+        if (const FieldInfo* f = lang_ == Dialect::Java && n == javaCallee_ ? nullptr : findField(c, m, &owner)) {
             checkAccess(f->access, owner, m, n->pos);
             if (f->isStatic) {
                 emit(Op::Pop);
@@ -1421,7 +1670,8 @@ EV Compiler::memberOfType(EV& base, TypeP t, const std::string& m, Node* n) {
             e.slot = f->slot;
             e.type = f->type;
             e.lvalue = true;
-            e.isConst = (f->isConst || (f->isReadonly && !(fn_ && fn_->isCtor && fn_->owner == owner)));
+            e.isConst = (f->isConst || (f->isReadonly && !(fn_ && (fn_->isCtor || fn_->simple == "<fields>") && fn_->owner == owner)));
+            if (lang_ == Dialect::Java && n && n->k == K::Member) e.npe = javaNpeInfo(m, n->a);
             return e;
         }
         if (PropertyInfo* p = findProperty(c, m)) {
@@ -1452,7 +1702,7 @@ EV Compiler::memberOfType(EV& base, TypeP t, const std::string& m, Node* n) {
             std::vector<std::int32_t> nat = nativeMembers(lang_ == Dialect::Cpp ? "exception" : "Exception", m, 0, NF::Static);
             if (!nat.empty()) return nativeMember(nat, t, m, n);
         }
-        if (lang_ == Dialect::CSharp) {
+        if (lang_ == Dialect::CSharp || lang_ == Dialect::Java) {
             std::vector<std::int32_t> nat = nativeMembers("object", m, 0, NF::Static);
             if (!nat.empty()) return nativeMember(nat, t, m, n);
         }
@@ -1463,6 +1713,8 @@ EV Compiler::memberOfType(EV& base, TypeP t, const std::string& m, Node* n) {
         if (m == "Value") { emit(Op::ConvT, t->elem->index); e.type = t->elem; return e; }
         if (m == "GetValueOrDefault") { e.cat = EV::FuncGroup; e.natives = nativeMembers("nullable", m, 0, NF::Static); e.hasReceiver = true; e.type = t; return e; }
     }
+    // Java: f.apply(x), cmp.compare(a, b), r.run()... chiamano la funzione (il ricevente e' gia' sulla pila)
+    if (lang_ == Dialect::Java && t->k == TK::Func && javaSamName(m)) { e.cat = EV::RValue; e.type = t; return e; }
     // tipi nativi (stringhe, contenitori, array, primitivi di C#)
     const std::string owner = ownerKey(t);
     std::vector<std::int32_t> nat = nativeMembers(owner, m, 0, NF::Static);
@@ -1484,10 +1736,10 @@ EV Compiler::nativeMember(const std::vector<std::int32_t>& nat, TypeP t, const s
         TypeP rt = parseSig(ne.sig, ps, variadic, t, lang_, &refs);
         emit(Op::CallN, nat[0], 1, 1);
         fn_->code.back().c = static_cast<std::uint16_t>(1 | ((t->index & 0x7FFF) << 1));
+        if (lang_ == Dialect::Java && n && n->k == K::Member && t->k == TK::Array && m == "length")
+            javaNpeNote("Cannot read the array length" + javaNpeBecause(n->a));
         if (rt->k == TK::Ref) { e.cat = EV::Ptr; e.type = rt->elem; e.lvalue = true; return e; }
         e.type = rt;
-        (void)m;
-        (void)n;
         return e;
     }
     e.cat = EV::FuncGroup;
@@ -1566,6 +1818,7 @@ EV Compiler::index(Node* n) {
         e.type = t->elem;
         e.lvalue = true;
         e.isConst = base.isStringLit;
+        if (lang_ == Dialect::Java) e.npe = javaNpeInfo(javaArrayWord(t), n->a);
         return e;
     }
     if (t->k == TK::Ptr) {

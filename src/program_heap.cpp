@@ -116,6 +116,7 @@ void Vm::markRoots(std::vector<Obj*>& work) {
     if (cinObj) work.push_back(cinObj);
     val(strtokState);
     for (const auto& t : typeCache) if (t.second) work.push_back(t.second);
+    for (const auto& e : classInitErrors) if (e.second) work.push_back(e.second);
 }
 void Heap::collect() {
     if (collecting_) return;
@@ -136,8 +137,8 @@ void Heap::collect() {
             case OK::Array: { ArrayObj* a = static_cast<ArrayObj*>(o); if (a->refs() && a->data) for (std::uint32_t i = 0; i < a->count; ++i) val(a->get(i)); break; }
             case OK::Inst: { InstObj* x = static_cast<InstObj*>(o); for (std::uint32_t i = 0; i < x->nfields; ++i) val(x->fields[i]); break; }
             case OK::Box: val(static_cast<BoxObj*>(o)->v); break;
-            case OK::Vec: for (const Value& v : static_cast<VecObj*>(o)->items) val(v); break;
-            case OK::Map: { MapObj* m = static_cast<MapObj*>(o); for (std::size_t i = 0; i < m->keys.size(); ++i) if (m->used[i]) { val(m->keys[i]); if (i < m->vals.size()) val(m->vals[i]); } break; }
+            case OK::Vec: { VecObj* vv = static_cast<VecObj*>(o); for (const Value& v : vv->items) val(v); val(vv->aux); break; }
+            case OK::Map: { MapObj* m = static_cast<MapObj*>(o); for (std::size_t i = 0; i < m->keys.size(); ++i) if (m->used[i]) { val(m->keys[i]); if (i < m->vals.size()) val(m->vals[i]); } val(m->cmp); break; }
             case OK::Closure: for (const Value& v : static_cast<ClosureObj*>(o)->caps) val(v); break;
             case OK::Native: for (const Value& v : static_cast<NativeObj*>(o)->slots) val(v); break;
             default: break;
@@ -340,10 +341,16 @@ Value Vm::newNative(TypeP t) {
     case NK::Vector: case NK::Stack: case NK::Queue: case NK::Deque: case NK::List:
     case NK::CsList: case NK::CsQueue: case NK::CsStack: case NK::JArrayList: case NK::JLinkedList: case NK::JArrayDeque:
         return Value::ref(newVec(t));
-    case NK::Map: case NK::Set: case NK::JTreeMap: case NK::JTreeSet: {
+    case NK::Map: case NK::Set: {
         MapObj* m = newMap(t);
         m->mode = 0;
-        m->isSet = t->nk == NK::Set || t->nk == NK::JTreeSet;
+        m->isSet = t->nk == NK::Set;
+        return Value::ref(m);
+    }
+    case NK::JTreeMap: case NK::JTreeSet: {
+        MapObj* m = newMap(t);
+        m->mode = 4;
+        m->isSet = t->nk == NK::JTreeSet;
         return Value::ref(m);
     }
     case NK::UMap: case NK::USet: case NK::CsDict: case NK::CsHashSet: {
@@ -352,12 +359,26 @@ Value Vm::newNative(TypeP t) {
         m->isSet = t->nk == NK::USet || t->nk == NK::CsHashSet;
         return Value::ref(m);
     }
-    case NK::JHashMap: case NK::JHashSet: {
+    case NK::JHashMap: case NK::JHashSet: case NK::JMap: case NK::JSet: {
         MapObj* m = newMap(t);
         m->mode = 2;
-        m->isSet = t->nk == NK::JHashSet;
+        m->isSet = t->nk == NK::JHashSet || t->nk == NK::JSet;
         return Value::ref(m);
     }
+    case NK::JLinkedHashMap: case NK::JLinkedHashSet: {
+        MapObj* m = newMap(t);
+        m->mode = 3;
+        m->isSet = t->nk == NK::JLinkedHashSet;
+        return Value::ref(m);
+    }
+    case NK::JSortedMap: case NK::JSortedSet: {
+        MapObj* m = newMap(t);
+        m->mode = 4;
+        m->isSet = t->nk == NK::JSortedSet;
+        return Value::ref(m);
+    }
+    case NK::JStack: case NK::JPriorityQueue: case NK::JList: case NK::JQueue: case NK::JDeque: case NK::JCollection:
+        return Value::ref(newVec(t));
     case NK::Pair: case NK::CsKvp: {
         Value a = t->args.size() > 0 ? defaultValue(t->args[0]) : Value();
         root(a.holdsObj() ? a.o : nullptr);
@@ -473,6 +494,10 @@ Value Vm::copyValue(const Value& v, std::int32_t sliceClass) {
         dst->next = src->next;
         dst->freeSlots = src->freeSlots;
         dst->count = src->count;
+        dst->hashes = src->hashes;
+        dst->seqs = src->seqs;
+        dst->jcap = src->jcap; dst->jthr = src->jthr; dst->jseq = src->jseq;
+        dst->cmp = src->cmp;
         if (isValueTypeRT(kt)) for (std::size_t i = 0; i < dst->keys.size(); ++i) if (dst->used[i]) dst->keys[i] = copyValue(dst->keys[i]);
         if (isValueTypeRT(vt)) for (std::size_t i = 0; i < dst->vals.size(); ++i) if (dst->used[i]) dst->vals[i] = copyValue(dst->vals[i]);
         return Value::ref(dst);

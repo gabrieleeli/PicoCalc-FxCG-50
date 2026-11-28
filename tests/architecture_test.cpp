@@ -227,11 +227,22 @@ int main() {
             // la sua parita' completa e' la v1.18.0) e le modalita' nuove sono Base.
             for (AppId id : v116) CHECK(appInfo(id).status == AppStatus::Available);
             // v1.19.0: Geometry esce dalle Base (parita' completa con il capitolo 14).
-            const std::set<AppId> v117Base = {AppId::Spreadsheet, AppId::DynaGraph, AppId::Recursion, AppId::ConicGraphs, AppId::Program,
+            // v1.21.0: Program esce dalle Base (capitolo 8 nei quattro linguaggi, Java compreso).
+            const std::set<AppId> v117Base = {AppId::Spreadsheet, AppId::DynaGraph, AppId::Recursion, AppId::ConicGraphs,
                                               AppId::Financial, AppId::Link, AppId::PicturePlot, AppId::Python};
             for (AppId id : v117Base)
                 ::testutil::report(appInfo(id).status == AppStatus::Base || !modeCompiled(id), "v1.17.0 modes are Base on the Plus", appInfo(id).name, 0, "Plus");
             ::testutil::report(appInfo(AppId::Geometry).status == AppStatus::Available || !modeCompiled(AppId::Geometry), "v1.19.0 Geometry e' Available", "Geometry", 0, "Plus");
+            ::testutil::report((appInfo(AppId::Program).status == AppStatus::Available && appInfo(AppId::Program).missing == nullptr) || !modeCompiled(AppId::Program),
+                               "v1.21.0 Program e' Available", "Program", 0, "Plus");
+            // v1.21.0: sulla Plus snprintf e' quello della newlib (esatto): il printf del Pico SDK
+            // tronca i reali a 9 cifre e Program formatta i double con tutte le cifre
+            {
+                const std::string cm = readFile("CMakeLists.txt");
+                const std::size_t at = cm.find("pico_set_printf_implementation(${FXAI_TARGET} compiler)");
+                const std::size_t cond = cm.rfind("if(FXAI_BOARD STREQUAL \"PICO_PLUS_2W\")", at);
+                CHECK(at != std::string::npos && cond != std::string::npos && cm.find("endif()", cond) > at);
+            }
         }
 #if FXAI_BOARD_PICO_PLUS_2W
         // v1.18.0: Statistics alla parita' (Available, guscio comune e lavori a passi),

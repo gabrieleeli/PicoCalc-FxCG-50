@@ -4,7 +4,7 @@
 La cartella del repository (libraries/ nel progetto) contiene
 
     index.json
-    <ling>/<nome>/<versione>/library.json      (c, cpp, cs; java e py dalle versioni seguenti)
+    <ling>/<nome>/<versione>/library.json      (c, cpp, cs, java; py dalla v1.22.0)
     <ling>/<nome>/<versione>/<file della libreria>
 
 library.json si scrive a mano (nome, versione, linguaggio, descrizione,

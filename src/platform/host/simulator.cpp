@@ -9,6 +9,8 @@
 //   sdcopy <src> <dst>  v1.20.0: copy a file or folder of the repository (path relative to
 //                    the repository root, found from the script's folder tests/sim) to the
 //                    simulated microSD (e.g. "sdcopy libraries PICOCALC/LIB/IMPORT")
+//   sd <off|on|ro>   v1.21.0: card removed, inserted again, or write-protected (reads work,
+//                    every write fails like FR_WRITE_PROTECTED)
 // The microSD card is a 16 MB RAM card; with PICOCALC_SD_IMAGE=<file> it is a
 // FAT/exFAT disk image instead (for example a copy of a real card), used
 // through the same FatFs code as the firmware.
@@ -27,11 +29,33 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <string>
 
 namespace {
 std::uint16_t press(std::uint8_t code, std::uint8_t state = 1) { return static_cast<std::uint16_t>((state << 8) | code); }
+// v1.21.0: a write-protected card (the adapter's lock switch): reads go to the card below,
+// every write fails with IoError as FR_WRITE_PROTECTED does through FatFs.
+class ProtectedCard final : public fx::files::FileSystem {
+public:
+    explicit ProtectedCard(fx::files::FileSystem& under) : u_(under) {}
+    const char* name() const noexcept override { return u_.name(); }
+    fx::files::Status status() override { return u_.status(); }
+    fx::files::Status list(const std::string& d, std::vector<fx::files::Entry>& out) override { return u_.list(d, out); }
+    fx::files::Status stat(const std::string& p, fx::files::Entry& out) override { return u_.stat(p, out); }
+    fx::files::Status openRead(const std::string& p, std::unique_ptr<fx::files::Reader>& out) override { return u_.openRead(p, out); }
+    fx::files::Status openWrite(const std::string&, std::unique_ptr<fx::files::Writer>&) override { return fx::files::Status::IoError; }
+    fx::files::Status remove(const std::string&) override { return fx::files::Status::IoError; }
+    fx::files::Status rename(const std::string&, const std::string&) override { return fx::files::Status::IoError; }
+    fx::files::Status makeDirs(const std::string& p) override {
+        fx::files::Entry e;
+        return u_.stat(p, e) == fx::files::Status::Ok && e.directory ? fx::files::Status::Ok : fx::files::Status::IoError;
+    }
+    fx::files::Status freeSpace(std::uint64_t& b) override { return u_.freeSpace(b); }
+private:
+    fx::files::FileSystem& u_;
+};
 const std::map<std::string, std::uint8_t>& names() {
     using namespace fx::pckey;
     static const std::map<std::string, std::uint8_t> m = {
@@ -115,6 +139,16 @@ int main(int argc, char** argv) {
                     if (e.is_regular_file()) copyFile(e.path(), dst + "/" + fsys::relative(e.path(), from).generic_string());
             } else if (fsys::is_regular_file(from)) copyFile(from, dst);
             else { std::fprintf(stderr, "line %d: %s not found\n", lineNo, from.string().c_str()); return 1; }
+            pump();
+        }
+        else if (cmd == "sd") {
+            // the RAM card (the image card has no presence switch: only "ro" applies to it)
+            static fx::files::FileSystem* base = board::fileSystem();
+            static ProtectedCard locked(*base);
+            if (arg == "off") static_cast<fx::files::RamFileSystem&>(board::host::ramCard()).setPresent(false);
+            else if (arg == "on") { static_cast<fx::files::RamFileSystem&>(board::host::ramCard()).setPresent(true); board::host::setFileSystem(base); }
+            else if (arg == "ro") board::host::setFileSystem(&locked);
+            else { std::fprintf(stderr, "line %d: sd off|on|ro\n", lineNo); return 1; }
             pump();
         }
         else if (cmd == "shot") {

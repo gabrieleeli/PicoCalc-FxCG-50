@@ -1,0 +1,17 @@
+Animale(gatto)
+sono gatto
+Animale(Fido)
+cane Fido con 0 zampe
+Cane(Fido) zampe 4
+Animale(Rex jr)
+cane Rex jr con 0 zampe
+Cane(Rex jr) zampe 4
+gatto fa ... | Fido fa bau | REX JR FA UIII E BAU
+... bau bau ...
+animale cane 3
+(cane) Fido mangia crocchette
+Fido mangia un oggetto
+(cane) Fido mangia osso
+gatto mangia un oggetto
+Animale:gatto Cane:Fido Cucciolo:Rex jr
+2 cani; true false Ereditarieta$Cucciolo

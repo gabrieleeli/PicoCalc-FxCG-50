@@ -1,0 +1,21 @@
+[5, 30, 1, 9, 2, 7] 6 1 3 true -1
+[1, 2, 5, 7, 9, 30] 30 1 1
+[30, 9, 7, 5, 2, 1]
+[30, 2, 5, 7, 9, 1] [2, 5] false
+[5, 7, 9, 1]
+[fico, pera, kiwi, mela, uva] uva 4
+[uva]
+[40, 30, 20, 10] 40 40 [30, 20, 10]
+a b 2 [b, c]
+1 2 4 7 9
+[e, a, dd, bb, ccc]
+[banana, pera, arancia, kiwi, mela] 5 true
+[10, 20, 30, 40, 50] 10 50 30 40 null [10, 20] [30, 40, 50] [50, 40, 30, 20, 10]
+{Bruno=25, Carla=35, Dario=28, Anna=31} 25 -1 true true
+Carla=35 Anna=31 
+{cane=1, e=2, gatto=1, il=3, topo=1} cane topo=1
+{a=[ape, asino], b=[bue, bisonte], c=[cane]} [a, b, c] [[ape, asino], [bue, bisonte], [cane]]
+{Anna=32, Bruno=26, Carla=36, Elena=23}
+non modificabile
+[x, x, x, y, z] xxxyz [] 0
+[4, 2, 7] true 33704

@@ -1,0 +1,22 @@
+int min = -2147483648
+int max+1 -> java.lang.NumberFormatException: For input string: "2147483648"
+int -max-2 -> java.lang.NumberFormatException: For input string: "-2147483649"
+long min = -9223372036854775808
+long max = 9223372036854775807
+long max+1 -> java.lang.NumberFormatException: For input string: "9223372036854775808"
+long huge -> java.lang.NumberFormatException: For input string: "123456789012345678901234567890"
+hex = 2147483647
+-hex = -2147483648
+hex+1 -> java.lang.NumberFormatException: For input string: "80000000" under radix 16
+bin = -9223372036854775808
+short = -32768
+short+1 -> java.lang.NumberFormatException: Value out of range. Value:"32768" Radix:10
+byte -> java.lang.NumberFormatException: Value out of range. Value:"-129" Radix:10
+zero = 0
+plus = 42
+valueOf = -128
+2147483647
+IME For input string: "2147483648"
+2147483648
+-9223372036854775808
+false 9223372036854775808

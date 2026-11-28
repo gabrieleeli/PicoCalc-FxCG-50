@@ -1,0 +1,12 @@
+LUN=feriale MAR=feriale MER=feriale GIO=feriale VEN=quasi festivo SAB=festivo DOM=festivo 
+366 28 29
+intero 5; intero grande 50; stringa di 4; altro: String; array di 3; null; altro: Double
+punti 48
+110
+6
+0 1 2 10 11 12 20 21 22 
+FizzBuzz
+1,2,F,4,B,F,7,8,F,B,11,F,13,14,FB
+2 -2 7 mer
+No enum constant Scelte.Giorno.XYZ
+12 1

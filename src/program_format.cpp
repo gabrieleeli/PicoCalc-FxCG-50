@@ -433,11 +433,12 @@ std::string Vm::format(const Value& v, Dialect d) {
             }
         }
         return std::to_string(v.i);
-    case VK::F32: return cs ? formatFloatCs(v.d) : java ? formatDoubleJava(static_cast<double>(static_cast<float>(v.d))) : formatDoubleCpp(v.d, 6, 0, false);
-    case VK::F64: return cs ? formatDoubleCs(v.d) : java ? formatDoubleJava(v.d) : formatDoubleCpp(v.d, 6, 0, false);
-    case VK::Fn: return cs ? "System.Func" : java ? "lambda" : "funzione";
+    case VK::F32: return cs ? formatFloatCs(v.d) : java ? jv::realToString(v.d, true) : formatDoubleCpp(v.d, 6, 0, false);
+    case VK::F64: return cs ? formatDoubleCs(v.d) : java ? jv::realToString(v.d, false) : formatDoubleCpp(v.d, 6, 0, false);
+    case VK::Fn: return cs ? "System.Func" : java ? jv::formatRef(*this, v) : "funzione";
     case VK::Ref: case VK::Ptr: {
         if (!v.o) return java ? "null" : cs ? "" : "0";
+        if (java && v.k == VK::Ref) return jv::formatRef(*this, v);
         if (v.k == VK::Ptr && v.f == 2) return "0x" + hexOf(0x7ff00000u + v.idx * 8u, false);
         Obj* o = v.o;
         switch (o->kind) {

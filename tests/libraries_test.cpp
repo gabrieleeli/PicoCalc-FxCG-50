@@ -1,4 +1,5 @@
-// v1.20.0: le librerie pubblicate nella cartella libraries/ del repository.
+// v1.20.0: le librerie pubblicate nella cartella libraries/ del repository
+// (v1.21.0: anche Java, con i pacchetti nel campo namespace del manifest).
 // Il repository vero (index.json, manifest con le impronte di
 // tools/libraries.py) si copia su una SD di prova; ogni libreria si installa
 // con LIB (impronte, dipendenze, giornale) e si usa da un programma d'esempio
@@ -62,7 +63,7 @@ std::string run(code::Store& st, const std::string& path, const std::string& sou
 // essere <nome>.out. Ritorna gli esempi eseguiti.
 int runExamples(code::Store& st, Workspace& ws) {
     namespace fsys = std::filesystem;
-    const std::pair<const char*, const char*> langs[] = {{"c", "C"}, {"cpp", "CPP"}, {"cs", "CS"}};
+    const std::pair<const char*, const char*> langs[] = {{"c", "C"}, {"cpp", "CPP"}, {"cs", "CS"}, {"java", "JAVA"}};
     int n = 0;
     for (const auto& [dir, folder] : langs) {
         std::vector<fsys::path> srcs;
@@ -124,9 +125,9 @@ int main() {
     std::vector<IndexEntry> index;
     std::string err;
     CHECK(parseIndex(std::string(data.begin(), data.end()), index, err));
-    CHECK(index.size() == 9);
+    CHECK(index.size() == 12);
     Version fw;
-    (void)Version::parse("1.20.0", fw);
+    (void)Version::parse("1.21.0", fw);
     // ogni libreria si installa dal repository (impronte e dipendenze dell'indice vero)
     FolderSource source(sd, "REPO");
     for (const IndexEntry& e : index) {
@@ -141,7 +142,7 @@ int main() {
         if (in.state() != Installer::State::Done) std::fprintf(stderr, "  %s: %s\n", e.name.c_str(), in.error().c_str());
     }
     const auto installed = listInstalled(sd, "");
-    CHECK(installed.size() == 9);
+    CHECK(installed.size() == 12);
     for (const Installed& l : installed) {
         const VerifyReport r = verify(sd, l);
         CHECK(l.manifestOk && r.ok);
@@ -269,10 +270,38 @@ class P {
     }
 }
 )~"), "1 3\n3 7\n-2 3 24 3\ndimensioni incompatibili per il prodotto\n");
+    // ---- Java (v1.21.0): import del pacchetto della libreria; polinomi usa frazioni (dipendenza)
+    CHECK_EQ_STR(run(st, "PICOCALC/CODE/JAVA/Fra.java", R"~(import picocalc.frazioni.Frazione;
+public class Fra {
+    public static void main(String[] args) {
+        Frazione a = new Frazione(6, -8), b = Frazione.parse(" 1 / 3 ");
+        System.out.println(a + " " + b + " " + a.piu(b) + " " + a.diviso(b) + " " + a.compareTo(b) + " " + a.equals(new Frazione(-3, 4)) + " " + b.valore());
+    }
+}
+)~"), "-3/4 1/3 -5/12 -9/4 -1 true 0.3333333333333333\n");
+    CHECK_EQ_STR(run(st, "PICOCALC/CODE/JAVA/Pol.java", R"~(import picocalc.polinomi.*;
+import picocalc.frazioni.Frazione;
+public class Pol {
+    public static void main(String[] args) {
+        Polinomio p = Polinomio.di(2, -3, 1);
+        System.out.println(p + " " + p.radiciRazionali() + " " + p.derivata() + " " + p.valore(new Frazione(3)));
+    }
+}
+)~"), "x^2 - 3x + 2 [1, 2] 2x - 3 2\n");
+    CHECK_EQ_STR(run(st, "PICOCALC/CODE/JAVA/Sta.java", R"~(import java.util.List;
+import picocalc.statistica.Statistica;
+public class Sta {
+    public static void main(String[] args) {
+        List<Double> x = List.of(1.0, 2.0, 3.0, 4.0, 5.0), y = List.of(2.1, 3.9, 6.2, 7.8, 10.1);
+        System.out.printf("%.2f %.1f %.4f %.4f%n", Statistica.media(y), Statistica.mediana(y), Statistica.devStdPop(x), Statistica.devStdCamp(x));
+        System.out.println(Statistica.regressione(x, y));
+    }
+}
+)~"), "6.02 6.2 1.4142 1.5811\ny = 0.0500 + 1.9900x (r = 0.9987)\n");
     // ---- esempi della documentazione (docs/examples/program), anche con le librerie installate
     {
         Workspace ws;
-        CHECK(runExamples(st, ws) >= 5);
+        CHECK(runExamples(st, ws) >= 7);
         CHECK(ws.memory.recall('X') == -3 && ws.memory.recall('Y') == 1);   // Equazioni.cpp: radici dell'ultima equazione reale
         CHECK(ws.lists[1].size() == 8);                                      // StatisticheCSV.cs: List 2
     }

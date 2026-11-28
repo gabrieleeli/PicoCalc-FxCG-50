@@ -90,6 +90,9 @@ enum class NK : std::uint8_t {
     // Java (v1.21.0)
     JArrayList, JLinkedList, JHashMap, JTreeMap, JHashSet, JTreeSet, JArrayDeque, JStringBuilder, JScanner, JRandom,
     JIterator, JMapEntry, JOptional,
+    // interfacce e altre classi di java.util/java.io (v1.21.0)
+    JList, JSet, JMap, JQueue, JDeque, JCollection, JStack, JPriorityQueue, JLinkedHashMap, JLinkedHashSet,
+    JPrintStream, JReader, JWriter, JFile, JFunc, JStringJoiner, JSortedMap, JSortedSet, JClass,
     Count
 };
 struct ClassInfo;
@@ -97,6 +100,7 @@ struct TypeRef {
     TK k{TK::Void};
     NK nk{NK::None};
     bool cppValue{false};       // Str: std::string (valore modificabile) invece di string immutabile
+    bool boxed{false};          // Java: wrapper (Integer, Double...) del primitivo k: riferimento annullabile con identita'
     bool isConst{false};
     std::int32_t size{-1};      // Array del C: numero di elementi (-1 sconosciuto/non fisso)
     std::uint8_t rank{1};       // Array di C#: 1 = [], 2 = [,] ...
@@ -112,6 +116,7 @@ VK vkOf(TypeP t) noexcept;                               // tipo dinamico dei va
 bool isNumeric(TypeP t) noexcept;
 bool isIntegral(TypeP t) noexcept;
 bool isRefLike(TypeP t) noexcept;                        // oggetti per riferimento (C#/Java), puntatori
+inline bool isBoxed(TypeP t) noexcept { return t && t->boxed; }
 
 // ---------------------------------------------------------------- classi
 enum class Access : std::uint8_t { Public, Protected, Private, Internal };
@@ -148,6 +153,15 @@ struct ClassInfo {
     bool isNative{false};       // classe del nucleo (eccezioni, Fx.Stat1...)
     bool isException{false};    // deriva da un'eccezione standard
     bool hasDtorChain{false};   // C++: distruttore proprio o di membri/base
+    bool javaEnum{false};       // Java: enum (classe con le costanti static final)
+    bool javaRecord{false};     // Java: record
+    bool javaInner{false};      // Java: classe interna (con l'oggetto esterno in this$0)
+    std::int32_t outerSlot{-1}; // Java: slot del campo this$0
+    bool javaAnon{false};       // Java: classe anonima (nome binario Esterna$1, getSimpleName() vuoto)
+    std::uint16_t javaLocal{0}; // Java: classe locale n. (nome binario Esterna$1Locale)
+    // Java (v1.21.0): la classe "cancellata" di un generico, la prima istanza di Box<...>: tutte le
+    // istanze ne condividono i campi static, l'inizializzazione (<clinit> una volta), instanceof e i cast
+    ClassInfo* erased{nullptr};
     bool complete{false};
     std::int32_t id{0};
     std::int32_t slotCount{0};                           // campi d'istanza (con quelli della base)
@@ -156,7 +170,7 @@ struct ClassInfo {
     std::vector<Function*> methods;                      // dichiarati qui (anche static)
     std::vector<Function*> ctors;
     Function* dtor{nullptr};
-    Function* staticInit{nullptr};                       // C#: costruttore statico e inizializzatori static
+    Function* staticInit{nullptr};                       // C#: costruttore statico; Java: <clinit> (al primo uso)
     Function* fieldInit{nullptr};                        // inizializzatori dei campi d'istanza
     std::vector<Function*> vtable;
     std::unordered_map<std::string, Function*> selectors;   // "nome/arita'" -> implementazione (interfacce)
@@ -170,6 +184,8 @@ struct ClassInfo {
     int line{0}, column{0}, file{0};
     std::int64_t sizeBytes{0};                           // sizeof (modello LP64), per malloc e sizeof a tempo di esecuzione
     bool derivesFrom(const ClassInfo* other) const noexcept;
+    // a tempo di esecuzione: come derivesFrom, con le istanze di un generico di Java uguali (cancellazione)
+    bool derivesErased(const ClassInfo* other) const noexcept;
     const FieldInfo* findField(const std::string& n) const noexcept;    // anche nelle basi
     std::int32_t fieldSlot(std::int32_t localIndex) const noexcept;
 };
@@ -233,6 +249,10 @@ enum class Op : std::uint8_t {
     Throw,                  // [eccezione]
     Rethrow,                // a: slot con l'eccezione catturata
     Fault,                  // a: FaultKind, b: 0; messaggio in strings[c]
+    Box,                    // Java: identita' del wrapper (cache -128..127)
+    Unbox,                  // Java: null -> NullPointerException (messaggio in strings[c] se c > 0)
+    CastBox,                // Java: (Integer) oggetto: b = VK voluto, altrimenti ClassCastException
+    ClassInit,              // Java: a = classe: inizializzazione al primo uso (JLS 12.4)
     Halt,
 };
 struct Instr {
@@ -291,6 +311,9 @@ struct Function {
     std::vector<Handler> handlers;
     std::vector<LocalInfo> locals;
     std::vector<std::int32_t> defaults;                  // C++/C#: funzioni che calcolano i valori predefiniti
+    // Java: messaggi delle NullPointerException per istruzione (pc, stringa), come il JDK con javac -g
+    std::vector<std::pair<std::int32_t, std::uint32_t>> npe;
+    bool javaHidden{false};                              // Java: cornice nascosta nelle pile (riferimenti a metodi)
     int file{0}, line{0}, column{0};
     std::string signature() const;
 };

@@ -1,0 +1,25 @@
+preso: / by zero | java.lang.ArithmeticException: / by zero
+negativo: -5 codice 42 Eccezioni$Errore: negativo: -5
+multi: Index 3 out of bounds for length 2
+NPE: true
+apro A
+apro B
+uso A
+uso B
+chiudo B
+chiudo A
+dopo le risorse: rotta B
+finally
+finally in conFinally
+1
+cast: ClassCastException
+For input string: "12x"
+immutabile null
+vuoto java.util.NoSuchElementException
+esterna <- interna java.lang.IllegalArgumentException: interna
+finally interno
+esterno primo
+fine con 6
+ora un'eccezione non catturata
+Exception in thread "main" java.lang.NullPointerException: Cannot invoke "java.lang.Integer.intValue()" because the return value of "java.util.Map.get(Object)" is null
+	at Eccezioni.main(Eccezioni.java:88)

@@ -1,5 +1,20 @@
-# Feature matrix — v1.20.0
+# Feature matrix — v1.21.0
 
+La v1.21.0 aggiunge **Java** a Program sulla **Pimoroni Pico Plus 2 W** e
+porta Program allo stato **Available**: sottoinsieme di Java 17 interpretato
+dal sorgente (`.java` in `PICOCALC/CODE/JAVA`, pacchetti = cartelle, librerie
+in `PICOCALC/LIB/JAVA`, tre librerie d'esempio), classi, interfacce, generici
+con la cancellazione, record, enum, lambda, eccezioni con le pile del JDK,
+la libreria `java.*` più usata, tutte confrontate con javac/java 21 (33
+programmi del corpus e 6 tabelle del JDK), e la **tabella del capitolo 8
+completa** nei quattro linguaggi: modelli e password a NEW, `*`, RECENT,
+file senza nome senza SD, numeri di riga facoltativi, JUMP › MATCH,
+sostituzione una per volta, MENU, CHAR, CALLS, SD in sola lettura
+([reports/ANALISI_FONTI_v1.21.0.md](reports/ANALISI_FONTI_v1.21.0.md),
+[reports/SVILUPPO_v1.21.0.md](reports/SVILUPPO_v1.21.0.md),
+[PROGRAM.md](PROGRAM.md)). Il **Raspberry Pi Pico 2 W resta congelato alla
+v1.16.0** (immagine identica salvo la stringa della versione). Nessuna voce è
+provata su hardware ([HARDWARE_TEST_v1.21.0.md](HARDWARE_TEST_v1.21.0.md)).
 La v1.20.0 porta **Program** sulla microSD della **Pimoroni Pico Plus 2 W**:
 programmi in **C, C++ e C#** come file sorgente standard in
 `PICOCALC/CODE/<LING>` (progetti = cartelle), gestore dei file con le funzioni
@@ -321,6 +336,11 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Program: nucleo dell'interprete (C11, C++17, C# 10 in sottoinsieme; tabelle LK/LC/LP/LS dell'analisi), GC, eccezioni, librerie standard, file confinati nella cartella del programma | TESTED ON HOST | `program_lang_test`, `program_core_test`, `program_corpus_test` (51 programmi = gcc/g++/Mono), `fuzz_c`, `fuzz_cpp`, `fuzz_cs`, `fuzz_program` |
 | Program: libreria `fx` (calcolo, variabili, liste, matrici, testo e tasti, grafica, statistiche 1-Var/2-Var e 12 regressioni, distribuzioni, finanza) in C, C++ e C# | TESTED ON HOST | `program_lang_test`, `libraries_test` (esempi) |
 | Program: migrazione dei `.pcprog` e `.py` della v1.17.0 da flash e SD | TESTED ON HOST | `code_store_test`, `program_flow_test` |
+| Program (v1.21.0, **Available**, solo Plus): Java 17 in sottoinsieme (riferimento JDK 21: classi, interfacce con metodi default e static, classi interne, locali e anonime, generici con la cancellazione e i campi static condivisi, record, enum con campi e metodi, lambda e riferimenti a metodi, switch con le frecce e `yield`, `var`, `instanceof` con il modello, blocchi di testo, autoboxing con la cache, eccezioni con le pile del JDK, multi-catch, try-with-resources con le soppresse, `ExceptionInInitializerError`) | TESTED ON HOST | `program_corpus_test` (33 programmi = javac/java 21, anche il codice d'uscita), `program_lang_test` (LJ), `fuzz_java`; [PROGRAM.md](PROGRAM.md) |
+| Program (v1.21.0): libreria `java.*` (`String` con le espressioni regolari, `StringBuilder`, wrapper, `Math`/`StrictMath`, `Character`, `String.format`/`printf` con i controlli del Formatter, `Scanner`, `Random` del JDK, collezioni nell'ordine del JDK, `Collections`, `Arrays`, `Objects`, `Optional`, `java.util.function`, file nella cartella del programma) e `fx` in Java | TESTED ON HOST | `program_java_ref_test` (6 tabelle del JDK), `program_corpus_test`, `libraries_test` |
+| Program (v1.21.0): progetti Java con i pacchetti come cartelle, `import` da `PICOCALC/LIB/JAVA`, librerie d'esempio `frazioni`, `polinomi` (dipende da `frazioni`) e `statistica` | TESTED ON SIMULATOR | `program_flow_test`, `libraries_test`; [LIBRARIES.md](LIBRARIES.md) |
+| Program (v1.21.0): capitolo 8 completo — NEW con 7 modelli per linguaggio e la password (PM-05), `*` dei file protetti (PM-13), RECENT con riga e colonna, file senza nome senza SD (PM-15/SD-02), numeri di riga facoltativi (ED-01), JUMP › MATCH con le parentesi senza compagna in rosso (ED-04), sostituzione una per volta SÌ/NO/TUTTI (ED-06), MENU dei costrutti e delle funzioni fx e CHAR (ED-11), CALLS con la scelta della cornice (DB-05), «SD in sola lettura (protezione)» (SD-03) | TESTED ON SIMULATOR | `program_flow_test`, `program_lang_test`, `code_store_test`; screenshot 224–244 |
+| Program (v1.21.0): reali con tutte le cifre sul dispositivo (printf della newlib al posto di quello del Pico SDK, che si fermava a 9 cifre) | TESTED ON HOST | `architecture_test` (printf della newlib nel firmware della Plus); sul dispositivo: HW-316 |
 | Librerie (v1.20.0, solo Plus): LIB con INFO, INST, UPD (downgrade con conferma), DEL (avviso sulle dipendenti), VERIF, LOCAL, INDEX; manifest e indice con SHA-256, semver e firmware minimo; piano con dipendenze, conflitti e cicli; installazione atomica con giornale e recupero; AC | TESTED ON SIMULATOR | `lib_manager_test`, `libraries_test`, `program_flow_test`, `fuzz_libjson`; screenshot 217–222; [LIBRARIES.md](LIBRARIES.md) |
 | Librerie: scaricamento HTTPS (mbedTLS) con streaming verso la SD, impronta e dimensione controllate mentre arrivano | TESTED ON HOST (server HTTPS locale, `https_lib_test`, `fuzz_http`); NOT TESTED ON HARDWARE (Wi-Fi reale: HW-305) |
 | Librerie: invio dal PC (`picocalc_link.py send-library`) e cartella `LIB/IMPORT` | TESTED ON HOST (`link_tool_test`, `libraries_test`) |
@@ -366,7 +386,7 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Documenti eActivity `.pceact` (v1.16.0): righe, attributi, memo, risultati, strisce con le parti del workspace, memorie del file; tipi sconosciuti conservati; scrittura atomica | TESTED ON HOST (`eactivity_test`, `fuzz_eactivity`) |
 | Sezione `0x0102` del record (v1.16.0): cartella, ultimo file, dati del menu principale durante un documento o una striscia, rimessi a posto dopo un'interruzione | TESTED ON HOST (`eactivity_test`, `fuzz_workspace`) |
 | Programmi `.pcprog` e script `.py` (v1.17.0, solo Plus): testo UTF-8 nel file tipizzato, dialetto nella prima riga (v1.20.0: si leggono solo per la migrazione) | TESTED ON HOST (`base_modes_test`, `base_flow_test`) |
-| Programmi sulla microSD (v1.20.0, solo Plus): sorgenti standard in `PICOCALC/CODE/<LING>`, scritture atomiche con interruzione dopo ogni byte, «Inserire la scheda SD», «SD piena», password in `CODE/.passwords`, sezione `0x010A` versione 2 | TESTED ON HOST (`code_store_test`, `fuzz_codestore`, `workspace_v117_test`) |
+| Programmi sulla microSD (v1.20.0, solo Plus): sorgenti standard in `PICOCALC/CODE/<LING>`, scritture atomiche con interruzione dopo ogni byte, «Inserire la scheda SD», «SD piena», password in `CODE/.passwords`, sezione `0x010A` versione 2 (v1.21.0: versione 3 con numeri di riga, ricerca con le maiuscole e riga e colonna dei recenti; «SD piena: liberare spazio», «SD in sola lettura (protezione)», `CODE/JAVA`) | TESTED ON HOST (`code_store_test`, `fuzz_codestore`, `workspace_v117_test`) |
 | File `.pcsheet`, `.pcdyna`, `.pcrecur`, `.pcconic`, `.pcfin`, `.pcgeo`, `.pcplot`, `.pclink` (v1.17.0, solo Plus) | TESTED ON HOST (`base_modes_test`, `fuzz_sheet`, `fuzz_modes`, `fuzz_link`) |
 | Record v12 (v1.17.0, solo Plus): firma della scheda e della versione, CRC per sezione, sezioni `0x0100 + AppId` delle dieci modalità (`0x0103`, `0x0105`, `0x0107`, `0x0108`, `0x010A`, `0x010B`, `0x010D`, `0x0110`, `0x0111`, `0x0114`), sezione danneggiata isolata con avviso all'avvio, migrazione dal record v11 della v1.16.0 (fixture); parti delle modalità nelle strisce dell'eActivity | TESTED ON HOST (`workspace_v117_test`, `apps_init_test`, `fuzz_workspace`) |
 | Record v12 (v1.18.0, solo Plus): sezione `0x0101` di Statistics (StatGraph1–3, SET di CALC, SET UP, colori e formule delle 26 liste, risultati dell'ultimo calcolo) e `0x0117` di Distribution, scritte solo se diverse dai valori iniziali, isolate se danneggiate; un record senza le sezioni (v1.17.0 e prima) si legge con i valori iniziali | TESTED ON HOST (`statistics_test`, `statistics_flow_test` U02, `base_modes_test`, `fuzz_stats`, `fuzz_workspace`) |

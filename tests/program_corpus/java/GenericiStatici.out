@@ -1,0 +1,15 @@
+inizio
+init a
+static Box
+1
+init b
+[blocco, new s, new 7] 3 1
+true
+true
+42
+true
+box 3
+3
+1 5
+true
+GenericiStatici$IntBox class GenericiStatici$Box

@@ -1,0 +1,15 @@
+Cerchio    area   3.14 perimetro   6.28
+Rettangolo area   6.00 perimetro  10.00
+Quadrato   area   4.00 perimetro   8.00
+Cerchio    area   0.79 perimetro   3.14
+[Cerchio(0.8), Cerchio(3.1), Quadrato(4.0), Rettangolo(6.0)]
+Rettangolo(6.0) 4
+Cerchio di area 0.79
+Cerchio di area 3.14
+Quadrato rosso: Quadrato di area 4.00
+Rettangolo di area 6.00
+2 true false true
+class Forme$Cerchio cannot be cast to class Forme$Rettangolo (Forme$Cerchio and Forme$Rettangolo are in unnamed module of loader 'app')
+true 42.0
+7.5 true false
+Rettangolo Cerchio

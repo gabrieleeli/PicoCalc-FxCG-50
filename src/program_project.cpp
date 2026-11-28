@@ -56,8 +56,6 @@ std::size_t codeSize(const Program& program) noexcept {
 }
 std::vector<std::string> programFiles(const Program& program) { return program.files; }
 
-const NativeEntry* libJavaEntries(std::size_t& n) { n = 0; return nullptr; }
-
 // ================================================================ caricatore
 namespace {
 std::string normalize(const std::string& p) {

@@ -1222,7 +1222,31 @@ FXAI_BASE_APP(RecursionApp, Recursion)
 FXAI_BASE_APP(ConicGraphsApp, ConicGraphs)
 #endif
 #if FXAI_MODE_PROGRAM
-FXAI_BASE_APP(ProgramApp, Program)
+// v1.21.0: come le modalita' Base, con gli accessori di program_flow_test.
+class ProgramApp final : public App {
+public:
+    ProgramApp();
+    ~ProgramApp() override;
+    AppId id() const override { return AppId::Program; }
+    void enter(Context& ctx) override;
+    void leave(Context& ctx) override;
+    void key(Context& ctx, const KeyEvent& ev) override;
+    void draw(Context& ctx, gfx::Canvas& c) override;
+    bool tick(Context& ctx) override;
+    bool ownsSetup() const override { return true; }
+    std::string screenName() const;                 // schermata attiva (test, simulatore)
+    bool open() const noexcept { return v_ != nullptr; }
+    std::string console() const;                    // uscita del programma eseguito
+    std::string editorText() const;                 // testo nell'editor
+    std::string editorFile() const;                 // file aperto ("" per il file senza nome)
+    std::size_t cursorLine() const;                 // cursore dell'editor (0-based)
+    std::size_t cursorColumn() const;
+    std::size_t debugFrame() const;                 // DB-05: cornice mostrata (0 = in cima)
+    std::vector<std::string> rows() const;          // righe dell'elenco mostrato (file, VARS, CALLS, LIB)
+    struct View;
+private:
+    std::unique_ptr<View> v_;
+};
 #endif
 #if FXAI_MODE_FINANCIAL
 FXAI_BASE_APP(FinancialApp, Financial)

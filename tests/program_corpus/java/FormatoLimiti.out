@@ -1,0 +1,222 @@
+%5.d -> UnknownFormatConversionException: Conversion = '5'
+%-.d -> UnknownFormatConversionException: Conversion = '-'
+%. -> UnknownFormatConversionException: Conversion = '.'
+%5 -> UnknownFormatConversionException: Conversion = '5'
+%- -> UnknownFormatConversionException: Conversion = '-'
+%$d -> UnknownFormatConversionException: Conversion = '$'
+%1$ -> UnknownFormatConversionException: Conversion = '1'
+%05d -> [00042]
+%00d -> DuplicateFormatFlagsException: Flags = '0'
+%--5d -> DuplicateFormatFlagsException: Flags = '-'
+%-05d -> IllegalFormatFlagsException: Flags = '-0'
+%+ d -> IllegalFormatFlagsException: Flags = '+ '
+%0d -> MissingFormatWidthException: %0d
+%0s -> FormatFlagsConversionMismatchException: Conversion = s, Flags = 0
+%#d -> FormatFlagsConversionMismatchException: Conversion = d, Flags = #
+%,x -> FormatFlagsConversionMismatchException: Conversion = x, Flags = ,
+%,o -> FormatFlagsConversionMismatchException: Conversion = o, Flags = ,
+%#x -> [0xff]
+%(x -> FormatFlagsConversionMismatchException: Conversion = x, Flags = (
+%+x -> FormatFlagsConversionMismatchException: Conversion = x, Flags = +
+% o -> FormatFlagsConversionMismatchException: Conversion = o, Flags =  
+%,e -> FormatFlagsConversionMismatchException: Conversion = e, Flags = ,
+%#g -> FormatFlagsConversionMismatchException: Conversion = g, Flags = #
+%#e -> [1.500000e+00]
+%#f -> [1.000000]
+%#.0f -> [1.]
+%+s -> FormatFlagsConversionMismatchException: Conversion = s, Flags = +
+%,s -> FormatFlagsConversionMismatchException: Conversion = s, Flags = ,
+% b -> FormatFlagsConversionMismatchException: Conversion = b, Flags =  
+%#b -> FormatFlagsConversionMismatchException: Conversion = b, Flags = #
+%#h -> FormatFlagsConversionMismatchException: Conversion = h, Flags = #
+%#s -> FormatFlagsConversionMismatchException: Conversion = s, Flags = #
+%(s -> FormatFlagsConversionMismatchException: Conversion = s, Flags = (
+%0b -> FormatFlagsConversionMismatchException: Conversion = b, Flags = 0
+%-c -> MissingFormatWidthException: %-c
+%#c -> FormatFlagsConversionMismatchException: Conversion = c, Flags = #
+%+c -> FormatFlagsConversionMismatchException: Conversion = c, Flags = +
+%-3c| -> [a  |]
+%3c| -> [  a|]
+%5n -> IllegalFormatWidthException: 5
+%-n -> IllegalFormatFlagsException: Flags = '-'
+%.2n -> IllegalFormatPrecisionException: 2
+%-% -> MissingFormatWidthException: %-%
+%-5%| -> [%    |]
+%+% -> IllegalFormatFlagsException: Flags = '+'
+%5%| -> [    %|]
+%.2% -> IllegalFormatPrecisionException: 2
+%D -> UnknownFormatConversionException: Conversion = 'D'
+%F -> UnknownFormatConversionException: Conversion = 'F'
+%O -> UnknownFormatConversionException: Conversion = 'O'
+%Z -> UnknownFormatConversionException: Conversion = 'Z'
+%Bx -> [TRUEx]
+%S -> [ABC]
+%X -> [FF]
+%E -> [1.500000E+00]
+%G -> [1.50000]
+%1$s %1$s %s %<s %2$s -> [a a a a b]
+%<s -> MissingFormatArgumentException: Format specifier '%<s'
+%s %<<s -> DuplicateFormatFlagsException: Flags = '<'
+%2$<s -> MissingFormatArgumentException: Format specifier '%<s'
+%-3$s -> UnknownFormatConversionException: Conversion = '-'
+%3$-5s| -> [c    |]
+%d -> IllegalFormatConversionException: d != java.lang.Double
+%f -> IllegalFormatConversionException: f != java.lang.Integer
+%c -> IllegalFormatConversionException: c != java.lang.String
+%c -> [A]
+%c -> [😀]
+%c -> IllegalFormatCodePointException: Code point = 0xffffffff
+%c -> IllegalFormatCodePointException: Code point = 0x110000
+%b -> [false]
+%d -> [null]
+%5.1s| -> [    a|]
+%.0s| -> [|]
+%x -> [ffffffff]
+%x -> [ffffffffffffffff]
+%o -> [377]
+%x -> [ffff]
+%d -> IllegalFormatConversionException: d != java.lang.Character
+%s %s -> MissingFormatArgumentException: Format specifier '%s'
+%s -> [a]
+%h -> [d01]
+%H -> [D01]
+%h -> [11]
+%h -> [null]
+%e -> [0.000000e+00]
+%g -> [0.00000]
+%g -> [1.00000e-05]
+%g -> [123456]
+%g -> [1.23457e+06]
+%.3g -> [0.000123]
+%(d -> [(5)]
+%(,.2f -> [(1,234.50)]
+%+,d -> [+1,234,567]
+% d -> [ 5]
+%010.2f -> [-000003.14]
+%-10.2f| -> [3.14      |]
+%e -> [NaN]
+%010f -> [ -Infinity]
+%+f -> [+Infinity]
+%(f -> [(Infinity)]
+%08.3e -> [-1.500e-10]
+%.0e -> [1e+01]
+%.0f -> [1]
+%.0f -> [2]
+%.0f -> [3]
+%.1f -> [0.1]
+%.2f -> [1.01]
+%5D -> UnknownFormatConversionException: Conversion = 'D'
+%-5Z -> UnknownFormatConversionException: Conversion = 'Z'
+%01$d -> [7]
+%001$d -> [7]
+%0005d -> DuplicateFormatFlagsException: Flags = '0'
+%#010x -> [0x000000ff]
+%#X -> [0XFF]
+%#o -> [010]
+%#08o -> [00000010]
+%#.0e -> [2.e+00]
+%012.3e -> [-001.500e-10]
+%-+8.2f| -> [+3.14   |]
+%(8.2f| -> [  (3.14)|]
+%(08.2f| -> [(003.14)|]
+%d %-s -> MissingFormatWidthException: %-s
+%s %5.2d -> IllegalFormatPrecisionException: 2
+%.2f %q -> UnknownFormatConversionException: Conversion = 'q'
+%s % -> UnknownFormatConversionException: Conversion = '%'
+%tY -> IllegalFormatConversionException: Y != java.lang.Integer
+%t -> UnknownFormatConversionException: Conversion = 't'
+%5t -> UnknownFormatConversionException: Conversion = 't'
+%a -> [0x1.0p0]
+%A -> [0X1.0P0]
+%-#5.2a -> [0x1.00p0]
+%c -> [A]
+%c -> [☺]
+%-4C| -> [X   |]
+%C -> IllegalFormatConversionException: c != java.lang.String
+%10.4S| -> [      ABCD|]
+%,d -> [-1,234,567]
+%,10d| -> [     1,234|]
+%0,10d| -> [000001,234|]
+%,.3f -> [1,234,567.891]
+%,g -> [12,345.7]
+%,.2e -> FormatFlagsConversionMismatchException: Conversion = e, Flags = ,
+%x -> [a]
+%o -> [37777777770]
+%X -> [FFFFFFFFFFFFFF01]
+%5x| -> [   ff|]
+%s -> [y]
+%b -> [true]
+%B -> [FALSE]
+%.1b -> [t]
+%5.2h| -> [   5e|]
+%2$s %s %s -> [b a b]
+%s %1$s %s -> [a a b]
+%%%n%n -> [%
+
+]
+%-10%| -> [%         |]
+%e -> [-0.000000e+00]
+%f -> [-0.000000]
+%g -> [-0.00000]
+%.0g -> [1e+02]
+%g -> [100000]
+%g -> [0.000100000]
+%g -> [9.99900e-05]
+%.10f -> [0.1000000015]
+%.12e -> [1.000000014901e-01]
+%g -> [0.100000]
+%.15g -> [1.10000002384186]
+%f -> [10000000000.000000]
+%.3f -> [2.500]
+%a -> [0x1.0p0]
+%a -> [-0x0.0p0]
+%a -> [0x1.999999999999ap-4]
+%.2a -> [0x1.9ap-4]
+%.0a -> [0x1.8p0]
+%.1a -> [0x1.0p1]
+%.1a -> [0x1.0p0]
+%.1a -> [0x1.2p0]
+%a -> [0x0.0000000000001p-1022]
+%.3a -> [0x1.000p-1074]
+%a -> [0x1.fffffffffffffp1023]
+%.1a -> [0x1.0p1024]
+%a -> [0x0.012688b70e62bp-1022]
+%.2a -> [0x1.27p-1030]
+%010.4a -> [0x0001.0000p0]
+%+a -> [+0x1.0p1]
+%A -> [0X1.FFP7]
+%a -> [0x1.0p0]
+%a -> [NaN]
+%a -> [-Infinity]
+%08a -> [-0x1.8p0]
+%-12a| -> [0x1.8p1     |]
+%.13a -> [0x1.999999999999ap-4]
+%.14a -> [0x1.999999999999a0p-4]
+% a -> [ 0x1.0p0]
+%(a -> FormatFlagsConversionMismatchException: Conversion = a, Flags = (
+%tY -> IllegalFormatConversionException: Y != java.lang.Integer
+%tY -> [null]
+%tq -> UnknownFormatConversionException: Conversion = 'tq'
+%.2tY -> IllegalFormatPrecisionException: 2
+%#tY -> FormatFlagsConversionMismatchException: Conversion = Y, Flags = #
+%-tY -> MissingFormatWidthException: %-tY
+%TY -> IllegalFormatConversionException: Y != java.lang.String
+%5tH| -> [ null|]
+%.2f -> [nu]
+%.1e -> [n]
+%.3g -> [nul]
+%E -> [NULL]
+%.2a -> [nu]
+%6.2f| -> [    nu|]
+%X -> [NULL]
+%C -> [NULL]
+%.1s -> [n]
+%.2h -> [nu]
+%.3b -> [fal]
+%-8.1f| -> [n       |]
+%08.2f| -> [      nu|]
+%,d -> [null]
+%(.1f -> [n]
+x=4
+  2.3|true  |
+a-b

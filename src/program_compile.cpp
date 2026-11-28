@@ -38,6 +38,7 @@ std::int64_t Value::integer() const noexcept {
 }
 VK vkOf(TypeP t) noexcept {
     if (!t) return VK::Void;
+    if (t->boxed) return VK::Ref;                         // Java: Integer... (valore con identita' o null)
     switch (t->k) {
     case TK::Void: return VK::Void;
     case TK::Bool: return VK::Bool;
@@ -64,9 +65,16 @@ VK vkOf(TypeP t) noexcept {
 }
 bool isNumeric(TypeP t) noexcept { return t && ((t->k >= TK::Bool && t->k <= TK::F64) || t->k == TK::Enum); }
 bool isIntegral(TypeP t) noexcept { return t && ((t->k >= TK::Bool && t->k <= TK::U64) || t->k == TK::Enum); }
-bool isRefLike(TypeP t) noexcept { return t && (t->k == TK::Ptr || t->k == TK::Null || (t->k == TK::Class && t->cls && !t->cls->valueType) || (t->k == TK::Str && !t->cppValue)); }
+bool isRefLike(TypeP t) noexcept { return t && (t->boxed || t->k == TK::Ptr || t->k == TK::Null || (t->k == TK::Class && t->cls && !t->cls->valueType) || (t->k == TK::Str && !t->cppValue)); }
 
 std::string TypeRef::name() const {
+    if (boxed) {
+        switch (k) {
+        case TK::Bool: return "Boolean"; case TK::C16: return "Character"; case TK::I8: return "Byte"; case TK::I16: return "Short";
+        case TK::I32: return "Integer"; case TK::I64: return "Long"; case TK::F32: return "Float"; case TK::F64: return "Double";
+        default: break;
+        }
+    }
     switch (k) {
     case TK::Void: return "void";
     case TK::Bool: return "bool";
@@ -102,7 +110,9 @@ std::string TypeRef::name() const {
             "std::ofstream", "std::fstream", "std::stringstream", "iterator", "iterator", "std::greater", "std::less", "std::exception",
             "FILE", "pair", "manipolatore", "List", "Dictionary", "HashSet", "Queue", "Stack", "KeyValuePair", "StringBuilder", "StreamReader",
             "StreamWriter", "Random", "ArrayList", "LinkedList", "HashMap", "TreeMap", "HashSet", "TreeSet", "ArrayDeque",
-            "StringBuilder", "Scanner", "Random", "Iterator", "Map.Entry", "Optional"};
+            "StringBuilder", "Scanner", "Random", "Iterator", "Map.Entry", "Optional",
+            "List", "Set", "Map", "Queue", "Deque", "Collection", "Stack", "PriorityQueue", "LinkedHashMap", "LinkedHashSet",
+            "PrintStream", "Reader", "Writer", "File", "funzione", "StringJoiner", "SortedMap", "SortedSet", "Class"};
         std::string s = static_cast<std::size_t>(nk) < sizeof(names) / sizeof(names[0]) ? names[static_cast<std::size_t>(nk)] : "?";
         if (!args.empty()) {
             s += "<";
@@ -119,6 +129,14 @@ bool ClassInfo::derivesFrom(const ClassInfo* other) const noexcept {
     for (const ClassInfo* c = this; c; c = c->base) {
         if (c == other) return true;
         for (const ClassInfo* i : c->interfaces) if (i == other || i->derivesFrom(other)) return true;
+    }
+    return false;
+}
+bool ClassInfo::derivesErased(const ClassInfo* other) const noexcept {
+    if (!other) return false;
+    for (const ClassInfo* c = this; c; c = c->base) {
+        if (c == other || (other->erased && c->erased == other->erased)) return true;
+        for (const ClassInfo* i : c->interfaces) if (i->derivesErased(other)) return true;
     }
     return false;
 }
@@ -167,7 +185,7 @@ void Compiler::error(const std::string& msg, Pos at) const { fail(msg, at); }
 TypeP Compiler::intern(const TypeRef& t) {
     std::string key;
     key.reserve(48);
-    key += std::to_string(static_cast<int>(t.k)) + "," + std::to_string(static_cast<int>(t.nk)) + "," + (t.cppValue ? "1" : "0") + "," +
+    key += std::to_string(static_cast<int>(t.k)) + "," + std::to_string(static_cast<int>(t.nk)) + "," + (t.cppValue ? "1" : "0") + (t.boxed ? "b" : "") + "," +
            std::to_string(t.size) + "," + std::to_string(t.rank) + "," + std::to_string(t.elem ? t.elem->index : -1) + "," +
            std::to_string(t.cls ? t.cls->id : -1) + "," + std::to_string(t.ret ? t.ret->index : -1);
     for (TypeP a : t.args) key += ";" + std::to_string(a ? a->index : -1);
@@ -355,7 +373,30 @@ NsEntry* Compiler::lookupGlobalName(const std::string& n, Namespace* from, Class
             if (ui != u->members.end() && (ui->second.kind != NsEntry::Namespace || lang_ == Dialect::Cpp)) return &ui->second;
         }
     }
-    if (qualified) return lookupScoped(root_.get(), n);
+    if (qualified) {
+        if (NsEntry* e = lookupScoped(root_.get(), n)) return e;
+        if (lang_ == Dialect::Java) {
+            // Classe.Annidata con Classe importata (import a.b.Classe;) o dello stesso pacchetto
+            const std::size_t sep = n.find("::");
+            NsEntry* head = lookupGlobalName(n.substr(0, sep), from, cls);
+            if (head && head->kind == NsEntry::Class && head->cls) {
+                auto sc = classScope_.find(head->cls);
+                if (sc != classScope_.end() && sc->second) return lookupScoped(sc->second, n.substr(sep + 2));
+            }
+        }
+        return nullptr;
+    }
+    if (lang_ == Dialect::Java) {
+        // import a.b.C; (un tipo del programma o di una libreria): il nome semplice in questo file
+        for (const std::string& imp : imports_) {
+            if (imp.rfind("static ", 0) == 0 || imp.size() < 2 || imp.compare(imp.size() - 2, 2, ".*") == 0) continue;
+            const std::size_t dot = imp.rfind('.');
+            if (dot == std::string::npos || imp.compare(dot + 1, std::string::npos, n) != 0) continue;
+            std::string path;
+            for (std::size_t i = 0; i < imp.size(); ++i) { if (imp[i] == '.') path += "::"; else path += imp[i]; }
+            if (NsEntry* e = lookupScoped(root_.get(), path)) return e;
+        }
+    }
     return nullptr;
 }
 
@@ -599,6 +640,7 @@ void Compiler::setupNativeClasses() {
     };
     if (prog_.dialect == Dialect::C || prog_.dialect == Dialect::Cpp) { fxResults(Dialect::C); if (prog_.dialect == Dialect::Cpp) fxResults(Dialect::Cpp); }
     else fxResults(prog_.dialect);
+    if (prog_.dialect == Dialect::Java) setupJavaClasses();
 }
 ClassInfo* Compiler::exceptionClass(Dialect d, const std::string& nm) {
     const auto it = nativeClasses_.find((d == Dialect::Cpp ? "c++:" : d == Dialect::Java ? "java:" : "cs:") + nm);
@@ -685,6 +727,9 @@ TypeP Compiler::resolveType(TypeNode* t, bool allowVoid) {
     case TF::Named: break;
     }
     const std::string& w = syms_[t->name];
+    // Java: wildcard ? / ? extends T (il limite) / ? super T (Object): niente tipi esistenziali, le conversioni
+    // tra gli argomenti dei generici accettano le sottoclassi
+    if (lang_ == Dialect::Java && w == "?" && t->qual.empty()) return t->inner && t->rank != 2 ? resolveType(t->inner, false) : tObject_;
     if (t->builtin) {
         bool ok = false;
         const TK k = builtinKind(w, lang_, ok);
@@ -709,6 +754,14 @@ TypeP Compiler::resolveType(TypeNode* t, bool allowVoid) {
     // parametro di template legato
     if (t->qual.empty() && !t->inner) {
         for (auto it = tbind_.rbegin(); it != tbind_.rend(); ++it) if (it->first == w) return it->second;
+    }
+    // Java: classi locali del blocco
+    if (lang_ == Dialect::Java && t->qual.empty() && !t->inner && fn_) {
+        for (auto s = scopes_.rbegin(); s != scopes_.rend(); ++s)
+            for (auto lt = s->localTypes.rbegin(); lt != s->localTypes.rend(); ++lt) if (lt->first == w) {
+                if (!t->args.empty()) error("'" + w + "' non e' generica", t->pos);
+                return classType(lt->second);
+            }
     }
     std::string path;
     for (Sym q : t->qual) path += syms_[q] + "::";
@@ -789,6 +842,15 @@ TypeP Compiler::resolveType(TypeNode* t, bool allowVoid) {
             }
         }
     }
+    if (lang_ == Dialect::Java) {
+        // le classi dell'utente (anche annidate) nascondono quelle importate con import x.y.* (JLS 6.4.1)
+        bool userType = false;
+        if (path.empty()) {
+            NsEntry* ue = lookupGlobalName(w, ns_, cls_);
+            userType = ue && ((ue->kind == NsEntry::Class && ue->cls && !ue->cls->isNative) || ue->kind == NsEntry::Template);
+        }
+        if (!userType) if (TypeP jt = javaType(t, path, w)) return jt;
+    }
     // Fx.Stat1, Fx.Stat2, Fx.Reg (C#, Java): i risultati della libreria fx
     if ((lang_ == Dialect::CSharp || lang_ == Dialect::Java) && path == "Fx::") {
         static const char* const kFx[3] = {"Stat1", "Stat2", "Reg"};
@@ -801,6 +863,14 @@ TypeP Compiler::resolveType(TypeNode* t, bool allowVoid) {
         // System.Collections.Generic.List...: si toglie il namespace standard
         if (path.rfind("System::", 0) == 0) e = lookupGlobalName(w, ns_, cls_);
     }
+    if (e && lang_ == Dialect::Java && e->kind == NsEntry::Class && e->cls && !e->cls->typeArgs.empty() && !t->args.empty()) {
+        // dentro Coppia<A, B> il nome Coppia e' l'istanza; con gli argomenti (Coppia<A, C>) e' il generico
+        auto sc = classScope_.find(e->cls);
+        for (Namespace* p = sc != classScope_.end() && sc->second ? sc->second->parent : nullptr; p; p = p->parent) {
+            auto it = p->members.find(w);
+            if (it != p->members.end() && it->second.kind == NsEntry::Template) { e = &it->second; break; }
+        }
+    }
     if (e) {
         switch (e->kind) {
         case NsEntry::Class:
@@ -808,13 +878,23 @@ TypeP Compiler::resolveType(TypeNode* t, bool allowVoid) {
             return classType(e->cls);
         case NsEntry::Typedef: return e->type;
         case NsEntry::Template: {
+            const std::size_t nparams = e->tmpl->node ? e->tmpl->node->list.size() : 0;
             if (t->args.empty()) {
                 // dentro il template stesso il nome senza argomenti e' l'istanza corrente
                 if (cls_ && !cls_->typeArgs.empty() && cls_->name.rfind(w + "<", 0) == 0) return classType(cls_);
+                // Java: tipo grezzo (Box b): gli argomenti sono Object
+                if (lang_ == Dialect::Java) return classType(instantiateClass(e->tmpl, std::vector<TypeP>(nparams, tObject_), t->pos));
                 error("'" + full + "' vuole gli argomenti del template", t->pos);
             }
             std::vector<TypeP> args;
-            for (TypeNode* a : t->args) args.push_back(resolveType(a, false));
+            if (lang_ == Dialect::Java && t->args.size() == 1 && syms_[t->args[0]->name] == "<>") {
+                // new Coppia<>(...): gli argomenti del tipo voluto se e' un'istanza dello stesso generico
+                TypeP h = diamondHint_ ? stripRef(diamondHint_) : nullptr;
+                if (h && h->k == TK::Class && h->cls && h->cls->typeArgs.size() == nparams && h->cls->name.rfind(w + "<", 0) == 0) args = h->cls->typeArgs;
+                else args.assign(nparams, tObject_);
+                return classType(instantiateClass(e->tmpl, args, t->pos));
+            }
+            for (TypeNode* a : t->args) args.push_back(lang_ == Dialect::Java ? boxedFor(resolveType(a, false)) : resolveType(a, false));
             return classType(instantiateClass(e->tmpl, args, t->pos));
         }
         default: break;
@@ -963,8 +1043,8 @@ ClassInfo* Compiler::declareClass(Namespace* ns, Node* n, ClassInfo* outer) {
             // struct senza typedef: in C serve "struct X"; il compilatore usa la stessa classe
         }
     }
-    if (n->list.empty() && n->list2.empty() && n->op < 4 && lang_ != Dialect::CSharp) {
-        if (!classNodes_.count(c)) classNodes_[c] = nullptr;    // dichiarazione anticipata
+    if (n->list.empty() && n->list2.empty() && n->op < 4 && lang_ != Dialect::CSharp && lang_ != Dialect::Java) {
+        if (!classNodes_.count(c)) classNodes_[c] = nullptr;    // dichiarazione anticipata (C/C++; in Java { } e' una classe vuota)
         return c;
     }
     if (classNodes_.count(c) && classNodes_[c] && lang_ == Dialect::CSharp && (n->mods & MPartial)) {
@@ -978,6 +1058,14 @@ ClassInfo* Compiler::declareClass(Namespace* ns, Node* n, ClassInfo* outer) {
     c->isAbstract = (n->mods & MAbstract) != 0 || c->isInterface;
     c->isSealed = (n->mods & (MSealed | MFinal)) != 0;
     c->isStaticClass = (n->mods & MStatic) != 0;
+    if (lang_ == Dialect::Java) {
+        // Java: "static" annidata = senza oggetto esterno (non una classe static di C#); sealed ammette le permits
+        c->isStaticClass = false;
+        c->isSealed = (n->mods & MFinal) != 0;
+        c->javaEnum = n->flags == 2;
+        c->javaRecord = n->flags == 1;
+        c->javaInner = outer && !(n->mods & MStatic) && !c->isInterface && !outer->isInterface;
+    }
     c->valueType = (lang_ == Dialect::C || lang_ == Dialect::Cpp) ? !c->isEnum : (c->isStruct && lang_ == Dialect::CSharp);
     classOrder_.push_back(c);
     classUnit_[c] = {lang_, unit_, library_, ns};

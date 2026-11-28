@@ -1,0 +1,20 @@
+{
+  "name": "polinomi",
+  "version": "1.0.0",
+  "language": "java",
+  "description": "Polinomi a coefficienti razionali esatti: Horner, derivata, somma, prodotto, radici razionali",
+  "author": "PicoCalc FxCG-50",
+  "license": "MIT",
+  "namespace": "picocalc.polinomi",
+  "minFirmware": "1.21.0",
+  "dependencies": {
+    "frazioni": "^1.0.0"
+  },
+  "files": [
+    {
+      "path": "Polinomio.java",
+      "sha256": "b2775701ac8358a28fc927f02e3fe3d65476cf4800159abb39b6fc2e3de07801",
+      "size": 4109
+    }
+  ]
+}

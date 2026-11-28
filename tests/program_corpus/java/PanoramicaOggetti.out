@@ -1,0 +1,16 @@
+somma 12 di 3, parola fine, riga 'una riga intera', d 2.500
+[Ace(bau), Rex(bau), Gatto Tom(miao)] 3
+finally 5 10 ok [finally]
+finally -3 errore negativo -3 [finally]
+10 ok | errore negativo -3
+ClassCastException
+[[0, 0, 0, 0], [0, 1, 2, 3], [0, 2, 4, 6]] 4
+[9, 1, 4, 7, 8, 2] 2 -3
+2880067194370816120 89
+8 101010 ffffffffffffffff 1 6 -6 -4 15
+true false true true false true
+[uno, due, tre] true DUE
+caratteri 12
+[mela=5, pera=3]
+abcdbc 7 A 98 b
+7034535277573963776 9223372036854775807 -4 -3 Infinity NaN 0.30000000000000004 0.1 1.0E20 100.0 1.0E-5

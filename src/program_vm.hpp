@@ -67,10 +67,13 @@ struct StrWObj final : Obj { std::pmr::u16string s; std::int32_t hash{0}; bool h
 struct VecObj final : Obj {
     std::pmr::vector<Value> items;
     std::uint32_t version{0};
+    Value aux;                                   // Java: Comparator della PriorityQueue
     explicit VecObj(std::pmr::memory_resource* r) : Obj(OK::Vec), items(r) {}
 };
-// Mappe e insiemi: 0 = ordinati per chiave (std::map/set, TreeMap), 1 = ordine
-// d'inserimento con le celle libere riusate (Dictionary, unordered_*), 2 = Java HashMap.
+// Mappe e insiemi: 0 = ordinati per chiave (std::map/set), 1 = ordine
+// d'inserimento con le celle libere riusate (Dictionary, unordered_*);
+// Java (program_lib_java_util.cpp): 2 = HashMap/HashSet (secchi e catene del JDK),
+// 3 = LinkedHashMap/LinkedHashSet, 4 = TreeMap/TreeSet (Comparator in cmp).
 struct MapObj final : Obj {
     std::uint8_t mode{0};
     bool isSet{false};
@@ -81,7 +84,11 @@ struct MapObj final : Obj {
     std::pmr::vector<std::uint32_t> freeSlots;
     std::uint32_t count{0};
     std::uint32_t version{0};
-    explicit MapObj(std::pmr::memory_resource* r) : Obj(OK::Map), keys(r), vals(r), used(r), order(r), buckets(r), next(r), freeSlots(r) {}
+    std::pmr::vector<std::int32_t> hashes;       // Java: impronta (h ^ h >>> 16) per cella
+    std::pmr::vector<std::uint32_t> seqs;        // Java: ordine d'inserimento per cella (LinkedHashMap)
+    std::uint32_t jcap{0}, jthr{0}, jseq{0};     // Java: capacita' della tabella, soglia, contatore
+    Value cmp;                                   // Java: Comparator della TreeMap
+    explicit MapObj(std::pmr::memory_resource* r) : Obj(OK::Map), keys(r), vals(r), used(r), order(r), buckets(r), next(r), freeSlots(r), hashes(r), seqs(r) {}
 };
 struct SbObj final : Obj { std::pmr::u16string s; explicit SbObj(std::pmr::memory_resource* r) : Obj(OK::Sb), s(r) {} };
 struct ClosureObj final : Obj {
@@ -274,6 +281,12 @@ public:
     bool randSeeded{false};
     Value strtokState;                           // strtok: posizione nella stringa
     std::vector<std::pair<std::string, Obj*>> typeCache;   // C#: un System.Type per tipo (== per riferimento)
+    std::uint32_t boxSerial{0};                  // Java: identita' dei wrapper fuori dalla cache
+    std::vector<Obj*> interned;                  // Java: String.intern()
+    std::vector<std::uint8_t> classReady;        // Java: classi gia' inizializzate (per ClassInfo::id); 2 = in errore
+    std::vector<std::pair<std::int32_t, Obj*>> classInitErrors;   // Java: l'eccezione uscita da <clinit> (radice del GC)
+    std::uint64_t javaRandomSeed{0};             // Java: Math.random()
+    bool javaRandomReady{false};
     std::string lastIoError;                     // perror / errno
     int lastErrno{0};
     int nativeDepth{0};
@@ -327,5 +340,16 @@ std::string formatDoubleJava(double d);                       // Double.toString
 std::string formatDoubleCpp(double d, int precision, std::uint8_t mode, bool showpoint);   // ostream
 std::string formatCsSpec(Vm& vm, const Value& v, const std::string& spec);   // {0:F2}, ToString("N2")
 std::string formatComposite(Vm& vm, const std::string& fmt, const Value* args, int argc);  // string.Format
+// Java (program_lib_java*.cpp): combinatori nativi (Comparator.comparing...) e toString() degli oggetti.
+Value javaInvokeNative(Vm& vm, const Value& fn, const Value* args, int argc);
+namespace jv {
+std::string formatRef(Vm& vm, const Value& v);
+std::string realToString(double d, bool isFloat);
+std::string className(Vm& vm, const Value& v);
+std::string javaName(const ClassInfo* c);
+std::string frameName(const Function* f);                // "Esterna$Interna.metodo", "Classe.<init>", "Classe.lambda$main$0"
+void printUncaught(Vm& vm, const Value& ex);             // Exception in thread "main" ... sulla console (stderr)
+}
+std::string javaCastMessage(const std::string& from, const std::string& to);   // ClassCastException del JDK
 
 } // namespace fx::prog

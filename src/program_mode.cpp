@@ -83,26 +83,41 @@ std::string templateFor(prog::Dialect d) {
     }
 }
 void reset(State& s) { s = State{}; }
-void addRecent(State& s, const std::string& path) {
+void addRecent(State& s, const std::string& path, std::uint32_t line, std::uint32_t column) {
     if (path.empty()) return;
-    s.recent.erase(std::remove(s.recent.begin(), s.recent.end(), path), s.recent.end());
+    s.recentPos.resize(s.recent.size());
+    for (std::size_t i = s.recent.size(); i-- > 0;)
+        if (s.recent[i] == path) { s.recent.erase(s.recent.begin() + static_cast<std::ptrdiff_t>(i)); s.recentPos.erase(s.recentPos.begin() + static_cast<std::ptrdiff_t>(i)); }
     s.recent.insert(s.recent.begin(), path);
-    if (s.recent.size() > MaxRecent) s.recent.resize(MaxRecent);
+    s.recentPos.insert(s.recentPos.begin(), {line, column});
+    if (s.recent.size() > MaxRecent) { s.recent.resize(MaxRecent); s.recentPos.resize(MaxRecent); }
 }
+void forgetRecent(State& s, const std::string& path) {
+    s.recentPos.resize(s.recent.size());
+    for (std::size_t i = s.recent.size(); i-- > 0;)
+        if (s.recent[i] == path) { s.recent.erase(s.recent.begin() + static_cast<std::ptrdiff_t>(i)); s.recentPos.erase(s.recentPos.begin() + static_cast<std::ptrdiff_t>(i)); }
+}
+// Versione 3 (v1.21.0): i campi della 2, poi numeri di riga, maiuscole e la riga/colonna dei recenti.
 void encode(const State& s, std::vector<std::uint8_t>& out) {
     codec::Writer w{out};
-    w.u8(2); w.str(s.lastFile); w.u32(s.cursorLine); w.u32(s.cursorColumn); w.u8(s.newDialect);
-    w.u8(static_cast<std::uint8_t>(std::min<std::size_t>(s.recent.size(), MaxRecent)));
-    for (std::size_t i = 0; i < s.recent.size() && i < MaxRecent; ++i) w.str(s.recent[i]);
+    const std::size_t n = std::min<std::size_t>(s.recent.size(), MaxRecent);
+    w.u8(3); w.str(s.lastFile); w.u32(s.cursorLine); w.u32(s.cursorColumn); w.u8(s.newDialect);
+    w.u8(static_cast<std::uint8_t>(n));
+    for (std::size_t i = 0; i < n; ++i) w.str(s.recent[i]);
     w.str(s.folder); w.str(s.libIndexUrl); w.u8(s.migrationAsked ? 1 : 0); w.u8(s.sort);
+    w.u8(s.lineNumbers ? 1 : 0); w.u8(s.caseSensitive ? 1 : 0);
+    for (std::size_t i = 0; i < n; ++i) {
+        const auto p = i < s.recentPos.size() ? s.recentPos[i] : std::pair<std::uint32_t, std::uint32_t>{0, 0};
+        w.u32(p.first); w.u32(p.second);
+    }
 }
 bool decode(State& s, const std::uint8_t* data, std::size_t size) {
     codec::Reader r{data, size};
     const std::uint8_t v = r.u8();
-    if (v != 1 && v != 2) return false;
+    if (v < 1 || v > 3) return false;
     State t;
     t.lastFile = r.str(v == 1 ? 64 : 240); t.cursorLine = r.u32(); t.cursorColumn = r.u32(); t.newDialect = r.u8();
-    if (v == 2) {
+    if (v >= 2) {
         const std::uint8_t n = r.u8();
         if (n > MaxRecent) return false;
         for (std::uint8_t i = 0; i < n; ++i) t.recent.push_back(r.str(240));
@@ -113,6 +128,15 @@ bool decode(State& s, const std::uint8_t* data, std::size_t size) {
         t.migrationAsked = m != 0;
         t.sort = r.u8();
         if (t.sort > 2) return false;
+    }
+    if (v >= 3) {
+        const std::uint8_t ln = r.u8(), cs = r.u8();
+        if (ln > 1 || cs > 1) return false;
+        t.lineNumbers = ln != 0;
+        t.caseSensitive = cs != 0;
+        for (std::size_t i = 0; i < t.recent.size(); ++i) { const std::uint32_t a = r.u32(); const std::uint32_t b = r.u32(); t.recentPos.push_back({a, b}); }
+    } else {
+        t.recentPos.assign(t.recent.size(), {0, 0});
     }
     if (!r.end() || t.newDialect > 3) return false;
     s = std::move(t);
@@ -170,7 +194,8 @@ std::vector<Tok> highlightCode(const std::string& line, int lang, int& state) {
         if (py && c == '#') { for (std::size_t k = i; k < line.size(); ++k) out[k] = Tok::Comment; break; }
         if (!py && c == '/' && i + 1 < line.size() && line[i + 1] == '/') { for (std::size_t k = i; k < line.size(); ++k) out[k] = Tok::Comment; break; }
         if (!py && c == '/' && i + 1 < line.size() && line[i + 1] == '*') { state = 1; out[i] = out[i + 1] = Tok::Comment; i += 2; continue; }
-        if (py && (line.compare(i, 3, kTripleD) == 0 || line.compare(i, 3, kTripleS) == 0)) {
+        // stringhe su piu' righe: in Python tre virgolette o tre apici, in Java (v1.21.0) i blocchi di testo
+        if ((py && (line.compare(i, 3, kTripleD) == 0 || line.compare(i, 3, kTripleS) == 0)) || (lang == 3 && line.compare(i, 3, kTripleD) == 0)) {
             state = line[i] == '"' ? 2 : 3;
             out[i] = out[i + 1] = out[i + 2] = Tok::String;
             i += 3;

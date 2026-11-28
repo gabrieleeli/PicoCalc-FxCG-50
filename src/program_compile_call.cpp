@@ -35,6 +35,24 @@ TypeP Compiler::substMarkers(TypeP t, const std::vector<EV>& probes) {
         return tDyn_;
     }
     if (t->k == TK::Ref) { TypeP e = substMarkers(t->elem, probes); return e == t->elem ? t : refTo(e); }
+    if (lang_ == Dialect::Java && t->k == TK::Native && !t->args.empty()) {
+        // Java: Optional<arg0>, List<arg0>, Map<arg0,arg1>: gli argomenti di tipo dagli argomenti (con il boxing)
+        bool changed = false;
+        std::vector<TypeP> as;
+        for (TypeP a : t->args) {
+            TypeP b = substMarkers(a, probes);
+            // un solo array di riferimenti a un parametro varargs e' l'array degli argomenti (JLS 15.12.4.2):
+            // Arrays.asList(arr) con Integer[] e' List<Integer>; con int[] resta List<int[]>
+            if (b != a && b && b->k == TK::Array && b->elem && probes.size() == 1 && a->k == TK::Dynamic && a->size == -10 &&
+                (b->elem->boxed || (!isNumeric(b->elem) && b->elem->k != TK::Bool))) b = b->elem;
+            if (b != a && b && isNumeric(b) && !b->boxed && b->k != TK::Enum) b = boxedFor(b);
+            if (b != a && b && (b->k == TK::Null || b->k == TK::Void)) b = tObject_;
+            changed = changed || b != a;
+            as.push_back(b);
+        }
+        return changed ? nativeOf(t->nk, as) : t;
+    }
+    if (lang_ == Dialect::Java && t->k == TK::Array && t->elem) { TypeP e = substMarkers(t->elem, probes); return e == t->elem ? t : arrayOf(e, t->size, t->rank); }
     if (t->k == TK::Func) {
         bool changed = false;
         std::vector<TypeP> ps;
@@ -55,12 +73,15 @@ EV Compiler::call(Node* n) {
     }
     EV f;
     implicitThis_ = false;
+    Node* saveCallee = javaCallee_;
+    javaCallee_ = lang_ == Dialect::Java ? callee : nullptr;   // Java: p.x() e' il metodo x anche con un campo x
     if (callee->k == K::Name) {
         // variabile con una funzione (puntatore, lambda, delegato)?
         f = name(callee);
     } else {
         f = expr(callee);
     }
+    javaCallee_ = saveCallee;
     const bool selfRecv = implicitThis_;
     implicitThis_ = false;
     if (f.cat == EV::TypeName) {
@@ -68,11 +89,27 @@ EV Compiler::call(Node* n) {
         return construct(f.type, n->list, n->pos, false);
     }
     if (f.cat == EV::FuncGroup) {
+        if (lang_ == Dialect::Java && f.fns.empty() && !f.natives.empty() && callee->k == K::Member) {
+            // java.util.stream non c'e' (LJ-29): un errore chiaro invece di un tipo void
+            const std::string m = syms_[callee->sym];
+            if (m == "stream" || m == "parallelStream" || m == "chars" || m == "codePoints" || m == "ints" || m == "doubles" || m == "longs" || m == "lines")
+                error("gli stream (" + m + "()) non sono supportati sulla PicoCalc: usa un ciclo for o for-each (LJ-29)", n->pos);
+        }
         std::vector<TypeP> targs;
         for (TypeNode* t : callee->targs) targs.push_back(resolveType(t, false));
         const bool recv = f.hasReceiver && !selfRecv;
         std::string what = callee->k == K::Name || callee->k == K::Member || callee->k == K::Arrow || callee->k == K::Scope ? syms_[callee->sym] : std::string("funzione");
+        if (lang_ == Dialect::Java) javaCallNode_ = n;
+        const TypeP saveHint = javaFnHint_;
+        if (lang_ == Dialect::Java && !targs.empty() && !f.natives.empty()) {
+            // Map.Entry.<K, V>comparingByValue(), Comparator.<T>naturalOrder(): gli argomenti espliciti al posto del tipo voluto
+            std::vector<TypeP> bx;
+            for (TypeP a : targs) bx.push_back(isNumeric(a) && !a->boxed ? boxedFor(a) : a);
+            if (bx.size() == 2) { TypeP e = nativeOf(NK::JMapEntry, bx); javaFnHint_ = funcOf(tI32_, {e, e}); }
+            else javaFnHint_ = funcOf(tI32_, {bx[0], bx[0]});
+        }
         EV r = callOverloads(f.fns, f.natives, f.templates, n->list, targs, n->pos, recv, f.type, f.superCall, what);
+        javaFnHint_ = saveHint;
         return r;
     }
     // valore funzione
@@ -92,7 +129,7 @@ EV Compiler::callValue(EV fv, const std::vector<Node*>& args, Pos at) {
             if (pt->k == TK::Ref) { EV a = expr(args[i]); if (!a.lvalue) error("argomento per riferimento: serve una variabile", args[i]->pos); addressOfEV(a, args[i]->pos); }
             else rvalue(args[i], pt);
         }
-        emit(Op::CallFn, 0, static_cast<std::uint8_t>(args.size()));
+        emit(Op::CallFn, 0, static_cast<std::uint8_t>(args.size()), static_cast<std::uint16_t>(t->ret && t->ret->k != TK::Void ? 1 : 0));
         r.type = t->ret ? t->ret : tDyn_;
     } else {
         for (Node* a : args) rvalue(a, nullptr);
@@ -118,6 +155,8 @@ bool Compiler::deduce(TypeNode* pt, TypeP at, std::vector<std::pair<std::string,
         return false;
     case TF::Named: {
         const std::string& w = syms_[pt->name];
+        // Java: List<? extends T> / <? super T>: si deduce dal limite
+        if (lang_ == Dialect::Java && w == "?" && pt->qual.empty()) return pt->inner ? deduce(pt->inner, at, bind, names) : true;
         if (pt->qual.empty() && pt->args.empty() && std::find(names.begin(), names.end(), w) != names.end()) {
             TypeP v = at;
             if (v->k == TK::Array && (lang_ == Dialect::Cpp || lang_ == Dialect::C)) v = ptrTo(v->elem);   // decadimento per valore
@@ -163,12 +202,17 @@ struct Candidate {
 EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<std::int32_t>& natives, const std::vector<TemplateDef*>& tmpls,
                            const std::vector<Node*>& args, const std::vector<TypeP>& targs, Pos at, bool receiverOnStack, TypeP receiver,
                            bool superCall, const std::string& what) {
+    // Java: la chiamata (per i messaggi delle NullPointerException) e il suo ricevente
+    Node* const callNode = javaCallNode_;
+    javaCallNode_ = nullptr;
+    Node* const recvNode = callNode && callNode->a && callNode->a->k == K::Member ? callNode->a->a : nullptr;
     // tipi degli argomenti (compilazione di prova)
     std::vector<EV> probes;
     probes.reserve(args.size());
     for (Node* a : args) {
         EV p;
         if (a->k == K::Lambda) { p.cat = EV::FuncGroup; p.slot = static_cast<std::int32_t>(a->list.size()); p.type = nullptr; }
+        else if (a->k == K::MethodRef) { p.cat = EV::FuncGroup; p.slot = -1; p.type = nullptr; }   // Java: arita' dal parametro
         else if (a->k == K::InitList) { p.type = nullptr; p.cat = EV::Void; }
         else if (a->k == K::Declarator) {
             // out var x / out int x
@@ -183,8 +227,14 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
     auto argCost = [&](std::size_t i, TypeP pt, bool byRef) -> int {
         const EV& p = probes[i];
         Node* a = args[i];
+        if (a->k == K::MethodRef) {
+            TypeP base = stripRef(substMarkers(pt, probes));
+            if (base->k == TK::Func || (base->k == TK::Class && javaFunctional(base))) return 1;
+            return base->k == TK::Dynamic ? 2 : -1;
+        }
         if (a->k == K::Lambda) {
             TypeP base = stripRef(substMarkers(pt, probes));
+            if (lang_ == Dialect::Java && base->k == TK::Class) { TypeP fnT = javaFunctional(base); if (fnT && fnT->args.size() == static_cast<std::size_t>(p.slot)) return 0; return -1; }
             if (base->k == TK::Func && base->args.size() == static_cast<std::size_t>(p.slot)) return 0;
             if (base->k == TK::Dynamic) return 2;
             if (base->k == TK::Ptr && base->elem && base->elem->k == TK::Func && base->elem->args.size() == static_cast<std::size_t>(p.slot)) return 0;
@@ -237,7 +287,8 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
                     TypeP et = c.params.back()->elem;
                     const int k = argCost(i, et, false);
                     if (k < 0) return;
-                    total += k + 1;
+                    // Java: i varargs solo nella fase 3 della JLS 15.12.2 (dopo allargamenti e boxing)
+                    total += k + (lang_ == Dialect::Java ? 1000 : 1);
                     c.expandParams = true;
                     continue;
                 }
@@ -253,6 +304,13 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
         cands.push_back(c);
     };
     for (Function* f : fns) {
+        // istanze gia' create di un template considerato qui: si rideducono (altrimenti due istanze sono ambigue)
+        if (!tmpls.empty() && f->name.find('<') != std::string::npos) {
+            bool again = false;
+            const std::string base = f->simple.substr(0, f->simple.find('<'));
+            for (TemplateDef* t : tmpls) if (t->node && t->node->a && syms_[t->node->a->sym] == base) again = true;
+            if (again) continue;
+        }
         Candidate c;
         c.fn = f;
         for (const Param& p : f->params) { c.params.push_back(p.type); c.refs.push_back(p.byRef); }
@@ -282,6 +340,8 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
             if (!at) continue;
             ok = deduce(fn->list[i]->type, at, bind, deducible);
         }
+        // Java: i tipi che dipendono dal risultato delle lambda e dei riferimenti a metodi
+        if (ok && lang_ == Dialect::Java) javaDeduceLambdas(fn, args, bind, deducible);
         tbind_ = saveT;
         if (!ok) continue;
         std::vector<TypeP> targsAll;
@@ -397,10 +457,24 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
     EV r;
     if (f) {
         if (f->isAbstract && superCall) error("chiamata di un metodo astratto della base", at);
+        if (f->isStatic && !f->isCtor && f->owner) javaTouch(f->owner);   // Java: inizializzazione al primo uso
         const bool iface = f->owner && f->owner->isInterface && !f->isStatic;
-        if (iface && !superCall) emit(Op::CallI, selector(f->simple, f->params.size()), total);
+        if (iface && !superCall) {
+            emit(Op::CallI, selector(f->simple, f->params.size()), total);
+            // metodo default: anche per le lambda che realizzano l'interfaccia (e gli oggetti senza il metodo)
+            if (!f->isAbstract && f->defined && f->index + 1 <= 0xFFFF) fn_->code.back().c = static_cast<std::uint16_t>(f->index + 1);
+        }
         else if (f->isVirtual && f->vslot >= 0 && !superCall && !f->isCtor) emit(Op::CallV, f->vslot, total);
         else emit(Op::Call, f->index, total);
+        if (lang_ == Dialect::Java && callNode && !probing_ && !f->isCtor) {
+            // Classe.metodo(Tipi) come nel bytecode: la classe e' il tipo statico del ricevente
+            ClassInfo* qual = f->owner;
+            if (receiverOnStack && receiver && stripRef(receiver)->k == TK::Class && stripRef(receiver)->cls) qual = stripRef(receiver)->cls;
+            else if (!receiverOnStack && needsThis && cls_) qual = cls_;
+            const std::string desc = javaUserMethodDesc(f, qual);
+            javaCallDesc_[callNode] = desc;
+            if (receiverOnStack && needsThis && recvNode) javaNpeNote("Cannot invoke \"" + desc + "\"" + javaNpeBecause(recvNode));
+        }
         r.type = f->ret;
     } else {
         const NativeEntry& ne = nativeEntry(c.native);
@@ -417,12 +491,30 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
             }
             if (changed) rt = nativeOf(rt->nk, as);
         } else rt = substMarkers(rt, probes);
+        // Java: Optional<Object> di Optional.map dal risultato della lambda o del riferimento a metodo
+        // (opt.map(v -> v * 2) e' Optional<Integer>, come la deduzione di javac); un corpo a blocco resta Object
+        if (lang_ == Dialect::Java && rt->k == TK::Native && rt->nk == NK::JOptional && rt->args.size() == 1 && rt->args[0] == tObject_ &&
+            args.size() == 1 && (args[0]->k == K::Lambda || args[0]->k == K::MethodRef) && c.params.size() == 1) {
+            const TypeP pt = stripRef(c.params[0]);
+            if (pt && pt->k == TK::Func && pt->args.size() == 1) {
+                Node* lam = args[0];
+                if (lam->k == K::MethodRef) { try { lam = javaMethodRef(lam, funcOf(tObject_, pt->args)); } catch (const Error&) { lam = nullptr; } }
+                TypeP r = lam ? javaLambdaReturn(lam, pt->args) : nullptr;
+                if (r && isNumeric(r) && !r->boxed && r->k != TK::Enum) r = boxedFor(r);
+                if (r && r->k != TK::Null) rt = nativeOf(NK::JOptional, {r});
+            }
+        }
         c.ret = rt;
         emit(Op::CallN, c.native, total, rt->k == TK::Void ? 0 : 1);
         // tipo per i nativi: il ricevente (contenitore) per i metodi, il tipo del risultato per le funzioni
         TypeP passT = c.isStatic ? stripRef(rt) : receiver;
         const std::int32_t pix = passT && passT->index <= 0x7FFF ? passT->index : 0;
         fn_->code.back().c = static_cast<std::uint16_t>((rt->k == TK::Void ? 0 : 1) | (pix << 1));
+        if (lang_ == Dialect::Java && callNode && !probing_) {
+            const std::string desc = javaNativeDesc(c.native, receiver);
+            javaCallDesc_[callNode] = desc;
+            if (!c.isStatic && recvNode) javaNpeNote("Cannot invoke \"" + desc + "\"" + javaNpeBecause(recvNode));
+        }
         (void)ne;
         r.type = rt;
     }
@@ -435,6 +527,7 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
 
 void Compiler::emitArg(Node* arg, const EV& probe, TypeP param, bool byRef, Pos at) {
     (void)probe;
+    if (arg->k == K::MethodRef) { lambda(javaMethodRef(arg, stripRef(param)), stripRef(param)); return; }
     if (arg->k == K::Declarator) {
         // out var x: la variabile nasce qui
         TypeP t = resolveType(arg->type, false);
@@ -743,6 +836,11 @@ EV Compiler::binary(Node* n) {
     const bool cs = lang_ == Dialect::CSharp || lang_ == Dialect::Java;
     // concatenazione di stringhe (C#, Java)
     if (op == Plus && cs && (ta->k == TK::Str || tb->k == TK::Str)) {
+        if (lang_ == Dialect::Java) {
+            // espressione costante: un solo letterale, condiviso ("ja" + "va" == "java")
+            std::string folded;
+            if (javaConstString(n, folded)) { pushString(folded, lang_, false); r.type = tCsStr_; return r; }
+        }
         rvalue(n->a, nullptr);
         if (ta->k == TK::Enum && lang_ == Dialect::CSharp) callBuiltinOnStack("enum", "#box", "any(self)", 1, ta);
         if (ta->k != TK::Str) emit(Op::ToStr, 0, static_cast<std::uint8_t>(lang_));
@@ -752,6 +850,26 @@ EV Compiler::binary(Node* n) {
         emit(Op::Concat);
         r.type = tCsStr_;
         return r;
+    }
+    // Java: == tra riferimenti (stringhe, wrapper, oggetti) confronta l'identita'
+    if ((op == EqEq || op == Ne) && lang_ == Dialect::Java) {
+        const bool primA = isNumeric(ta) && !ta->boxed && ta->k != TK::Enum, primB = isNumeric(tb) && !tb->boxed && tb->k != TK::Enum;
+        if (!primA && !primB) {
+            rvalue(n->a, nullptr);
+            rvalue(n->b, nullptr);
+            emit(op == EqEq ? Op::Eq : Op::Ne, 0, 0, 1);
+            r.type = tBool_;
+            return r;
+        }
+        if (!isNumeric(ta) || !isNumeric(tb)) error("confronto tra " + typeName(ta) + " e " + typeName(tb) + " non ammesso", n->pos);
+        if ((ta->k == TK::Bool) != (tb->k == TK::Bool)) error("confronto tra " + typeName(ta) + " e " + typeName(tb) + " non ammesso", n->pos);
+        if (ta->k == TK::Bool) {
+            rvalue(n->a, tBool_);
+            rvalue(n->b, tBool_);
+            emit(op == EqEq ? Op::Eq : Op::Ne);
+            r.type = tBool_;
+            return r;
+        }
     }
     // confronti tra stringhe di C#/Java e con null
     if ((op == EqEq || op == Ne) && cs) {
@@ -917,6 +1035,9 @@ EV Compiler::assign(Node* n) { return assignImpl(n, true); }
 EV Compiler::assignImpl(Node* n, bool needValue) {
     const P op = static_cast<P>(n->op);
     EV r;
+    // Java: x = ... non legge x (assegnazione definita)
+    struct TargetGuard { Node*& slot; Node* save; ~TargetGuard() { slot = save; } } tg{javaAssignTarget_, javaAssignTarget_};
+    if (op == Assign && lang_ == Dialect::Java) javaAssignTarget_ = n->a;
     if (op == Assign) {
         EV probeT = exprType(n->a);
         TypeP tt = stripRef(probeT.type);
@@ -955,6 +1076,7 @@ EV Compiler::assignImpl(Node* n, bool needValue) {
         TypeP t = stripRef(target.type);
         if (n->b->k == K::InitList) initFromList(t, n->b, n->b->pos);
         else if (n->b->k == K::Lambda) lambda(n->b, t);
+        else if (lang_ == Dialect::Java && op == Assign) rvalue(n->b, t);
         else {
             EV v = expr(n->b);
             if (v.cat == EV::FuncGroup && (t->k == TK::Ptr || t->k == TK::Func)) {
@@ -1141,9 +1263,11 @@ EV Compiler::incdec(Node* n, bool pre, bool dec) {
     if (!target.lvalue) error("++/-- vuole una variabile", n->pos);
     if (target.isConst) error("++/-- su una costante", n->pos);
     const std::uint8_t flags = static_cast<std::uint8_t>((pre ? 0 : 1) | (dec ? 2 : 0));
-    if (target.cat == EV::Local) { emit(Op::IncL, target.slot, flags); r.type = t; return r; }
-    if (target.cat == EV::Global) { emit(Op::IncG, target.slot, flags); r.type = t; return r; }
-    if (target.cat == EV::Ptr) { emit(Op::IncP, 0, flags); r.type = t; return r; }
+    if (!t->boxed) {                                     // Java: Integer x; x++ = unboxing, +1, boxing
+        if (target.cat == EV::Local) { if (lang_ == Dialect::Java) javaNoteAssign(target.slot, n->pos); emit(Op::IncL, target.slot, flags); r.type = t; return r; }
+        if (target.cat == EV::Global) { emit(Op::IncG, target.slot, flags); r.type = t; return r; }
+        if (target.cat == EV::Ptr) { emit(Op::IncP, 0, flags); r.type = t; return r; }
+    }
     // generico: componenti, valore, +1, scrittura
     const std::int32_t comps = componentsOf(target);
     dupComponents(*this, target);
@@ -1165,6 +1289,16 @@ EV Compiler::incdec(Node* n, bool pre, bool dec) {
     return r;
 }
 
+namespace {
+bool fitsSmall(std::int64_t v, TK k) {
+    switch (k) {
+    case TK::C16: return v >= 0 && v <= 0xFFFF;
+    case TK::I8: return v >= -128 && v <= 127;
+    case TK::I16: return v >= -32768 && v <= 32767;
+    default: return false;
+    }
+}
+} // namespace
 EV Compiler::conditional(Node* n) {
     // prima la condizione: i nomi dei pattern (o is Q q ? q.Area() : 0) valgono nei rami
     condition(n->a);
@@ -1173,8 +1307,21 @@ EV Compiler::conditional(Node* n) {
     EV pb = exprType(n->c);
     TypeP ta = stripRef(pa.type), tb = stripRef(pb.type);
     TypeP rt = ta;
-    if (ta != tb) {
+    // Java (JLS 15.25): char/byte/short con una costante int che ci sta restano del loro tipo ('x' : 0 e' char)
+    auto smallWithConst = [&](TypeP small, const EV& other, TypeP ot) {
+        return lang_ == Dialect::Java && small && ot && !small->boxed && !ot->boxed && ot->k == TK::I32 && other.hasConst &&
+               (small->k == TK::C16 || small->k == TK::I8 || small->k == TK::I16) && fitsSmall(other.constValue.i, small->k);
+    };
+    if (ta != tb && smallWithConst(ta, pb, tb)) rt = ta;
+    else if (ta != tb && smallWithConst(tb, pa, ta)) rt = tb;
+    else if (ta != tb) {
         if (isNumeric(ta) && isNumeric(tb)) rt = arithmetic(ta, tb, n->pos);
+        else if (lang_ == Dialect::Java && ta->k == TK::Null && (tb->boxed || isRefLike(tb) || tb->k == TK::Native || tb->k == TK::Array || tb->k == TK::Func || tb->k == TK::Dynamic)) rt = tb;
+        else if (lang_ == Dialect::Java && tb->k == TK::Null && (ta->boxed || isRefLike(ta) || ta->k == TK::Native || ta->k == TK::Array || ta->k == TK::Func || ta->k == TK::Dynamic)) rt = ta;
+        else if (lang_ == Dialect::Java && ta->k == TK::Null && isNumeric(tb)) rt = boxedFor(tb);     // c ? null : 1 -> Integer
+        else if (lang_ == Dialect::Java && tb->k == TK::Null && isNumeric(ta)) rt = boxedFor(ta);
+        else if (lang_ == Dialect::Java && !(ta->k == TK::Class && tb->k == TK::Class && ta->cls && tb->cls && (ta->cls->derivesFrom(tb->cls) || tb->cls->derivesFrom(ta->cls))) &&
+                 ta->k != TK::Void && tb->k != TK::Void) rt = tObject_;   // tipi riferimento diversi: Object (lub semplificato)
         else if (ta->k == TK::Null) rt = tb->k == TK::Array && (lang_ == Dialect::C || lang_ == Dialect::Cpp) ? ptrTo(tb->elem) : tb;
         else if (tb->k == TK::Null) rt = ta->k == TK::Array && (lang_ == Dialect::C || lang_ == Dialect::Cpp) ? ptrTo(ta->elem) : ta;
         else if (ta->k == TK::Array && tb->k == TK::Array && ta->elem == tb->elem) rt = ptrTo(ta->elem);
@@ -1315,6 +1462,20 @@ EV Compiler::newExpr(Node* n) {
             return r;
         }
         TypeP et = resolveType(n->type, false);
+        if (lang_ == Dialect::Java && n->op == 1) {
+            // Java: new int[3][4] = array di array, tutti creati; new int[3][] = elementi null
+            TypeP at = arrayOf(et, -1, 1);
+            if (n->list.empty()) { initFromList(at, n->a, n->pos); r.type = at; return r; }
+            for (Node* d : n->list) {
+                EV p = exprType(d);
+                TypeP dt = unboxedOf(stripRef(p.type));
+                if (!isIntegral(dt) || dt->k == TK::I64 || dt->k == TK::Bool) error("la dimensione dell'array deve essere int", d->pos);
+                rvalue(d, tI32_);
+            }
+            emit(Op::NewArr, at->index, static_cast<std::uint8_t>(n->list.size()), 8);
+            r.type = at;
+            return r;
+        }
         if (!cfam) {
             const std::uint8_t rank = static_cast<std::uint8_t>(n->ival > 0 ? n->ival : 1);
             TypeP at = arrayOf(et, -1, rank);
@@ -1365,7 +1526,26 @@ EV Compiler::newExpr(Node* n) {
         return r;
     }
     TypeP t = resolveType(n->type, false);
+    diamondHint_ = nullptr;
     if (lang_ == Dialect::C) error("new non esiste in C: usa malloc", n->pos);
+    if (lang_ == Dialect::Java && n->b && n->b->k == K::Class) {
+        // classe anonima: new T(argomenti) { corpo } estende la classe T o realizza l'interfaccia T
+        ClassInfo* ac = javaLocalClass(n->b, t, n->type ? syms_[n->type->name] : std::string());
+        emit(Op::New, ac->id);
+        javaInitHidden(ac, n->a, n->pos);
+        ClassInfo* bc = ac->base;
+        if (bc && !bc->isNative) {
+            emit(Op::Dup);
+            callOverloads(bc->ctors, {}, {}, n->list, {}, n->pos, true, classType(bc), true, bc->name);
+        } else if (bc && bc->isNative && bc->isException) {
+            if (!n->list.empty()) { emit(Op::Dup); rvalue(n->list[0], tCsStr_); emit(Op::SetF, 0); }
+            if (n->list.size() > 1) { emit(Op::Dup); rvalue(n->list[1], tObject_); emit(Op::SetF, 1); }
+        } else if (!n->list.empty()) error("new " + typeName(t) + "(...) { }: un'interfaccia non ha costruttori (niente argomenti)", n->pos);
+        ensureFieldInit(ac);
+        if (ac->fieldInit) { emit(Op::Dup); emit(Op::Call, ac->fieldInit->index, 1); }
+        r.type = classType(ac);
+        return r;
+    }
     if (t->k == TK::Class && t->cls && !t->cls->isEnum) {
         ClassInfo* c = t->cls;
         completeClass(c);
@@ -1402,7 +1582,9 @@ EV Compiler::newExpr(Node* n) {
             if (c->isAbstract) error("la classe " + c->name + " e' astratta: non si puo' creare", n->pos);
             if (c->isInterface) error("non si crea un'interfaccia", n->pos);
             if (c->isStaticClass) error("una classe static non si crea", n->pos);
+            javaTouch(c);
             emit(Op::New, c->id, 0, static_cast<std::uint16_t>(cfam ? 1 : 0));
+            javaInitHidden(c, n->a, n->pos);
             if (c->ctors.empty()) {
                 if (!n->list.empty()) error("la classe " + c->name + " non ha costruttori con argomenti", n->pos);
                 if (n->a && cfam) {
@@ -1686,6 +1868,17 @@ EV Compiler::lambda(Node* n, TypeP want) {
         if (!n->list2.empty() || n->flags) error("una lambda con catture non diventa un puntatore a funzione", n->pos);
         want = want->elem;
     }
+    // Java: lambda verso un'interfaccia funzionale dell'utente (il tipo resta l'interfaccia)
+    TypeP ifaceType = nullptr;
+    if (lang_ == Dialect::Java && want && want->k == TK::Class) {
+        TypeP fnT = javaFunctional(want);
+        if (!fnT) error(typeName(want) + " non e' un'interfaccia funzionale (serve un solo metodo astratto)", n->pos);
+        ifaceType = want;
+        want = fnT;
+    }
+    if (lang_ == Dialect::Java && want && want->k == TK::Func && n->list.size() != want->args.size())
+        error("la lambda ha " + std::to_string(n->list.size()) + " parametri, " + javaSam(want) + " ne vuole " + std::to_string(want->args.size()), n->pos);
+    if (lang_ == Dialect::Java && want && want->k != TK::Func && want->k != TK::Dynamic) error("una lambda va assegnata a un'interfaccia funzionale, non a " + typeName(want), n->pos);
     // tipi dei parametri e del risultato
     std::vector<TypeP> ps;
     for (std::size_t i = 0; i < n->list.size(); ++i) {
@@ -1785,6 +1978,13 @@ EV Compiler::lambda(Node* n, TypeP want) {
     pos_ = savePos;
     cls_ = saveCls;
     stmtStart_ = saveStmt;
+    if (lang_ == Dialect::Java) {
+        // nomi delle pile come javac; i riferimenti a metodi non hanno una cornice propria
+        if (n->ival == 7) f->javaHidden = true;
+        else f->name = javaLambdaName(n);
+        // le locali catturate devono essere effettivamente final
+        for (const auto& cap : lc.captured) if (cap.first != "#this" && !cap.first.empty() && cap.first[0] != '$') javaNoteCapture(cap.first, n->pos, true);
+    }
     // creazione della chiusura nella funzione esterna: i valori catturati
     for (std::size_t i = 0; i < lc.sources.size(); ++i) {
         const EV& s = lc.sources[i];
@@ -1820,6 +2020,8 @@ EV Compiler::lambda(Node* n, TypeP want) {
     std::vector<TypeP> fps;
     for (const Param& p : f->params) fps.push_back(p.type);
     r.type = funcOf(f->ret, fps);
+    if (lang_ == Dialect::Java && want && want->k == TK::Func) r.type = want;   // il tipo dell'interfaccia (anche con i wrapper)
+    if (ifaceType) r.type = ifaceType;
     return r;
 }
 
@@ -1897,17 +2099,21 @@ EV Compiler::objInit(Node* n) {
 }
 void Compiler::disposeValue(TypeP t, Pos at) {
     t = stripRef(t);
+    // C#: Dispose(); Java (try-with-resources): close() di AutoCloseable
+    const bool java = lang_ == Dialect::Java;
+    const char* m = java ? "close" : "Dispose";
+    const std::string why = java ? "try (risorsa) vuole un oggetto AutoCloseable (con close())" : "using vuole un oggetto con Dispose()";
     if (t->k == TK::Class && t->cls) {
         bool found = false;
-        std::vector<Function*> ms = findMethods(t->cls, "Dispose", &found);
-        if (!found) error("using vuole un oggetto con Dispose()", at);
-        EV r = callOverloads(ms, {}, {}, {}, {}, at, true, t, false, "Dispose");
+        std::vector<Function*> ms = findMethods(t->cls, m, &found);
+        if (!found) error(why, at);
+        EV r = callOverloads(ms, {}, {}, {}, {}, at, true, t, false, m);
         if (r.cat != EV::Void) emit(Op::Pop);
         return;
     }
-    std::vector<std::int32_t> nat = nativeMembers(ownerKey(t), "Dispose", 0, NF::Static);
-    if (nat.empty()) error("using vuole un oggetto con Dispose()", at);
-    EV r = callOverloads({}, nat, {}, {}, {}, at, true, t, false, "Dispose");
+    std::vector<std::int32_t> nat = nativeMembers(ownerKey(t), m, 0, NF::Static);
+    if (nat.empty()) error(why, at);
+    EV r = callOverloads({}, nat, {}, {}, {}, at, true, t, false, m);
     if (r.cat != EV::Void) emit(Op::Pop);
 }
 

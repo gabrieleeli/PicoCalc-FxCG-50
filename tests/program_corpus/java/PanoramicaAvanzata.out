@@ -1,0 +1,23 @@
+init: campo statico
+init: blocco statico
+init: campo d'istanza
+init: blocco d'istanza
+init: costruttore (int) 1
+init: costruttore ()
+42 Ada:36
+lambda 5
+17 15
+true 2 z9
+1 v2
+6.5 uva 9
+[42]
+-126 -25536 z 98 int long Integer Object int double varargs0 0 2
+3.3000002 1.100000023841858 2 2.5 1.0 a 7
+java.lang.ArithmeticException: / by zero
+java.lang.ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3
+java.lang.NullPointerException: Cannot invoke "String.length()" because "s" is null
+java.lang.ClassCastException: class java.util.ArrayList cannot be cast to class java.util.Map (java.util.ArrayList and java.util.Map are in module java.base of loader 'bootstrap')
+java.lang.NumberFormatException: For input string: "12x"
+12 1,2,Fizz,4,Buzz,Fizz,7,8,Fizz,Buzz,11,Fizz,13,14,FizzBuzz
+niente true default
+8 false true

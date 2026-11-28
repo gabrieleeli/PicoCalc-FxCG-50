@@ -1,8 +1,8 @@
-# Esempi di Program (v1.20.0)
+# Esempi di Program (v1.20.0, Java dalla v1.21.0)
 
 Programmi completi per la modalità **Program** della Pimoroni Pico Plus 2 W
 ([PROGRAM.md](../../PROGRAM.md)). Si copiano sulla microSD nella cartella del
-loro linguaggio (`PICOCALC/CODE/C`, `CODE/CPP`, `CODE/CS`), con il PC o con
+loro linguaggio (`PICOCALC/CODE/C`, `CODE/CPP`, `CODE/CS`, `CODE/JAVA`), con il PC o con
 `tools/picocalc_link.py`, e si aprono dal gestore dei file di Program.
 
 | File | Linguaggio | Cosa mostra | Serve |
@@ -12,9 +12,11 @@ loro linguaggio (`PICOCALC/CODE/C`, `CODE/CPP`, `CODE/CS`), con il PC o con
 | [`cs/StatisticheCSV.cs`](cs/StatisticheCSV.cs) | C# | file CSV nella cartella del programma (`File.ReadAllLines`), media, deviazione, mediana, `Fx.Stat1Var`, `Fx.Regression`, colonne nelle liste 1 e 2 per Statistics | — |
 | [`cs/Duello.cs`](cs/Duello.cs) | C# | gioco a turni con classi, proprietà, `switch` su stringhe e un generatore pseudo-casuale proprio | — |
 | [`c/FigureLibreria.c`](c/FigureLibreria.c) | C | uso di una libreria installata (`#include <trasformazioni.h>`, che dipende da `matrici`) | libreria `trasformazioni` (Program › LIB) |
+| [`java/Polinomi.java`](java/Polinomi.java) | Java | frazioni e polinomi a coefficienti razionali: somma, prodotto, potenze, derivata, valore e radici razionali, eccezione per il denominatore zero (`import picocalc.polinomi.Polinomio;`) | librerie `polinomi` e `frazioni` (v1.21.0) |
+| [`java/Statistiche.java`](java/Statistiche.java) | Java | coppie (x, y) lette con `Scanner` fino alla fine dell'input: media, deviazioni, quartili e retta di regressione con la libreria `statistica` (`import picocalc.statistica.Statistica;`) | libreria `statistica` (v1.21.0) |
 
 Ogni esempio ha l'uscita attesa (`.out`) e, se legge l'input, le righe date
 (`.in`). `libraries_test` li esegue tutti con l'interprete dopo aver
 installato le librerie di [`libraries/`](../../../libraries) e confronta le
-uscite; le stesse uscite si ottengono con g++, gcc (`-std=gnu11` per `M_PI`)
-e Mono togliendo le sole chiamate alla libreria `fx`.
+uscite; le stesse uscite si ottengono con g++, gcc (`-std=gnu11` per `M_PI`),
+Mono e javac/java 21 togliendo le sole chiamate alla libreria `fx`.

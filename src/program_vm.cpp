@@ -81,6 +81,20 @@ std::string Vm::where() const {
 }
 std::string Vm::stackTrace() const {
     std::string out;
+    if (prog_->dialect == Dialect::Java) {
+        // Java: \tat Classe.metodo(File.java:N) dalla cornice piu' interna (solo quelle del programma)
+        for (std::size_t i = frames.size(); i-- > 0;) {
+            const Frame& f = frames[i];
+            if ((f.fn->name == "<init>" && !f.fn->owner) || f.fn->javaHidden || f.fn->lang != Dialect::Java) continue;
+            const SrcPos p = posOf(*f.fn, f.pc > 0 ? f.pc - 1 : 0);
+            std::string file = p.file < prog_->files.size() ? prog_->files[p.file] : std::string();
+            const std::size_t slash = file.find_last_of('/');
+            if (slash != std::string::npos) file = file.substr(slash + 1);
+            out += "\tat " + jv::frameName(f.fn) + "(" + file + ":" + std::to_string(p.line) + ")\n";
+            if (out.size() > 4000) break;
+        }
+        return out;
+    }
     for (std::size_t i = frames.size(); i-- > 0;) {
         const Frame& f = frames[i];
         if (f.fn->name == "<init>") continue;
@@ -120,7 +134,8 @@ ClassInfo* Vm::classNamed(const std::string& n, Dialect d) const {
 }
 Value Vm::makeException(ClassInfo* c, const std::string& msg) {
     InstObj* o = newInstance(c, c->lang == Dialect::Cpp);
-    o->fields[0] = newString(c->lang, msg);
+    // Java: un messaggio vuoto dalla libreria e' null (new NoSuchElementException())
+    o->fields[0] = c->lang == Dialect::Java && msg.empty() ? Value::null() : newString(c->lang, msg);
     o->fields[2] = newString(c->lang, stackTrace());
     return Value::ref(o);
 }
@@ -132,6 +147,16 @@ Value Vm::makeException(ClassInfo* c, const std::string& msg) {
         if (!c) c = prog_->faultClass[static_cast<int>(d)][static_cast<int>(FaultKind::Generic)];
         // C#: i messaggi standard di .NET per i guasti del linguaggio (e.Message come sul PC)
         std::string text = msg;
+        if (d == Dialect::Java && (k == FaultKind::NullPointer || k == FaultKind::DeadPointer) && !frames.empty()) {
+            // il messaggio del JDK per questa istruzione (Cannot invoke "..." because "..." is null)
+            const Frame& fr = frames.back();
+            const std::int32_t pc = fr.pc - 1;
+            const std::string* note = nullptr;
+            for (auto it = fr.fn->npe.rbegin(); it != fr.fn->npe.rend(); ++it)
+                if (it->first == pc) { note = &prog_->strings[it->second].bytes; break; }
+            if (note) text = *note;
+            else if (msg.rfind("Cannot ", 0) != 0) text.clear();     // come il JDK senza dettagli: messaggio null
+        }
         if (d == Dialect::CSharp) {
             switch (k) {
             case FaultKind::Index: text = "Index was outside the bounds of the array."; break;
@@ -185,10 +210,11 @@ Value Vm::makeException(ClassInfo* c, const std::string& msg) {
             const SrcPos q = posOf(*g.fn, g.pc > 0 ? g.pc - 1 : 0);
             lastThrowTrace.push_back(g.fn->name + " (" + (q.file < prog_->files.size() ? prog_->files[q.file] : std::string()) + ":" + std::to_string(q.line) + ")");
         }
-        // pila nel campo dell'eccezione (StackTrace)
+        // pila nel campo dell'eccezione (StackTrace); Java: quella della creazione (fillInStackTrace)
         if (v.holdsObj() && v.o->kind == OK::Inst) {
             InstObj* o = static_cast<InstObj*>(v.o);
-            if (o->cls && o->cls->isException && o->nfields > 2) o->fields[2] = newString(o->cls->lang, stackTrace());
+            if (o->cls && o->cls->isException && o->nfields > 2 && !(o->cls->lang == Dialect::Java && !o->fields[2].isNull()))
+                o->fields[2] = newString(o->cls->lang, stackTrace());
         }
     }
     throw ProgramThrow{v};
@@ -376,6 +402,7 @@ Value Vm::invokeFunction(const Function* f, const Value* args, int argc, bool ha
     return r;
 }
 Value Vm::invoke(const Value& fn, const Value* args, int argc) {
+    if (fn.k == VK::Ref && fn.o && fn.o->kind == OK::Native && static_cast<NativeObj*>(fn.o)->nk == NK::JFunc) return javaInvokeNative(*this, fn, args, argc);
     if (fn.k != VK::Fn) fault(FaultKind::NullPointer, "chiamata di una funzione nulla");
     std::vector<Value> full;
     const Function* f = nullptr;
@@ -426,6 +453,29 @@ void Vm::unwind(ProgramThrow& t, std::size_t stopDepth) {
             else stack[sp++] = t.value;
             fr.pc = h.target;
             return;
+        }
+        // Java (JLS 12.4.2): un'eccezione esce da <clinit>: la classe resta in errore (poi NoClassDefFoundError)
+        // e un'eccezione che non e' un Error diventa ExceptionInInitializerError con la causa
+        if (fr.fn->lang == Dialect::Java && fr.fn->owner && fr.fn->owner->staticInit == fr.fn) {
+            const ClassInfo* k = fr.fn->owner->erased ? fr.fn->owner->erased : fr.fn->owner;
+            if (static_cast<std::size_t>(k->id) < classReady.size()) classReady[static_cast<std::size_t>(k->id)] = 2;
+            if (t.value.holdsObj()) classInitErrors.push_back({k->id, t.value.o});   // per la causa di NoClassDefFoundError
+            const ClassInfo* error = classNamed("Error", Dialect::Java);
+            const bool isError = t.value.holdsObj() && t.value.o->kind == OK::Inst && static_cast<InstObj*>(t.value.o)->cls->derivesFrom(error);
+            sp = fr.base;
+            frames.pop_back();
+            if (!isError) {
+                if (ClassInfo* eiie = classNamed("ExceptionInInitializerError", Dialect::Java)) {
+                    const Value cause = t.value;
+                    const std::size_t mark = rootMark();
+                    if (cause.holdsObj()) temps_.push_back(cause.o);   // radice durante l'allocazione
+                    Value w = makeException(eiie, std::string());
+                    static_cast<InstObj*>(w.o)->fields[1] = cause;
+                    unroot(mark);
+                    t.value = w;
+                }
+            }
+            continue;
         }
         sp = fr.base;
         frames.pop_back();
@@ -549,6 +599,7 @@ void Vm::execute(std::size_t stopDepth) {
                     if (a->ek == VK::Void) fault(FaultKind::Generic, "memoria di malloc usata prima di avere un tipo (manca il cast?)");
                     if (i < 0 || static_cast<std::uint64_t>(i) >= a->count) {
                         const Dialect d = f->lang;
+                        if (d == Dialect::Java) fault(FaultKind::Index, "Index " + std::to_string(i) + " out of bounds for length " + std::to_string(a->count));
                         fault(FaultKind::Index, d == Dialect::CSharp ? "l'indice era fuori dai limiti della matrice" :
                               "indice " + std::to_string(i) + " fuori da [0, " + std::to_string(a->count == 0 ? -1 : static_cast<std::int64_t>(a->count) - 1) + "]");
                     }
@@ -718,6 +769,18 @@ void Vm::execute(std::size_t stopDepth) {
                 case Op::Not: S[sp - 1] = Value::boolean(!truthy(S[sp - 1])); break;
                 case Op::BitNot: { Value& a = S[sp - 1]; if (!isInt(a.k)) fault(FaultKind::Generic, "~ su un valore non intero"); a.i = wrap(a.k, ~a.i); break; }
                 case Op::Eq: case Op::Ne: case Op::Lt: case Op::Le: case Op::Gt: case Op::Ge: {
+                    if (in.c == 1) {
+                        // Java ==: identita' (riferimenti, wrapper con la cache, stringhe)
+                        const Value a = S[sp - 2], b = S[sp - 1];
+                        --sp;
+                        bool eq;
+                        if (a.isNull() || b.isNull()) eq = a.isNull() && b.isNull();
+                        else if (isNum(a.k) || a.k == VK::Bool) eq = a.k == b.k && a.i == b.i && a.idx == b.idx;
+                        else if (a.k == VK::Fn) eq = b.k == VK::Fn && a.f == b.f && (a.f == 0 ? a.i == b.i : a.o == b.o);
+                        else eq = a.holdsObj() && b.holdsObj() && a.o == b.o;
+                        S[sp - 1] = Value::boolean(in.op == Op::Eq ? eq : !eq);
+                        break;
+                    }
                     const Value a = S[sp - 2], b = S[sp - 1];
                     --sp;
                     int c = 0;
@@ -757,8 +820,9 @@ void Vm::execute(std::size_t stopDepth) {
                     break;
                 }
                 case Op::Concat: {
-                    const std::u16string a = S[sp - 2].isNull() ? std::u16string() : utf16(S[sp - 2]);
-                    const std::u16string b = S[sp - 1].isNull() ? std::u16string() : utf16(S[sp - 1]);
+                    const bool jnull = f->lang == Dialect::Java;
+                    const std::u16string a = S[sp - 2].isNull() ? (jnull ? std::u16string(u"null") : std::u16string()) : utf16(S[sp - 2]);
+                    const std::u16string b = S[sp - 1].isNull() ? (jnull ? std::u16string(u"null") : std::u16string()) : utf16(S[sp - 1]);
                     if (a.size() + b.size() > 4u * 1024u * 1024u) fault(FaultKind::Memory, "stringa troppo lunga");
                     StrWObj* s = newStrW(a + b);
                     --sp;
@@ -809,6 +873,30 @@ void Vm::execute(std::size_t stopDepth) {
                 }
                 case Op::CallV: case Op::CallI: {
                     const Value& recv = S[sp - in.b];
+                    if (in.op == Op::CallI && f->lang == Dialect::Java &&
+                        (recv.k == VK::Fn || (recv.holdsObj() && recv.o->kind == OK::Native && static_cast<NativeObj*>(recv.o)->nk == NK::JFunc))) {
+                        // Java: interfaccia funzionale dell'utente realizzata da una lambda
+                        if (in.c) { pushFrame(prog_->functions[static_cast<std::size_t>(in.c - 1)].get(), in.b); break; }   // metodo default
+                        const std::size_t fnPos = sp - in.b;
+                        const Value fv = recv;
+                        const int argc = in.b - 1;
+                        if (fv.k == VK::Ref) {
+                            const Value res = javaInvokeNative(*this, fv, S + fnPos + 1, argc);
+                            sp = fnPos;
+                            if (res.k != VK::Void) FX_PUSH(res);
+                            break;
+                        }
+                        if (fv.f == 0) {
+                            for (std::size_t i = fnPos; i + 1 < sp; ++i) S[i] = S[i + 1];
+                            --sp;
+                            pushFrame(prog_->functions[static_cast<std::size_t>(fv.i)].get(), argc);
+                        } else {
+                            ClosureObj* cl = static_cast<ClosureObj*>(fv.o);
+                            S[fnPos] = cl->bound ? cl->caps[0] : Value::ref(cl);
+                            pushFrame(prog_->functions[static_cast<std::size_t>(cl->fn)].get(), argc + 1);
+                        }
+                        break;
+                    }
                     Obj* o = objOf(recv);
                     if (o->kind != OK::Inst) fault(FaultKind::Generic, "metodo su un valore che non e' un oggetto");
                     ClassInfo* c = static_cast<InstObj*>(o)->cls;
@@ -819,8 +907,9 @@ void Vm::execute(std::size_t stopDepth) {
                     } else {
                         const std::string& sel = prog_->selectors[static_cast<std::size_t>(in.a)];
                         auto it = c->selectors.find(sel);
-                        if (it == c->selectors.end()) fault(FaultKind::Cast, "l'oggetto non implementa " + sel.substr(0, sel.find('/')));
-                        g = it->second;
+                        if (it == c->selectors.end() && in.c) g = prog_->functions[static_cast<std::size_t>(in.c - 1)].get();   // metodo default dell'interfaccia
+                        else if (it == c->selectors.end()) fault(FaultKind::Cast, "l'oggetto non implementa " + sel.substr(0, sel.find('/')));
+                        else g = it->second;
                     }
                     if (g->isAbstract && !g->defined) fault(FaultKind::NotImplemented, "metodo astratto " + g->name);
                     pushFrame(g, in.b);
@@ -856,6 +945,13 @@ void Vm::execute(std::size_t stopDepth) {
                 case Op::CallFn: {
                     const std::size_t fnPos = sp - in.b - 1;
                     const Value fv = S[fnPos];
+                    if (fv.k == VK::Ref && fv.o && fv.o->kind == OK::Native && static_cast<NativeObj*>(fv.o)->nk == NK::JFunc) {
+                        // Java: combinatore nativo (Comparator.comparing...)
+                        const Value res = javaInvokeNative(*this, fv, S + fnPos + 1, in.b);
+                        sp = fnPos;
+                        if (in.c & 1) FX_PUSH(res);
+                        break;
+                    }
                     if (fv.k != VK::Fn) fault(FaultKind::NullPointer, f->lang == Dialect::C || f->lang == Dialect::Cpp ? "chiamata di un puntatore a funzione NULL" : "delegato null");
                     if (fv.f == 0) {
                         for (std::size_t i = fnPos; i + 1 < sp; ++i) S[i] = S[i + 1];
@@ -880,11 +976,37 @@ void Vm::execute(std::size_t stopDepth) {
                     ClassInfo* c = prog_->classes[static_cast<std::size_t>(in.a)].get();
                     InstObj* o = newInstance(c, in.c == 1);
                     FX_PUSH(Value::ref(o));
+                    // Java: la pila di un'eccezione e' quella della sua creazione (Throwable())
+                    if (c->isException && c->lang == Dialect::Java && o->nfields > 2) o->fields[2] = newString(Dialect::Java, stackTrace());
                     break;
                 }
                 case Op::NewArr: {
                     TypeP et = prog_->typeAt(in.a);
                     const std::size_t dims = in.b ? in.b : 1;
+                    if (in.c & 8) {
+                        // Java: a = tipo dell'array risultato; ogni livello ha il tipo dei suoi elementi
+                        std::int64_t n[8];
+                        for (std::size_t i = 0; i < dims && i < 8; ++i) {
+                            n[i] = S[sp - dims + i].integer();
+                            if (n[i] < 0) raise("NegativeArraySizeException", std::to_string(n[i]));
+                            if (n[i] > 50000000) fault(FaultKind::Memory, "Java heap space");
+                        }
+                        sp -= dims;
+                        std::function<ArrayObj*(std::size_t, TypeP)> build = [&](std::size_t d, TypeP t) -> ArrayObj* {
+                            ArrayObj* a = newArray(t->elem, static_cast<std::uint32_t>(n[d]));
+                            a->type = t;
+                            if (d + 1 < dims) {
+                                root(a);
+                                for (std::int64_t k = 0; k < n[d]; ++k) a->set(static_cast<std::uint32_t>(k), Value::ref(build(d + 1, t->elem)));
+                            }
+                            return a;
+                        };
+                        const std::size_t mark = rootMark();
+                        ArrayObj* a = build(0, et);
+                        unroot(mark);
+                        FX_PUSH(Value::ref(a));
+                        break;
+                    }
                     const bool explicitAlloc = (in.c & 1) != 0;
                     if (in.c == 2) {
                         const std::int64_t r = S[sp - 2].integer(), c = S[sp - 1].integer();
@@ -981,8 +1103,65 @@ void Vm::execute(std::size_t stopDepth) {
                     const Value v = S[sp - 1];
                     ClassInfo* c = prog_->classes[static_cast<std::size_t>(in.a)].get();
                     bool r = false;
-                    if (v.holdsObj() && v.o->kind == OK::Inst) r = static_cast<InstObj*>(v.o)->cls->derivesFrom(c);
+                    if (v.holdsObj() && v.o->kind == OK::Inst) r = static_cast<InstObj*>(v.o)->cls->derivesErased(c);   // Java: Box<A> e' un Box
                     S[sp - 1] = Value::boolean(r);
+                    break;
+                }
+                case Op::Box: {
+                    Value& v = S[sp - 1];
+                    if (v.k == VK::Bool || v.k == VK::I8) v.idx = 0;
+                    else if (v.k == VK::C16) v.idx = v.i <= 127 ? 0 : ++boxSerial;
+                    else if (v.k == VK::I16 || v.k == VK::I32 || v.k == VK::I64) v.idx = (v.i >= -128 && v.i <= 127) ? 0 : ++boxSerial;
+                    else if (v.k == VK::F32 || v.k == VK::F64) v.idx = ++boxSerial;
+                    break;
+                }
+                case Op::Unbox: {
+                    Value& v = S[sp - 1];
+                    if (v.isNull()) fault(FaultKind::NullPointer, in.c ? prog_->strings[in.c].bytes : std::string("Cannot unbox a null value"));
+                    v.idx = 0;
+                    break;
+                }
+                case Op::CastBox: {
+                    const Value v = S[sp - 1];
+                    if (!v.isNull() && v.k != static_cast<VK>(in.b)) {
+                        Value want;
+                        want.k = static_cast<VK>(in.b);
+                        fault(FaultKind::Cast, javaCastMessage(jv::className(*this, v), jv::className(*this, want)));
+                    }
+                    break;
+                }
+                case Op::ClassInit: {
+                    // JLS 12.4.2: la classe e poi, prima, le superclassi non ancora inizializzate
+                    // (i <clinit> si impilano: l'ultimo messo, la superclasse piu' alta, gira per primo)
+                    if (classReady.size() < prog_->classes.size()) classReady.resize(prog_->classes.size(), 0);
+                    // Java: le istanze di un generico sono una classe sola (quella cancellata: un <clinit>)
+                    for (const ClassInfo* c = prog_->classes[static_cast<std::size_t>(in.a)].get(); c && !c->isNative; c = c->base) {
+                        const ClassInfo* k = c->erased ? c->erased : c;
+                        const std::size_t id = static_cast<std::size_t>(k->id);
+                        if (classReady[id] == 2) {
+                            // come il JDK 21: la causa e' l'eccezione dell'inizializzazione, con la sua pila
+                            ClassInfo* ncdfe = classNamed("NoClassDefFoundError", Dialect::Java);
+                            ClassInfo* eiie = classNamed("ExceptionInInitializerError", Dialect::Java);
+                            if (!ncdfe || !eiie) raise("NoClassDefFoundError", "Could not initialize class " + jv::javaName(k));
+                            const std::size_t mark = rootMark();
+                            Value err = makeException(ncdfe, "Could not initialize class " + jv::javaName(k));
+                            temps_.push_back(err.o);
+                            for (const auto& e : classInitErrors)
+                                if (e.first == k->id && e.second && e.second->kind == OK::Inst) {
+                                    const Value orig = Value::ref(e.second);
+                                    Value cause = makeException(eiie, "Exception " + jv::formatRef(*this, orig) + " [in thread \"main\"]");
+                                    InstObj* oi = static_cast<InstObj*>(e.second);
+                                    if (oi->nfields > 2) static_cast<InstObj*>(cause.o)->fields[2] = oi->fields[2];
+                                    static_cast<InstObj*>(err.o)->fields[1] = cause;
+                                    break;
+                                }
+                            unroot(mark);
+                            throwValue(err);
+                        }
+                        if (classReady[id]) break;
+                        classReady[id] = 1;
+                        if (k->staticInit) pushFrame(k->staticInit, 0);
+                    }
                     break;
                 }
                 case Op::CastCk: case Op::DynCast: {
@@ -990,10 +1169,11 @@ void Vm::execute(std::size_t stopDepth) {
                     ClassInfo* c = prog_->classes[static_cast<std::size_t>(in.a)].get();
                     if (v.isNull()) break;
                     Obj* o = v.k == VK::Ptr && v.f != 2 && v.idx != Whole ? objOf(loadPtr(v), true) : v.o;
-                    const bool ok = o && o->kind == OK::Inst && static_cast<InstObj*>(o)->cls->derivesFrom(c);
+                    const bool ok = o && o->kind == OK::Inst && static_cast<InstObj*>(o)->cls->derivesErased(c);
                     if (!ok) {
                         if (in.op == Op::DynCast) { S[sp - 1] = v.k == VK::Ptr ? Value::null() : Value::null(); break; }
                         if (in.b == 1) raise("bad_cast", "std::bad_cast");
+                        if (f->lang == Dialect::Java) fault(FaultKind::Cast, javaCastMessage(jv::className(*this, v), jv::javaName(c)));
                         if (f->lang == Dialect::CSharp) {
                             std::string from = o && o->kind == OK::Inst && static_cast<InstObj*>(o)->cls ? static_cast<InstObj*>(o)->cls->qualified : std::string("System.Object");
                             if (o && (o->kind == OK::StrW || o->kind == OK::StrB)) from = "System.String";
@@ -1006,6 +1186,25 @@ void Vm::execute(std::size_t stopDepth) {
                     break;
                 }
                 case Op::MkClosure: {
+                    if (in.c == 2) {
+                        // Java: oggetto -> interfaccia funzionale della libreria; a = selettore del metodo,
+                        // cercato nella classe dell'oggetto (le sottoclassi lo sovrascrivono); null resta null
+                        const Value recv = S[sp - 1];
+                        if (recv.isNull()) break;
+                        Obj* ro = objOf(recv);
+                        if (!ro || ro->kind != OK::Inst) fault(FaultKind::Cast, "l'oggetto non realizza l'interfaccia funzionale");
+                        const ClassInfo* rc = static_cast<InstObj*>(ro)->cls;
+                        const std::string& sel = prog_->selectors[static_cast<std::size_t>(in.a)];
+                        auto it = rc->selectors.find(sel);
+                        if (it == rc->selectors.end()) fault(FaultKind::Cast, "l'oggetto non implementa " + sel.substr(0, sel.find('/')));
+                        ClosureObj* c = heap_.make<ClosureObj>(heap_.resource());
+                        root(c);
+                        c->fn = it->second->index;
+                        c->bound = true;
+                        c->caps.push_back(recv);
+                        S[sp - 1] = Value::closure(c);
+                        break;
+                    }
                     ClosureObj* c = heap_.make<ClosureObj>(heap_.resource());
                     root(c);
                     c->fn = in.a;
@@ -1065,6 +1264,7 @@ Error Machine::Impl::uncaught(Vm& vm, const Value& v) {
         InstObj* o = static_cast<InstObj*>(v.o);
         const std::string m = o->nfields > 0 && !o->fields[0].isNull() ? vm.utf8(o->fields[0]) : std::string();
         if (d == Dialect::Cpp) msg = "Uncaught exception " + std::string(o->cls->isNative ? "std::" : "") + o->cls->name + (m.empty() ? "" : ": " + m);
+        else if (d == Dialect::Java) msg = jv::javaName(o->cls) + (o->fields[0].isNull() ? "" : ": " + m);
         else msg = o->cls->name + (m.empty() ? "" : ": " + m);
     } else if (v.holdsObj() && v.o->kind == OK::Inst) {
         msg = "Uncaught exception: oggetto " + static_cast<InstObj*>(v.o)->cls->name;
@@ -1082,6 +1282,11 @@ void Machine::Impl::body(void* arg) {
             vm.runProgram();
         } catch (ProgramThrow& t) {
             // eccezione non catturata: posizione del lancio
+            if (vm.prog_->dialect == Dialect::Java) {
+                // come il JDK: Exception in thread "main" ... sulla console e codice d'uscita 1
+                try { jv::printUncaught(vm, t.value); } catch (...) {}
+                im->exitCode = 1;
+            }
             Error e = uncaught(vm, t.value);
             if (vm.lastThrowLine > 0) { e.line = vm.lastThrowLine; e.column = vm.lastThrowColumn; e.file = vm.lastThrowFile; }
             e.trace = vm.lastThrowTrace;
@@ -1135,7 +1340,8 @@ bool Machine::step(step::Budget& budget) {
     vm.budget = nullptr;
     executed_ = vm.executed;
     if (impl_->finished) {
-        if (impl_->error) { state_ = State::Failed; throw Error(*impl_->error); }
+        // Java: l'eccezione non catturata ha anche il codice d'uscita 1 (come il JDK)
+        if (impl_->error) { state_ = State::Failed; exitCode_ = impl_->exitCode; throw Error(*impl_->error); }
         if (impl_->aborted) { state_ = State::Failed; return true; }
         state_ = State::Done;
         exitCode_ = impl_->exitCode;

@@ -386,6 +386,7 @@ void Compiler::emitCtorPrologue(Function* f, Node* decl) {
 }
 void Compiler::emitFieldInits(ClassInfo* c, Node* at) {
     for (Node* d : fieldInits_[c]) {
+        if (d->k == K::Block) { setPos(d->pos); markStatement(); statement(d); continue; }   // Java: blocco { } d'istanza
         const FieldInfo* fi = nullptr;
         for (const FieldInfo& f : c->fields) if (f.name == syms_[d->sym] && !f.isStatic) fi = &f;
         if (!fi) continue;
@@ -508,13 +509,31 @@ void Compiler::statement(Node* n) {
     case K::If: ifStmt(n); return;
     case K::While: case K::DoWhile: case K::For: loopStmt(n); return;
     case K::ForEach: forEachStmt(n); return;
-    case K::Switch: switchStmt(n); return;
+    case K::Switch: if (lang_ == Dialect::Java) { (void)javaSwitch(n, false); return; } switchStmt(n); return;
+    case K::Yield: {
+        if (yields_.empty()) error("yield fuori da uno switch-espressione", n->pos);
+        YieldCtx& y = yields_.back();
+        rvalue(n->a, y.type);
+        emit(Op::StoreL, y.slot);
+        emitExitTo(y.scopeDepth, y.finallyDepth);
+        y.jumps.push_back(emit(Op::Jmp, 0));
+        return;
+    }
     case K::Case: {
         if (switchCases_.empty()) error("case fuori da uno switch", n->pos);
         SwitchBuild& sb = *switchCases_.back();
         if (!n->a) {
             if (sb.defaultTarget >= 0) error("due default nello stesso switch", n->pos);
             sb.defaultTarget = here();
+        } else if (sb.enumCls) {
+            // Java: case COSTANTE dell'enum (il nome senza la classe)
+            if (n->a->k != K::Name) error("case di uno switch su un enum: serve il nome di una costante", n->a->pos);
+            const std::string cn = syms_[n->a->sym];
+            std::int64_t v = -1;
+            for (const auto& ev : sb.enumCls->enumValues) if (ev.first == cn) v = ev.second;
+            if (v < 0) error("'" + cn + "' non e' una costante di " + sb.enumCls->name, n->a->pos);
+            for (const auto& c : sb.cases) if (c.first == v) error("case " + cn + " ripetuto", n->pos);
+            sb.cases.push_back({v, here()});
         } else if (sb.strings) {
             if (n->a->k != K::StrLit) error("case di uno switch su stringhe: serve una stringa costante", n->a->pos);
             const std::string& s = units_[unit_].strings[n->a->str];
@@ -554,6 +573,25 @@ void Compiler::statement(Node* n) {
     }
     case K::Label: {
         const std::string nm = syms_[n->sym];
+        if (lang_ == Dialect::Java) {
+            if (n->a && (n->a->k == K::While || n->a->k == K::DoWhile || n->a->k == K::For || n->a->k == K::ForEach)) {
+                pendingLabel_ = n->sym;
+                statement(n->a);
+                return;
+            }
+            // blocco con etichetta: break etichetta esce dal blocco
+            LoopCtx lc;
+            lc.isSwitch = true;
+            lc.label = n->sym;
+            lc.scopeDepth = scopes_.size();
+            lc.finallyDepth = static_cast<std::int32_t>(finallies_.size());
+            loops_.push_back(lc);
+            statement(n->a);
+            lc = loops_.back();
+            loops_.pop_back();
+            for (std::int32_t b : lc.breaks) patch(b, here());
+            return;
+        }
         if (labels_.count(nm)) error("etichetta '" + nm + "' ripetuta", n->pos);
         labels_[nm] = here();
         if (n->a && (n->a->k == K::While || n->a->k == K::DoWhile || n->a->k == K::For || n->a->k == K::ForEach)) {
@@ -582,10 +620,17 @@ void Compiler::statement(Node* n) {
             convert(t, ptrTo(tChar8_), n->pos);
         }
         emit(Op::Throw);
+        if (lang_ == Dialect::Java) javaNpeNote("Cannot throw exception" + javaNpeBecause(n->a));
         return;
     }
     case K::UsingStmt: usingStmt(n); return;
     case K::Class: {
+        if (lang_ == Dialect::Java) {
+            // classe locale: visibile nel blocco da qui in poi
+            ClassInfo* c = javaLocalClass(n, nullptr);
+            scopes_.back().localTypes.push_back({syms_[n->sym], c});
+            return;
+        }
         // struct/class/enum locale (C/C++): come una dichiarazione del namespace
         ClassInfo* c = declareClass(ns_, n, nullptr);
         classUnit_[c] = {lang_, unit_, library_, ns_};
@@ -786,6 +831,9 @@ void Compiler::returnStmt(Node* n) {
     } else if (n->a->k == K::Lambda) {
         // return x => ...: i tipi dei parametri dal tipo del risultato (Func<int, Func<int, int>>)
         rvalue(n->a, rt);
+    } else if (lang_ == Dialect::Java) {
+        // Java: il tipo del risultato guida new X<>(), le lambda, i riferimenti a metodi e gli switch
+        rvalue(n->a, rt);
     } else {
         EV e = expr(n->a);
         // restituire una variabile locale per valore: niente copia, niente distruttore
@@ -820,6 +868,20 @@ bool Compiler::hasCleanups() const {
 }
 
 void Compiler::tryStmt(Node* n) {
+    if (lang_ == Dialect::Java) {
+        // javac: un catch dopo quello di una sua superclasse non si raggiunge mai
+        std::vector<std::pair<ClassInfo*, Node*>> seen;
+        for (Node* c : n->list) {
+            if (!c->type) continue;
+            TypeP ct = nullptr;
+            try { ct = stripRef(resolveType(c->type, false)); } catch (const Error&) { ct = nullptr; }
+            if (!ct || ct->k != TK::Class || !ct->cls) continue;
+            for (const auto& s : seen)
+                if (ct->cls != s.first && ct->cls->derivesFrom(s.first))
+                    error("Syntax ERROR: l'eccezione " + ct->cls->name + " e' gia' catturata da catch (" + s.first->name + ") (javac: exception has already been caught)", c->pos);
+            seen.push_back({ct->cls, c});
+        }
+    }
     if (lang_ == Dialect::C) error("try non esiste in C", n->pos);
     const std::int32_t tryStart = here();
     const std::size_t handlerBase = fn_->handlers.size();
@@ -974,7 +1036,30 @@ void Compiler::usingStmt(Node* n) {
     h.cleanup = true;
     h.slot = fn_->nlocals++;
     fn_->handlers.push_back(h);
-    dispose();
+    if (lang_ == Dialect::Java) {
+        // Java (JLS 14.20.3): con un'eccezione del corpo, un'eccezione di close() vi si aggiunge come
+        // soppressa (addSuppressed) e si rilancia quella del corpo; C#: l'eccezione di Dispose() la sostituisce
+        emit(Op::LoadL, slot);
+        const std::int32_t none = emit(Op::Jz, 0);
+        const std::int32_t closeStart = here();
+        emit(Op::LoadL, slot);
+        disposeValue(rt, n->pos);
+        const std::int32_t closeEnd = here();
+        const std::int32_t done = emit(Op::Jmp, 0);
+        Handler hs;
+        hs.start = closeStart;
+        hs.end = closeEnd;
+        hs.target = here();
+        hs.slot = fn_->nlocals++;
+        fn_->handlers.push_back(hs);
+        const std::vector<std::int32_t> add = nativeMembers("Exception", "addSuppressed", 0, NF::Static);
+        if (add.empty()) error("addSuppressed non disponibile", n->pos);
+        emit(Op::LoadL, h.slot);
+        emit(Op::LoadL, hs.slot);
+        emit(Op::CallN, add[0], 2, 0);
+        patch(none, here());
+        patch(done, here());
+    } else dispose();
     emit(Op::Rethrow, h.slot);
     patch(jmp, here());
     dispose();
@@ -990,7 +1075,9 @@ void Compiler::declareLocalVars(Node* n) {
         const std::string nm = syms_[d->sym];
         TypeP t = resolveType(d->type, false);
         if (t->k == TK::Void) error("variabile di tipo void", d->pos);
-        const bool isConst = (d->mods & (MConst | MConstexpr)) != 0 || (d->type && d->type->isConst);
+        // Java: final con il valore iniziale non si riassegna (javac: cannot assign a value to final variable)
+        const bool isConst = (d->mods & (MConst | MConstexpr)) != 0 || (d->type && d->type->isConst) ||
+                             (lang_ == Dialect::Java && (d->mods & MFinal) && d->a);
         if (isStatic && lang_ != Dialect::CSharp && lang_ != Dialect::Java) {
             // static locale: un globale con il nome nascosto, inizializzato una volta
             staticLocal(d, t, nm);
@@ -1072,6 +1159,8 @@ void Compiler::declareLocalVars(Node* n) {
         // costante intera di compilazione (const int N = 5;)
         std::int64_t cv = 0;
         if (isConst && d->a && isIntegral(t) && d->a->k != K::InitList && constInt(d->a, cv)) { v.hasConstValue = true; v.constValue = Value::ofInt(vkOf(t), cv); }
+        if (lang_ == Dialect::Java && (d->mods & MFinal) && d->a && javaConstantInit(d->a, t)) v.constInit = d->a;
+        if (lang_ == Dialect::Java) { v.hasInit = d->a != nullptr || !d->list.empty(); v.unassigned = !v.hasInit; }
         initVariable(v, d, d->pos);
         if (boxed) emit(Op::NewBox, v.slot);
         if (v.needsDtor && scopes_.back().cleanupStart < 0) scopes_.back().cleanupStart = here();
@@ -1150,6 +1239,12 @@ void Compiler::initVariable(LocalVar& v, Node* d, Pos at) {
             pushString(s, Dialect::C, false);
             emit(Op::CallN, nativeIndex("string.h", "", "strcpy", "charptr(charptr,cstr)"), 2, 1);
             emit(Op::Pop);
+            emit(Op::StoreL, v.slot);
+            return;
+        }
+        if (lang_ == Dialect::Java && !(t->k == TK::Dynamic && t->size == -2)) {
+            // Java: tipo voluto per <>, lambda, riferimenti a metodi e Comparator.comparing
+            rvalue(d->a, t);
             emit(Op::StoreL, v.slot);
             return;
         }
@@ -1235,7 +1330,9 @@ void Compiler::constructObject(ClassInfo* c, const std::vector<Node*>& args, Pos
     completeClass(c);
     if (c->isAbstract) error("la classe " + c->name + " e' astratta: non si puo' creare", at);
     if (c->isInterface) error("non si crea un'interfaccia", at);
+    javaTouch(c);
     emit(Op::New, c->id);
+    javaInitHidden(c, nullptr, at);
     if (c->ctors.empty()) {
         if (!args.empty()) {
             // aggregato (struct senza costruttori): T x{a, b} / T(a, b) non e' ammesso
@@ -1271,6 +1368,18 @@ void Compiler::constructNative(TypeP t, const std::vector<Node*>& args, Pos at) 
         if (args.size() == 1) { rvalue(args[0], t); return; }
         if (args.empty()) { defaultInit(t, at); return; }
         error("inizializzazione non valida per " + typeName(t), at);
+    }
+    if (lang_ == Dialect::Java) {
+        // Java: il costruttore nativo crea l'oggetto (fabbrica statica con il tipo in NativeCall::type)
+        std::vector<std::int32_t> ctors = nativeCtors(t);
+        if (ctors.empty()) {
+            if (!args.empty()) error(typeName(t) + " non ha costruttori con argomenti", at);
+            emit(Op::NewNative, t->index);
+            return;
+        }
+        EV r = callOverloads({}, ctors, {}, args, {}, at, false, t, false, typeName(t));
+        (void)r;
+        return;
     }
     emit(Op::NewNative, t->index);
     if (args.empty()) return;
@@ -1491,6 +1600,11 @@ void Compiler::bindNames(Node* n, TypeP t, std::int32_t slot, bool byRef) {
 
 // ================================================================ foreach / range-for
 void Compiler::forEachStmt(Node* n) {
+    if (lang_ == Dialect::Java) {
+        // Java: for (T x : c) = for (Iterator it = c.iterator(); it.hasNext();) { T x = it.next(); ... } (array: indice)
+        EV probe = exprType(n->b);
+        if (stripRef(probe.type)->k != TK::Array) { statement(javaForEachLowered(n)); return; }
+    }
     LoopCtx lc;
     lc.label = pendingLabel_;
     pendingLabel_ = 0;
