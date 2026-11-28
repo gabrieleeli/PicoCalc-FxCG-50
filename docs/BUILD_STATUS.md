@@ -1,9 +1,50 @@
-# Build status — v1.20.0 (Program sulla microSD con C, C++, C# e librerie sulla Plus; Raspberry Pi Pico 2 W congelato)
+# Build status — v1.21.0 (Java in Program, capitolo 8 completo, Program Available sulla Plus; Raspberry Pi Pico 2 W congelato)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.20.0" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.21.0" descrivono le build delle versioni precedenti.
 
-## v1.20.0 — `main`
+## v1.21.0 — `main`
+
+Build pulite con `scripts/build.sh --clean --board <scheda>` (Release, `-O2`;
+sul Pico 2 W `-Os` per i sorgenti di `FXAI_PICO2W_SIZE_SOURCES`; sulla Plus
+`-Os` per il codice di Program fuori dal ciclo della macchina,
+`FXAI_PLUS_SIZE_SOURCES`, e **nuovo** per i controller di Statistics,
+Geometry e Table, `FXAI_PLUS_UI_SIZE_SOURCES`; **nuovo** sulla Plus il printf
+della newlib, `pico_set_printf_implementation(compiler)`), nello stesso
+ambiente della v1.20.0 (Pico SDK 2.2.0, `gcc-arm-none-eabi` 13.2.1). Novità:
+Java in Program e il capitolo 8 completo sulla Plus
+([reports/SVILUPPO_v1.21.0.md](reports/SVILUPPO_v1.21.0.md)). **Nessuna prova su hardware.**
+
+> **Raspberry Pi Pico 2 W congelato alla v1.16.0**: 1 944 228 byte, confrontato
+> byte per byte con la v1.20.0 compilata nello stesso ambiente: 5 byte
+> diversi, la cifra della stringa della versione in quattro punti
+> («1.20.0» → «1.21.0») e una cifra della data di compilazione; stesse
+> modalità, stessa RAM statica.
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (7 536 128 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 889 152 byte) |
+| Immagine flash | 3 767 560 byte (`__flash_binary_end` = `0x10397D08`) = 89,8 % della partizione da 4 MB (budget < 90 %: 3 774 873 B, restano 7 313 B); +127 936 byte rispetto alla v1.20.0 (codice di Program 1 124 672 B: interprete con le librerie native dei quattro linguaggi e `fx` 949 276 B, di cui Java 262 731 B; archivio, librerie e HTTPS 103 098 B; controller 72 298 B). La prima immagine completa della v1.21.0 era di 3 929 832 B (93,7 %): `Double.toString` senza `std::to_chars` (−131 KB) e i controller di Statistics, Geometry e Table a `-Os` (−53 KB); il printf della newlib costa circa 10 KB | **1 944 228 byte** (`0x101DAAA4`) = 92 % della partizione da 2 MB, identica alla v1.20.0 salvo versione e data; restano 120 156 B sotto il budget di 2 064 384 B |
+| Codice nuovo nell'immagine | front-end e libreria di Java (`program_parse_java`, `program_compile_java`, `program_lib_java`, `program_lib_java_util`, `program_regex`, `program_fdlibm`), voci del capitolo 8 in `program_app` e `code_store` (28 modelli), printf della newlib | nessuno (mappa: oggetti e simboli esclusi come nella v1.20.0, nessuno nell'immagine) |
+| RAM statica | 314 488 byte fino a `__end__` = `0x2004CA78` (+952: stato delle classi di Java e record `0x010A` v3) | 305 236 byte (`0x2004A854`, invariata) |
+| Heap SRAM | 177 544 byte (`__end__` → `0x20078000`) | 186 284 byte (invariato) |
+| Frame di stack (`-fstack-usage`) | massimo invariato `libs::FolderSource::poll` 2 080 B; `prog::compile` 1 840 B (+464, progetti con i pacchetti; nel ciclo principale, pila di 32 KB), `jv::format` 448 B; il codice dei programmi gira nella coroutine da 48 KB | invariati |
+| Warning | **nessuno** del compilatore | nessuno |
+| SHA-256 dell'UF2 locale | `7484f53640f79244515bd8c56d645b4efe4cb9ca0a39b363f22c66bb89074864` | `dfda7dc5eb1541ab519893e4dea7deab321f76084c74b4aec2d428b26e29fc5f` |
+
+### Test
+
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | 73/73: 69 suite C++ con **23 120** controlli (nuova: `program_java_ref_test`), `mem_pools_smoke`, `sd_interop_test`, `link_tool_test`, `libraries_index_test` | 54/54: 52 suite con **16 782** controlli (solo `architecture_test` cambia: 2 522), `mem_pools_smoke`, `sd_interop_test` |
+| AddressSanitizer + UBSan bloccante (`--sanitize`) | 73/73 (sul codice finale; il primo giro ha trovato F23) | 54/54 |
+| ThreadSanitizer (`--tsan`) | superato | superato |
+| Relay AI (Python, `unittest`) | 15/15 | — |
+| Fuzzing (≥ 300 s per harness nuovo o toccato) | nuovo: `fuzz_java` 456 366 esecuzioni (312 s, sul codice finale); toccati: `fuzz_c` 310 013 (318 s), `fuzz_cpp` 218 727 (329 s), `fuzz_cs` 308 757 (326 s), `fuzz_program` 760 511 (317 s), `fuzz_modes` 708 455 (333 s), `fuzz_ui` 7 994 (311 s), `fuzz_codestore` 130 643 (312 s): nessun crash né artefatto. Il cancello ha trovato F23 con UBSan e F24 con il corpus ([SVILUPPO §6](reports/SVILUPPO_v1.21.0.md)) | — |
+| Corpus differenziale | 84 programmi (C 12, C++ 25, C# 14, Java 33) identici a gcc, g++, Mono e javac/java 21, anche il codice d'uscita | — |
+| Simulatore (`tools/sim_compare.py`) | 234 identici: 207 precedenti invariati, 6 rigenerati per cambiamenti voluti (128, 172, 212, 213, 216, 223), 21 nuovi (224–244) | — |
+
+## v1.20.0
 
 Build pulite con `scripts/build.sh --clean --board <scheda>` (Release, `-O2`;
 sul Pico 2 W `-Os` per i sorgenti di `FXAI_PICO2W_SIZE_SOURCES`; **nuovo**:

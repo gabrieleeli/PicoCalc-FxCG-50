@@ -56,7 +56,7 @@ si sono aggiunte:
 | Voce dell'analisi | Implementato | Motivo |
 |---|---|---|
 | §6.2 RECENT su F6 della pagina 3 | F5 (S11) | F6 è «▷» |
-| §7 stima di 117 KB per Java e il capitolo 8 | 275 KB (Java 257 KB, controller e archivio 18 KB): S3 (−131 KB), S19 (+10 KB), S20 (−53 KB); immagine al 89,7 % (budget 90 %) | la libreria di Java è più grande del previsto (javadoc, messaggi del JDK, tabelle) |
+| §7 stima di 117 KB per Java e il capitolo 8 | 280 KB (Java 263 KB, controller e archivio 18 KB): S3 (−131 KB), S19 (+10 KB), S20 (−53 KB), S24 (+5 KB); immagine all'89,8 % (budget 90 %) | la libreria di Java è più grande del previsto (javadoc, messaggi del JDK, tabelle) |
 | LJ-29: `obj.<T>m()` non supportato | **supportato** (argomenti di tipo espliciti sui metodi generici) | serviva al corpus |
 | §5.1 `StringBuilder.capacity()` | non supportato (errore chiaro «StringBuilder non ha il membro 'capacity'») | il valore dipende dalla politica di crescita interna del JDK; nessun programma del corpus lo usa |
 | §5.4 `Arrays.asList`: «`set` scrive nell'array» | lista a dimensione fissa **copiata** dall'array: `set` non scrive nell'array e le modifiche all'array non si vedono (DJ8 estesa); il tipo (`List<Integer>` da `Integer[]`, `List<int[]>` da `int[]`) è quello di Java | una vista viva richiederebbe un oggetto collegato all'array |
@@ -125,20 +125,20 @@ DJ1–DJ11, con DJ7 più stretta (S21) e DJ8 estesa ad `Arrays.asList`. In più:
 
 | Verifica | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
 |---|---|---|
-| CTest (`tests/run_host_tests.sh`) | **73/73** (suite nuova: `program_java_ref_test`) | **54/54** |
+| CTest (`tests/run_host_tests.sh`) | **73/73**: 69 suite con 23 120 controlli (suite nuova: `program_java_ref_test`) | **54/54**: 52 suite con 16 782 controlli |
 | Suite cambiate | `program_lang_test` 279 (LJ, DB-05 nei quattro linguaggi), `program_corpus_test` 86 (51 programmi C/C++/C# e 33 Java), `program_java_ref_test` 13 (6 tabelle), `code_store_test` 391 (28 modelli, SD-03, nomi Java), `program_flow_test` 336 (capitolo 8, 28 modelli dall'interfaccia, progetto Java), `base_modes_test` 453 (record v3, blocchi di testo), `architecture_test` 2 988 (Program Available, printf della newlib), `libraries_test` 64, `apps_init_test` e `base_flow_test` con il NEW nuovo | `architecture_test` 2 522 |
-| ASan + UBSan (bloccante), TSan | vedi §9 | vedi §9 |
+| ASan + UBSan (bloccante), TSan | **73/73** e TSan superato sul codice finale; il primo giro ha trovato F23 (UBSan, `program_java_ref_test`) | **54/54**, TSan superato (il profilo del Pico 2 W non compila i sorgenti di Java) |
 | Corpus differenziale | 33 programmi Java identici a `javac -g`/`java` 21 (uscita e codice d'uscita; `FormatoLimiti` con ~170 specifiche di formato, F24); i 51 di C, C++ e C# invariati; i 28 modelli identici a gcc, g++, Mono e javac/java | — |
 | Prove differenziali sparse | 131 685 `toString` di reali, 1 508 righe di `Character`, tre panoramiche dei costrutti comuni (§6 F17–F22) | — |
-| Fuzzing (≥ 300 s per harness nuovo o toccato, sul codice finale) | vedi §9 | — |
+| Fuzzing (≥ 300 s per harness nuovo o toccato) | nuovo: `fuzz_java` **456 366** esecuzioni in 312 s sul codice finale (copertura 57 033; il giro precedente, prima di S24, 403 165 in 310 s); toccati: `fuzz_c` 310 013 (318 s), `fuzz_cpp` 218 727 (329 s), `fuzz_cs` 308 757 (326 s), `fuzz_program` 760 511 (317 s), `fuzz_modes` 708 455 (333 s), `fuzz_ui` 7 994 (311 s), `fuzz_codestore` 130 643 (312 s): **nessun crash, nessun timeout, nessun artefatto**. Questi sette sono stati eseguiti prima di F23/F24, che cambiano solo la libreria di Java (`program_lib_java*.cpp`, `program_compile_java.cpp`), raggiunta soltanto dai programmi Java di `fuzz_java` | — |
 | Simulatore (`tools/sim_compare.py`) | **234 identici** al confronto finale: 207 precedenti invariati, 6 rigenerati per cambiamenti voluti (128 e 172: Program non è più «Base» nel menu; 212 e 213: la barra del DEBUG su due pagine; 216: RECENT al posto di MIGR nella pagina 3; 223: i campi nuovi di SET UP), 21 nuovi (224–244, `tests/sim/program_v121.txt`) | le stesse schermate |
-| Relay AI | vedi §9 | — |
+| Relay AI | 15/15 (`unittest`, ambiente virtuale con `anthropic` e `openai` di `requirements.txt`) | — |
 
 ## 8. Firmware e memoria
 
 | Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
 |---|---|---|
-| Immagine | **3 762 468 B** = 89,7 % della partizione da 4 MB (+122 844 B sulla v1.20.0; budget 3 774 873 B: restano 12 405 B) | **1 944 228 B**, identica alla v1.20.0 salvo la stringa della versione e la data (5 byte) |
+| Immagine | **3 767 560 B** = 89,8 % della partizione da 4 MB (+127 936 B sulla v1.20.0; budget 3 774 873 B: restano 7 313 B) | **1 944 228 B**, identica alla v1.20.0 salvo la stringa della versione e la data (5 byte) |
 | RAM statica | 314 488 B fino a `__end__` = `0x2004CA78` (+952 B: lo stato delle classi di Java e del record v3); heap SRAM 177 544 B | invariata |
 | Warning del compilatore | nessuno | nessuno |
 
@@ -146,14 +146,15 @@ Flash del codice di Program sulla Plus (mappa del linker, `tools/map_sizes.py`):
 
 | Parte | Flash (B) |
 |---|---:|
-| Interprete (lexer, parser, compilatore, macchina, heap, formati, librerie native dei quattro linguaggi, `fx`, progetto, coroutine) | 943 879 |
-| — di cui Java: parser 35 507, compilatore 47 287, `java.lang` 80 643, `java.util`/`io`/`nio` 76 387, espressioni regolari 13 598, fdlibm 3 912 | 257 334 |
+| Interprete (lexer, parser, compilatore, macchina, heap, formati, librerie native dei quattro linguaggi, `fx`, progetto, coroutine) | 949 276 |
+| — di cui Java: parser 35 507, compilatore 47 883, `java.lang` e il Formatter 85 440, `java.util`/`io`/`nio` 76 391, espressioni regolari 13 598, fdlibm 3 912 | 262 731 |
 | Archivio (`code_store` con i modelli), librerie (`lib_manager`, `json_lite`, `sha256`), HTTPS (`lib_fetch`, `fetch_pico`) | 103 098 |
 | Controller (`program_app`, `program_mode`) | 72 298 |
-| **Totale** | **1 119 275** (+274 643 sulla v1.20.0) |
+| **Totale** | **1 124 672** (+280 040 sulla v1.20.0) |
 
 Budget: la prima immagine completa della v1.21.0 era di 3 929 832 B (93,7 %).
-Le misure (§2 S3, S19, S20) l'hanno portata a 3 762 468 B. Il margine per la
+Le misure (§2 S3, S19, S20) l'hanno portata a 3 762 468 B; il Formatter del JDK
+(S24) aggiunge 5 092 B, per un'immagine finale di 3 767 560 B. Il margine per la
 v1.22.0 (Python alla parità del capitolo 17) è piccolo: la v1.22.0 dovrà
 portare a `-Os` altri controller freddi della Plus (Run-Matrix, Graph, 3D
 Graph, Equation, editor delle matrici, Link, Financial: circa 250 KB a `-O2`)
@@ -167,11 +168,11 @@ Dettagli e hash degli UF2: [BUILD_STATUS.md](../BUILD_STATUS.md).
 |---|---|
 | `git fetch origin main` | `main` fermo a `807e4dc`: fast-forward |
 | `tests/run_host_tests.sh` (due profili) | 73/73 e 54/54 |
-| `--sanitize --tsan` | in corso |
+| `--sanitize --tsan` | Plus 73/73 e TSan, Pico 2 W 54/54 e TSan; il primo giro ha trovato F23, corretto e ripetuto sul codice finale |
 | Corpus differenziale | 84/84 programmi (33 Java) identici a javac/java, gcc, g++ e Mono |
-| Fuzzing ≥ 300 s per harness nuovo o toccato | in corso |
+| Fuzzing ≥ 300 s per harness nuovo o toccato | 8 harness (1 nuovo, 7 toccati) da 310 a 333 s, nessun crash; `fuzz_java` ripetuto sul codice finale (§7) |
 | Simulatore | 207 identici, 6 rigenerati con il motivo, 21 nuovi; confronto finale 234/234 |
-| Firmware | due schede `--clean`, nessun warning; Plus 89,7 % (< 90 %); Pico 2 W 1 944 228 B, identico alla v1.20.0 salvo la stringa della versione e la data |
-| Congelamento del Pico 2 W | `architecture_test` («Pico 2 W frozen at v1.16.0»); immagine confrontata byte per byte con la v1.20.0 compilata nello stesso ambiente: **5 byte diversi**, le due cifre della versione in quattro punti e la data |
-| Relay | in corso |
+| Firmware | due schede `--clean`, nessun warning; Plus 3 767 560 B = 89,8 % (< 90 %, restano 7 313 B); Pico 2 W 1 944 228 B, identico alla v1.20.0 salvo la stringa della versione e la data |
+| Congelamento del Pico 2 W | `architecture_test` («Pico 2 W frozen at v1.16.0»); immagine confrontata byte per byte con la v1.20.0 compilata nello stesso ambiente: **5 byte diversi**, la cifra della versione in quattro punti («1.20.0» → «1.21.0») e una cifra della data |
+| Relay | 15/15 |
 | Documentazione | ANALISI_FONTI e SVILUPPO v1.21.0, PROGRAM, LIBRARIES, STORAGE, FILE_FORMATS, esempi Java in `docs/examples/program/java`, HARDWARE_TEST_v1.21.0, FEATURE_MATRIX, ROADMAP, BUILD_STATUS, CHANGELOG, TESTING, README, docs/README, releases/v1.21.0, CONTINUE, VERSION |

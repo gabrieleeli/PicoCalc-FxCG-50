@@ -18,7 +18,7 @@ errori F1–F24, test, firmware, cancello). Versioni precedenti:
 > della v1.17.0 salvo i 4 byte della stringa della versione (1 944 228 B); nella
 > v1.19.0, nella v1.20.0 e nella v1.21.0 è ancora di 1 944 228 B, uguale alla
 > precedente salvo la versione e la data. **Plus: budget del 90 % (3 774 873
-> B)**; nella v1.21.0 l'immagine è di @@PLUS_IMG@@ con `-Os` sul codice di
+> B)**; nella v1.21.0 l'immagine è di 3 767 560 B (89,8 %, restano 7 313 B) con `-Os` sul codice di
 > Program fuori dal ciclo della macchina (`FXAI_PLUS_SIZE_SOURCES`), sui
 > sorgenti del Pico 2 W e sui controller di Statistics, Geometry e Table
 > (`FXAI_PLUS_UI_SIZE_SOURCES`), e con il printf della newlib (esatto) al
