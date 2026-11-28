@@ -1,9 +1,13 @@
 # Documentazione
 
-## Documenti attuali (v1.20.0)
+## Documenti attuali (v1.21.0)
 
 | Documento | Contenuto |
 |---|---|
+| [reports/ANALISI_FONTI_v1.21.0.md](reports/ANALISI_FONTI_v1.21.0.md) | v1.21.0: sottoinsieme di Java 17 costrutto per costrutto (LJ), libreria `java.*` metodo per metodo, comportamenti del JDK 21 misurati prima del codice, voci del capitolo 8 rimaste (PM, ED, DB, SD), budget della flash, differenze (DJ) e domande con le risposte scelte prima del codice |
+| [reports/SVILUPPO_v1.21.0.md](reports/SVILUPPO_v1.21.0.md) | v1.21.0: decisioni (S1–S24), scostamenti dall'analisi, codice, differenze inevitabili, errori trovati (corpus differenziale, tabelle del JDK, sanitizer), test, firmware e flash di Java, cancello |
+| [PROGRAM.md](PROGRAM.md) · [LIBRARIES.md](LIBRARIES.md) · [examples/program](examples/program/README.md) | v1.21.0: Java, modelli, RECENT, MATCH, MENU, CHAR, CALLS e le librerie Java (`LIB/JAVA`) con gli esempi `Polinomi.java` e `Statistiche.java` |
+| [HARDWARE_TEST_v1.21.0.md](HARDWARE_TEST_v1.21.0.md) | collaudo della v1.21.0: reali esatti sul dispositivo (printf della newlib), Java (corpus, tempi, progetti, librerie via Wi-Fi), voci del capitolo 8, SD protetta e piena, ritorno alla v1.20.0, Pico 2 W invariato (HW-314…HW-333) |
 | [reports/ANALISI_FONTI_v1.20.0.md](reports/ANALISI_FONTI_v1.20.0.md) | v1.20.0: tabelle del capitolo 8 (elenco, password, RUN, editor, DEBUG, archivio, migrazione, libreria `fx`), sottoinsiemi di C, C++ e C# costrutto per costrutto (LK, LC, LP, LS), progetto del nucleo dell'interprete e del gestore delle librerie, differenze e domande con le risposte scelte prima del codice |
 | [reports/SVILUPPO_v1.20.0.md](reports/SVILUPPO_v1.20.0.md) | v1.20.0: decisioni, scostamenti dall'analisi e voci rimandate alla v1.21.0, codice, errori trovati (fuzzer e corpus differenziale), test, firmware, cancello |
 | [PROGRAM.md](PROGRAM.md) · [LIBRARIES.md](LIBRARIES.md) · [examples/program](examples/program/README.md) | guida di Program (programmi sulla microSD, gestore dei file, editor, RUN, DEBUG, linguaggi, libreria `fx`), delle librerie (manifest, indice, LIB, installazione atomica) ed esempi completi |

@@ -710,6 +710,7 @@ void Compiler::setupJavaClasses() {
     ClassInfo* link = exc("LinkageError", err, "java.lang");     // v1.21.0: errori dell'inizializzazione delle classi (JLS 12.4.2)
     exc("ExceptionInInitializerError", link, "java.lang");
     exc("NoClassDefFoundError", link, "java.lang");
+    exc("AbstractMethodError", exc("IncompatibleClassChangeError", link, "java.lang"), "java.lang");
     exc("ConcurrentModificationException", rt, "java.util");
     ClassInfo* nse = exc("NoSuchElementException", rt, "java.util");
     exc("InputMismatchException", nse, "java.util");
@@ -718,6 +719,11 @@ void Compiler::setupJavaClasses() {
     exc("IllegalFormatConversionException", ife, "java.util");
     exc("MissingFormatArgumentException", ife, "java.util");
     exc("UnknownFormatConversionException", ife, "java.util");
+    // v1.21.0: i controlli delle specifiche come nel Formatter del JDK 21
+    for (const char* n : {"DuplicateFormatFlagsException", "IllegalFormatFlagsException", "FormatFlagsConversionMismatchException",
+                          "MissingFormatWidthException", "IllegalFormatWidthException", "IllegalFormatPrecisionException",
+                          "IllegalFormatArgumentIndexException", "IllegalFormatCodePointException"})
+        exc(n, ife, "java.util");
     exc("PatternSyntaxException", iae, "java.util.regex");
     ClassInfo* io = exc("IOException", ex, "java.io");
     ClassInfo* fnf = exc("FileNotFoundException", io, "java.io");

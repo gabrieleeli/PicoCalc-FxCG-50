@@ -1,26 +1,30 @@
 # CONTINUE — punto di ripresa del progetto PicoCalc FX-CG50 AI
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
-Ultimo aggiornamento: **v1.20.0 — Program sulla microSD con C, C++ e C#,
-gestore dei file, editor, DEBUG e librerie** sulla Pimoroni Pico Plus 2 W,
-branch **`main`** (tag `v1.20.0` da creare con il workflow
-`.github/workflows/release.yml`, azione «publish»).
-Rapporti: `docs/reports/ANALISI_FONTI_v1.20.0.md` (tabelle del capitolo 8 e
-dei sottoinsiemi LK/LC/LP/LS, progetto del nucleo, del gestore delle librerie
-e dell'archivio, Q1–Q30), `docs/reports/SVILUPPO_v1.20.0.md` (decisioni
-S1–S14, scostamenti dall'analisi, voci rimandate alla v1.21.0, errori F1–F21,
-test, firmware, cancello). Versioni precedenti:
-`ANALISI_FONTI_v1.15.0…v1.19.0.md`, `SVILUPPO_v1.15.0…v1.19.0.md`.
+Ultimo aggiornamento: **v1.21.0 — Java in Program, capitolo 8 completo,
+Program Available** sulla Pimoroni Pico Plus 2 W, branch **`main`** (tag
+`v1.21.0` da creare con il workflow `.github/workflows/release.yml`, azione
+«publish»).
+Rapporti: `docs/reports/ANALISI_FONTI_v1.21.0.md` (sottoinsieme di Java 17
+costrutto per costrutto LJ, libreria `java.*`, comportamenti del JDK 21
+misurati, voci del capitolo 8 rimaste, budget, DJ1–DJ11, QJ1–QJ30),
+`docs/reports/SVILUPPO_v1.21.0.md` (decisioni S1–S24, scostamenti, DJ12–DJ17,
+errori F1–F24, test, firmware, cancello). Versioni precedenti:
+`ANALISI_FONTI_v1.15.0…v1.20.0.md`, `SVILUPPO_v1.15.0…v1.20.0.md`.
 
 > **Pico 2 W congelato alla v1.16.0.** Nessuna funzione, schermata o crescita
 > dell'immagine sul Raspberry Pi Pico 2 W, salvo correzioni di errori
 > condivise. Nella v1.18.0 l'immagine del Pico 2 W è **identica** a quella
 > della v1.17.0 salvo i 4 byte della stringa della versione (1 944 228 B); nella
-> v1.19.0 e nella v1.20.0 è ancora di 1 944 228 B, uguale alla precedente salvo
-> la versione e la data. **Plus: budget del 90 % (3 774 873 B)**; nella v1.20.0
-> l'immagine è di 3 639 624 B (87 %) con `-Os` sul codice di Program fuori dal
-> ciclo della macchina (`FXAI_PLUS_SIZE_SOURCES`): la v1.21.0 deve recuperare
-> spazio (altro codice freddo a `-Os`) prima di aggiungere Java.
+> v1.19.0, nella v1.20.0 e nella v1.21.0 è ancora di 1 944 228 B, uguale alla
+> precedente salvo la versione e la data. **Plus: budget del 90 % (3 774 873
+> B)**; nella v1.21.0 l'immagine è di @@PLUS_IMG@@ con `-Os` sul codice di
+> Program fuori dal ciclo della macchina (`FXAI_PLUS_SIZE_SOURCES`), sui
+> sorgenti del Pico 2 W e sui controller di Statistics, Geometry e Table
+> (`FXAI_PLUS_UI_SIZE_SOURCES`), e con il printf della newlib (esatto) al
+> posto di quello del Pico SDK: **la v1.22.0 deve prima recuperare spazio**
+> (altri controller freddi a `-Os`: Run-Matrix, Graph, 3D Graph, Equation,
+> editor delle matrici, Link, Financial, circa 250 KB a `-O2`).
 > `architecture_test` fallisce se cambia l'insieme delle modalità aperte del
 > Pico 2 W (23 modalità) o se una modalità Base vi compare. Le modalità nuove
 > sono solo per la Pimoroni Pico Plus 2 W. Budget del Pico 2 W: immagine ≤ 2 064 384 B.
@@ -46,26 +50,30 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.18.0 | **Statistics alla parità completa (cap. 6)**, solo Plus; **Distribution** (cap. 18) come modalità Base | **fatta** |
 | v1.19.0 | **Geometry alla parità completa (cap. 14)**, solo Plus | **fatta** |
 | v1.20.0 | **Program** sulla microSD: C, C++, C#, gestore dei file, editor, DEBUG, libreria `fx`, gestore delle librerie; Program resta Base | **fatta** |
-| **v1.21.0** | **Java in Program**; tabella del capitolo 8 completa per i quattro linguaggi → Program Available | **PROSSIMA** |
-| v1.22.0 | Python (cap. 17) con gli script sulla microSD | proposta |
+| v1.21.0 | **Java in Program**; tabella del capitolo 8 completa per i quattro linguaggi → Program Available | **fatta** |
+| **v1.22.0** | **Python (cap. 17)** con gli script sulla microSD (`CODE/PY`), `import` da `LIB/PY` | **PROSSIMA** |
 | v1.23.0… | Graph/Table (Dual Screen), Recursion, Dyna Graph, Conic Graphs, Financial, Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.31.0), chiusura (v1.32.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
 (niente codice, grafica o testi copiati da Casio); `ANALISI_FONTI_v<ver>.md`
 con la tabella di parità **prima** del codice; un test per voce; una modalità è
 Available solo con la tabella completa; nessun «TESTED ON HARDWARE» senza prova
-fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-313**).
+fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-333**).
 Plus: immagine < 90 % della partizione da 4 MB (controllo bloccante).
 
 ### Decisioni prese
 
-- **Program (v1.20.0)**: sottoinsiemi interpretati di C11, C++17 e C# 10
-  (Java 17 nella v1.21.0) come **file sorgente standard** in
+- **Program (v1.20.0, Java dalla v1.21.0)**: sottoinsiemi interpretati di
+  C11, C++17, C# 10 e Java 17 come **file sorgente standard** in
   `PICOCALC/CODE/<LING>` sulla microSD (progetti = cartelle); i `.pcprog`
   della v1.17.0 si migrano. Nucleo nuovo (`src/program_*.cpp`): AST →
   istruzioni di una macchina a pila iterativa, heap con GC, coroutine da
   48 KB, debug; riferimento dei risultati **gcc, g++ e .NET** (Mono per il
-  corpus, salvo dove diverge da .NET), C# con la cultura invariante.
+  corpus, salvo dove diverge da .NET), C# con la cultura invariante; Java
+  confrontato con **javac/java 21** (corpus con il codice d'uscita, tabelle
+  del JDK in `tests/program_java_ref` da `tools/java_ref_tables.py`); generici
+  di Java istanziati per argomento con la **classe cancellata** (`erased`) per
+  i campi `static`, `<clinit>`, `instanceof` e cast.
   `tests/program_corpus` (+ `tools/program_corpus_ref.py`) va esteso con ogni
   linguaggio nuovo. Librerie in `PICOCALC/LIB/<LING>/<nome>` con
   `library.json` e indice (`libraries/`, `tools/libraries.py`).
@@ -106,6 +114,18 @@ Plus: immagine < 90 % della partizione da 4 MB (controllo bloccante).
 
 ## 1. Stato attuale
 
+**v1.21.0** (sopra la v1.20.0): sulla **Pimoroni Pico Plus 2 W** Program
+aggiunge **Java** (`.java` in `CODE/JAVA`, pacchetti = cartelle, librerie
+`LIB/JAVA` con `frazioni`, `polinomi`, `statistica`), completa il capitolo 8
+nei quattro linguaggi (modelli e password a NEW, RECENT, file senza nome,
+numeri di riga, MATCH, sostituzione una per volta, MENU, CHAR, CALLS, SD in
+sola lettura; sezione `0x010A` v3) e diventa **Available**; sulla Plus il
+printf è quello della newlib (reali esatti). Modalità con la parità:
+Run-Matrix, EQUATION, 3D Graph, eActivity, Statistics (Plus), Geometry
+(Plus), Program (Plus). Numeri in `docs/reports/SVILUPPO_v1.21.0.md` e
+`docs/BUILD_STATUS.md`. **Nessuna prova su hardware**:
+`docs/HARDWARE_TEST_v1.21.0.md` (HW-314…HW-333).
+
 **v1.20.0** (sopra la v1.19.0): sulla **Pimoroni Pico Plus 2 W** Program usa
 la microSD: programmi C, C++ e C# come sorgenti standard, gestore dei file
 (NEW file/progetto/cartella, RENAME, COPY, MOVE, DEL, DEL-ALL, SEARCH, SORT,
@@ -120,28 +140,31 @@ Graph, eActivity, Statistics (Plus), Geometry (Plus). Numeri in
 `docs/reports/SVILUPPO_v1.20.0.md` e `docs/BUILD_STATUS.md`. **Nessuna prova su
 hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
-## 2. Prossima sessione: v1.21.0 = Java in Program, Program Available (solo Plus)
+## 2. Prossima sessione: v1.22.0 = Python alla parità del capitolo 17 (solo Plus)
 
 1. `git fetch origin main`; branch di sessione da `main`.
-2. `docs/reports/ANALISI_FONTI_v1.21.0.md` **prima del codice**: tabella LJ
-   del sottoinsieme di Java 17 (classi, interfacce, generici, eccezioni,
-   `java.util`, `Scanner`, `String.format`, `Math`), tabella del capitolo 8
-   per i quattro linguaggi con le voci rimandate dalla v1.20.0
-   (SVILUPPO_v1.20.0 §3: RECENT, più modelli, password a NEW, file senza nome,
-   numeri di riga nascosti, JUMP › MATCH, sostituzione una per volta, MENU e
-   CHAR, CALLS, SD protetta); una voce = un test.
-3. Codice: front-end Java (`src/program_parse_java.cpp` esiste come scheletro)
-   sul nucleo della v1.20.0 (stesso AST, stesse istruzioni, stesso GC),
-   natives `java.util`, librerie `LIB/JAVA`, programmi in `CODE/JAVA` (cartelle
-   = package); corpus con le uscite di `javac`/`java`.
-4. Alla fine Program passa da Base ad **Available**; `architecture_test`
-   aggiornato.
-5. Poi v1.22.0 Python (ROADMAP).
+2. **Budget prima di tutto**: la Plus ha pochi KB sotto il 90 %. Spostare a
+   `-Os` altri controller freddi (`FXAI_PLUS_UI_SIZE_SOURCES` in
+   `cmake/fxai_sources.cmake`: Run-Matrix, Graph, 3D Graph, Equation, editor
+   delle matrici, Link, Financial) misurando con la mappa del linker
+   (`tools/map_sizes.py`) e senza toccare i percorsi di calcolo e disegno.
+3. `docs/reports/ANALISI_FONTI_v1.22.0.md` **prima del codice**: tabella del
+   capitolo 17 voce per voce (editor degli script, SHELL, menu delle funzioni,
+   CATALOG, `casioplot`, `random`, `turtle`, `matplotl`), script come file
+   `.py` in `PICOCALC/CODE/PY` (stesso gestore dei file e degli stessi
+   modelli di Program: `code_store::templateCount` per Python è 1 finché non
+   arrivano i modelli), `import` da `LIB/PY`; una voce = un test.
+4. Riusare l'archivio, il gestore dei file, l'editor e il gestore delle
+   librerie di Program (`code_store`, `lib_manager`), MicroPython della
+   v1.17.0 (`third_party/micropython`, coroutine con pila propria).
+5. Poi v1.23.0 Graph e Table (ROADMAP).
 
 ## 3. Cosa è stato fatto nelle ultime sessioni (v1.15.0, v1.16.0, v1.17.0)
 
 | Area | Contenuto |
 |---|---|
+| Git (v1.21.0) | partenza da `main` = `807e4dc` (v1.20.0); commit intermedi su `claude/blissful-knuth-x1ei65`; un solo commit su `main` in fast-forward |
+| v1.21.0 | `ANALISI_FONTI_v1.21.0.md` (LJ, libreria `java.*`, QJ1–QJ30); front-end Java (`program_parse_java.cpp`, `program_compile_java.cpp`), librerie `program_lib_java.cpp`, `program_lib_java_util.cpp`, `program_regex.cpp`, `program_fdlibm.cpp`; capitolo 8 in `program_app.cpp` e `code_store.cpp` (28 modelli); `libraries/java` (3 librerie); test `program_java_ref_test` (nuova), corpus Java (33 programmi = javac/java 21), `program_flow_test`, `code_store_test`; fuzzer `fuzz_java`; simulatore `sd off\|on\|ro`; screenshot 224–244 (6 rigenerati); errori F1–F24 |
 | Git (v1.20.0) | partenza da `main` = `bcd28af` (v1.19.0); commit intermedi su `claude/blissful-knuth-x1ei65`; un solo commit su `main` in fast-forward |
 | v1.20.0 | `ANALISI_FONTI_v1.20.0.md` (tabelle PM/PW/RN/ED/DB/SD/MG/FX, LK/LC/LP/LS, progetto del nucleo e delle librerie, Q1–Q30); nucleo dell'interprete nuovo; `code_store`, `lib_manager`, `lib_fetch` (HTTPS solo Plus), `program_app.cpp`; `libraries/` con 9 librerie; test `program_lang_test`, `program_corpus_test` (51 programmi = gcc/g++/Mono), `code_store_test`, `lib_manager_test`, `libraries_test` (anche gli esempi), `program_flow_test`, `https_lib_test`; fuzzer `fuzz_c`, `fuzz_cpp`, `fuzz_cs`, `fuzz_libjson`, `fuzz_http`, `fuzz_codestore`; screenshot 203–223; errori F1–F21 |
 | Git (v1.19.0) | partenza da `main` = `a7c861b` (v1.18.0); commit intermedi su `ccr-6804dfc4-cwp8zw`; un solo commit su `main` in fast-forward |
@@ -157,7 +180,7 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 4. Collaudo fisico
 
-Resta prioritario appena la PicoCalc è disponibile: HW-01…HW-313 (log USB
+Resta prioritario appena la PicoCalc è disponibile: HW-01…HW-333 (log USB
 dall'accensione, righe `[psram]`, `[flash]`, `[mem]`, `[DIAG]`, `[fault]`,
 foto). Per la v1.17.0 in particolare: la coroutine di Python sul Cortex-M33
 (cambio di contesto, MSPLIM, KeyboardInterrupt, RecursionError senza
@@ -168,6 +191,10 @@ modulo, revisione della scheda).
 
 ## 5. Problemi noti / da verificare
 
+- v1.21.0: reali esatti con il printf della newlib sul dispositivo (HW-316),
+  tempi di Java sul Cortex-M33 (HW-321), SD con l'interruttore di protezione
+  (HW-326), ritorno alla v1.20.0 che isola la sezione `0x010A` v3 (HW-333);
+  margine della flash della Plus quasi esaurito (§2);
 - v1.20.0: installazione delle librerie con il Wi-Fi reale e le interruzioni,
   SD tolta durante il salvataggio di un file grande, tempi dell'interprete e
   dell'editor con un file di 3 MB (HW-301…HW-306);

@@ -298,7 +298,7 @@ come nei file, [FILE_FORMATS.md](FILE_FORMATS.md)):
 | `0x0105` | Dyna Graph | funzione, coefficiente, tipo, velocità (Start/End/Pitch restano le variabili di modo della v1.13.0) |
 | `0x0107` | Recursion | tipo, formula an+2, Σan (an+1, Start, End, a0, a1 restano nelle variabili di modo) |
 | `0x0108` | Conic Graphs | modello e coefficienti |
-| `0x010A` | Program | **v1.20.0: versione 2** (il primo byte; la 1 della v1.17.0 si legge): ultimo file (percorso sulla SD), riga e colonna del cursore, dialetto dei programmi nuovi, fino a 8 file recenti, cartella aperta, URL dell'indice delle librerie, migrazione già proposta, ordinamento dell'elenco. I programmi non sono nel record: stanno sulla microSD ([§ Programmi e librerie](#programmi-e-librerie-sulla-microsd-v1200)) |
+| `0x010A` | Program | **v1.21.0: versione 3** (il primo byte; la 1 della v1.17.0 e la 2 della v1.20.0 si leggono): ultimo file (percorso sulla SD), riga e colonna del cursore, linguaggio del file senza nome (SET UP › Linguaggio), fino a 8 file recenti, cartella aperta, URL dell'indice delle librerie, migrazione già proposta, ordinamento dell'elenco; dalla versione 3 numeri di riga (u8), ricerca con le maiuscole (u8) e la riga e la colonna (u32, u32) di ogni file recente (RECENT). I programmi non sono nel record: stanno sulla microSD ([§ Programmi e librerie](#programmi-e-librerie-sulla-microsd-v1200)) |
 | `0x010B` | Financial | BGN/END, SMPL, flussi di cassa, PM1/PM2, CNVT, date (le variabili TVM restano in VARS › TVM) |
 | `0x010D` | Link | ultimo pacchetto ricevuto e statistiche |
 | `0x0110` | Geometry | **v1.19.0: versione 2** (il primo byte; la 1 della v1.17.0 si migra): oggetti con definizioni e genitori, blocchi, animazioni, tracce, tabella, opzioni, vista, sfondo, contatori ([FILE_FORMATS.md](FILE_FORMATS.md#costruzioni-di-geometry-pcgeo-versione-2-v1190)) e il nome del file |
@@ -348,6 +348,11 @@ convertiti restano sulla SD in `PICOCALC/CODE` (la v1.19.0 non li vede: usa
 ancora `PICOCALC/PROG`, che la migrazione «originali tenuti» lascia al suo
 posto).
 
+**v1.21.0, ritorno alla v1.20.0 sulla Plus.** La v1.20.0 non conosce la
+versione 3 della sezione `0x010A`: la isola («Data ERROR» di Program) e
+Program riparte dai valori iniziali (SET UP, recenti); i programmi restano
+sulla SD. Tornando alla v1.21.0 la sezione si rilegge.
+
 ## Programmi e librerie sulla microSD (v1.20.0)
 
 Solo **Pimoroni Pico Plus 2 W**. I programmi di Program sono **file sorgente
@@ -371,10 +376,17 @@ PICOCALC/LIBDATA/<LING>/<nome>/          file scritti dalle librerie
   il giornale delle librerie e i file scritti dai programmi (alla chiusura).
   `code_store_test` interrompe ogni operazione dopo ogni byte scritto e
   controlla che resti il file vecchio o quello nuovo, completo.
-- **Stati**: senza SD «Inserire la scheda SD», SD piena «SD piena», SD
-  protetta o tolta durante un'operazione «SD non scrivibile o errore di
-  lettura/scrittura»; nessuna operazione lascia file aperti.
-- **Nomi**: 1–40 caratteri `A-Z a-z 0-9 _ - .`, niente punto iniziale.
+- **Stati**: senza SD «Inserire la scheda SD» (v1.21.0: NEW apre un file
+  senza nome), SD piena «SD piena: liberare spazio», SD protetta
+  dall'interruttore «SD in sola lettura (protezione)» (v1.21.0: dopo una
+  scrittura rifiutata l'archivio prova a scrivere `CODE/.probe` e lo cancella;
+  il livello dei file comune con il Pico 2 W non cambia), SD tolta durante
+  un'operazione «errore di lettura/scrittura della SD»; nessuna operazione
+  lascia file aperti.
+- **Nomi**: 1–40 caratteri `A-Z a-z 0-9 _ - .`, niente punto iniziale; i
+  file Java nuovi hanno il nome di una classe (identificatore non riservato).
+- **Progetti**: una cartella di primo livello in `CODE/<LING>`; in Java i
+  pacchetti sono sottocartelle (`util/Util.java` con `package util;`).
 - **Migrazione dalla v1.17.0**: i `.pcprog` di `PICOCALC/PROG` (flash
   interna o SD; la prima riga `// pcprog: C|C++|C#` sceglie il linguaggio e
   sparisce) e gli script di `PICOCALC/PY` diventano sorgenti in

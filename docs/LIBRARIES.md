@@ -1,18 +1,20 @@
-# Librerie dei programmi (v1.20.0)
+# Librerie dei programmi (v1.20.0, Java dalla v1.21.0)
 
-Solo **Pimoroni Pico Plus 2 W**. Una libreria è codice sorgente C, C++ o C#
-(Java dalla v1.21.0, Python dalla v1.22.0) che i programmi di
-[Program](PROGRAM.md) usano con `#include <nome.h>` o `using Namespace;`.
+Solo **Pimoroni Pico Plus 2 W**. Una libreria è codice sorgente C, C++, C# o
+Java (dalla v1.21.0; Python dalla v1.22.0) che i programmi di
+[Program](PROGRAM.md) usano con `#include <nome.h>`, `using Namespace;` o
+`import pacchetto.Classe;`.
 Si installa da un **indice** su Internet (Wi-Fi + HTTPS), da una cartella
 copiata dal PC o con `tools/picocalc_link.py send-library`; ogni file è
 controllato con **SHA-256** e l'installazione è **atomica**. Progetto:
 [reports/ANALISI_FONTI_v1.20.0.md §6](reports/ANALISI_FONTI_v1.20.0.md);
-scelte: [reports/SVILUPPO_v1.20.0.md](reports/SVILUPPO_v1.20.0.md).
+scelte: [reports/SVILUPPO_v1.20.0.md](reports/SVILUPPO_v1.20.0.md); Java:
+[reports/ANALISI_FONTI_v1.21.0.md](reports/ANALISI_FONTI_v1.21.0.md).
 
 ## 1. Sulla microSD
 
 ```
-PICOCALC/LIB/<LING>/<nome>/library.json   una libreria installata (LING = C, CPP, CS)
+PICOCALC/LIB/<LING>/<nome>/library.json   una libreria installata (LING = C, CPP, CS, JAVA)
 PICOCALC/LIB/<LING>/<nome>/...            i suoi file (sorgenti, intestazioni)
 PICOCALC/LIB/IMPORT/                      repository copiato dal PC (index.json + cartelle) o ricevuto da Link
 PICOCALC/LIB/.cache/index.json            ultimo indice scaricato (usato senza rete)
@@ -47,9 +49,9 @@ programma nella cartella del programma.
 |---|---|
 | `name` | `a-z 0-9 _ -`, inizia con una lettera, al più 32 caratteri, uguale alla cartella |
 | `version` | semver `MAJOR.MINOR.PATCH` |
-| `language` | `c`, `cpp`, `cs` (`java`, `py` nelle versioni seguenti) |
+| `language` | `c`, `cpp`, `cs`, `java` (v1.21.0; `py` nella v1.22.0) |
 | `description`, `author`, `license` | testo (200, 80, 40 caratteri) |
-| `namespace` | C#: il nome di `using` (se manca, il nome della libreria) |
+| `namespace` | C#: il nome di `using` (se manca, il nome della libreria); Java: il **pacchetto** delle classi (`picocalc.polinomi`), quello della riga `package` dei sorgenti e degli `import` dei programmi |
 | `minFirmware` | firmware minimo; più nuovo di quello installato → la libreria non si installa |
 | `dependencies` | al più 16 voci nome → intervallo: `1.2.3`, `=1.2.3`, `^1.2.3` (come npm, anche `^0.x`), `~1.2.3`, `>=`, `>`, `<`, `<=`, `*` e intervalli con lo spazio (`>=1.0.0 <2.0.0`) |
 | `files` | al più 64 file, percorsi relativi senza `..`, `\`, nomi nascosti o assoluti; 256 KB per file, 1 MB per libreria; ogni file con SHA-256 e dimensione |
@@ -137,12 +139,14 @@ Durante lo scaricamento e l'installazione la barra mostra l'avanzamento e
 | C | `matrici`, `statistica`, `trasformazioni` (dipende da `matrici`) | `#include <matrici.h>` |
 | C++ | `frazioni`, `geometria2d`, `polinomi` | `#include <frazioni.hpp>` |
 | C# | `finanza`, `matrici`, `statistica` | `using PicoCalc.Matrici;` |
+| Java (v1.21.0) | `frazioni`, `polinomi` (dipende da `frazioni`), `statistica` | `import picocalc.polinomi.Polinomio;` |
 
 Le prova `libraries_test`: ogni libreria si installa dal repository vero
 (impronte e dipendenze dell'indice), passa VERIFY e si usa da un programma
-con l'uscita di gcc, g++ e Mono; l'esempio
+con l'uscita di gcc, g++, Mono e javac/java; l'esempio
 [FigureLibreria.c](examples/program/c/FigureLibreria.c) usa
-`trasformazioni`. `lib_manager_test` prova semver, piani, cicli, firmware,
+`trasformazioni`, [Polinomi.java](examples/program/java/Polinomi.java) e
+[Statistiche.java](examples/program/java/Statistiche.java) le librerie Java. `lib_manager_test` prova semver, piani, cicli, firmware,
 giornale e interruzioni a ogni passo; `https_lib_test` un server HTTPS sul PC
 (successo, impronta sbagliata, connessione chiusa a metà, dipendenze mancanti,
 ciclo).
@@ -151,7 +155,10 @@ ciclo).
 
 1. Una cartella `libraries/<ling>/<nome>/<versione>/` con i sorgenti e un
    `library.json` con `name`, `version`, `language`, `description`, `author`,
-   `license`, `minFirmware`, `dependencies` (anche `{}`).
+   `license`, `minFirmware`, `dependencies` (anche `{}`). In Java i sorgenti
+   stanno nella cartella della versione con `package <namespace>;` in testa e
+   le classi pubbliche nei file con il loro nome; `minFirmware` almeno
+   `1.21.0`.
 2. `tools/libraries.py update libraries` calcola le impronte e l'indice.
 3. Una versione pubblicata non cambia più: per una correzione si crea una
    cartella con una versione nuova (`libraries.py check` segnala i file

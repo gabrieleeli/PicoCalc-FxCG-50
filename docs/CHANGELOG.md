@@ -1,5 +1,79 @@
 # Changelog
 
+## v1.21.0 — Java in Program, capitolo 8 completo
+
+Base: `main` = `807e4dc` (v1.20.0). Sulla **Pimoroni Pico Plus 2 W**
+**Program** aggiunge **Java** (sottoinsieme di Java 17, confrontato con il
+JDK 21) a C, C++ e C#, completa la tabella del **capitolo 8** nei quattro
+linguaggi e passa da Base ad **Available**. Il **Raspberry Pi Pico 2 W resta
+congelato** alla v1.16.0 (immagine identica salvo la stringa della versione).
+Analisi: [reports/ANALISI_FONTI_v1.21.0.md](reports/ANALISI_FONTI_v1.21.0.md);
+rapporto: [reports/SVILUPPO_v1.21.0.md](reports/SVILUPPO_v1.21.0.md); guide:
+[PROGRAM.md](PROGRAM.md), [LIBRARIES.md](LIBRARIES.md); esempi:
+[examples/program](examples/program/README.md). **Nessuna prova su hardware
+fisico**: procedura [HARDWARE_TEST_v1.21.0.md](HARDWARE_TEST_v1.21.0.md)
+(HW-314…HW-333).
+
+### Nuovo (solo Pimoroni Pico Plus 2 W)
+- **Java** interpretato dal sorgente: file `.java` in `PICOCALC/CODE/JAVA`,
+  progetti con i **pacchetti come cartelle** (`util/Util.java` con
+  `package util;`), RUN da qualsiasi file del progetto. Classi con l'accesso
+  controllato, ereditarietà, classi astratte, interfacce con metodi `default`
+  e `static`, classi interne, locali e anonime, **generici con la
+  cancellazione** (campi `static` e inizializzazione condivisi, tipi grezzi),
+  `record`, `enum` con campi e metodi, `sealed`, lambda e riferimenti a
+  metodo, `switch` con le frecce e `yield`, `var`, `instanceof` con il
+  modello, blocchi di testo, autoboxing con la cache, inizializzazione delle
+  classi al primo uso con `ExceptionInInitializerError`.
+- **Eccezioni come il JDK**: pile con le righe `at Classe.metodo(File.java:N)`,
+  `Caused by:`, `... N more`, `Suppressed:` del try-with-resources,
+  `NullPointerException` con i messaggi della JEP 358; un'eccezione non
+  catturata stampa il testo del JDK, esce con il codice 1 e apre l'editor
+  sulla riga.
+- **Libreria `java.*`**: `String` con le espressioni regolari, `StringBuilder`,
+  wrapper, `Math`/`StrictMath` (fdlibm), `Character`, `String.format`/`printf`
+  con i controlli del Formatter del JDK, `Scanner`, `Random` con la sequenza
+  del JDK, `ArrayList`, `LinkedList`, `ArrayDeque`, `HashMap` nell'ordine del
+  JDK, `LinkedHashMap`, `TreeMap`, `HashSet`, `TreeSet`, `PriorityQueue`,
+  `Collections`, `Arrays`, `Objects`, `Optional`, `java.util.function`, file
+  nella cartella del programma; `Double.toString` con le cifre del JDK; la
+  libreria `fx` anche in Java (`Fx.…`).
+- **Librerie Java** in `PICOCALC/LIB/JAVA` con `import`: `frazioni`,
+  `polinomi` (dipende da `frazioni`) e `statistica` nell'indice (12 librerie);
+  esempi `Polinomi.java` e `Statistiche.java`.
+- **Capitolo 8 completo** nei quattro linguaggi: NEW con **sette modelli** per
+  linguaggio (anche per i progetti) e la **password**, `*` dei file protetti,
+  **RECENT** (F5 della pagina 3) che riapre alla riga e colonna salvate,
+  **file senza nome senza SD** nel linguaggio di SET UP, **numeri di riga**
+  facoltativi, **JUMP › MATCH** con le parentesi senza compagna in rosso,
+  sostituzione **una per volta** (SÌ, NO, TUTTI), **MENU** dei costrutti e
+  delle funzioni `fx`, **CHAR** con 52 simboli UTF-8, **CALLS** nel DEBUG con
+  la scelta della cornice e le sue variabili, «SD in sola lettura
+  (protezione)» distinta da «SD piena: liberare spazio». SET UP: Linguaggio,
+  Numeri di riga, Ricerca (Aa=aa). Sezione `0x010A` **versione 3**.
+- L'editor disegna i caratteri UTF-8 interi; la console espande le
+  tabulazioni.
+
+### Corretto
+- Sul dispositivo i reali avevano al massimo 9 cifre esatte in `printf` (C),
+  `cout` (C++) e `ToString` (C#): la Plus usa ora il printf della newlib
+  (difetto della v1.20.0 non visibile nei test sul PC; da provare con
+  HW-316).
+
+### Test
+- Suite nuova `program_java_ref_test` (6 tabelle del JDK: `Double.toString`
+  e `Float.toString` su 131 685 casi, `String.format`, `Random`, ordine delle
+  collezioni, `Character`); `program_corpus_test` con 33 programmi Java
+  identici a javac/java 21 (uscita e codice d'uscita), 84 in tutto; i 28
+  modelli confrontati con gcc, g++, Mono e javac/java; `program_flow_test`,
+  `program_lang_test` (LJ, CALLS), `code_store_test` (SD in sola lettura con
+  una scheda protetta simulata). Fuzzer nuovo `fuzz_java`. Simulatore con
+  `sd off|on|ro`; screenshot 224–244, 6 rigenerati (Program non più «Base»,
+  barra del DEBUG su due pagine, RECENT, SET UP).
+- Il cancello ha trovato con UBSan un trabocco dell'`int` in
+  `Random.nextInt(bound)` (corretto) e la prova finale del formattatore 13
+  differenze dal JDK (corrette, corpus `FormatoLimiti`).
+
 ## v1.20.0 — Program sulla microSD: C, C++, C# e librerie
 
 Base: `main` = `bcd28af` (v1.19.0). Sulla **Pimoroni Pico Plus 2 W**

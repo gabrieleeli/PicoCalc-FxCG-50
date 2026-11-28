@@ -734,140 +734,395 @@ std::string sciJava(double a, bool isFloat, int prec, bool upperE) {
 [[noreturn]] void badConv(Vm& vm, char conv, const Value& v) {
     raise(vm, "IllegalFormatConversionException", std::string(1, conv) + " != " + className(vm, v));
 }
+// v1.21.0: le specifiche come nel java.util.Formatter del JDK 21. Prima si leggono e si controllano
+// tutte (flag ripetuti o incompatibili, larghezza e precisione non ammesse, numeri fuori dall'int),
+// poi si stampano con gli argomenti: gli errori di forma vengono prima di quelli degli argomenti.
+enum : unsigned { FLeft = 1, FUpper = 2, FAlt = 4, FPlus = 8, FSpace = 16, FZero = 32, FGroup = 64, FParen = 128, FPrev = 256 };
+struct FmtSpec {
+    std::size_t lit0{0}, lit1{0};    // testo fisso prima della specifica
+    char c{0};                       // conversione (minuscola; 0 = solo testo)
+    int index{0};                    // 0 ordinario, -1 '<', -2 testo (%% e %n), >0 esplicito (da 1)
+    unsigned f{0};
+    int width{-1}, prec{-1};
+    bool dt{false};                  // data e ora (%tY): c e' la lettera dopo t/T, non abbassata
+};
+unsigned flagBit(char ch) {
+    switch (ch) {
+    case '-': return FLeft; case '#': return FAlt; case '+': return FPlus; case ' ': return FSpace;
+    case '0': return FZero; case ',': return FGroup; case '(': return FParen; case '<': return FPrev;
+    default: return 0;
+    }
+}
+std::string flagsText(unsigned f) {                      // Flags.toString(): ordine fisso
+    std::string s;
+    const std::pair<unsigned, char> order[] = {{FLeft, '-'}, {FUpper, '^'}, {FAlt, '#'}, {FPlus, '+'}, {FSpace, ' '},
+                                               {FZero, '0'}, {FGroup, ','}, {FParen, '('}, {FPrev, '<'}};
+    for (const auto& [b, ch] : order) if (f & b) s += ch;
+    return s;
+}
+std::string specText(const FmtSpec& sp) {                // FormatSpecifier.toString()
+    std::string t = "%" + flagsText(sp.f & ~FUpper);
+    if (sp.index > 0) t += std::to_string(sp.index) + "$";
+    if (sp.width != -1) t += std::to_string(sp.width);
+    if (sp.prec != -1) t += "." + std::to_string(sp.prec);
+    if (sp.dt) t += (sp.f & FUpper) ? 'T' : 't';
+    t += (sp.f & FUpper) ? static_cast<char>(std::toupper(static_cast<unsigned char>(sp.c))) : sp.c;
+    return t;
+}
+void badFlags(Vm& vm, const FmtSpec& sp, std::initializer_list<unsigned> bad) {
+    for (unsigned b : bad)
+        if (sp.f & b) raise(vm, "FormatFlagsConversionMismatchException", std::string("Conversion = ") + sp.c + ", Flags = " + flagsText(b));
+}
+[[noreturn]] void missingWidth(Vm& vm, const FmtSpec& sp) { raise(vm, "MissingFormatWidthException", specText(sp)); }
+[[noreturn]] void illegalFlags(Vm& vm, unsigned f) { raise(vm, "IllegalFormatFlagsException", "Flags = '" + flagsText(f) + "'"); }
+// Integer.parseInt delle cifre: -1 se il numero non sta in un int
+int fmtInt(const std::string& s, std::size_t a, std::size_t b) {
+    std::int64_t n = 0;
+    for (std::size_t k = a; k < b; ++k) { n = n * 10 + (s[k] - '0'); if (n > 0x7FFFFFFF) return -1; }
+    return static_cast<int>(n);
+}
+bool isDigitC(char ch) { return ch >= '0' && ch <= '9'; }
+bool isConvChar(char ch) { return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '%'; }
+void checkNumeric(Vm& vm, const FmtSpec& sp) {
+    if (sp.width == -1 && (sp.f & (FLeft | FZero))) missingWidth(vm, sp);
+    if (((sp.f & FPlus) && (sp.f & FSpace)) || ((sp.f & FLeft) && (sp.f & FZero))) illegalFlags(vm, sp.f);
+}
+std::vector<FmtSpec> parseFormat(Vm& vm, const std::string& fmt) {
+    std::vector<FmtSpec> out;
+    const std::size_t max = fmt.size();
+    std::size_t i = 0;
+    while (i < max) {
+        FmtSpec sp;
+        sp.lit0 = i;
+        const std::size_t pct = fmt.find('%', i);
+        if (pct == std::string::npos) { sp.lit1 = max; out.push_back(sp); break; }
+        sp.lit1 = pct;
+        i = pct + 1;
+        if (i >= max) raise(vm, "UnknownFormatConversionException", "Conversion = '%'");
+        const char first = fmt[i];
+        // %[indice$][flag][larghezza][.precisione][t]conversione; se la forma non torna l'errore
+        // nomina il carattere dopo il %
+        std::size_t k = i, a1 = i, fl0, fl1, w0, w1, p0 = 0, p1 = 0;
+        bool hasIndex = false, hasPrec = false, dt = false;
+        if (isDigitC(first)) {
+            std::size_t e = k;
+            while (e < max && isDigitC(fmt[e])) ++e;
+            if (e < max && fmt[e] == '$') { hasIndex = true; a1 = e; k = e + 1; }
+        }
+        fl0 = k;
+        while (k < max && flagBit(fmt[k])) ++k;
+        fl1 = w0 = k;
+        while (k < max && isDigitC(fmt[k])) ++k;
+        w1 = k;
+        if (k + 1 < max && fmt[k] == '.' && isDigitC(fmt[k + 1])) {
+            hasPrec = true;
+            p0 = ++k;
+            while (k < max && isDigitC(fmt[k])) ++k;
+            p1 = k;
+        }
+        if (k + 1 < max && (fmt[k] == 't' || fmt[k] == 'T') && isConvChar(fmt[k + 1])) { dt = true; ++k; }
+        if (k >= max || !isConvChar(fmt[k])) raise(vm, "UnknownFormatConversionException", std::string("Conversion = '") + first + "'");
+        const char conv = fmt[k];
+        i = k + 1;
+        if (hasIndex) {
+            const int idx = fmtInt(fmt, sp.lit1 + 1, a1);
+            if (idx < 0) raise(vm, "IllegalFormatArgumentIndexException", "Format argument index: (not representable as int)");
+            if (idx == 0) raise(vm, "IllegalFormatArgumentIndexException", "Illegal format argument index = 0");
+            sp.index = idx;
+        }
+        for (std::size_t q = fl0; q < fl1; ++q) {
+            const unsigned b = flagBit(fmt[q]);
+            if (sp.f & b) raise(vm, "DuplicateFormatFlagsException", std::string("Flags = '") + fmt[q] + "'");
+            sp.f |= b;
+        }
+        if (sp.f & FPrev) sp.index = -1;
+        if (w1 > w0 && (sp.width = fmtInt(fmt, w0, w1)) < 0) raise(vm, "IllegalFormatWidthException", "-2147483648");
+        if (hasPrec && (sp.prec = fmtInt(fmt, p0, p1)) < 0) raise(vm, "IllegalFormatPrecisionException", "-2147483648");
+        if (dt) {                                        // checkDateTime
+            sp.dt = true;
+            sp.c = conv;
+            if (fmt[k - 1] == 'T') sp.f |= FUpper;
+            if (sp.prec != -1) raise(vm, "IllegalFormatPrecisionException", std::to_string(sp.prec));
+            if (!std::strchr("HIklMNLQpsSTzZaAbBCdehjmyYrRcDF", conv)) raise(vm, "UnknownFormatConversionException", std::string("Conversion = 't") + conv + "'");
+            badFlags(vm, sp, {FAlt, FPlus, FSpace, FZero, FGroup, FParen});
+            if (sp.width == -1 && (sp.f & FLeft)) missingWidth(vm, sp);
+            out.push_back(sp);
+            continue;
+        }
+        if (!std::strchr("bBhHsScCdoxXeEfgGaAn%", conv)) raise(vm, "UnknownFormatConversionException", std::string("Conversion = '") + conv + "'");
+        sp.c = conv;
+        if (std::isupper(static_cast<unsigned char>(conv))) { sp.f |= FUpper; sp.c = static_cast<char>(std::tolower(static_cast<unsigned char>(conv))); }
+        if (sp.c == 'n' || sp.c == '%') sp.index = -2;
+        switch (sp.c) {
+        case 'b': case 'h': case 's':                    // checkGeneral
+            if (sp.c != 's' && (sp.f & FAlt)) badFlags(vm, sp, {FAlt});
+            if (sp.width == -1 && (sp.f & FLeft)) missingWidth(vm, sp);
+            badFlags(vm, sp, {FPlus, FSpace, FZero, FGroup, FParen});
+            break;
+        case 'c':                                        // checkCharacter
+            if (sp.prec != -1) raise(vm, "IllegalFormatPrecisionException", std::to_string(sp.prec));
+            badFlags(vm, sp, {FAlt, FPlus, FSpace, FZero, FGroup, FParen});
+            if (sp.width == -1 && (sp.f & FLeft)) missingWidth(vm, sp);
+            break;
+        case 'd': case 'o': case 'x':                    // checkInteger
+            checkNumeric(vm, sp);
+            if (sp.prec != -1) raise(vm, "IllegalFormatPrecisionException", std::to_string(sp.prec));
+            if (sp.c == 'd') badFlags(vm, sp, {FAlt}); else badFlags(vm, sp, {FGroup});
+            break;
+        case 'e': case 'f': case 'g': case 'a':          // checkFloat
+            checkNumeric(vm, sp);
+            if (sp.c == 'a') badFlags(vm, sp, {FParen, FGroup});
+            else if (sp.c == 'e') badFlags(vm, sp, {FGroup});
+            else if (sp.c == 'g') badFlags(vm, sp, {FAlt});
+            break;
+        default:                                         // checkText: %% e %n
+            if (sp.prec != -1) raise(vm, "IllegalFormatPrecisionException", std::to_string(sp.prec));
+            if (sp.c == '%') {
+                if (sp.f != FLeft && sp.f != 0) illegalFlags(vm, sp.f);
+                if (sp.width == -1 && (sp.f & FLeft)) missingWidth(vm, sp);
+            } else {
+                if (sp.width != -1) raise(vm, "IllegalFormatWidthException", std::to_string(sp.width));
+                if (sp.f != 0) illegalFlags(vm, sp.f);
+            }
+            break;
+        }
+        out.push_back(sp);
+    }
+    return out;
+}
+// localizedMagnitude del JDK (Locale en_US): cifre con i separatori delle migliaia e gli zeri
+// davanti fino a width (contando quello che c'e' gia' in sb, cioe' il segno)
+void magnitude(std::string& sb, const std::string& value, unsigned f, int width) {
+    const std::size_t begin = sb.size();
+    const std::size_t dot = std::min(value.find('.'), value.size());
+    sb += (f & FGroup) ? group3(value.substr(0, dot)) : value.substr(0, dot);
+    sb += value.substr(dot);
+    if (width != -1 && (f & FZero) && static_cast<int>(sb.size()) < width)
+        sb.insert(begin, static_cast<std::size_t>(width) - sb.size(), '0');
+}
+int adjustWidth(int width, unsigned f, bool neg) { return width != -1 && neg && (f & FParen) ? width - 1 : width; }
+void leadingSign(std::string& sb, unsigned f, bool neg) {
+    if (!neg) { if (f & FPlus) sb += '+'; else if (f & FSpace) sb += ' '; }
+    else sb += (f & FParen) ? '(' : '-';
+}
+// Double.toHexString senza "0x" e senza segno (d >= 0 finito)
+std::string hexText(double d) {
+    if (d == 0) return "0.0p0";
+    std::uint64_t bits;
+    std::memcpy(&bits, &d, sizeof bits);
+    const bool sub = ((bits >> 52) & 0x7FF) == 0;
+    char b[24];
+    std::snprintf(b, sizeof b, "%013llx", static_cast<unsigned long long>(bits & 0x000FFFFFFFFFFFFFull));
+    std::string sg = b;
+    while (sg.size() > 1 && sg.back() == '0') sg.pop_back();
+    const int e = sub ? -1022 : static_cast<int>((bits >> 52) & 0x7FF) - 1023;
+    return std::string(sub ? "0." : "1.") + sg + "p" + std::to_string(e);
+}
+// hexDouble del Formatter: cifre esadecimali arrotondate (al pari) a prec, i subnormali normalizzati
+std::string hexDouble(double d, int prec) {
+    if (d == 0 || prec == 0 || prec >= 13) return hexText(d);
+    std::uint64_t bits;
+    std::memcpy(&bits, &d, sizeof bits);
+    const bool subnormal = ((bits >> 52) & 0x7FF) == 0;
+    if (subnormal) { d *= 0x1p54; std::memcpy(&bits, &d, sizeof bits); }
+    const int shift = 53 - (1 + prec * 4);
+    std::uint64_t sig = (bits & 0x7FFFFFFFFFFFFFFFull) >> shift;
+    const std::uint64_t rest = bits & ~(~0ull << shift);
+    const bool leastZero = (sig & 1) == 0;
+    const bool round = ((1ull << (shift - 1)) & rest) != 0;
+    const bool sticky = shift > 1 && (~(1ull << (shift - 1)) & rest) != 0;
+    if ((leastZero && round && sticky) || (!leastZero && round)) ++sig;
+    const std::uint64_t nb = sig << shift;
+    double r;
+    std::memcpy(&r, &nb, sizeof r);
+    if (std::isinf(r)) return "1.0p1024";
+    std::string res = hexText(r);
+    if (!subnormal) return res;
+    const std::size_t idx = res.find('p');
+    return res.substr(0, idx) + "p" + std::to_string(std::atoi(res.c_str() + idx + 1) - 54);
+}
+void addZeros(std::string& sb, int prec) {               // cifre dopo il punto fino a prec
+    const std::size_t dot = sb.find('.');
+    const int have = dot == std::string::npos ? 0 : static_cast<int>(sb.size() - dot - 1);
+    if (have >= prec) return;
+    if (dot == std::string::npos) sb += '.';
+    sb.append(static_cast<std::size_t>(prec - have), '0');
+}
+std::string codePointText(Vm& vm, const Value& v) {
+    if (v.k == VK::C16) return utf16To8(std::u16string(1, static_cast<char16_t>(v.i)));
+    const std::int64_t cp = v.i;
+    if (cp < 0 || cp > 0x10FFFF) {
+        char b[24];
+        std::snprintf(b, sizeof b, "0x%x", static_cast<unsigned>(static_cast<std::uint32_t>(cp)));
+        raise(vm, "IllegalFormatCodePointException", std::string("Code point = ") + b);
+    }
+    std::u16string w;
+    if (cp >= 0x10000) { w += static_cast<char16_t>(0xD800 + ((cp - 0x10000) >> 10)); w += static_cast<char16_t>(0xDC00 + ((cp - 0x10000) & 0x3FF)); }
+    else w += static_cast<char16_t>(cp);
+    return utf16To8(w);
+}
 } // namespace
 std::string format(Vm& vm, const std::u16string& fmtW, const Value* args, int argc) {
     const std::string fmt = utf16To8(fmtW);
+    const std::vector<FmtSpec> specs = parseFormat(vm, fmt);
     std::string out;
-    int next = 0, last = -1;
-    for (std::size_t i = 0; i < fmt.size(); ++i) {
-        const char ch = fmt[i];
-        if (ch != '%') { out += ch; continue; }
-        const std::size_t start = i;
-        ++i;
-        if (i >= fmt.size()) raise(vm, "UnknownFormatConversionException", "Conversion = '%'");
-        // indice: n$ o <
-        int argIndex = -2;
-        std::size_t j = i;
-        while (j < fmt.size() && std::isdigit(static_cast<unsigned char>(fmt[j]))) ++j;
-        if (j < fmt.size() && fmt[j] == '$' && j > i) { argIndex = std::atoi(fmt.c_str() + i) - 1; i = j + 1; }
-        else if (fmt[i] == '<') { argIndex = -3; ++i; }
-        bool left = false, alt = false, plus = false, space = false, zero = false, comma = false, paren = false;
-        for (; i < fmt.size(); ++i) {
-            const char f = fmt[i];
-            if (f == '-') left = true; else if (f == '#') alt = true; else if (f == '+') plus = true; else if (f == ' ') space = true;
-            else if (f == '0') zero = true; else if (f == ',') comma = true; else if (f == '(') paren = true; else break;
-        }
-        int width = -1, prec = -1;
-        if (i < fmt.size() && std::isdigit(static_cast<unsigned char>(fmt[i]))) { width = 0; while (i < fmt.size() && std::isdigit(static_cast<unsigned char>(fmt[i]))) width = width * 10 + (fmt[i++] - '0'); }
-        if (i < fmt.size() && fmt[i] == '.') {
-            ++i;
-            if (i >= fmt.size() || !std::isdigit(static_cast<unsigned char>(fmt[i]))) raise(vm, "IllegalFormatPrecisionException", "Precisione non valida");
-            prec = 0;
-            while (i < fmt.size() && std::isdigit(static_cast<unsigned char>(fmt[i]))) prec = prec * 10 + (fmt[i++] - '0');
-        }
-        if (i >= fmt.size()) raise(vm, "UnknownFormatConversionException", "Conversion = '" + fmt.substr(start) + "'");
-        const char conv = fmt[i];
-        const std::string spec = fmt.substr(start, i - start + 1);
-        if (conv == '%') { std::string s = "%"; if (width > (int)s.size()) s = left ? s + std::string(static_cast<std::size_t>(width) - 1, ' ') : std::string(static_cast<std::size_t>(width) - 1, ' ') + s; out += s; continue; }
-        if (conv == 'n') { out += '\n'; continue; }
-        const char lc = static_cast<char>(std::tolower(static_cast<unsigned char>(conv)));
-        if (!std::strchr("bhscdoxefga", lc) || (std::isupper(static_cast<unsigned char>(conv)) && !std::strchr("BHSCXEG", conv)))
-            raise(vm, "UnknownFormatConversionException", std::string("Conversion = '") + conv + "'");
-        if (lc == 'a') raise(vm, "UnknownFormatConversionException", "Conversion = 'a' (non supportato sulla PicoCalc)");
-        int ai;
-        if (argIndex == -3) ai = last;
-        else if (argIndex >= 0) ai = argIndex;
-        else ai = next++;
-        if (ai < 0 || ai >= argc) raise(vm, "MissingFormatArgumentException", "Format specifier '" + spec + "'");
-        last = ai;
-        const Value& v = args[ai];
+    int lasto = -1, last = -1;
+    for (const FmtSpec& sp : specs) {
+        out.append(fmt, sp.lit0, sp.lit1 - sp.lit0);
+        if (!sp.c) continue;
+        if (sp.c == 'n') { out += '\n'; continue; }
         std::string s;
-        bool numeric = false, negative = false;
-        switch (lc) {
-        case 'b': s = v.isNull() ? "false" : v.k == VK::Bool ? (v.i ? "true" : "false") : "true"; break;
-        case 'h': s = v.isNull() ? "null" : [&] { char b[16]; std::snprintf(b, sizeof b, "%x", static_cast<unsigned>(hash(vm, v))); return std::string(b); }(); break;
-        case 's': s = toStr(vm, v); break;
-        case 'c': {
-            if (v.isNull()) { s = "null"; break; }
-            if (v.k != VK::C16 && v.k != VK::I8 && v.k != VK::I16 && v.k != VK::I32) badConv(vm, conv, v);
-            s = utf16To8(std::u16string(1, static_cast<char16_t>(v.i)));
-            break;
-        }
-        case 'd': case 'o': case 'x': {
-            if (v.isNull()) { s = "null"; break; }
-            if (v.k != VK::I8 && v.k != VK::I16 && v.k != VK::I32 && v.k != VK::I64) badConv(vm, conv, v);
-            numeric = true;
-            if (lc == 'd') {
-                negative = v.i < 0;
-                const std::uint64_t mag = negative ? 0u - static_cast<std::uint64_t>(v.i) : static_cast<std::uint64_t>(v.i);
-                s = std::to_string(mag);
-                if (comma) s = group3(s);
+        bool general = false;                            // b, h, s: la precisione tronca il testo
+        if (sp.c == '%') s = "%";
+        else {
+            int ai;
+            if (sp.index == -1) {
+                if (last < 0 || last > argc - 1) raise(vm, "MissingFormatArgumentException", "Format specifier '" + specText(sp) + "'");
+                ai = last;
+            } else if (sp.index == 0) {
+                last = ++lasto;
+                if (lasto > argc - 1) raise(vm, "MissingFormatArgumentException", "Format specifier '" + specText(sp) + "'");
+                ai = lasto;
             } else {
-                std::uint64_t u = static_cast<std::uint64_t>(v.i);
-                if (v.k == VK::I32) u &= 0xFFFFFFFFull; else if (v.k == VK::I16) u &= 0xFFFFull; else if (v.k == VK::I8) u &= 0xFFull;
-                char b[32];
-                std::snprintf(b, sizeof b, lc == 'o' ? "%llo" : "%llx", static_cast<unsigned long long>(u));
+                last = sp.index - 1;
+                if (last > argc - 1) raise(vm, "MissingFormatArgumentException", "Format specifier '" + specText(sp) + "'");
+                ai = last;
+            }
+            const Value& v = args[ai];
+            if (sp.dt) {                                 // printDateTime: solo null o un tipo sbagliato
+                if (v.isNull()) { s = "null"; general = true; }
+                else if (v.k == VK::I64) raise(vm, "UnsupportedOperationException", "%t" + std::string(1, sp.c) + ": date e ore di Formatter non supportate sulla PicoCalc");
+                else badConv(vm, sp.c, v);
+            } else switch (sp.c) {
+            case 'b': general = true; s = v.isNull() ? "false" : v.k == VK::Bool ? (v.i ? "true" : "false") : "true"; break;
+            case 'h': {
+                general = true;
+                if (v.isNull()) { s = "null"; general = true; break; }   // print(String): anche la precisione
+                char b[16];
+                std::snprintf(b, sizeof b, "%x", static_cast<unsigned>(hash(vm, v)));
                 s = b;
-                if (alt) s = (lc == 'o' ? "0" : "0x") + s;
+                break;
             }
-            break;
-        }
-        case 'e': case 'f': case 'g': {
-            if (v.isNull()) { s = "null"; break; }
-            if (v.k != VK::F64 && v.k != VK::F32) badConv(vm, conv, v);
-            numeric = true;
-            const double d = v.d;
-            const bool isF = v.k == VK::F32;
-            if (std::isnan(d)) { s = "NaN"; break; }
-            negative = std::signbit(d);
-            const double a = std::fabs(d);
-            if (std::isinf(d)) { s = "Infinity"; break; }
-            const int p = prec < 0 ? 6 : prec;
-            if (lc == 'f') {
-                s = fixedJava(a, isF, p);
-                if (comma) { const std::size_t dot = s.find('.'); s = group3(s.substr(0, dot)) + (dot == std::string::npos ? std::string() : s.substr(dot)); }
-            } else if (lc == 'e') {
-                s = sciJava(a, isF, p, false);
-            } else {
-                const int gp = p == 0 ? 1 : p;
-                // dopo l'arrotondamento a gp cifre: decimale se 10^-4 <= m < 10^gp
-                std::string dg;
-                int ex = 1;
-                if (a != 0) { shortestDigits(a, isF, dg, ex); roundDigits(dg, ex, gp); }
-                const double m = a == 0 ? 0 : std::pow(10.0, ex - 1);
-                if (a == 0 || (m >= 1e-4 && ex <= gp)) {
-                    s = fixedJava(a, isF, a == 0 ? gp - 1 : std::max(0, gp - ex));
-                    if (comma) { const std::size_t dot = s.find('.'); s = group3(s.substr(0, dot)) + (dot == std::string::npos ? std::string() : s.substr(dot)); }
+            case 's':
+                general = true;
+                if (sp.f & FAlt) badFlags(vm, sp, {FAlt});   // nessuna classe Formattable
+                s = toStr(vm, v);
+                break;
+            case 'c':
+                if (v.isNull()) { s = "null"; general = true; break; }   // print(String): anche la precisione
+                if (v.k != VK::C16 && v.k != VK::I8 && v.k != VK::I16 && v.k != VK::I32) badConv(vm, sp.c, v);
+                s = codePointText(vm, v);
+                break;
+            case 'd': case 'o': case 'x': {
+                if (v.isNull()) { s = "null"; general = true; break; }   // print(String): anche la precisione
+                if (v.k != VK::I8 && v.k != VK::I16 && v.k != VK::I32 && v.k != VK::I64) badConv(vm, sp.c, v);
+                if (sp.c == 'd') {
+                    const bool neg = v.i < 0;
+                    const std::uint64_t mag = neg ? 0u - static_cast<std::uint64_t>(v.i) : static_cast<std::uint64_t>(v.i);
+                    leadingSign(s, sp.f, neg);
+                    magnitude(s, std::to_string(mag), sp.f, adjustWidth(sp.width, sp.f, neg));
+                    if (neg && (sp.f & FParen)) s += ')';
                 } else {
-                    s = sciJava(a, isF, gp - 1, false);
+                    badFlags(vm, sp, {FParen, FSpace, FPlus});
+                    std::uint64_t u = static_cast<std::uint64_t>(v.i);
+                    if (v.k == VK::I32) u &= 0xFFFFFFFFull; else if (v.k == VK::I16) u &= 0xFFFFull; else if (v.k == VK::I8) u &= 0xFFull;
+                    char b[32];
+                    std::snprintf(b, sizeof b, sp.c == 'o' ? "%llo" : "%llx", static_cast<unsigned long long>(u));
+                    const std::string digits = b;
+                    const int len = static_cast<int>(digits.size()) + ((sp.f & FAlt) ? (sp.c == 'o' ? 1 : 2) : 0);
+                    if (sp.f & FAlt) s += sp.c == 'o' ? "0" : "0x";
+                    if ((sp.f & FZero) && sp.width > len) s.append(static_cast<std::size_t>(sp.width - len), '0');
+                    s += digits;
                 }
+                break;
             }
-            break;
-        }
-        default: break;
-        }
-        if (numeric && s != "NaN") {
-            std::string sign;
-            if (negative) sign = paren ? "(" : "-";
-            else if (plus) sign = "+";
-            else if (space) sign = " ";
-            std::string body = s;
-            if (paren && negative) body += ")";
-            if (zero && width > 0 && !left) {
-                const std::size_t total = sign.size() + body.size();
-                if (static_cast<int>(total) < width) body = std::string(static_cast<std::size_t>(width) - total, '0') + body;
+            case 'e': case 'f': case 'g': case 'a': {
+                if (v.isNull()) { s = "null"; general = true; break; }   // print(String): anche la precisione
+                if (v.k != VK::F64 && v.k != VK::F32) badConv(vm, sp.c, v);
+                const double d = v.d;
+                const bool isF = false;                  // il JDK formatta un float come il double che vale
+                if (std::isnan(d)) { s = "NaN"; break; }
+                const bool neg = std::signbit(d);
+                const double a = std::fabs(d);
+                leadingSign(s, sp.f, neg);
+                if (std::isinf(d)) s += "Infinity";
+                else if (sp.c == 'a') {
+                    const int p = sp.prec == -1 ? 0 : sp.prec == 0 ? 1 : sp.prec;
+                    const std::string hs = hexDouble(a, p);
+                    s += "0x";
+                    if (sp.f & FZero) {                  // gli zeri contano la stringa prima di addZeros (come il JDK)
+                        const int lead = ((sp.f & (FSpace | FPlus)) || neg) ? 3 : 2;
+                        const int z = sp.width - static_cast<int>(hs.size()) - lead;
+                        if (z > 0) s.append(static_cast<std::size_t>(z), '0');
+                    }
+                    const std::size_t idx = hs.find('p');
+                    std::string va = hs.substr(0, idx);
+                    if (p != 0) addZeros(va, p);
+                    s += va + "p" + hs.substr(idx + 1);
+                } else {
+                    std::string mant, exp;               // mantissa ed esponente ("+05", "-10")
+                    int p = sp.prec == -1 ? 6 : sp.prec;
+                    if (sp.c == 'f') {
+                        mant = fixedJava(a, isF, p);
+                        if ((sp.f & FAlt) && p == 0) mant += '.';
+                    } else if (sp.c == 'e') {
+                        const std::string t = sciJava(a, isF, p, false);
+                        const std::size_t e = t.find('e');
+                        mant = t.substr(0, e);
+                        exp = t.substr(e + 1);
+                        if ((sp.f & FAlt) && p == 0) mant += '.';
+                    } else {
+                        if (sp.prec == 0) p = 1;
+                        // dopo l'arrotondamento a p cifre: decimale se 10^-4 <= m < 10^p
+                        std::string dg;
+                        int ex = 1;
+                        if (a != 0) { shortestDigits(a, isF, dg, ex); roundDigits(dg, ex, p); }
+                        const double m = a == 0 ? 0 : std::pow(10.0, ex - 1);
+                        if (a == 0 || (m >= 1e-4 && ex <= p)) mant = fixedJava(a, isF, a == 0 ? p - 1 : std::max(0, p - ex));
+                        else {
+                            const std::string t = sciJava(a, isF, p - 1, false);
+                            const std::size_t e = t.find('e');
+                            mant = t.substr(0, e);
+                            exp = t.substr(e + 1);
+                        }
+                    }
+                    int w = sp.width;
+                    if (w != -1) w = adjustWidth(exp.empty() ? w : w - static_cast<int>(exp.size()) - 1, sp.f, neg);
+                    magnitude(s, mant, sp.f, w);
+                    if (!exp.empty()) s += "e" + exp;
+                }
+                if (neg && (sp.f & FParen)) s += ')';
+                break;
             }
-            s = sign + body;
-        } else if (prec >= 0 && (lc == 's' || lc == 'b' || lc == 'h')) {
+            default: break;
+            }
+        }
+        if (general && sp.prec >= 0) {
             const std::u16string w = utf8To16(s);
-            if (static_cast<int>(w.size()) > prec) s = utf16To8(w.substr(0, static_cast<std::size_t>(prec)));
+            if (static_cast<int>(w.size()) > sp.prec) s = utf16To8(w.substr(0, static_cast<std::size_t>(sp.prec)));
         }
-        if (std::isupper(static_cast<unsigned char>(conv))) s = utf16To8(upper(utf8To16(s)));
+        if (sp.f & FUpper) s = utf16To8(upper(utf8To16(s)));
         const int len = static_cast<int>(utf8To16(s).size());
-        if (width > len) s = left ? s + std::string(static_cast<std::size_t>(width - len), ' ') : std::string(static_cast<std::size_t>(width - len), ' ') + s;
+        if (sp.width > len) s = (sp.f & FLeft) ? s + std::string(static_cast<std::size_t>(sp.width - len), ' ') : std::string(static_cast<std::size_t>(sp.width - len), ' ') + s;
         out += s;
     }
     return out;
+}
+// format/printf/formatted con il formato nell'argomento fmtArg: un solo array di riferimenti dopo il
+// formato e' l'array dei varargs (String.format(f, args) con Object[] args), come in javac
+std::string formatCall(Vm& vm, const NativeCall& c, int fmtArg) {
+    const int from = fmtArg + 1;
+    const std::u16string fmt = text(vm, c.args[fmtArg]);
+    if (c.argc == from + 1 && c.args[from].holdsObj() && c.args[from].o->kind == OK::Array) {
+        const ArrayObj* a = static_cast<ArrayObj*>(c.args[from].o);
+        if (!a->elem || a->elem->boxed || (!isNumeric(a->elem) && a->elem->k != TK::Bool)) {
+            std::vector<Value> items;                    // gli elementi restano raggiungibili dall'array (radice)
+            items.reserve(a->count);
+            for (std::uint32_t i = 0; i < a->count; ++i) items.push_back(a->get(i));
+            return format(vm, fmt, items.data(), static_cast<int>(items.size()));
+        }
+    }
+    return format(vm, fmt, c.args + from, c.argc - from);
 }
 } // namespace jv
 
@@ -876,7 +1131,6 @@ using namespace jv;
 namespace {
 // ================================================================ argomenti
 inline std::int32_t i32a(const NativeCall& c, int i) { return static_cast<std::int32_t>(c.args[i].i); }
-std::u16string sArg(Vm& vm, const NativeCall& c, int i) { return text(vm, c.args[i]); }
 Value s16(Vm& vm, const std::u16string& s) { return jstr(vm, s); }
 [[noreturn]] void sioobe(Vm& vm, std::int64_t index, std::size_t length) {
     raise(vm, "StringIndexOutOfBoundsException", "Index " + std::to_string(index) + " out of bounds for length " + std::to_string(length));
@@ -941,7 +1195,7 @@ std::string printed(Vm& vm, const Value& v) {
 }
 void psPrint(Vm& vm, NativeCall& c) { outText(vm, c.args[0], printed(vm, c.args[1])); }
 void psPrintln(Vm& vm, NativeCall& c) { outText(vm, c.args[0], (c.argc > 1 ? printed(vm, c.args[1]) : std::string()) + "\n"); }
-void psPrintf(Vm& vm, NativeCall& c) { outText(vm, c.args[0], jv::format(vm, sArg(vm, c, 1), c.args + 2, c.argc - 2)); c.ret = c.args[0]; }
+void psPrintf(Vm& vm, NativeCall& c) { outText(vm, c.args[0], jv::formatCall(vm, c, 1)); c.ret = c.args[0]; }
 void psFlush(Vm&, NativeCall&) {}
 void psCheckError(Vm&, NativeCall& c) { c.ret = Value::boolean(false); }
 
@@ -1134,8 +1388,8 @@ void strValueOfRange(Vm& vm, NativeCall& c) {
     for (std::int64_t i = 0; i < n; ++i) s += static_cast<char16_t>(a->get(static_cast<std::uint32_t>(off + i)).i);
     c.ret = s16(vm, s);
 }
-void strFormat(Vm& vm, NativeCall& c) { c.ret = jstr8(vm, jv::format(vm, sArg(vm, c, 0), c.args + 1, c.argc - 1)); }
-void strFormatted(Vm& vm, NativeCall& c) { c.ret = jstr8(vm, jv::format(vm, sArg(vm, c, 0), c.args + 1, c.argc - 1)); }
+void strFormat(Vm& vm, NativeCall& c) { c.ret = jstr8(vm, jv::formatCall(vm, c, 0)); }
+void strFormatted(Vm& vm, NativeCall& c) { c.ret = jstr8(vm, jv::formatCall(vm, c, 0)); }
 void strNew(Vm& vm, NativeCall& c) {
     if (c.argc == 0) { c.ret = s16(vm, u""); return; }
     const Value& v = c.args[0];

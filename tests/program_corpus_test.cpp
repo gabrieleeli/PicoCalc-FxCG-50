@@ -83,7 +83,9 @@ void runOne(const fs::path& src, Dialect d) {
     } catch (const std::exception& e) {
         error = std::string("eccezione: ") + e.what();
     }
-    if (error.empty() && gotExit != wantExit) error = "codice d'uscita " + std::to_string(gotExit) + " invece di " + std::to_string(wantExit);
+    if (error.empty() && gotExit != wantExit)
+        error = "codice d'uscita " + std::to_string(gotExit) + " invece di " + std::to_string(wantExit) +
+                (host.output == want ? std::string() : "; " + firstDifference(host.output, want));
     const bool ok = error.empty() && host.output == want;
     ::testutil::report(ok, src.filename().string().c_str(), __FILE__, __LINE__,
                        error.empty() ? (ok ? std::string() : firstDifference(host.output, want)) : error);

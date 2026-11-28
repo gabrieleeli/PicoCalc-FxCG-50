@@ -1502,7 +1502,10 @@ std::int32_t nextBits(NativeObj* r, int bits) {
     return static_cast<std::int32_t>(static_cast<std::int64_t>(s) >> (48 - bits));
 }
 std::int32_t nextInt(NativeObj* r) { return nextBits(r, 32); }
-std::int64_t nextLong(NativeObj* r) { return (static_cast<std::int64_t>(nextBits(r, 32)) << 32) + nextBits(r, 32); }
+std::int64_t nextLong(NativeObj* r) {                    // somma a 64 bit con il riporto di Java (senza overflow del C++)
+    const std::uint64_t hi = static_cast<std::uint64_t>(static_cast<std::int64_t>(nextBits(r, 32))) << 32;
+    return static_cast<std::int64_t>(hi + static_cast<std::uint64_t>(static_cast<std::int64_t>(nextBits(r, 32))));
+}
 double nextDouble(NativeObj* r) { return static_cast<double>((static_cast<std::int64_t>(nextBits(r, 26)) << 27) + nextBits(r, 27)) * 0x1.0p-53; }
 } // namespace
 namespace {
@@ -1511,7 +1514,10 @@ std::int32_t randomNextIntBound(Vm& vm, NativeObj* r, std::int32_t bound) {
     std::int32_t rr = nextBits(r, 31);
     const std::int32_t m = bound - 1;
     if ((bound & m) == 0) return static_cast<std::int32_t>((static_cast<std::int64_t>(bound) * rr) >> 31);
-    for (std::int32_t u = rr; u - (rr = u % bound) + m < 0; u = nextBits(r, 31)) {}
+    // u - rr + m < 0 come in Java: l'aritmetica a 32 bit va fatta senza segno (in C++ l'overflow non e' definito)
+    for (std::int32_t u = rr;
+         static_cast<std::int32_t>(static_cast<std::uint32_t>(u) - static_cast<std::uint32_t>(rr = u % bound) + static_cast<std::uint32_t>(m)) < 0;
+         u = nextBits(r, 31)) {}
     return rr;
 }
 std::uint64_t seedUniq{8682522807148012ull};
