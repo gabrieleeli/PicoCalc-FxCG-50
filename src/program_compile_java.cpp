@@ -707,6 +707,9 @@ void Compiler::setupJavaClasses() {
     ClassInfo* soe = exc("StackOverflowError", err, "java.lang");
     ClassInfo* oom = exc("OutOfMemoryError", err, "java.lang");
     exc("AssertionError", err, "java.lang");
+    ClassInfo* link = exc("LinkageError", err, "java.lang");     // v1.21.0: errori dell'inizializzazione delle classi (JLS 12.4.2)
+    exc("ExceptionInInitializerError", link, "java.lang");
+    exc("NoClassDefFoundError", link, "java.lang");
     exc("ConcurrentModificationException", rt, "java.util");
     ClassInfo* nse = exc("NoSuchElementException", rt, "java.util");
     exc("InputMismatchException", nse, "java.util");

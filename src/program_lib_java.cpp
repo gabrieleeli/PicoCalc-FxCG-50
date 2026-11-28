@@ -1754,27 +1754,38 @@ std::vector<std::string> traceLines(Vm& vm, InstObj* e) {
     }
     return out;
 }
-// printStackTrace() come Throwable del JDK: toString(), le cornici, poi le cause
-// ("Caused by: ...") senza le cornici in comune con l'eccezione che le contiene ("... N more").
+// printStackTrace() come Throwable.printStackTrace del JDK: toString() e le cornici, poi le soppresse
+// ("\tSuppressed: ...", rientrate) e la causa ("Caused by: ..."), ognuna senza le cornici in comune con
+// l'eccezione che la contiene ("... N more"), ricorsivamente; un'eccezione gia' scritta: [CIRCULAR REFERENCE: ...].
+std::vector<Value> suppressedOf(InstObj* e);
+namespace {
+void enclosedTrace(Vm& vm, const Value& ex, const std::vector<std::string>& enclosing, const std::string& caption, const std::string& prefix,
+                   std::string& out, std::vector<const Obj*>& seen, int depth) {
+    if (!ex.holdsObj() || ex.o->kind != OK::Inst || depth > 24) return;
+    InstObj* e = static_cast<InstObj*>(ex.o);
+    if (std::find(seen.begin(), seen.end(), ex.o) != seen.end()) { out += prefix + caption + "[CIRCULAR REFERENCE: " + formatRef(vm, ex) + "]\n"; return; }
+    seen.push_back(ex.o);
+    const std::vector<std::string> tr = traceLines(vm, e);
+    std::ptrdiff_t m = static_cast<std::ptrdiff_t>(tr.size()) - 1, n = static_cast<std::ptrdiff_t>(enclosing.size()) - 1;
+    while (m >= 0 && n >= 0 && tr[static_cast<std::size_t>(m)] == enclosing[static_cast<std::size_t>(n)]) { --m; --n; }
+    const std::ptrdiff_t common = static_cast<std::ptrdiff_t>(tr.size()) - 1 - m;
+    out += prefix + caption + formatRef(vm, ex) + "\n";
+    for (std::ptrdiff_t i = 0; i <= m; ++i) out += prefix + tr[static_cast<std::size_t>(i)] + "\n";
+    if (common > 0) out += prefix + "\t... " + std::to_string(common) + " more\n";
+    for (const Value& s : suppressedOf(e)) enclosedTrace(vm, s, tr, "Suppressed: ", prefix + "\t", out, seen, depth + 1);
+    const Value cause = e->nfields > 1 ? e->fields[1] : Value::null();
+    if (!cause.isNull()) enclosedTrace(vm, cause, tr, "Caused by: ", prefix, out, seen, depth + 1);
+}
+} // namespace
 std::string javaTrace(Vm& vm, const Value& ex) {
     InstObj* e = instArg(vm, ex);
+    std::vector<const Obj*> seen{ex.o};
     std::string out = formatRef(vm, ex) + "\n";
-    std::vector<std::string> enclosing = traceLines(vm, e);
-    for (const std::string& l : enclosing) out += l + "\n";
-    Value cause = e->nfields > 1 ? e->fields[1] : Value::null();
-    int depth = 0;
-    while (!cause.isNull() && cause.holdsObj() && cause.o->kind == OK::Inst && cause.o != e && depth++ < 16) {
-        InstObj* k = static_cast<InstObj*>(cause.o);
-        const std::vector<std::string> tr = traceLines(vm, k);
-        std::ptrdiff_t m = static_cast<std::ptrdiff_t>(tr.size()) - 1, n = static_cast<std::ptrdiff_t>(enclosing.size()) - 1;
-        while (m >= 0 && n >= 0 && tr[static_cast<std::size_t>(m)] == enclosing[static_cast<std::size_t>(n)]) { --m; --n; }
-        const std::ptrdiff_t common = static_cast<std::ptrdiff_t>(tr.size()) - 1 - m;
-        out += "Caused by: " + formatRef(vm, cause) + "\n";
-        for (std::ptrdiff_t i = 0; i <= m; ++i) out += tr[static_cast<std::size_t>(i)] + "\n";
-        if (common > 0) out += "\t... " + std::to_string(common) + " more\n";
-        enclosing = tr;
-        cause = k->nfields > 1 ? k->fields[1] : Value::null();
-    }
+    const std::vector<std::string> tr = traceLines(vm, e);
+    for (const std::string& l : tr) out += l + "\n";
+    for (const Value& s : suppressedOf(e)) enclosedTrace(vm, s, tr, "Suppressed: ", "\t", out, seen, 1);
+    const Value cause = e->nfields > 1 ? e->fields[1] : Value::null();
+    if (!cause.isNull()) enclosedTrace(vm, cause, tr, "Caused by: ", "", out, seen, 1);
     return out;
 }
 void excPrintStackTrace(Vm& vm, NativeCall& c) {
@@ -1800,8 +1811,35 @@ void excGetStackTrace(Vm& vm, NativeCall& c) {
     }
     c.ret = stringArray(vm, lines);
 }
-void excAddSuppressed(Vm& vm, NativeCall& c) { (void)excObj(vm, c.args[0]); }
-void excGetSuppressed(Vm& vm, NativeCall& c) { (void)excObj(vm, c.args[0]); c.ret = stringArray(vm, {}); }
+// Eccezioni soppresse (try-with-resources, addSuppressed): in Java il campo 3 dell'eccezione
+// (in C# ParamName) tiene un array delle soppresse, nell'ordine in cui si aggiungono.
+void excAddSuppressed(Vm& vm, NativeCall& c) {
+    InstObj* e = excObj(vm, c.args[0]);
+    if (c.args[1].isNull()) npe(vm, "Cannot suppress a null exception.");
+    if (c.args[1].holdsObj() && c.args[1].o == e) vm.raise("IllegalArgumentException", "Self-suppression not permitted");
+    if (e->nfields <= 3) return;
+    const ArrayObj* old = e->fields[3].holdsObj() && e->fields[3].o->kind == OK::Array ? static_cast<ArrayObj*>(e->fields[3].o) : nullptr;
+    const std::uint32_t n = old ? old->count : 0;
+    ArrayObj* a = vm.newArray(vm.program().object, n + 1);
+    for (std::uint32_t i = 0; i < n; ++i) a->set(i, old->get(i));
+    a->set(n, c.args[1]);
+    e->fields[3] = Value::ref(a);
+}
+std::vector<Value> suppressedOf(InstObj* e) {
+    std::vector<Value> out;
+    if (e->nfields > 3 && e->cls && e->cls->lang == Dialect::Java && e->fields[3].holdsObj() && e->fields[3].o->kind == OK::Array) {
+        const ArrayObj* a = static_cast<ArrayObj*>(e->fields[3].o);
+        for (std::uint32_t i = 0; i < a->count; ++i) out.push_back(a->get(i));
+    }
+    return out;
+}
+void excGetSuppressed(Vm& vm, NativeCall& c) {
+    InstObj* e = excObj(vm, c.args[0]);
+    const std::vector<Value> s = suppressedOf(e);
+    ArrayObj* a = vm.newArray(vm.program().object, static_cast<std::uint32_t>(s.size()));
+    for (std::uint32_t i = 0; i < a->count; ++i) a->set(i, s[i]);
+    c.ret = Value::ref(a);                                // una copia, come il JDK
+}
 
 constexpr std::uint8_t St = NF::Static, P = NF::Property, Ct = NF::Ctor;
 #define J_(scope, owner, name, sig, fn) {L::Java, scope, owner, name, sig, fn, 0}
@@ -2054,7 +2092,7 @@ const NativeEntry kJava[] = {
     J_("java.lang", "Exception", "toString", "string()", excToString), J_("java.lang", "Exception", "#toString", "string()", excToString),
     J_("java.lang", "Exception", "printStackTrace", "void()", excPrintStackTrace), J_("java.lang", "Exception", "printStackTrace", "void(j:PrintStream)", excPrintStackTrace),
     J_("java.lang", "Exception", "getStackTrace", "array<string>()", excGetStackTrace),
-    J_("java.lang", "Exception", "addSuppressed", "void(j:Throwable)", excAddSuppressed), J_("java.lang", "Exception", "getSuppressed", "array<string>()", excGetSuppressed),
+    J_("java.lang", "Exception", "addSuppressed", "void(j:Throwable)", excAddSuppressed), J_("java.lang", "Exception", "getSuppressed", "array<j:Throwable>()", excGetSuppressed),
 };
 #undef J_
 #undef JS

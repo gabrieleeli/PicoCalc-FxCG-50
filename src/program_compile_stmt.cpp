@@ -1036,7 +1036,30 @@ void Compiler::usingStmt(Node* n) {
     h.cleanup = true;
     h.slot = fn_->nlocals++;
     fn_->handlers.push_back(h);
-    dispose();
+    if (lang_ == Dialect::Java) {
+        // Java (JLS 14.20.3): con un'eccezione del corpo, un'eccezione di close() vi si aggiunge come
+        // soppressa (addSuppressed) e si rilancia quella del corpo; C#: l'eccezione di Dispose() la sostituisce
+        emit(Op::LoadL, slot);
+        const std::int32_t none = emit(Op::Jz, 0);
+        const std::int32_t closeStart = here();
+        emit(Op::LoadL, slot);
+        disposeValue(rt, n->pos);
+        const std::int32_t closeEnd = here();
+        const std::int32_t done = emit(Op::Jmp, 0);
+        Handler hs;
+        hs.start = closeStart;
+        hs.end = closeEnd;
+        hs.target = here();
+        hs.slot = fn_->nlocals++;
+        fn_->handlers.push_back(hs);
+        const std::vector<std::int32_t> add = nativeMembers("Exception", "addSuppressed", 0, NF::Static);
+        if (add.empty()) error("addSuppressed non disponibile", n->pos);
+        emit(Op::LoadL, h.slot);
+        emit(Op::LoadL, hs.slot);
+        emit(Op::CallN, add[0], 2, 0);
+        patch(none, here());
+        patch(done, here());
+    } else dispose();
     emit(Op::Rethrow, h.slot);
     patch(jmp, here());
     dispose();

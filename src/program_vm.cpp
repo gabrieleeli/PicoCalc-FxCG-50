@@ -454,6 +454,29 @@ void Vm::unwind(ProgramThrow& t, std::size_t stopDepth) {
             fr.pc = h.target;
             return;
         }
+        // Java (JLS 12.4.2): un'eccezione esce da <clinit>: la classe resta in errore (poi NoClassDefFoundError)
+        // e un'eccezione che non e' un Error diventa ExceptionInInitializerError con la causa
+        if (fr.fn->lang == Dialect::Java && fr.fn->owner && fr.fn->owner->staticInit == fr.fn) {
+            const ClassInfo* k = fr.fn->owner->erased ? fr.fn->owner->erased : fr.fn->owner;
+            if (static_cast<std::size_t>(k->id) < classReady.size()) classReady[static_cast<std::size_t>(k->id)] = 2;
+            if (t.value.holdsObj()) classInitErrors.push_back({k->id, t.value.o});   // per la causa di NoClassDefFoundError
+            const ClassInfo* error = classNamed("Error", Dialect::Java);
+            const bool isError = t.value.holdsObj() && t.value.o->kind == OK::Inst && static_cast<InstObj*>(t.value.o)->cls->derivesFrom(error);
+            sp = fr.base;
+            frames.pop_back();
+            if (!isError) {
+                if (ClassInfo* eiie = classNamed("ExceptionInInitializerError", Dialect::Java)) {
+                    const Value cause = t.value;
+                    const std::size_t mark = rootMark();
+                    if (cause.holdsObj()) temps_.push_back(cause.o);   // radice durante l'allocazione
+                    Value w = makeException(eiie, std::string());
+                    static_cast<InstObj*>(w.o)->fields[1] = cause;
+                    unroot(mark);
+                    t.value = w;
+                }
+            }
+            continue;
+        }
         sp = fr.base;
         frames.pop_back();
     }
@@ -1115,6 +1138,26 @@ void Vm::execute(std::size_t stopDepth) {
                     for (const ClassInfo* c = prog_->classes[static_cast<std::size_t>(in.a)].get(); c && !c->isNative; c = c->base) {
                         const ClassInfo* k = c->erased ? c->erased : c;
                         const std::size_t id = static_cast<std::size_t>(k->id);
+                        if (classReady[id] == 2) {
+                            // come il JDK 21: la causa e' l'eccezione dell'inizializzazione, con la sua pila
+                            ClassInfo* ncdfe = classNamed("NoClassDefFoundError", Dialect::Java);
+                            ClassInfo* eiie = classNamed("ExceptionInInitializerError", Dialect::Java);
+                            if (!ncdfe || !eiie) raise("NoClassDefFoundError", "Could not initialize class " + jv::javaName(k));
+                            const std::size_t mark = rootMark();
+                            Value err = makeException(ncdfe, "Could not initialize class " + jv::javaName(k));
+                            temps_.push_back(err.o);
+                            for (const auto& e : classInitErrors)
+                                if (e.first == k->id && e.second && e.second->kind == OK::Inst) {
+                                    const Value orig = Value::ref(e.second);
+                                    Value cause = makeException(eiie, "Exception " + jv::formatRef(*this, orig) + " [in thread \"main\"]");
+                                    InstObj* oi = static_cast<InstObj*>(e.second);
+                                    if (oi->nfields > 2) static_cast<InstObj*>(cause.o)->fields[2] = oi->fields[2];
+                                    static_cast<InstObj*>(err.o)->fields[1] = cause;
+                                    break;
+                                }
+                            unroot(mark);
+                            throwValue(err);
+                        }
                         if (classReady[id]) break;
                         classReady[id] = 1;
                         if (k->staticInit) pushFrame(k->staticInit, 0);

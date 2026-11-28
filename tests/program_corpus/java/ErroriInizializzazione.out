@@ -1,0 +1,11 @@
+java.lang.ExceptionInInitializerError | java.lang.ArithmeticException: / by zero
+java.lang.NoClassDefFoundError: Could not initialize class ErroriInizializzazione$S
+init Base
+java.lang.ExceptionInInitializerError | java.lang.IllegalStateException: base rotta
+java.lang.NoClassDefFoundError: Could not initialize class ErroriInizializzazione$Base
+java.lang.AssertionError: errore | null
+Exception in thread "main" java.lang.NoClassDefFoundError: Could not initialize class ErroriInizializzazione$S
+	at ErroriInizializzazione.main(ErroriInizializzazione.java:16)
+Caused by: java.lang.ExceptionInInitializerError: Exception java.lang.ArithmeticException: / by zero [in thread "main"]
+	at ErroriInizializzazione$S.<clinit>(ErroriInizializzazione.java:5)
+	at ErroriInizializzazione.main(ErroriInizializzazione.java:11)

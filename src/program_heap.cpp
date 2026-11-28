@@ -116,6 +116,7 @@ void Vm::markRoots(std::vector<Obj*>& work) {
     if (cinObj) work.push_back(cinObj);
     val(strtokState);
     for (const auto& t : typeCache) if (t.second) work.push_back(t.second);
+    for (const auto& e : classInitErrors) if (e.second) work.push_back(e.second);
 }
 void Heap::collect() {
     if (collecting_) return;

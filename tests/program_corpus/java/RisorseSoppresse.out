@@ -1,0 +1,22 @@
+corpo 1
+close a
+1: chiusura a 0
+close b
+2: corpo 2 0
+close c
+3: corpo 3 1
+  soppressa: java.lang.IllegalStateException: chiusura c
+close e
+close d
+4: corpo 4 2
+  soppressa: chiusura e
+  soppressa: chiusura d
+corpo 5
+close g
+close f
+5: chiusura g 1
+  soppressa: chiusura f
+java.lang.RuntimeException: x
+	at RisorseSoppresse.main(RisorseSoppresse.java:35)
+	Suppressed: java.lang.Exception: y
+		at RisorseSoppresse.main(RisorseSoppresse.java:36)

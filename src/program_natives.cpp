@@ -283,6 +283,7 @@ TypeP Compiler::parseSig(const char* sig, std::vector<TypeP>& params, bool& vari
             }
             r = javaSigType(nm, as);
         }
+        else if (t.size() > 7 && t.rfind("array<", 0) == 0 && t.back() == '>') r = arrayOf(one(t.substr(6, t.size() - 7)), -1, 1);   // array<j:Throwable>
         else if (t.rfind("class:", 0) == 0) {
             ClassInfo* c = exceptionClass(d, t.substr(6));
             if (!c) {

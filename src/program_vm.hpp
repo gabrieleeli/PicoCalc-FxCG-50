@@ -283,7 +283,8 @@ public:
     std::vector<std::pair<std::string, Obj*>> typeCache;   // C#: un System.Type per tipo (== per riferimento)
     std::uint32_t boxSerial{0};                  // Java: identita' dei wrapper fuori dalla cache
     std::vector<Obj*> interned;                  // Java: String.intern()
-    std::vector<std::uint8_t> classReady;        // Java: classi gia' inizializzate (per ClassInfo::id)
+    std::vector<std::uint8_t> classReady;        // Java: classi gia' inizializzate (per ClassInfo::id); 2 = in errore
+    std::vector<std::pair<std::int32_t, Obj*>> classInitErrors;   // Java: l'eccezione uscita da <clinit> (radice del GC)
     std::uint64_t javaRandomSeed{0};             // Java: Math.random()
     bool javaRandomReady{false};
     std::string lastIoError;                     // perror / errno
