@@ -346,6 +346,8 @@ std::string formatRef(Vm& vm, const Value& v);
 std::string realToString(double d, bool isFloat);
 std::string className(Vm& vm, const Value& v);
 std::string javaName(const ClassInfo* c);
+std::string frameName(const Function* f);                // "Esterna$Interna.metodo", "Classe.<init>", "Classe.lambda$main$0"
+void printUncaught(Vm& vm, const Value& ex);             // Exception in thread "main" ... sulla console (stderr)
 }
 std::string javaCastMessage(const std::string& from, const std::string& to);   // ClassCastException del JDK
 

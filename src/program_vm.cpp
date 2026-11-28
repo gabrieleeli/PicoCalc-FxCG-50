@@ -81,6 +81,20 @@ std::string Vm::where() const {
 }
 std::string Vm::stackTrace() const {
     std::string out;
+    if (prog_->dialect == Dialect::Java) {
+        // Java: \tat Classe.metodo(File.java:N) dalla cornice piu' interna (solo quelle del programma)
+        for (std::size_t i = frames.size(); i-- > 0;) {
+            const Frame& f = frames[i];
+            if ((f.fn->name == "<init>" && !f.fn->owner) || f.fn->javaHidden || f.fn->lang != Dialect::Java) continue;
+            const SrcPos p = posOf(*f.fn, f.pc > 0 ? f.pc - 1 : 0);
+            std::string file = p.file < prog_->files.size() ? prog_->files[p.file] : std::string();
+            const std::size_t slash = file.find_last_of('/');
+            if (slash != std::string::npos) file = file.substr(slash + 1);
+            out += "\tat " + jv::frameName(f.fn) + "(" + file + ":" + std::to_string(p.line) + ")\n";
+            if (out.size() > 4000) break;
+        }
+        return out;
+    }
     for (std::size_t i = frames.size(); i-- > 0;) {
         const Frame& f = frames[i];
         if (f.fn->name == "<init>") continue;
@@ -120,7 +134,8 @@ ClassInfo* Vm::classNamed(const std::string& n, Dialect d) const {
 }
 Value Vm::makeException(ClassInfo* c, const std::string& msg) {
     InstObj* o = newInstance(c, c->lang == Dialect::Cpp);
-    o->fields[0] = newString(c->lang, msg);
+    // Java: un messaggio vuoto dalla libreria e' null (new NoSuchElementException())
+    o->fields[0] = c->lang == Dialect::Java && msg.empty() ? Value::null() : newString(c->lang, msg);
     o->fields[2] = newString(c->lang, stackTrace());
     return Value::ref(o);
 }
@@ -132,6 +147,16 @@ Value Vm::makeException(ClassInfo* c, const std::string& msg) {
         if (!c) c = prog_->faultClass[static_cast<int>(d)][static_cast<int>(FaultKind::Generic)];
         // C#: i messaggi standard di .NET per i guasti del linguaggio (e.Message come sul PC)
         std::string text = msg;
+        if (d == Dialect::Java && (k == FaultKind::NullPointer || k == FaultKind::DeadPointer) && !frames.empty()) {
+            // il messaggio del JDK per questa istruzione (Cannot invoke "..." because "..." is null)
+            const Frame& fr = frames.back();
+            const std::int32_t pc = fr.pc - 1;
+            const std::string* note = nullptr;
+            for (auto it = fr.fn->npe.rbegin(); it != fr.fn->npe.rend(); ++it)
+                if (it->first == pc) { note = &prog_->strings[it->second].bytes; break; }
+            if (note) text = *note;
+            else if (msg.rfind("Cannot ", 0) != 0) text.clear();     // come il JDK senza dettagli: messaggio null
+        }
         if (d == Dialect::CSharp) {
             switch (k) {
             case FaultKind::Index: text = "Index was outside the bounds of the array."; break;
@@ -185,10 +210,11 @@ Value Vm::makeException(ClassInfo* c, const std::string& msg) {
             const SrcPos q = posOf(*g.fn, g.pc > 0 ? g.pc - 1 : 0);
             lastThrowTrace.push_back(g.fn->name + " (" + (q.file < prog_->files.size() ? prog_->files[q.file] : std::string()) + ":" + std::to_string(q.line) + ")");
         }
-        // pila nel campo dell'eccezione (StackTrace)
+        // pila nel campo dell'eccezione (StackTrace); Java: quella della creazione (fillInStackTrace)
         if (v.holdsObj() && v.o->kind == OK::Inst) {
             InstObj* o = static_cast<InstObj*>(v.o);
-            if (o->cls && o->cls->isException && o->nfields > 2) o->fields[2] = newString(o->cls->lang, stackTrace());
+            if (o->cls && o->cls->isException && o->nfields > 2 && !(o->cls->lang == Dialect::Java && !o->fields[2].isNull()))
+                o->fields[2] = newString(o->cls->lang, stackTrace());
         }
     }
     throw ProgramThrow{v};
@@ -927,6 +953,8 @@ void Vm::execute(std::size_t stopDepth) {
                     ClassInfo* c = prog_->classes[static_cast<std::size_t>(in.a)].get();
                     InstObj* o = newInstance(c, in.c == 1);
                     FX_PUSH(Value::ref(o));
+                    // Java: la pila di un'eccezione e' quella della sua creazione (Throwable())
+                    if (c->isException && c->lang == Dialect::Java && o->nfields > 2) o->fields[2] = newString(Dialect::Java, stackTrace());
                     break;
                 }
                 case Op::NewArr: {
@@ -1191,6 +1219,7 @@ Error Machine::Impl::uncaught(Vm& vm, const Value& v) {
         InstObj* o = static_cast<InstObj*>(v.o);
         const std::string m = o->nfields > 0 && !o->fields[0].isNull() ? vm.utf8(o->fields[0]) : std::string();
         if (d == Dialect::Cpp) msg = "Uncaught exception " + std::string(o->cls->isNative ? "std::" : "") + o->cls->name + (m.empty() ? "" : ": " + m);
+        else if (d == Dialect::Java) msg = jv::javaName(o->cls) + (o->fields[0].isNull() ? "" : ": " + m);
         else msg = o->cls->name + (m.empty() ? "" : ": " + m);
     } else if (v.holdsObj() && v.o->kind == OK::Inst) {
         msg = "Uncaught exception: oggetto " + static_cast<InstObj*>(v.o)->cls->name;
@@ -1208,6 +1237,11 @@ void Machine::Impl::body(void* arg) {
             vm.runProgram();
         } catch (ProgramThrow& t) {
             // eccezione non catturata: posizione del lancio
+            if (vm.prog_->dialect == Dialect::Java) {
+                // come il JDK: Exception in thread "main" ... sulla console e codice d'uscita 1
+                try { jv::printUncaught(vm, t.value); } catch (...) {}
+                im->exitCode = 1;
+            }
             Error e = uncaught(vm, t.value);
             if (vm.lastThrowLine > 0) { e.line = vm.lastThrowLine; e.column = vm.lastThrowColumn; e.file = vm.lastThrowFile; }
             e.trace = vm.lastThrowTrace;

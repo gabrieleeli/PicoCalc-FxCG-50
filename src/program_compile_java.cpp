@@ -4,6 +4,7 @@
 // funzionali di java.util.function come tipi funzione, classi delle eccezioni.
 // Progetto: docs/reports/ANALISI_FONTI_v1.21.0.md §4, §5, §9.
 #include "program_compile.hpp"
+#include "program_vm.hpp"
 #include <algorithm>
 #include <cstring>
 #include <set>
@@ -232,6 +233,11 @@ TypeP Compiler::javaSigType(const std::string& name, const std::vector<TypeP>& a
     if (name == "Map.Entry") return nativeOf(NK::JMapEntry, want(2));
     if (name == "Class") return nativeOf(NK::JClass, {});
     if (name == "String") return tCsStr_;
+    {
+        // classi native di Java (Throwable, Exception...)
+        auto nc = nativeClasses_.find("java:" + name);
+        if (nc != nativeClasses_.end()) return classType(nc->second);
+    }
     for (const JavaFunc& f : kJavaFuncs) {
         if (name != f.name) continue;
         const std::vector<TypeP> a = want(f.typeArgs);
@@ -290,7 +296,7 @@ bool Compiler::javaBoxing(TypeP from, TypeP to, Pos at, bool explicitCast, const
                                 from->k == TK::F64 ? "java.lang.Double.doubleValue()" : from->k == TK::F32 ? "java.lang.Float.floatValue()" :
                                 from->k == TK::Bool ? "java.lang.Boolean.booleanValue()" : from->k == TK::C16 ? "java.lang.Character.charValue()" :
                                 from->k == TK::I16 ? "java.lang.Short.shortValue()" : "java.lang.Byte.byteValue()") + "\"" +
-                                (nullName_.empty() ? std::string() : " because \"" + nullName_ + "\" is null");
+                                (javaConvSrc_ ? javaNpeBecause(javaConvSrc_) : std::string());
         emit(Op::Unbox, 0, 0, static_cast<std::uint16_t>(constString(msg, false)));
         TypeP p = unboxedOf(from);
         if (p != to) convert(p, to, at, explicitCast, nullptr);
@@ -329,7 +335,16 @@ EV Compiler::javaSwitch(Node* n, bool asExpr) {
         t = tI32_;
     } else if (t->k == TK::Str) {
         sb.strings = true;
-        emit(Op::Unbox, 0, 0, static_cast<std::uint16_t>(constString("Cannot invoke \"String.hashCode()\" because the value of the switch is null", false)));
+        {
+            // javac copia la stringa in una variabile nascosta: il JDK la chiama "<localN>" (N = il suo slot)
+            int slot = fn_ && fn_->hasThis ? 1 : 0;
+            for (const BlockScope& sc : scopes_) for (const LocalVar& v : sc.vars) {
+                if (v.name.empty() || v.name[0] == '$' || v.name[0] == '#') continue;
+                TypeP vt = stripRef(v.type);
+                slot += vt && !vt->boxed && (vt->k == TK::I64 || vt->k == TK::F64) ? 2 : 1;
+            }
+            emit(Op::Unbox, 0, 0, static_cast<std::uint16_t>(constString("Cannot invoke \"String.hashCode()\" because \"<local" + std::to_string(slot) + ">\" is null", false)));
+        }
     } else if (!isIntegral(t) || t->k == TK::I64 || t->k == TK::Bool) {
         error("switch su un valore di tipo " + typeName(t) + " non ammesso in Java (int, char, String, enum)", n->a->pos);
     }
@@ -509,6 +524,7 @@ Node* Compiler::javaMethodRef(Node* ref, TypeP want) {
     Node* lam = pool_.node(K::Lambda, ref->pos);
     lam->flags = 1;
     lam->op = 1;
+    lam->ival = 7;                                       // riferimento a metodo: cornice nascosta nelle pile
     for (std::size_t i = 0; i < n; ++i) lam->list.push_back(param(i));
     Node* call = nullptr;
     // il ricevente e' un tipo? (nome di classe dell'utente o della libreria, String, Integer...)
@@ -1016,6 +1032,215 @@ bool Compiler::javaLibImplements(const ClassInfo* c, TypeP n) const {
         for (const ClassInfo* x : k->interfaces) todo.push_back(x);
     }
     return false;
+}
+
+// ---------------------------------------------------------------- messaggi delle NullPointerException
+// Come il JDK (JEP 358) con i nomi delle variabili di javac -g: l'azione ("Cannot invoke
+// \"String.length()\"", "Cannot read field \"x\"", "Cannot load from int array"...) e la
+// provenienza del null ("because \"s\" is null", "because the return value of \"A.f()\" is null").
+// Il compilatore li scrive per le istruzioni che possono trovare null (Function::npe).
+void Compiler::javaNpeNote(const std::string& msg) {
+    if (lang_ != Dialect::Java || probing_ || !fn_ || fn_->code.empty()) return;
+    fn_->npe.push_back({static_cast<std::int32_t>(fn_->code.size()) - 1, static_cast<std::uint32_t>(constString(msg, false))});
+}
+std::string Compiler::javaNpePath(Node* e, int depth) {
+    if (!e || depth > 8) return std::string();
+    switch (e->k) {
+    case K::NullLit: return "null";
+    case K::This: return e->sym ? std::string() : std::string("this");
+    case K::Cast: return javaNpePath(e->a, depth + 1);
+    case K::Name: {
+        const std::string nm = syms_[e->sym];
+        if (findLocal(nm)) return nm;
+        for (auto it = lambdas_.rbegin(); it != lambdas_.rend(); ++it)
+            for (const BlockScope& sc : (*it)->outerScopes) for (const LocalVar& v : sc.vars) if (v.name == nm) return nm;
+        if (!cls_) return std::string();
+        ClassInfo* owner = nullptr;
+        if (const FieldInfo* f = findField(cls_, nm, &owner)) return f->isStatic ? jv::javaName(owner) + "." + nm : "this." + nm;
+        auto ck = javaCaps_.find(cls_);
+        if (ck != javaCaps_.end()) for (const JavaCapture& k : ck->second) if (k.name == nm) return "this.val$" + nm;
+        for (ClassInfo* o = cls_->outer; o; o = o->outer)
+            if (const FieldInfo* f = findField(o, nm, &owner)) return f->isStatic ? jv::javaName(owner) + "." + nm : std::string();
+        return std::string();
+    }
+    case K::Member: {
+        const std::string fld = syms_[e->sym];
+        if (e->a && e->a->k == K::Name && !findLocal(syms_[e->a->sym]) && !(cls_ && findField(cls_, syms_[e->a->sym]))) {
+            NsEntry* ne = nullptr;
+            try { ne = lookupGlobalName(syms_[e->a->sym], ns_, cls_); } catch (const Error&) { ne = nullptr; }
+            if (ne && ne->kind == NsEntry::Class && ne->cls) return jv::javaName(ne->cls) + "." + fld;   // Classe.campo
+        }
+        const std::string b = javaNpePath(e->a, depth + 1);
+        if (b.empty() || b[0] == '#') return std::string();
+        return b + "." + fld;
+    }
+    case K::Index: {
+        const std::string b = javaNpePath(e->a, depth + 1);
+        if (b.empty() || b[0] == '#' || e->list.empty()) return std::string();
+        Node* ix = e->list[0];
+        std::string is;
+        if (ix->k == K::IntLit) is = std::to_string(ix->ival);
+        else {
+            is = javaNpePath(ix, depth + 1);
+            if (is.empty() || is[0] == '#') is = "...";
+        }
+        return b + "[" + is + "]";
+    }
+    case K::Call: {
+        auto it = javaCallDesc_.find(e);
+        return it == javaCallDesc_.end() ? std::string() : "#" + it->second;
+    }
+    default: return std::string();
+    }
+}
+std::string Compiler::javaNpeBecause(Node* e) {
+    const std::string p = javaNpePath(e, 0);
+    if (p.empty()) return std::string();
+    if (p[0] == '#') return " because the return value of \"" + p.substr(1) + "\" is null";
+    return " because \"" + p + "\" is null";
+}
+std::int32_t Compiler::javaNpeInfo(const std::string& what, Node* obj) {
+    if (lang_ != Dialect::Java || probing_ || !obj || obj->k == K::This) return -1;
+    npeInfo_.push_back({what, javaNpeBecause(obj)});
+    return static_cast<std::int32_t>(npeInfo_.size()) - 1;
+}
+namespace {
+std::string javaLibQualified(const std::string& nm) {
+    if (nm == "String") return "String";
+    if (nm == "Object") return "Object";
+    for (const JavaNative& n : kJavaTypes) if (nm == n.name) return std::string(n.scope) + "." + n.name;
+    for (const JavaFunc& f : kJavaFuncs) if (nm == f.name) return std::string(f.scope) + "." + f.name;
+    if (nm == "Map.Entry") return "java.util.Map$Entry";
+    if (nm == "Class" || nm == "Throwable" || nm == "Exception" || nm == "Math" || nm == "System" || nm == "Integer" || nm == "Long" ||
+        nm == "Double" || nm == "Float" || nm == "Character" || nm == "Boolean" || nm == "Short" || nm == "Byte" || nm == "StringBuilder")
+        return "java.lang." + nm;
+    if (nm == "Objects" || nm == "Arrays" || nm == "Collections") return "java.util." + nm;
+    return nm;
+}
+// tipo di una firma nativa ("int", "string", "T", "j:List<T>", "array<int>") cancellato
+std::string sigToken(std::string t, const std::string& self) {
+    while (!t.empty() && t.front() == ' ') t.erase(t.begin());
+    while (!t.empty() && t.back() == ' ') t.pop_back();
+    std::string suffix;
+    if (t.size() > 3 && t.compare(t.size() - 3, 3, "...") == 0) { t.resize(t.size() - 3); suffix = "[]"; }
+    if (t.rfind("array<", 0) == 0 && t.back() == '>') return sigToken(t.substr(6, t.size() - 7), self) + "[]" + suffix;
+    if (t.rfind("j:", 0) == 0) { std::string n = t.substr(2); n = n.substr(0, n.find('<')); return javaLibQualified(n) + suffix; }
+    if (t == "bool") return "boolean" + suffix;
+    if (t == "string") return "String" + suffix;
+    if (t == "self") return self + suffix;
+    if (t == "int" || t == "long" || t == "double" || t == "float" || t == "char" || t == "byte" || t == "short") return t + suffix;
+    return "Object" + suffix;                                // object, any, T, K, V, E0, H0, arg0...
+}
+} // namespace
+std::string Compiler::javaErasedName(TypeP t) {
+    t = stripRef(t);
+    if (!t) return "Object";
+    if (t->boxed) {
+        switch (t->k) {
+        case TK::Bool: return "java.lang.Boolean"; case TK::C16: return "java.lang.Character"; case TK::I8: return "java.lang.Byte";
+        case TK::I16: return "java.lang.Short"; case TK::I32: return "java.lang.Integer"; case TK::I64: return "java.lang.Long";
+        case TK::F32: return "java.lang.Float"; case TK::F64: return "java.lang.Double"; default: return "Object";
+        }
+    }
+    switch (t->k) {
+    case TK::Bool: return "boolean";
+    case TK::C16: return "char";
+    case TK::I8: return "byte";
+    case TK::I16: return "short";
+    case TK::I32: return "int";
+    case TK::I64: return "long";
+    case TK::F32: return "float";
+    case TK::F64: return "double";
+    case TK::Str: return "String";
+    case TK::Array: return javaErasedName(t->elem) + "[]";
+    case TK::Class: return t->cls ? jv::javaName(t->cls) : std::string("Object");
+    case TK::Native: {
+        const std::string o = ownerKey(t);
+        return javaLibQualified(o == "TreeMap" && t->nk == NK::JSortedMap ? "SortedMap" : o);
+    }
+    default: return "Object";
+    }
+}
+std::string Compiler::javaUserMethodDesc(Function* f, ClassInfo* qual) {
+    std::string out = jv::javaName(qual ? qual : f->owner) + "." + (f->isCtor ? std::string("<init>") : f->simple) + "(";
+    Node* decl = fnDecls_.count(f) ? fnDecls_[f] : nullptr;
+    // parametri di tipo della classe e del metodo: cancellati in Object
+    std::vector<std::string> tparams;
+    if (f->owner && classTbind_.count(f->owner)) for (const auto& b : classTbind_[f->owner]) tparams.push_back(b.first);
+    if (decl) for (TypeNode* tp : decl->targs) if (tp) tparams.push_back(syms_[tp->name]);
+    for (std::size_t i = 0; i < f->params.size(); ++i) {
+        if (i) out += ", ";
+        TypeNode* tn = decl && i < decl->list.size() ? decl->list[i]->type : nullptr;
+        std::string dims;
+        while (tn && tn->f == TF::Array) { dims += "[]"; tn = tn->inner; }
+        if (tn && tn->f == TF::Named && tn->qual.empty() && std::find(tparams.begin(), tparams.end(), syms_[tn->name]) != tparams.end()) out += "Object" + dims;
+        else out += javaErasedName(f->params[i].type);
+    }
+    return out + ")";
+}
+std::string Compiler::javaNativeDesc(std::int32_t native, TypeP recv) {
+    const NativeEntry& ne = nativeEntry(native);
+    std::string qual;
+    if (!(ne.flags & NF::Static) && recv) qual = javaErasedName(recv);
+    else {
+        const std::string o = ne.owner;
+        qual = o == "string" ? std::string("String") : o == "object" ? std::string("Object") : (ne.scope && ne.scope[0] ? std::string(ne.scope) + "." + o : javaLibQualified(o));
+    }
+    std::string out = qual + "." + ne.name + "(";
+    const std::string sig = ne.sig;
+    std::size_t open = std::string::npos;
+    int depth = 0;
+    for (std::size_t i = 0; i < sig.size(); ++i) {
+        if (sig[i] == '<') ++depth;
+        else if (sig[i] == '>') --depth;
+        else if (sig[i] == '(' && depth == 0) { open = i; break; }
+    }
+    if (open != std::string::npos) {
+        const std::size_t close = sig.rfind(')');
+        const std::string inner = close != std::string::npos && close > open ? sig.substr(open + 1, close - open - 1) : std::string();
+        std::string tok;
+        bool first = true;
+        depth = 0;
+        for (std::size_t i = 0; i <= inner.size(); ++i) {
+            const char ch = i < inner.size() ? inner[i] : ',';
+            if (ch == '<') ++depth;
+            if (ch == '>') --depth;
+            if (ch == ',' && depth == 0) {
+                if (!tok.empty()) { out += (first ? "" : ", ") + sigToken(tok, qual); first = false; }
+                tok.clear();
+                continue;
+            }
+            tok += ch;
+        }
+    }
+    return out + ")";
+}
+std::string Compiler::javaArrayWord(TypeP at) {
+    at = stripRef(at);
+    TypeP e = at && at->k == TK::Array ? at->elem : nullptr;
+    if (!e || e->boxed) return "object";
+    switch (e->k) {
+    case TK::Bool: case TK::I8: return "byte/boolean";
+    case TK::C16: return "char";
+    case TK::I16: return "short";
+    case TK::I32: return "int";
+    case TK::I64: return "long";
+    case TK::F32: return "float";
+    case TK::F64: return "double";
+    default: return "object";
+    }
+}
+std::string Compiler::javaLambdaName(Node* n) {
+    // javac: lambda$metodo$n, numerate per classe; le annidate prima di quella che le contiene
+    Function* root = lambdas_.empty() ? fn_ : lambdas_.front()->outerFn;
+    std::string m = root ? root->simple : std::string("static");
+    if (root && (root->isCtor || m == "<fields>")) m = "new";
+    else if (m == "<clinit>" || m == "<init>") m = "static";
+    int idx = 0;
+    auto it = javaLambdaIdx_.find(n);
+    if (it != javaLambdaIdx_.end()) idx = it->second;
+    else { idx = javaLambdaNext_[cls_]++; javaLambdaIdx_[n] = idx; }
+    return (cls_ ? jv::javaName(cls_) : std::string("Main")) + ".lambda$" + m + "$" + std::to_string(idx);
 }
 
 } // namespace fx::prog

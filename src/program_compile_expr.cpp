@@ -20,8 +20,14 @@ void Compiler::load(EV& e, Pos at) {
     case EV::Local: emit(Op::LoadL, e.slot); break;
     case EV::LocalBox: emit(Op::LoadBox, e.slot); break;
     case EV::Global: emit(Op::LoadG, e.slot); break;
-    case EV::Field: emit(Op::GetF, e.slot); break;
-    case EV::Elem: emit(Op::GetE); break;
+    case EV::Field:
+        emit(Op::GetF, e.slot);
+        if (e.npe >= 0) javaNpeNote("Cannot read field \"" + npeInfo_[static_cast<std::size_t>(e.npe)].first + "\"" + npeInfo_[static_cast<std::size_t>(e.npe)].second);
+        break;
+    case EV::Elem:
+        emit(Op::GetE);
+        if (e.npe >= 0) javaNpeNote("Cannot load from " + npeInfo_[static_cast<std::size_t>(e.npe)].first + " array" + npeInfo_[static_cast<std::size_t>(e.npe)].second);
+        break;
     case EV::Elem2: emit(Op::GetE2); break;
     case EV::Ptr: emit(Op::LoadP); break;
     case EV::Cap: emit(Op::LoadCap, e.slot); break;
@@ -78,8 +84,14 @@ void Compiler::store(EV& e, bool keep, Pos at) {
     case EV::Local: emit(Op::StoreL, e.slot, k); return;
     case EV::LocalBox: emit(Op::StoreBox, e.slot, k); return;
     case EV::Global: emit(Op::StoreG, e.slot, k); return;
-    case EV::Field: emit(Op::SetF, e.slot, k); return;
-    case EV::Elem: emit(Op::SetE, 0, k); return;
+    case EV::Field:
+        emit(Op::SetF, e.slot, k);
+        if (e.npe >= 0) javaNpeNote("Cannot assign field \"" + npeInfo_[static_cast<std::size_t>(e.npe)].first + "\"" + npeInfo_[static_cast<std::size_t>(e.npe)].second);
+        return;
+    case EV::Elem:
+        emit(Op::SetE, 0, k);
+        if (e.npe >= 0) javaNpeNote("Cannot store to " + npeInfo_[static_cast<std::size_t>(e.npe)].first + " array" + npeInfo_[static_cast<std::size_t>(e.npe)].second);
+        return;
     case EV::Elem2: emit(Op::SetE2, 0, k); return;
     case EV::Ptr: emit(Op::StoreP, 0, k); return;
     case EV::Prop: case EV::Indexer: {
@@ -514,7 +526,10 @@ TypeP Compiler::rvalue(Node* n, TypeP want, bool explicitCast) {
     javaFnHint_ = saveFn;
     load(e, n->pos);
     if (want) {
+        Node* const saveSrc = javaConvSrc_;
+        javaConvSrc_ = n;                                // Java: provenienza per l'unboxing (because "x" is null)
         convert(e.type, want, n->pos, explicitCast, &e);
+        javaConvSrc_ = saveSrc;
         copyIfLvalue(e, want, n->pos);
         return want;
     }
@@ -1550,6 +1565,7 @@ EV Compiler::memberOfType(EV& base, TypeP t, const std::string& m, Node* n) {
             e.type = f->type;
             e.lvalue = true;
             e.isConst = (f->isConst || (f->isReadonly && !(fn_ && fn_->isCtor && fn_->owner == owner)));
+            if (lang_ == Dialect::Java && n && n->k == K::Member) e.npe = javaNpeInfo(m, n->a);
             return e;
         }
         if (PropertyInfo* p = findProperty(c, m)) {
@@ -1614,10 +1630,10 @@ EV Compiler::nativeMember(const std::vector<std::int32_t>& nat, TypeP t, const s
         TypeP rt = parseSig(ne.sig, ps, variadic, t, lang_, &refs);
         emit(Op::CallN, nat[0], 1, 1);
         fn_->code.back().c = static_cast<std::uint16_t>(1 | ((t->index & 0x7FFF) << 1));
+        if (lang_ == Dialect::Java && n && n->k == K::Member && t->k == TK::Array && m == "length")
+            javaNpeNote("Cannot read the array length" + javaNpeBecause(n->a));
         if (rt->k == TK::Ref) { e.cat = EV::Ptr; e.type = rt->elem; e.lvalue = true; return e; }
         e.type = rt;
-        (void)m;
-        (void)n;
         return e;
     }
     e.cat = EV::FuncGroup;
@@ -1696,6 +1712,7 @@ EV Compiler::index(Node* n) {
         e.type = t->elem;
         e.lvalue = true;
         e.isConst = base.isStringLit;
+        if (lang_ == Dialect::Java) e.npe = javaNpeInfo(javaArrayWord(t), n->a);
         return e;
     }
     if (t->k == TK::Ptr) {

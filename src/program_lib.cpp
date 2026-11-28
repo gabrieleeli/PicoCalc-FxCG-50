@@ -1165,9 +1165,6 @@ const NativeEntry kCore[] = {
     {L::Cs, "", "object", "GetType", "class:Type()", objGetType, 0},
     {L::Cs, "", "Type", "#make", "class:Type(string,string)", typeMake, St},
     {L::Cs, "", "object", "CompareTo", "int(object)", objCompareTo, 0},
-    {L::Java, "", "object", "equals", "bool(object)", objEquals, 0},
-    {L::Java, "", "object", "hashCode", "int()", objHash, 0},
-    {L::Java, "", "object", "toString", "string()", objToString, 0},
     {L::Java, "", "object", "compareTo", "int(object)", objCompareTo, 0},
     {L::Cs | L::Java, "", "#format", "#hole", "string(any,string,int)", formatHole, St},
     {L::Cs, "", "nullable", "HasValue", "bool(any)", nullableHas, St},
@@ -1202,7 +1199,6 @@ const NativeEntry kCore[] = {
     {L::Cs, "System", "Exception", "ParamName", "string()", excParam, P},
     {L::Cs, "System", "Exception", "#argInit", "void(any,int,string,string)", excArgInit, St},
     {L::Cs, "System", "Exception", "ToString", "string()", excToString, 0},
-    {L::Java, "java.lang", "Exception", "getMessage", "string()", excMessage, 0},
     // array di C#/Java
     {L::Cs, "", "enum", "#box", "any(self)", enumBox, St},
     {L::Cs, "", "enum", "ToString", "string()", enumToString, 0},

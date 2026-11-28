@@ -89,6 +89,12 @@ std::string javaName(const ClassInfo* c) {
     if (lt != std::string::npos) out.resize(lt);
     return out;
 }
+std::string frameName(const Function* f) {
+    if (f->isLambda) return f->name;                      // il compilatore la chiama come javac: Classe.lambda$metodo$n
+    std::string m = f->simple;
+    if (f->isCtor || m == "<fields>") m = "<init>";
+    return (f->owner ? javaName(f->owner) : std::string("Main")) + "." + m;
+}
 namespace {
 const char* boxName(VK k) {
     switch (k) {
@@ -470,6 +476,13 @@ std::string formatRef(Vm& vm, const Value& v) {
                 else if (const Function* gm2 = userMethod(x, "getMessage/0")) { const Value r = vm.invokeFunction(gm2, &v, 1, true); hasMsg = !r.isNull(); msg = hasMsg ? vm.utf8(r) : ""; }
                 else if (hasMsg) msg = vm.utf8(m);
                 return javaName(x->cls) + (hasMsg ? ": " + msg : "");
+            }
+            // Object.toString(): getClass().getName() + "@" + Integer.toHexString(hashCode()) (anche quello dell'utente)
+            if (const Function* hc = userMethod(x, "hashCode/0")) {
+                const Value h = vm.invokeFunction(hc, &v, 1, true);
+                char b[16];
+                std::snprintf(b, sizeof b, "%x", static_cast<unsigned>(static_cast<std::uint32_t>(h.i)));
+                return javaName(x->cls) + "@" + b;
             }
         }
         return javaName(x->cls) + "@" + identityHex(v);
@@ -1492,17 +1505,39 @@ void excGetMessageBase(Vm& vm, NativeCall& c) { InstObj* e = excObj(vm, c.args[0
 void excGetCause(Vm& vm, NativeCall& c) { InstObj* e = excObj(vm, c.args[0]); c.ret = e->nfields > 1 ? e->fields[1] : Value::null(); }
 void excInitCause(Vm& vm, NativeCall& c) { InstObj* e = excObj(vm, c.args[0]); if (e->nfields > 1) e->fields[1] = c.args[1]; c.ret = c.args[0]; }
 void excToString(Vm& vm, NativeCall& c) { (void)excObj(vm, c.args[0]); c.ret = jstr8(vm, formatRef(vm, c.args[0])); }
+// Righe "\tat ..." della pila salvata nell'eccezione (alla creazione).
+std::vector<std::string> traceLines(Vm& vm, InstObj* e) {
+    std::vector<std::string> out;
+    if (e->nfields <= 2 || e->fields[2].isNull()) return out;
+    const std::string all = vm.utf8(e->fields[2]);
+    std::size_t p = 0;
+    while (p < all.size()) {
+        std::size_t q = all.find('\n', p);
+        if (q == std::string::npos) q = all.size();
+        if (q > p) out.push_back(all.substr(p, q - p));
+        p = q + 1;
+    }
+    return out;
+}
+// printStackTrace() come Throwable del JDK: toString(), le cornici, poi le cause
+// ("Caused by: ...") senza le cornici in comune con l'eccezione che le contiene ("... N more").
 std::string javaTrace(Vm& vm, const Value& ex) {
     InstObj* e = instArg(vm, ex);
     std::string out = formatRef(vm, ex) + "\n";
-    if (e->nfields > 2 && !e->fields[2].isNull()) out += vm.utf8(e->fields[2]);
-    // causa
+    std::vector<std::string> enclosing = traceLines(vm, e);
+    for (const std::string& l : enclosing) out += l + "\n";
     Value cause = e->nfields > 1 ? e->fields[1] : Value::null();
     int depth = 0;
-    while (!cause.isNull() && cause.holdsObj() && cause.o->kind == OK::Inst && depth++ < 8) {
+    while (!cause.isNull() && cause.holdsObj() && cause.o->kind == OK::Inst && cause.o != e && depth++ < 16) {
         InstObj* k = static_cast<InstObj*>(cause.o);
+        const std::vector<std::string> tr = traceLines(vm, k);
+        std::ptrdiff_t m = static_cast<std::ptrdiff_t>(tr.size()) - 1, n = static_cast<std::ptrdiff_t>(enclosing.size()) - 1;
+        while (m >= 0 && n >= 0 && tr[static_cast<std::size_t>(m)] == enclosing[static_cast<std::size_t>(n)]) { --m; --n; }
+        const std::ptrdiff_t common = static_cast<std::ptrdiff_t>(tr.size()) - 1 - m;
         out += "Caused by: " + formatRef(vm, cause) + "\n";
-        if (k->nfields > 2 && !k->fields[2].isNull()) out += vm.utf8(k->fields[2]);
+        for (std::ptrdiff_t i = 0; i <= m; ++i) out += tr[static_cast<std::size_t>(i)] + "\n";
+        if (common > 0) out += "\t... " + std::to_string(common) + " more\n";
+        enclosing = tr;
         cause = k->nfields > 1 ? k->fields[1] : Value::null();
     }
     return out;
@@ -1767,11 +1802,11 @@ const NativeEntry kJava[] = {
     // eccezioni (Throwable)
     J_("java.lang", "Exception", "getMessage", "string()", excGetMessage), J_("java.lang", "Exception", "#getMessage", "string()", excGetMessageBase),
     J_("java.lang", "Exception", "getLocalizedMessage", "string()", excGetMessage), J_("java.lang", "Exception", "#getLocalizedMessage", "string()", excGetMessageBase),
-    J_("java.lang", "Exception", "getCause", "object()", excGetCause), J_("java.lang", "Exception", "initCause", "self(object)", excInitCause),
+    J_("java.lang", "Exception", "getCause", "j:Throwable()", excGetCause), J_("java.lang", "Exception", "initCause", "self(j:Throwable)", excInitCause),
     J_("java.lang", "Exception", "toString", "string()", excToString), J_("java.lang", "Exception", "#toString", "string()", excToString),
     J_("java.lang", "Exception", "printStackTrace", "void()", excPrintStackTrace), J_("java.lang", "Exception", "printStackTrace", "void(j:PrintStream)", excPrintStackTrace),
     J_("java.lang", "Exception", "getStackTrace", "array<string>()", excGetStackTrace),
-    J_("java.lang", "Exception", "addSuppressed", "void(object)", excAddSuppressed), J_("java.lang", "Exception", "getSuppressed", "array<string>()", excGetSuppressed),
+    J_("java.lang", "Exception", "addSuppressed", "void(j:Throwable)", excAddSuppressed), J_("java.lang", "Exception", "getSuppressed", "array<string>()", excGetSuppressed),
 };
 #undef J_
 #undef JS
@@ -1779,5 +1814,11 @@ const NativeEntry kJava[] = {
 
 const NativeEntry* libJavaLangEntries(std::size_t& n) { n = sizeof(kJava) / sizeof(kJava[0]); return kJava; }
 std::string javaTraceText(Vm& vm, const Value& ex) { return javaTrace(vm, ex); }
+namespace jv {
+void printUncaught(Vm& vm, const Value& ex) {
+    if (!ex.holdsObj() || ex.o->kind != OK::Inst) { conOut(vm, 2, "Exception in thread \"main\" " + toStr(vm, ex) + "\n"); return; }
+    conOut(vm, 2, "Exception in thread \"main\" " + javaTrace(vm, ex));
+}
+} // namespace jv
 
 } // namespace fx::prog

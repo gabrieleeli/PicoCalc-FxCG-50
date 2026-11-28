@@ -620,6 +620,7 @@ void Compiler::statement(Node* n) {
             convert(t, ptrTo(tChar8_), n->pos);
         }
         emit(Op::Throw);
+        if (lang_ == Dialect::Java) javaNpeNote("Cannot throw exception" + javaNpeBecause(n->a));
         return;
     }
     case K::UsingStmt: usingStmt(n); return;

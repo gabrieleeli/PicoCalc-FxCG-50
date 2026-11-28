@@ -130,6 +130,7 @@ struct EV {
     ClassInfo* typeCls{nullptr};              // TypeName: classe
     Namespace* ns{nullptr};                   // NsName
     LocalVar* local{nullptr};
+    std::int32_t npe{-1};                     // Java: campo o array di un oggetto (Compiler::npeInfo_) per i messaggi
 };
 
 // Valori sulla pila che descrivono un luogo (oggetto, indice...).
@@ -500,6 +501,22 @@ public:
     void javaLibBase(ClassInfo* c, TypeP bt, const std::string& nm, ast::Pos at);
     const std::string* javaLibSam(const ClassInfo* c, TypeP f) const;   // metodo da chiamare per l'interfaccia funzionale f
     bool javaLibImplements(const ClassInfo* c, TypeP n) const;          // la classe realizza Iterator<T>/Iterable<T>
+    // messaggi delle NullPointerException come il JDK (JEP 358, con i nomi di javac -g)
+    void javaNpeNote(const std::string& msg);                  // messaggio per l'ultima istruzione emessa
+    std::string javaNpePath(ast::Node* e, int depth);          // "p.nome", "a[i]", "#Classe.m()" (valore restituito)
+    std::string javaNpeBecause(ast::Node* e);                  // " because ... is null" (o niente)
+    std::string javaErasedName(TypeP t);                       // tipi nelle firme dei messaggi: String, int, java.util.List
+    std::string javaUserMethodDesc(Function* f, ClassInfo* qual);   // Classe.metodo(Tipi cancellati)
+    std::string javaNativeDesc(std::int32_t native, TypeP recv);
+    std::string javaArrayWord(TypeP arrayType);                // int, object, byte/boolean
+    std::int32_t javaNpeInfo(const std::string& what, ast::Node* obj);   // indice in npeInfo_ (-1 se non serve)
+    std::vector<std::pair<std::string, std::string>> npeInfo_; // campo o tipo dell'elemento, " because ..."
+    std::unordered_map<ast::Node*, std::string> javaCallDesc_; // chiamata -> "Classe.metodo(Tipi)"
+    ast::Node* javaCallNode_{nullptr};                         // chiamata in corso (letta all'inizio di callOverloads)
+    ast::Node* javaConvSrc_{nullptr};                          // espressione convertita (unboxing: because ...)
+    std::unordered_map<ClassInfo*, int> javaLambdaNext_;       // lambda$metodo$n per classe (come javac)
+    std::unordered_map<ast::Node*, int> javaLambdaIdx_;
+    std::string javaLambdaName(ast::Node* n);
     std::size_t polls_{0};
 };
 

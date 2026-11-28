@@ -306,6 +306,9 @@ struct Function {
     std::vector<Handler> handlers;
     std::vector<LocalInfo> locals;
     std::vector<std::int32_t> defaults;                  // C++/C#: funzioni che calcolano i valori predefiniti
+    // Java: messaggi delle NullPointerException per istruzione (pc, stringa), come il JDK con javac -g
+    std::vector<std::pair<std::int32_t, std::uint32_t>> npe;
+    bool javaHidden{false};                              // Java: cornice nascosta nelle pile (riferimenti a metodi)
     int file{0}, line{0}, column{0};
     std::string signature() const;
 };

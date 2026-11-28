@@ -75,6 +75,7 @@ EV Compiler::call(Node* n) {
         for (TypeNode* t : callee->targs) targs.push_back(resolveType(t, false));
         const bool recv = f.hasReceiver && !selfRecv;
         std::string what = callee->k == K::Name || callee->k == K::Member || callee->k == K::Arrow || callee->k == K::Scope ? syms_[callee->sym] : std::string("funzione");
+        if (lang_ == Dialect::Java) javaCallNode_ = n;
         EV r = callOverloads(f.fns, f.natives, f.templates, n->list, targs, n->pos, recv, f.type, f.superCall, what);
         return r;
     }
@@ -166,6 +167,10 @@ struct Candidate {
 EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<std::int32_t>& natives, const std::vector<TemplateDef*>& tmpls,
                            const std::vector<Node*>& args, const std::vector<TypeP>& targs, Pos at, bool receiverOnStack, TypeP receiver,
                            bool superCall, const std::string& what) {
+    // Java: la chiamata (per i messaggi delle NullPointerException) e il suo ricevente
+    Node* const callNode = javaCallNode_;
+    javaCallNode_ = nullptr;
+    Node* const recvNode = callNode && callNode->a && callNode->a->k == K::Member ? callNode->a->a : nullptr;
     // tipi degli argomenti (compilazione di prova)
     std::vector<EV> probes;
     probes.reserve(args.size());
@@ -412,6 +417,15 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
         if (iface && !superCall) emit(Op::CallI, selector(f->simple, f->params.size()), total);
         else if (f->isVirtual && f->vslot >= 0 && !superCall && !f->isCtor) emit(Op::CallV, f->vslot, total);
         else emit(Op::Call, f->index, total);
+        if (lang_ == Dialect::Java && callNode && !probing_ && !f->isCtor) {
+            // Classe.metodo(Tipi) come nel bytecode: la classe e' il tipo statico del ricevente
+            ClassInfo* qual = f->owner;
+            if (receiverOnStack && receiver && stripRef(receiver)->k == TK::Class && stripRef(receiver)->cls) qual = stripRef(receiver)->cls;
+            else if (!receiverOnStack && needsThis && cls_) qual = cls_;
+            const std::string desc = javaUserMethodDesc(f, qual);
+            javaCallDesc_[callNode] = desc;
+            if (receiverOnStack && needsThis && recvNode) javaNpeNote("Cannot invoke \"" + desc + "\"" + javaNpeBecause(recvNode));
+        }
         r.type = f->ret;
     } else {
         const NativeEntry& ne = nativeEntry(c.native);
@@ -434,6 +448,11 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
         TypeP passT = c.isStatic ? stripRef(rt) : receiver;
         const std::int32_t pix = passT && passT->index <= 0x7FFF ? passT->index : 0;
         fn_->code.back().c = static_cast<std::uint16_t>((rt->k == TK::Void ? 0 : 1) | (pix << 1));
+        if (lang_ == Dialect::Java && callNode && !probing_) {
+            const std::string desc = javaNativeDesc(c.native, receiver);
+            javaCallDesc_[callNode] = desc;
+            if (!c.isStatic && recvNode) javaNpeNote("Cannot invoke \"" + desc + "\"" + javaNpeBecause(recvNode));
+        }
         (void)ne;
         r.type = rt;
     }
@@ -1866,6 +1885,11 @@ EV Compiler::lambda(Node* n, TypeP want) {
     pos_ = savePos;
     cls_ = saveCls;
     stmtStart_ = saveStmt;
+    if (lang_ == Dialect::Java) {
+        // nomi delle pile come javac; i riferimenti a metodi non hanno una cornice propria
+        if (n->ival == 7) f->javaHidden = true;
+        else f->name = javaLambdaName(n);
+    }
     // creazione della chiusura nella funzione esterna: i valori catturati
     for (std::size_t i = 0; i < lc.sources.size(); ++i) {
         const EV& s = lc.sources[i];
@@ -1980,17 +2004,21 @@ EV Compiler::objInit(Node* n) {
 }
 void Compiler::disposeValue(TypeP t, Pos at) {
     t = stripRef(t);
+    // C#: Dispose(); Java (try-with-resources): close() di AutoCloseable
+    const bool java = lang_ == Dialect::Java;
+    const char* m = java ? "close" : "Dispose";
+    const std::string why = java ? "try (risorsa) vuole un oggetto AutoCloseable (con close())" : "using vuole un oggetto con Dispose()";
     if (t->k == TK::Class && t->cls) {
         bool found = false;
-        std::vector<Function*> ms = findMethods(t->cls, "Dispose", &found);
-        if (!found) error("using vuole un oggetto con Dispose()", at);
-        EV r = callOverloads(ms, {}, {}, {}, {}, at, true, t, false, "Dispose");
+        std::vector<Function*> ms = findMethods(t->cls, m, &found);
+        if (!found) error(why, at);
+        EV r = callOverloads(ms, {}, {}, {}, {}, at, true, t, false, m);
         if (r.cat != EV::Void) emit(Op::Pop);
         return;
     }
-    std::vector<std::int32_t> nat = nativeMembers(ownerKey(t), "Dispose", 0, NF::Static);
-    if (nat.empty()) error("using vuole un oggetto con Dispose()", at);
-    EV r = callOverloads({}, nat, {}, {}, {}, at, true, t, false, "Dispose");
+    std::vector<std::int32_t> nat = nativeMembers(ownerKey(t), m, 0, NF::Static);
+    if (nat.empty()) error(why, at);
+    EV r = callOverloads({}, nat, {}, {}, {}, at, true, t, false, m);
     if (r.cat != EV::Void) emit(Op::Pop);
 }
 
