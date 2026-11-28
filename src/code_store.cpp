@@ -92,8 +92,8 @@ std::string message(files::Status st) {
     switch (st) {
     case files::Status::Ok: return "";
     case files::Status::NoCard: return "Inserire la scheda SD";
-    case files::Status::Full: return "SD piena";
-    case files::Status::IoError: return "SD non scrivibile o errore di lettura/scrittura (sola lettura? scheda rimossa?)";
+    case files::Status::Full: return "SD piena: liberare spazio";
+    case files::Status::IoError: return "errore di lettura/scrittura della SD (scheda rimossa?)";
     case files::Status::Unformatted: return "SD non formattata: formattarla in FAT32 o exFAT dal computer";
     case files::Status::NotFound: return "file non trovato";
     case files::Status::Exists: return "nome gia' usato";
@@ -101,6 +101,25 @@ std::string message(files::Status st) {
     case files::Status::TooLarge: return "file troppo grande";
     default: return files::statusMessage(st);
     }
+}
+bool writeProtected(files::FileSystem& fs) {
+    if (fs.status() != files::Status::Ok) return false;
+    const std::string probe = std::string(CodeRoot) + "/.probe";
+    std::unique_ptr<files::Writer> w;
+    files::Status st = fs.openWrite(probe, w);
+    if (st == files::Status::Ok) {
+        const char b = 0;
+        st = w->write(&b, 1);
+        const files::Status cs = w->close();
+        if (st == files::Status::Ok) st = cs;
+        w.reset();
+        (void)fs.remove(probe);
+    }
+    return st == files::Status::IoError;
+}
+std::string message(files::Status st, files::FileSystem* fs) {
+    if (st == files::Status::IoError && fs && writeProtected(*fs)) return "SD in sola lettura (protezione)";
+    return message(st);
 }
 bool validItemName(const std::string& n) noexcept {
     if (n.empty() || n.size() > 40 || n[0] == '.' || n.back() == '.' || n.back() == ' ') return false;
@@ -437,38 +456,173 @@ files::Status Store::setPassword(const std::string& path, const std::string& pas
 }
 
 // ---------------------------------------------------------------- modelli
-std::string Store::templateFor(Lang l, const std::string& name, bool project) {
+// PM-05 (v1.21.0): sette modelli per linguaggio, gli stessi programmi nei
+// quattro linguaggi di Program (provati da program_flow_test con le uscite di
+// gcc, g++, Mono e javac/java). Nel testo "$C" e' la classe principale (il
+// nome del file in Java), "$R" la classe Rettangolo (Rett se il file si chiama
+// Rettangolo), "$M" il contenuto del modulo util dei progetti.
+namespace {
+constexpr const char* kTemplateNames[TemplateCount] = {"Ciao", "Input e calcolo", "Funzioni", "Classi", "Collezioni", "File", "Grafico fx"};
+const char* const kTplC[TemplateCount] = {
+    "#include <stdio.h>\n\nint main(void) {\n    printf(\"Ciao\\n\");\n    return 0;\n}\n",
+    "#include <stdio.h>\n\nint main(void) {\n    double a, b;\n    printf(\"Primo numero: \");\n    if (scanf(\"%lf\", &a) != 1) return 1;\n"
+    "    printf(\"Secondo numero: \");\n    if (scanf(\"%lf\", &b) != 1) return 1;\n    printf(\"Somma: %g\\n\", a + b);\n"
+    "    printf(\"Media: %g\\n\", (a + b) / 2);\n    return 0;\n}\n",
+    "#include <stdio.h>\n\n/* fattoriale ricorsivo */\nlong fattoriale(int n) {\n    return n <= 1 ? 1 : n * fattoriale(n - 1);\n}\n\n"
+    "/* fattoriale iterativo */\nlong fattorialeIterativo(int n) {\n    long f = 1;\n    for (int i = 2; i <= n; i++) f *= i;\n    return f;\n}\n\n"
+    "int main(void) {\n    for (int n = 1; n <= 10; n++)\n        printf(\"%d! = %ld (iterativo %ld)\\n\", n, fattoriale(n), fattorialeIterativo(n));\n"
+    "    return 0;\n}\n",
+    "#include <stdio.h>\n\ntypedef struct {\n    double base, altezza;\n} $R;\n\ndouble area(const $R* r) {\n    return r->base * r->altezza;\n}\n\n"
+    "double perimetro(const $R* r) {\n    return 2 * (r->base + r->altezza);\n}\n\nint main(void) {\n    $R r = {3, 4};\n"
+    "    printf(\"Area: %g\\n\", area(&r));\n    printf(\"Perimetro: %g\\n\", perimetro(&r));\n    return 0;\n}\n",
+    "#include <stdio.h>\n#include <stdlib.h>\n\nint confronta(const void* a, const void* b) {\n    int x = *(const int*)a, y = *(const int*)b;\n"
+    "    return (x > y) - (x < y);\n}\n\nint main(void) {\n    int v[] = {42, 7, 19, 3, 25};\n    int n = sizeof v / sizeof v[0];\n"
+    "    qsort(v, n, sizeof v[0], confronta);\n    int somma = 0;\n    for (int i = 0; i < n; i++) {\n        printf(\"%d \", v[i]);\n"
+    "        somma += v[i];\n    }\n    printf(\"\\nSomma: %d\\n\", somma);\n    return 0;\n}\n",
+    "#include <stdio.h>\n\nint main(void) {\n    FILE* f = fopen(\"dati.txt\", \"w\");\n    if (!f) {\n        printf(\"dati.txt non si scrive\\n\");\n"
+    "        return 1;\n    }\n    for (int i = 1; i <= 3; i++) fprintf(f, \"riga %d\\n\", i);\n    fclose(f);\n    f = fopen(\"dati.txt\", \"r\");\n"
+    "    if (!f) return 1;\n    char riga[80];\n    while (fgets(riga, sizeof riga, f)) printf(\"Letto: %s\", riga);\n    fclose(f);\n    return 0;\n}\n",
+    "#include <stdio.h>\n\nint main(void) {\n    fx_viewwindow(-6.3, 6.3, 1, -1.5, 1.5, 0.5);\n    fx_graphy(\"sin(x)\");\n    fx_drawgraph();\n"
+    "    printf(\"y = sin x: F6 GRAPH\\n\");\n    return 0;\n}\n",
+};
+const char* const kTplCpp[TemplateCount] = {
+    "#include <iostream>\n\nint main() {\n    std::cout << \"Ciao\" << std::endl;\n    return 0;\n}\n",
+    "#include <iostream>\n\nint main() {\n    double a, b;\n    std::cout << \"Primo numero: \";\n    if (!(std::cin >> a)) return 1;\n"
+    "    std::cout << \"Secondo numero: \";\n    if (!(std::cin >> b)) return 1;\n    std::cout << \"Somma: \" << a + b << std::endl;\n"
+    "    std::cout << \"Media: \" << (a + b) / 2 << std::endl;\n    return 0;\n}\n",
+    "#include <iostream>\n\n// fattoriale ricorsivo\nlong long fattoriale(int n) {\n    return n <= 1 ? 1 : n * fattoriale(n - 1);\n}\n\n"
+    "// fattoriale iterativo\nlong long fattorialeIterativo(int n) {\n    long long f = 1;\n    for (int i = 2; i <= n; ++i) f *= i;\n    return f;\n}\n\n"
+    "int main() {\n    for (int n = 1; n <= 10; ++n)\n        std::cout << n << \"! = \" << fattoriale(n) << \" (iterativo \" << fattorialeIterativo(n) << \")\" << std::endl;\n"
+    "    return 0;\n}\n",
+    "#include <iostream>\n\nclass $R {\npublic:\n    $R(double base, double altezza) : base_(base), altezza_(altezza) {}\n"
+    "    double area() const { return base_ * altezza_; }\n    double perimetro() const { return 2 * (base_ + altezza_); }\n\nprivate:\n"
+    "    double base_, altezza_;\n};\n\nint main() {\n    $R r(3, 4);\n    std::cout << \"Area: \" << r.area() << std::endl;\n"
+    "    std::cout << \"Perimetro: \" << r.perimetro() << std::endl;\n    return 0;\n}\n",
+    "#include <algorithm>\n#include <iostream>\n#include <map>\n#include <string>\n#include <vector>\n\nint main() {\n"
+    "    std::vector<int> v{42, 7, 19, 3, 25};\n    std::sort(v.begin(), v.end());\n    for (int x : v) std::cout << x << \" \";\n"
+    "    std::cout << std::endl;\n    std::map<std::string, int> eta{{\"Anna\", 31}, {\"Bruno\", 27}};\n    eta[\"Carla\"] = 35;\n"
+    "    for (const auto& p : eta) std::cout << p.first << \": \" << p.second << std::endl;\n    return 0;\n}\n",
+    "#include <fstream>\n#include <iostream>\n#include <string>\n\nint main() {\n    std::ofstream out(\"dati.txt\");\n"
+    "    for (int i = 1; i <= 3; ++i) out << \"riga \" << i << \"\\n\";\n    out.close();\n    std::ifstream in(\"dati.txt\");\n"
+    "    std::string riga;\n    while (std::getline(in, riga)) std::cout << \"Letto: \" << riga << std::endl;\n    return 0;\n}\n",
+    "#include <iostream>\n\nint main() {\n    fx::viewWindow(-6.3, 6.3, 1, -1.5, 1.5, 0.5);\n    fx::graphY(\"sin(x)\");\n    fx::drawGraph();\n"
+    "    std::cout << \"y = sin x: F6 GRAPH\" << std::endl;\n    return 0;\n}\n",
+};
+const char* const kTplCs[TemplateCount] = {
+    "using System;\n\nclass $C\n{\n    static void Main()\n    {\n        Console.WriteLine(\"Ciao\");\n    }\n}\n",
+    "using System;\n\nclass $C\n{\n    static void Main()\n    {\n        Console.Write(\"Primo numero: \");\n        double a = double.Parse(Console.ReadLine());\n"
+    "        Console.Write(\"Secondo numero: \");\n        double b = double.Parse(Console.ReadLine());\n        Console.WriteLine(\"Somma: \" + (a + b));\n"
+    "        Console.WriteLine(\"Media: \" + (a + b) / 2);\n    }\n}\n",
+    "using System;\n\nclass $C\n{\n    // fattoriale ricorsivo\n    static long Fattoriale(int n) => n <= 1 ? 1 : n * Fattoriale(n - 1);\n\n"
+    "    // fattoriale iterativo\n    static long FattorialeIterativo(int n)\n    {\n        long f = 1;\n        for (int i = 2; i <= n; i++) f *= i;\n"
+    "        return f;\n    }\n\n    static void Main()\n    {\n        for (int n = 1; n <= 10; n++)\n"
+    "            Console.WriteLine($\"{n}! = {Fattoriale(n)} (iterativo {FattorialeIterativo(n)})\");\n    }\n}\n",
+    "using System;\n\nclass $R\n{\n    public double Base { get; }\n    public double Altezza { get; }\n\n    public $R(double b, double h)\n    {\n"
+    "        Base = b;\n        Altezza = h;\n    }\n\n    public double Area() => Base * Altezza;\n    public double Perimetro() => 2 * (Base + Altezza);\n}\n\n"
+    "class $C\n{\n    static void Main()\n    {\n        var r = new $R(3, 4);\n        Console.WriteLine(\"Area: \" + r.Area());\n"
+    "        Console.WriteLine(\"Perimetro: \" + r.Perimetro());\n    }\n}\n",
+    "using System;\nusing System.Collections.Generic;\n\nclass $C\n{\n    static void Main()\n    {\n        var v = new List<int> { 42, 7, 19, 3, 25 };\n"
+    "        v.Sort();\n        Console.WriteLine(string.Join(\" \", v));\n        var eta = new Dictionary<string, int> { { \"Anna\", 31 }, { \"Bruno\", 27 } };\n"
+    "        eta[\"Carla\"] = 35;\n        foreach (var p in eta) Console.WriteLine(p.Key + \": \" + p.Value);\n    }\n}\n",
+    "using System;\nusing System.IO;\n\nclass $C\n{\n    static void Main()\n    {\n        using (var w = new StreamWriter(\"dati.txt\"))\n        {\n"
+    "            for (int i = 1; i <= 3; i++) w.WriteLine(\"riga \" + i);\n        }\n        foreach (string riga in File.ReadAllLines(\"dati.txt\"))\n"
+    "            Console.WriteLine(\"Letto: \" + riga);\n    }\n}\n",
+    "using System;\n\nclass $C\n{\n    static void Main()\n    {\n        Fx.ViewWindow(-6.3, 6.3, 1, -1.5, 1.5, 0.5);\n        Fx.GraphY(\"sin(x)\");\n"
+    "        Fx.DrawGraph();\n        Console.WriteLine(\"y = sin x: F6 GRAPH\");\n    }\n}\n",
+};
+const char* const kTplJava[TemplateCount] = {
+    "public class $C {\n    public static void main(String[] args) {\n        System.out.println(\"Ciao\");\n    }\n}\n",
+    "import java.util.Scanner;\n\npublic class $C {\n    public static void main(String[] args) {\n        Scanner in = new Scanner(System.in);\n"
+    "        System.out.print(\"Primo numero: \");\n        double a = in.nextDouble();\n        System.out.print(\"Secondo numero: \");\n"
+    "        double b = in.nextDouble();\n        System.out.println(\"Somma: \" + (a + b));\n        System.out.println(\"Media: \" + (a + b) / 2);\n    }\n}\n",
+    "public class $C {\n    // fattoriale ricorsivo\n    static long fattoriale(int n) {\n        return n <= 1 ? 1 : n * fattoriale(n - 1);\n    }\n\n"
+    "    // fattoriale iterativo\n    static long fattorialeIterativo(int n) {\n        long f = 1;\n        for (int i = 2; i <= n; i++) f *= i;\n"
+    "        return f;\n    }\n\n    public static void main(String[] args) {\n        for (int n = 1; n <= 10; n++)\n"
+    "            System.out.println(n + \"! = \" + fattoriale(n) + \" (iterativo \" + fattorialeIterativo(n) + \")\");\n    }\n}\n",
+    "class $R {\n    private final double base, altezza;\n\n    $R(double base, double altezza) {\n        this.base = base;\n"
+    "        this.altezza = altezza;\n    }\n\n    double area() {\n        return base * altezza;\n    }\n\n    double perimetro() {\n"
+    "        return 2 * (base + altezza);\n    }\n}\n\npublic class $C {\n    public static void main(String[] args) {\n        $R r = new $R(3, 4);\n"
+    "        System.out.println(\"Area: \" + r.area());\n        System.out.println(\"Perimetro: \" + r.perimetro());\n    }\n}\n",
+    "import java.util.ArrayList;\nimport java.util.Collections;\nimport java.util.HashMap;\nimport java.util.List;\nimport java.util.Map;\n\n"
+    "public class $C {\n    public static void main(String[] args) {\n        List<Integer> v = new ArrayList<>(List.of(42, 7, 19, 3, 25));\n"
+    "        Collections.sort(v);\n        System.out.println(v);\n        Map<String, Integer> eta = new HashMap<>();\n        eta.put(\"Anna\", 31);\n"
+    "        eta.put(\"Bruno\", 27);\n        eta.put(\"Carla\", 35);\n        for (Map.Entry<String, Integer> e : eta.entrySet())\n"
+    "            System.out.println(e.getKey() + \": \" + e.getValue());\n    }\n}\n",
+    "import java.io.BufferedReader;\nimport java.io.FileReader;\nimport java.io.FileWriter;\nimport java.io.IOException;\nimport java.io.PrintWriter;\n\n"
+    "public class $C {\n    public static void main(String[] args) throws IOException {\n"
+    "        try (PrintWriter w = new PrintWriter(new FileWriter(\"dati.txt\"))) {\n            for (int i = 1; i <= 3; i++) w.println(\"riga \" + i);\n"
+    "        }\n        try (BufferedReader r = new BufferedReader(new FileReader(\"dati.txt\"))) {\n            String riga;\n"
+    "            while ((riga = r.readLine()) != null) System.out.println(\"Letto: \" + riga);\n        }\n    }\n}\n",
+    "public class $C {\n    public static void main(String[] args) {\n        Fx.viewWindow(-6.3, 6.3, 1, -1.5, 1.5, 0.5);\n        Fx.graphY(\"sin(x)\");\n"
+    "        Fx.drawGraph();\n        System.out.println(\"y = sin x: F6 GRAPH\");\n    }\n}\n",
+};
+std::string fill(std::string t, const std::string& cls, const std::string& rect) {
+    for (std::size_t p = 0; (p = t.find('$', p)) != std::string::npos;) {
+        if (p + 1 < t.size() && (t[p + 1] == 'C' || t[p + 1] == 'R')) {
+            const std::string& w = t[p + 1] == 'C' ? cls : rect;
+            t.replace(p, 2, w);
+            p += w.size();
+        } else ++p;
+    }
+    return t;
+}
+// Ciao dei progetti: usa il modulo util (nome())
+std::string projectHello(Lang l) {
+    switch (l) {
+    case Lang::C: return "#include <stdio.h>\n#include \"util.h\"\n\nint main(void) {\n    printf(\"Ciao da %s\\n\", nome());\n    return 0;\n}\n";
+    case Lang::Cpp: return "#include <iostream>\n#include \"util.h\"\n\nint main() {\n    std::cout << \"Ciao da \" << nome() << std::endl;\n    return 0;\n}\n";
+    case Lang::CSharp: return "using System;\n\nclass Program\n{\n    static void Main()\n    {\n        Console.WriteLine(\"Ciao da \" + Util.Nome());\n    }\n}\n";
+    case Lang::Java: return "import util.Util;\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Ciao da \" + Util.nome());\n    }\n}\n";
+    default: return "import util\n\nprint(\"Ciao da\", util.nome())\n";
+    }
+}
+constexpr const char* kJavaReserved[] = {
+    "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const", "continue", "default", "do", "double", "else", "enum",
+    "extends", "final", "finally", "float", "for", "goto", "if", "implements", "import", "instanceof", "int", "interface", "long", "native", "new",
+    "package", "private", "protected", "public", "return", "short", "static", "strictfp", "super", "switch", "synchronized", "this", "throw", "throws",
+    "transient", "try", "void", "volatile", "while", "true", "false", "null", "var", "record", "yield", "sealed", "permits", "_",
+};
+} // namespace
+const char* templateName(int index) noexcept { return index >= 0 && index < TemplateCount ? kTemplateNames[index] : kTemplateNames[0]; }
+int templateCount(Lang l) noexcept { return l == Lang::Python ? 1 : TemplateCount; }
+bool javaTypeName(const std::string& n) noexcept {
+    if (n.empty() || !(std::isalpha(static_cast<unsigned char>(n[0])) || n[0] == '_' || n[0] == '$')) return false;
+    for (char c : n) if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '$')) return false;
+    for (const char* k : kJavaReserved) if (n == k) return false;
+    return true;
+}
+std::string Store::templateFor(Lang l, const std::string& name, bool project, int index) {
+    if (index < 0 || index >= templateCount(l)) index = 0;
     std::string cls = name.empty() ? std::string("Programma") : name;
     for (char& c : cls) if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_')) c = '_';
     if (!cls.empty() && std::isdigit(static_cast<unsigned char>(cls[0]))) cls = "P" + cls;
-    if (!cls.empty()) cls[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(cls[0])));
+    // C#: l'iniziale maiuscola; Java: il nome del file (javaTypeName)
+    if (!cls.empty() && l != Lang::Java) cls[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(cls[0])));
+    if (project) cls = l == Lang::Java ? "Main" : "Program";
+    if (project && index == 0) return projectHello(l);
+    const std::string rect = cls == "Rettangolo" ? "Rett" : "Rettangolo";
     switch (l) {
-    case Lang::C:
-        return project ? "#include <stdio.h>\n#include \"util.h\"\n\nint main(void) {\n    printf(\"Ciao da %s\\n\", nome());\n    return 0;\n}\n"
-                       : "#include <stdio.h>\n\nint main(void) {\n    printf(\"Ciao\\n\");\n    return 0;\n}\n";
-    case Lang::Cpp:
-        return project ? "#include <iostream>\n#include \"util.h\"\n\nint main() {\n    std::cout << \"Ciao da \" << nome() << std::endl;\n    return 0;\n}\n"
-                       : "#include <iostream>\n\nint main() {\n    std::cout << \"Ciao\" << std::endl;\n    return 0;\n}\n";
-    case Lang::CSharp:
-        return "using System;\n\nclass " + cls + "\n{\n    static void Main()\n    {\n        Console.WriteLine(\"Ciao\");\n    }\n}\n";
-    case Lang::Java:
-        return "public class " + cls + " {\n    public static void main(String[] args) {\n        System.out.println(\"Ciao\");\n    }\n}\n";
-    case Lang::Python:
-        return "print(\"Ciao\")\n";
+    case Lang::C: return fill(kTplC[index], cls, rect);
+    case Lang::Cpp: return fill(kTplCpp[index], cls, rect);
+    case Lang::CSharp: return fill(kTplCs[index], cls, rect);
+    case Lang::Java: return fill(kTplJava[index], cls, rect);
+    case Lang::Python: return "print(\"Ciao\")\n";
     default: return {};
     }
 }
-files::Status Store::newFile(Lang l, const std::string& dir, const std::string& name, std::string& path) {
+files::Status Store::newFile(Lang l, const std::string& dir, const std::string& name, std::string& path, int index) {
     if (!fs_) return files::Status::NoCard;
     std::string n = name;
     if (extOf(n).empty()) n += extensionOf(l);
     if (!validItemName(n)) return files::Status::InvalidName;
+    std::string stem = n.substr(0, n.size() - extOf(n).size());
+    // Java: il file prende il nome della classe pubblica (un identificatore)
+    if (l == Lang::Java && !javaTypeName(stem)) return files::Status::InvalidName;
     path = dir + "/" + n;
     if (exists(path)) return files::Status::Exists;
-    std::string stem = n.substr(0, n.size() - extOf(n).size());
-    return writeText(path, templateFor(l, stem, false));
+    return writeText(path, templateFor(l, stem, false, index));
 }
-files::Status Store::newProject(Lang l, const std::string& dir, const std::string& name, std::string& path) {
+files::Status Store::newProject(Lang l, const std::string& dir, const std::string& name, std::string& path, int index) {
     if (!fs_) return files::Status::NoCard;
     if (!validItemName(name) || name.find('.') != std::string::npos) return files::Status::InvalidName;
     path = dir + "/" + name;
@@ -478,24 +632,24 @@ files::Status Store::newProject(Lang l, const std::string& dir, const std::strin
     switch (l) {
     case Lang::C: case Lang::Cpp: {
         const bool cpp = l == Lang::Cpp;
-        st = writeText(path + "/main" + extensionOf(l), templateFor(l, name, true));
+        st = writeText(path + "/main" + extensionOf(l), templateFor(l, name, true, index));
         if (st == files::Status::Ok) st = writeText(path + "/util.h", cpp ? "#pragma once\nconst char* nome();\n" : "#pragma once\nconst char* nome(void);\n");
         if (st == files::Status::Ok) st = writeText(path + "/util" + std::string(extensionOf(l)), cpp ? "#include \"util.h\"\nconst char* nome() { return \"" + name + "\"; }\n"
                                                                                                   : "#include \"util.h\"\nconst char* nome(void) { return \"" + name + "\"; }\n");
         break;
     }
     case Lang::CSharp:
-        st = writeText(path + "/Program.cs", "using System;\n\nclass Program\n{\n    static void Main()\n    {\n        Console.WriteLine(\"Ciao da \" + Util.Nome());\n    }\n}\n");
+        st = writeText(path + "/Program.cs", templateFor(l, name, true, index));
         if (st == files::Status::Ok) st = writeText(path + "/Util.cs", "static class Util\n{\n    public static string Nome() => \"" + name + "\";\n}\n");
         break;
     case Lang::Java:
         // un pacchetto e' una sottocartella (util/Util.java con package util;)
-        st = writeText(path + "/Main.java", "import util.Util;\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Ciao da \" + Util.nome());\n    }\n}\n");
+        st = writeText(path + "/Main.java", templateFor(l, name, true, index));
         if (st == files::Status::Ok) st = fs_->makeDirs(path + "/util");
         if (st == files::Status::Ok) st = writeText(path + "/util/Util.java", "package util;\n\npublic class Util {\n    public static String nome() {\n        return \"" + name + "\";\n    }\n}\n");
         break;
     case Lang::Python:
-        st = writeText(path + "/main.py", "import util\n\nprint(\"Ciao da\", util.nome())\n");
+        st = writeText(path + "/main.py", templateFor(l, name, true, index));
         if (st == files::Status::Ok) st = writeText(path + "/util.py", "def nome():\n    return \"" + name + "\"\n");
         break;
     default: break;

@@ -12,6 +12,7 @@
 #include "test_util.hpp"
 #include "workspace.hpp"
 #include <algorithm>
+#include <cstdio>
 #include <memory>
 
 using namespace fx;
@@ -87,7 +88,7 @@ void testFolders() {
     Store nul(nullptr);
     CHECK(nul.ready() == Status::NoCard);
     CHECK(nul.writeText(Cpp + "/a.cpp", "x") == Status::NoCard);
-    CHECK_EQ_STR(code::message(Status::Full), "SD piena");
+    CHECK_EQ_STR(code::message(Status::Full), "SD piena: liberare spazio");
 }
 
 // ---------------------------------------------------------------- FM-01 elenco e ordinamento
@@ -203,7 +204,7 @@ void testAtomicSave() {
         if (s != Status::Ok) CHECK(!code::message(s).empty());
         if (now == v2) CHECK(st.writeText(f, v1) == Status::Ok);
     }
-    // SD piena: "SD piena", il file vecchio resta
+    // SD piena: "SD piena: liberare spazio" (v1.21.0, SD-03), il file vecchio resta
     RamFileSystem full(1024 * 1024);
     Store sf(&full);
     (void)sf.ready();
@@ -211,7 +212,7 @@ void testAtomicSave() {
     full.setCapacity(full.used() + 40);
     const Status s = sf.writeText(Cpp + "/p.cpp", std::string(4000, 'x'));
     CHECK(s == Status::Full);
-    CHECK_EQ_STR(code::message(s), "SD piena");
+    CHECK_EQ_STR(code::message(s), "SD piena: liberare spazio");
     CHECK_EQ_STR(text(full, Cpp + "/p.cpp"), v1);
     // SD tolta: lettura e scrittura danno "Inserire la scheda SD"
     fs.setPresent(false);
@@ -220,6 +221,151 @@ void testAtomicSave() {
     CHECK(st.writeText(f, v2) == Status::NoCard);
     fs.setPresent(true);
     CHECK(st.readText(f, out) == Status::Ok && out == v1);
+}
+
+// ---------------------------------------------------------------- SD-03 (v1.21.0) SD in sola lettura
+// Una SD protetta (interruttore dell'adattatore, FR_WRITE_PROTECTED): legge come la
+// RAM sotto, rifiuta ogni scrittura con IoError come il livello dei file comune.
+class ProtectedFs final : public files::FileSystem {
+public:
+    explicit ProtectedFs(RamFileSystem& under) : u_(under) {}
+    const char* name() const noexcept override { return "RO"; }
+    Status status() override { return u_.status(); }
+    Status list(const std::string& d, std::vector<files::Entry>& out) override { return u_.list(d, out); }
+    Status stat(const std::string& p, files::Entry& out) override { return u_.stat(p, out); }
+    Status openRead(const std::string& p, std::unique_ptr<files::Reader>& out) override { return u_.openRead(p, out); }
+    Status openWrite(const std::string&, std::unique_ptr<files::Writer>&) override { return Status::IoError; }
+    Status remove(const std::string&) override { return Status::IoError; }
+    Status rename(const std::string&, const std::string&) override { return Status::IoError; }
+    Status makeDirs(const std::string& p) override { files::Entry e; return u_.stat(p, e) == Status::Ok && e.directory ? Status::Ok : Status::IoError; }
+    Status freeSpace(std::uint64_t& b) override { return u_.freeSpace(b); }
+private:
+    RamFileSystem& u_;
+};
+void testReadOnly() {
+    RamFileSystem ram;
+    Store rw(&ram);
+    CHECK(rw.ready() == Status::Ok);
+    const std::string f = Cpp + "/fermo.cpp";
+    CHECK(rw.writeText(f, "int main() { return 0; }\n") == Status::Ok);
+    ProtectedFs ro(ram);
+    Store st(&ro);
+    CHECK(st.ready() == Status::Ok);                   // le cartelle ci sono: l'elenco si legge
+    std::vector<Item> items;
+    CHECK(st.list(Cpp, items) == Status::Ok && has(names(items), "fermo.cpp"));
+    // SAVE, NEW, DEL, RENAME, COPY, MOVE e PASS: rifiutati, con il messaggio della protezione
+    std::string path;
+    const Status ws = st.writeText(f, "x");
+    CHECK(ws == Status::IoError);
+    CHECK_EQ_STR(code::message(ws, &ro), "SD in sola lettura (protezione)");
+    CHECK(st.newFile(Lang::Cpp, Cpp, "nuovo", path) == Status::IoError);
+    CHECK(st.remove(f) == Status::IoError);
+    CHECK(st.rename(f, "altro.cpp") == Status::IoError);
+    CHECK(st.setPassword(f, "abc") == Status::IoError);
+    CHECK(code::writeProtected(ro) && !code::writeProtected(ram));
+    CHECK_EQ_STR(text(ram, f), "int main() { return 0; }\n");   // il file resta quello di prima
+    // distinta dalla SD piena e da un errore isolato (la scrittura di controllo riesce)
+    CHECK_EQ_STR(code::message(Status::Full, &ro), "SD piena: liberare spazio");
+    ram.failOperation(1);
+    const Status once = rw.writeText(f, "int main() { return 1; }\n");
+    CHECK(once == Status::IoError);
+    CHECK(code::message(once, &ram) != "SD in sola lettura (protezione)" && !code::message(once, &ram).empty());
+    CHECK(!ram.exists("PICOCALC/CODE/.probe"));       // la scrittura di controllo non resta
+    ram.powerOn();
+    // senza SD: "Inserire la scheda SD" (nessuna prova)
+    ram.setPresent(false);
+    CHECK_EQ_STR(code::message(Status::NoCard, &ram), "Inserire la scheda SD");
+    ram.setPresent(true);
+}
+
+// ---------------------------------------------------------------- PM-05 (v1.21.0) i 28 modelli di NEW
+// Uscite di gcc, g++, Mono e javac/java 21 per gli stessi file (input "4" e "6";
+// Grafico fx non esiste sul PC: i comandi di Graph).
+std::string runWith(Store& st, const std::string& path, std::vector<std::string>* commands = nullptr) {
+    prog::Project p;
+    std::unique_ptr<code::ProjectSources> src;
+    std::string folder, err;
+    if (!code::loadProject(st, path, p, src, folder, err)) return "LOAD[" + err + "]";
+    Workspace ws;
+    prog::WorkspaceHost host(ws);
+    host.fs = st.fileSystem();
+    host.folder = folder;
+    host.input = {"4", "6"};
+    host.endOfInput = true;
+    try {
+        auto prog = prog::compile(p);
+        prog::Machine m(prog, host);
+        m.runToEnd(50000000);
+    } catch (const prog::Error& e) {
+        return host.output + "ERR[" + e.what() + "]";
+    }
+    if (commands) *commands = host.commands;
+    return host.output;
+}
+void testTemplates() {
+    CHECK_EQ_STR(code::templateName(0), "Ciao");
+    CHECK_EQ_STR(code::templateName(6), "Grafico fx");
+    CHECK(code::templateCount(Lang::Java) == 7 && code::templateCount(Lang::Python) == 1);
+    std::string fatt;
+    for (long n = 1, f = 1; n <= 10; ++n) { f *= n; fatt += std::to_string(n) + "! = " + std::to_string(f) + " (iterativo " + std::to_string(f) + ")\n"; }
+    const std::string io = "Primo numero: Secondo numero: ";
+    const std::string letto = "Letto: riga 1\nLetto: riga 2\nLetto: riga 3\n";
+    //                          C                       C++                                         C#                                         Java
+    const std::string want[code::TemplateCount][4] = {
+        {"Ciao\n", "Ciao\n", "Ciao\n", "Ciao\n"},
+        {io + "Somma: 10\nMedia: 5\n", io + "Somma: 10\nMedia: 5\n", io + "Somma: 10\nMedia: 5\n", io + "Somma: 10.0\nMedia: 5.0\n"},
+        {fatt, fatt, fatt, fatt},
+        {"Area: 12\nPerimetro: 14\n", "Area: 12\nPerimetro: 14\n", "Area: 12\nPerimetro: 14\n", "Area: 12.0\nPerimetro: 14.0\n"},
+        {"3 7 19 25 42 \nSomma: 96\n", "3 7 19 25 42 \nAnna: 31\nBruno: 27\nCarla: 35\n", "3 7 19 25 42\nAnna: 31\nBruno: 27\nCarla: 35\n",
+         "[3, 7, 19, 25, 42]\nBruno: 27\nCarla: 35\nAnna: 31\n"},
+        {letto, letto, letto, letto},
+        {"y = sin x: F6 GRAPH\n", "y = sin x: F6 GRAPH\n", "y = sin x: F6 GRAPH\n", "y = sin x: F6 GRAPH\n"},
+    };
+    const std::vector<std::string> graph = {"ViewWindow -6.3,6.3,1,-1.5,1.5,0.5", "Graph Y=sin(x)", "DrawGraph"};
+    for (int li = 0; li < 4; ++li) {
+        const Lang l = static_cast<Lang>(li);
+        for (int t = 0; t < code::TemplateCount; ++t) {
+            for (int proj = 0; proj < 2; ++proj) {
+                RamFileSystem fs;
+                Store st(&fs);
+                (void)st.ready();
+                std::string path;
+                const Status s = proj ? st.newProject(l, code::rootOf(l), "Prova", path, t) : st.newFile(l, code::rootOf(l), "Prova", path, t);
+                CHECK(s == Status::Ok);
+                std::vector<std::string> cmds;
+                const std::string out = runWith(st, path, &cmds);
+                const std::string expect = proj && t == 0 ? std::string("Ciao da Prova\n") : want[t][li];
+                if (out != expect) std::printf("modello %d %s %s:\n%s\n", t, code::nameOf(l), proj ? "progetto" : "file", out.c_str());
+                CHECK(out == expect);
+                if (t == 5) CHECK_EQ_STR(text(fs, (proj ? path : code::rootOf(l)) + "/dati.txt"), "riga 1\nriga 2\nriga 3\n");
+                if (t == 6) CHECK(cmds == graph);
+            }
+        }
+    }
+    // Rettangolo come nome del file: la classe del modello Classi diventa Rett
+    for (Lang l : {Lang::CSharp, Lang::Java}) {
+        RamFileSystem fs;
+        Store st(&fs);
+        (void)st.ready();
+        std::string path;
+        CHECK(st.newFile(l, code::rootOf(l), "Rettangolo", path, 3) == Status::Ok);
+        CHECK(text(fs, path).find("class Rett") != std::string::npos);
+        CHECK(runWith(st, path).find("Area: 12") == 0);
+    }
+    // Java: il nome del file e' quello della classe pubblica (identificatore, non riservato)
+    {
+        RamFileSystem fs;
+        Store st(&fs);
+        (void)st.ready();
+        std::string path;
+        const std::string J = "PICOCALC/CODE/JAVA";
+        CHECK(st.newFile(Lang::Java, J, "mio-prog", path) == Status::InvalidName);
+        CHECK(st.newFile(Lang::Java, J, "class", path) == Status::InvalidName);
+        CHECK(st.newFile(Lang::Java, J, "9vite", path) == Status::InvalidName);
+        CHECK(st.newFile(Lang::Java, J, "ciao", path) == Status::Ok);
+        CHECK(text(fs, path).find("public class ciao ") != std::string::npos);   // il nome com'e', senza maiuscola
+        CHECK(code::javaTypeName("Main") && code::javaTypeName("_x$1") && !code::javaTypeName("var") && !code::javaTypeName("a.b"));
+    }
 }
 
 // ---------------------------------------------------------------- FM-03..07 RENAME COPY MOVE DEL DEL-ALL
@@ -472,6 +618,8 @@ int main() {
     testFolders();
     testListAndSort();
     testNewAndTemplates();
+    testTemplates();
+    testReadOnly();
     testAtomicSave();
     testFileOperations();
     testSearch();
