@@ -126,9 +126,9 @@ DJ1–DJ11, con DJ7 più stretta (S21) e DJ8 estesa ad `Arrays.asList`. In più:
 | Verifica | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
 |---|---|---|
 | CTest (`tests/run_host_tests.sh`) | **73/73** (suite nuova: `program_java_ref_test`) | **54/54** |
-| Suite cambiate | `program_lang_test` 279 (LJ, DB-05 nei quattro linguaggi), `program_corpus_test` 85 (51 programmi C/C++/C# e 32 Java), `program_java_ref_test` 13 (6 tabelle), `code_store_test` 391 (28 modelli, SD-03, nomi Java), `program_flow_test` 336 (capitolo 8, 28 modelli dall'interfaccia, progetto Java), `base_modes_test` 453 (record v3, blocchi di testo), `architecture_test` 2 988 (Program Available, printf della newlib), `libraries_test` 64, `apps_init_test` e `base_flow_test` con il NEW nuovo | `architecture_test` 2 522 |
+| Suite cambiate | `program_lang_test` 279 (LJ, DB-05 nei quattro linguaggi), `program_corpus_test` 86 (51 programmi C/C++/C# e 33 Java), `program_java_ref_test` 13 (6 tabelle), `code_store_test` 391 (28 modelli, SD-03, nomi Java), `program_flow_test` 336 (capitolo 8, 28 modelli dall'interfaccia, progetto Java), `base_modes_test` 453 (record v3, blocchi di testo), `architecture_test` 2 988 (Program Available, printf della newlib), `libraries_test` 64, `apps_init_test` e `base_flow_test` con il NEW nuovo | `architecture_test` 2 522 |
 | ASan + UBSan (bloccante), TSan | vedi §9 | vedi §9 |
-| Corpus differenziale | 32 programmi Java identici a `javac -g`/`java` 21 (uscita e codice d'uscita); i 51 di C, C++ e C# invariati; i 28 modelli identici a gcc, g++, Mono e javac/java | — |
+| Corpus differenziale | 33 programmi Java identici a `javac -g`/`java` 21 (uscita e codice d'uscita; `FormatoLimiti` con ~170 specifiche di formato, F24); i 51 di C, C++ e C# invariati; i 28 modelli identici a gcc, g++, Mono e javac/java | — |
 | Prove differenziali sparse | 131 685 `toString` di reali, 1 508 righe di `Character`, tre panoramiche dei costrutti comuni (§6 F17–F22) | — |
 | Fuzzing (≥ 300 s per harness nuovo o toccato, sul codice finale) | vedi §9 | — |
 | Simulatore (`tools/sim_compare.py`) | **234 identici** al confronto finale: 207 precedenti invariati, 6 rigenerati per cambiamenti voluti (128 e 172: Program non è più «Base» nel menu; 212 e 213: la barra del DEBUG su due pagine; 216: RECENT al posto di MIGR nella pagina 3; 223: i campi nuovi di SET UP), 21 nuovi (224–244, `tests/sim/program_v121.txt`) | le stesse schermate |
@@ -168,7 +168,7 @@ Dettagli e hash degli UF2: [BUILD_STATUS.md](../BUILD_STATUS.md).
 | `git fetch origin main` | `main` fermo a `807e4dc`: fast-forward |
 | `tests/run_host_tests.sh` (due profili) | 73/73 e 54/54 |
 | `--sanitize --tsan` | in corso |
-| Corpus differenziale | 83/83 programmi (32 Java) identici a javac/java, gcc, g++ e Mono |
+| Corpus differenziale | 84/84 programmi (33 Java) identici a javac/java, gcc, g++ e Mono |
 | Fuzzing ≥ 300 s per harness nuovo o toccato | in corso |
 | Simulatore | 207 identici, 6 rigenerati con il motivo, 21 nuovi; confronto finale 234/234 |
 | Firmware | due schede `--clean`, nessun warning; Plus 89,7 % (< 90 %); Pico 2 W 1 944 228 B, identico alla v1.20.0 salvo la stringa della versione e la data |

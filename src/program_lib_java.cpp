@@ -1116,9 +1116,12 @@ std::string formatCall(Vm& vm, const NativeCall& c, int fmtArg) {
     if (c.argc == from + 1 && c.args[from].holdsObj() && c.args[from].o->kind == OK::Array) {
         const ArrayObj* a = static_cast<ArrayObj*>(c.args[from].o);
         if (!a->elem || a->elem->boxed || (!isNumeric(a->elem) && a->elem->k != TK::Bool)) {
-            std::vector<Value> items;                    // gli elementi restano raggiungibili dall'array (radice)
-            items.reserve(a->count);
-            for (std::uint32_t i = 0; i < a->count; ++i) items.push_back(a->get(i));
+            std::vector<Value> items;                    // radici fino alla fine dell'istruzione: un toString()
+            items.reserve(a->count);                     // dell'utente potrebbe togliere un elemento dall'array
+            for (std::uint32_t i = 0; i < a->count; ++i) {
+                items.push_back(a->get(i));
+                if (items.back().holdsObj()) vm.root(items.back().o);
+            }
             return format(vm, fmt, items.data(), static_cast<int>(items.size()));
         }
     }
