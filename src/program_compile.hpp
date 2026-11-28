@@ -40,6 +40,8 @@ struct GlobalVar {
     Value constValue;                         // costanti di compilazione (enum, const int)
     ClassInfo* owner{nullptr};                // campo static: classe che lo dichiara
     bool javaConst{false};                    // Java: variabile costante (final con espressione costante, JLS 4.12.4)
+    ast::Node* constInit{nullptr};            // Java: la sua espressione (stringhe costanti, JLS 15.29)
+    std::uint16_t constUnit{0};
 };
 struct OverloadSet;
 // Voce di un namespace (o della radice).
@@ -78,6 +80,7 @@ struct LocalVar {
     std::int32_t global{-1};                  // static locale: slot globale (alias)
     bool hasConstValue{false};
     Value constValue;
+    ast::Node* constInit{nullptr};            // Java: variabile final con un'espressione costante (stringhe)
 };
 struct SwitchBuild {
     bool strings{false};
@@ -452,6 +455,13 @@ public:
     TypeP unboxedOf(TypeP t) const;
     TypeP boxedFor(TypeP prim);                                // int -> Integer
     bool javaImported(const std::string& scope, const std::string& name) const;
+    bool javaStaticClassRef(const std::string& pkg, const std::string& nm, EV& e, ast::Pos at);   // System, Math, Arrays...
+    bool javaArgCovariant(TypeP from, TypeP to) const;        // argomento di un generico verso il limite di una wildcard
+    TypeP javaLambdaReturn(ast::Node* lam, const std::vector<TypeP>& ps);   // tipo del risultato di una lambda con questi parametri
+    void javaDeduceLambdas(ast::Node* fnDecl, const std::vector<ast::Node*>& args, std::vector<std::pair<std::string, TypeP>>& bind,
+                           const std::vector<std::string>& names);       // <T, R> f(List<T>, Function<T, R>): R dalla lambda
+    bool javaSameGeneric(const ClassInfo* from, const ClassInfo* to) const;   // due istanze dello stesso generico compatibili
+
     void setupJavaClasses();
     const char* javaSam(TypeP f) const;                        // nome del metodo dell'interfaccia funzionale (per i messaggi)
     bool javaSamName(const std::string& m) const;              // apply, test, accept... chiamano la funzione
@@ -481,6 +491,8 @@ public:
     void compileJavaClinit(ClassInfo* c);
     bool javaConstantInit(ast::Node* a, TypeP t);             // variabile costante (final con un'espressione costante)
     bool javaConstExpr(ast::Node* a);
+    bool javaConstString(ast::Node* n, std::string& out, int depth = 0);   // espressione costante di tipo String (JLS 15.29)
+    bool javaConstText(ast::Node* n, std::string& out, int depth);         // operando costante come testo
     // classi interne, locali e anonime: this$0 (oggetto esterno) e val$x (variabili catturate)
     struct JavaCapture { std::string name; TypeP type; std::int32_t slot{-1}; };
     std::unordered_map<ClassInfo*, std::vector<JavaCapture>> javaCaps_;

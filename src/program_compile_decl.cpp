@@ -333,7 +333,7 @@ void Compiler::declareVariables(Namespace* ns, Node* n, ClassInfo* owner) {
             // Java: le variabili costanti (final con un'espressione costante) valgono da subito;
             // gli altri static si calcolano in <clinit> al primo uso della classe (JLS 12.4)
             g->javaConst = (d->mods & MFinal) && d->a && javaConstantInit(d->a, t);
-            if (g->javaConst) g->isConst = true;
+            if (g->javaConst) { g->isConst = true; g->constInit = d->a; g->constUnit = unit_; }
         }
         // costante intera di compilazione: const int N = 10;
         std::int64_t cv = 0;
@@ -834,7 +834,10 @@ ClassInfo* Compiler::instantiateClass(TemplateDef* t, const std::vector<TypeP>& 
     const std::uint16_t saveUnit = unit_;
     const std::int32_t saveLib = library_;
     lang_ = t->lang; unit_ = t->unitIndex; library_ = t->library;
-    for (Node* m : cn->list) if (m->k == K::Class) declareClass(declNs, m, c);
+    for (Node* m : cn->list) {
+        if (m->k == K::Class) declareClass(declNs, m, c);
+        else if (m->k == K::Template && t->lang == Dialect::Java) declareIn(declNs, m, c);   // metodi generici (<C> Coppia<A, C> f(C c))
+    }
     lang_ = saveLang; unit_ = saveUnit; library_ = saveLib;
     completeClass(c);
     // membri definiti fuori dalla classe: template<class T> T Pila<T>::f()

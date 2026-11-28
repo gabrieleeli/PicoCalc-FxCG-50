@@ -1356,8 +1356,37 @@ void sjLength(Vm& vm, NativeCall& c) { c.ret = Value::i32(static_cast<std::int64
 enum FOp : std::int64_t {
     FComparing = 1, FComparingCmp = 2, FReversed = 3, FThen = 4, FNatural = 5, FReverseNatural = 6, FNullsFirst = 7, FNullsLast = 8,
     FEntryKey = 9, FEntryValue = 10, FAndThen = 11, FCompose = 12, FIdentity = 13, FNegate = 14, FAnd = 15, FOr = 16,
-    FConsumerThen = 17, FBiAndThen = 18, FIsEqual = 19, FBound = 20,
+    FConsumerThen = 17, FBiAndThen = 18, FIsEqual = 19, FBound = 20, FCaseInsensitive = 21,
 };
+void fnCaseInsensitive(Vm& vm, NativeCall& c) { c.ret = Value::ref(newFunc(vm, FCaseInsensitive, {})); }
+// (LinkedList<String>) lista, (Map<K,V>) oggetto: controllo del tipo della libreria (ClassCastException del JDK)
+const char* javaKindName(NK nk) {
+    switch (nk) {
+    case NK::JArrayList: return "java.util.ArrayList"; case NK::JLinkedList: return "java.util.LinkedList"; case NK::JList: return "java.util.List";
+    case NK::JHashMap: return "java.util.HashMap"; case NK::JLinkedHashMap: return "java.util.LinkedHashMap"; case NK::JTreeMap: return "java.util.TreeMap";
+    case NK::JMap: return "java.util.Map"; case NK::JSortedMap: return "java.util.SortedMap"; case NK::JHashSet: return "java.util.HashSet";
+    case NK::JLinkedHashSet: return "java.util.LinkedHashSet"; case NK::JTreeSet: return "java.util.TreeSet"; case NK::JSet: return "java.util.Set";
+    case NK::JSortedSet: return "java.util.SortedSet"; case NK::JArrayDeque: return "java.util.ArrayDeque"; case NK::JDeque: return "java.util.Deque";
+    case NK::JQueue: return "java.util.Queue"; case NK::JStack: return "java.util.Stack"; case NK::JPriorityQueue: return "java.util.PriorityQueue";
+    case NK::JCollection: return "java.util.Collection"; case NK::JIterator: return "java.util.Iterator"; case NK::JStringBuilder: return "java.lang.StringBuilder";
+    case NK::JScanner: return "java.util.Scanner"; case NK::JRandom: return "java.util.Random"; case NK::JOptional: return "java.util.Optional";
+    default: return "java.lang.Object";
+    }
+}
+void jCastNative(Vm& vm, NativeCall& c) {
+    const Value v = c.args[0];
+    c.ret = v;
+    if (v.isNull()) return;
+    if (c.args[1].i == -1) {
+        if (v.holdsObj() && (v.o->kind == OK::StrW || v.o->kind == OK::StrB)) return;
+        vm.fault(FaultKind::Cast, javaCastMessage(className(vm, v), "java.lang.String"));
+    }
+    const NK want = static_cast<NK>(c.args[1].i);
+    NK actual = NK::None;
+    if (v.holdsObj() && v.o->type && v.o->type->k == TK::Native) actual = v.o->type->nk;
+    if (actual != NK::None && javaNativeKindSub(actual, want)) return;
+    vm.fault(FaultKind::Cast, javaCastMessage(className(vm, v), javaKindName(want)));
+}
 void fnComparing(Vm& vm, NativeCall& c) { c.ret = Value::ref(c.argc > 1 ? newFunc(vm, FComparingCmp, {c.args[0], c.args[1]}) : newFunc(vm, FComparing, {c.args[0]})); }
 void fnNatural(Vm& vm, NativeCall& c) { c.ret = Value::ref(newFunc(vm, FNatural, {})); }
 void fnReverseOrderStatic(Vm& vm, NativeCall& c) { c.ret = Value::ref(newFunc(vm, FReverseNatural, {})); }
@@ -1411,6 +1440,19 @@ Value javaInvokeNative(Vm& vm, const Value& fnV, const Value* args, int argc) {
     case FReversed: return Value::i32(cmpOf(f->slots[0], a(1), a(0)));
     case FThen: { const int k = cmpOf(f->slots[0], a(0), a(1)); return Value::i32(k != 0 ? k : cmpOf(f->slots[1], a(0), a(1))); }
     case FNatural: return Value::i32(compare(vm, a(0), a(1), nullptr));
+    case FCaseInsensitive: {
+        // String.CASE_INSENSITIVE_ORDER: compareToIgnoreCase (maiuscola poi minuscola di ogni carattere)
+        const std::u16string x = text(vm, a(0)), y = text(vm, a(1));
+        const std::size_t n = std::min(x.size(), y.size());
+        for (std::size_t i = 0; i < n; ++i) {
+            char16_t p = x[i], q = y[i];
+            if (p == q) continue;
+            p = toLowerC(toUpperC(p));
+            q = toLowerC(toUpperC(q));
+            if (p != q) return Value::i32(static_cast<int>(p) - static_cast<int>(q));
+        }
+        return Value::i32(static_cast<int>(x.size()) - static_cast<int>(y.size()));
+    }
     case FReverseNatural: return Value::i32(compare(vm, a(1), a(0), nullptr));
     case FNullsFirst: case FNullsLast: {
         const Value x = a(0), y = a(1);
@@ -2006,7 +2048,7 @@ const NativeEntry kUtil[] = {
     J_("List", "sort", "void(j:Comparator<T>)", lSort), J_("List", "replaceAll", "void(j:UnaryOperator<T>)", lReplaceAll),
     J_("List", "addAll", "bool(int,j:Collection<T>)", cAddAll),
     J_("ArrayList", "ensureCapacity", "void(int)", lNoop), J_("ArrayList", "trimToSize", "void()", lNoop),
-    JS("List", "of", "j:List<arg0>(object,...)", listOf), JS("List", "copyOf", "j:List<E0>(j:Collection<object>)", listCopyOf),
+    JS("List", "of", "j:List<arg0>(object,...)", listOf), JS("List", "of", "j:List<object>()", listOf), JS("List", "copyOf", "j:List<E0>(j:Collection<object>)", listCopyOf),
     // Deque, Queue, Stack
     J_("Deque", "addFirst", "void(T)", dqAddFirst), J_("Deque", "addLast", "void(T)", dqAddLast), J_("Deque", "offerFirst", "bool(T)", dqAddFirst),
     J_("Deque", "offerLast", "bool(T)", dqAddLast), J_("Deque", "pollFirst", "T()", dqPollFirst), J_("Deque", "pollLast", "T()", dqPollLast),
@@ -2032,7 +2074,7 @@ const NativeEntry kUtil[] = {
     J_("Map", "replaceAll", "void(j:BiFunction<K,V,V>)", mReplaceAll), J_("Map", "forEach", "void(j:BiConsumer<K,V>)", mForEach),
     J_("Map", "keySet", "j:Set<K>()", mKeySet), J_("Map", "values", "j:Collection<V>()", mValues), J_("Map", "entrySet", "j:Set<j:Map.Entry<K,V>>()", mEntrySet),
     J_("Map", "toString", "string()", cToString), J_("Map", "equals", "bool(object)", cEquals), J_("Map", "hashCode", "int()", cHashCode),
-    JS("Map", "of", "j:Map<arg0,arg1>(object,...)", mapOf), JS("Map", "entry", "j:Map.Entry<arg0,arg1>(object,object)", mEntry),
+    JS("Map", "of", "j:Map<arg0,arg1>(object,...)", mapOf), JS("Map", "of", "j:Map<object,object>()", mapOf), JS("Map", "entry", "j:Map.Entry<arg0,arg1>(object,object)", mEntry),
     JS("Map", "ofEntries", "j:Map<object,object>(object,...)", mapOfEntries), JS("Map", "copyOf", "self(j:Map<object,object>)", mapCopyOf),
     // TreeMap e TreeSet
     J_("TreeMap", "firstKey", "K()", (tmEnd<true, 0>)), J_("TreeMap", "lastKey", "K()", (tmEnd<false, 0>)),
@@ -2053,7 +2095,7 @@ const NativeEntry kUtil[] = {
     J_("TreeSet", "headSet", "self(T)", tmHead), J_("TreeSet", "headSet", "self(T,bool)", tmHead), J_("TreeSet", "tailSet", "self(T)", tmTail),
     J_("TreeSet", "tailSet", "self(T,bool)", tmTail), J_("TreeSet", "subSet", "self(T,T)", tmSub), J_("TreeSet", "subSet", "self(T,bool,T,bool)", tmSub),
     J_("TreeSet", "descendingSet", "self()", tmDescending), J_("TreeSet", "comparator", "j:Comparator<T>()", tmComparator),
-    JS("Set", "of", "j:Set<arg0>(object,...)", setOf), JS("Set", "copyOf", "j:Set<E0>(j:Collection<object>)", setCopyOf),
+    JS("Set", "of", "j:Set<arg0>(object,...)", setOf), JS("Set", "of", "j:Set<object>()", setOf), JS("Set", "copyOf", "j:Set<E0>(j:Collection<object>)", setCopyOf),
     // Map.Entry
     J_("Map.Entry", "getKey", "K()", enKey), J_("Map.Entry", "getValue", "V()", enValue), J_("Map.Entry", "setValue", "V(V)", enSetValue),
     J_("Map.Entry", "toString", "string()", cToString), J_("Map.Entry", "equals", "bool(object)", cEquals), J_("Map.Entry", "hashCode", "int()", cHashCode),
@@ -2106,7 +2148,9 @@ const NativeEntry kUtil[] = {
     JS("Comparator", "comparing", "j:Comparator<H0>(j:Function<H0,object>)", fnComparing), JS("Comparator", "comparing", "j:Comparator<H0>(j:Function<H0,object>,j:Comparator<object>)", fnComparing),
     JS("Comparator", "comparingInt", "j:Comparator<H0>(j:ToIntFunction<H0>)", fnComparing), JS("Comparator", "comparingDouble", "j:Comparator<H0>(j:ToDoubleFunction<H0>)", fnComparing),
     JS("Comparator", "comparingLong", "j:Comparator<H0>(j:ToLongFunction<H0>)", fnComparing), JS("Comparator", "naturalOrder", "j:Comparator<H0>()", fnNatural),
-    JS("Comparator", "reverseOrder", "j:Comparator<H0>()", fnReverseOrderStatic), JS("Comparator", "nullsFirst", "j:Comparator<H0>(j:Comparator<H0>)", fnNullsFirst),
+    JS("Comparator", "reverseOrder", "j:Comparator<H0>()", fnReverseOrderStatic),
+    {L::Java, "java.lang", "string", "CASE_INSENSITIVE_ORDER", "j:Comparator<string>()", fnCaseInsensitive, static_cast<std::uint8_t>(NF::Static | NF::Property)},
+    {L::Java, "", "#jcast", "#native", "any(any,int)", jCastNative, NF::Static}, JS("Comparator", "nullsFirst", "j:Comparator<H0>(j:Comparator<H0>)", fnNullsFirst),
     JS("Comparator", "nullsLast", "j:Comparator<H0>(j:Comparator<H0>)", fnNullsLast),
     JS("Function", "identity", "j:Function<object,object>()", fnIdentity), JS("UnaryOperator", "identity", "j:UnaryOperator<object>()", fnIdentity),
     JS("Predicate", "not", "j:Predicate<H0>(j:Predicate<H0>)", fnNegate), JS("Predicate", "isEqual", "j:Predicate<object>(object)", fnIsEqual),

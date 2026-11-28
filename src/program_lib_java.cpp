@@ -1722,6 +1722,10 @@ const NativeEntry kJava[] = {
     JS("java.lang", "Byte", "valueOf", "Byte(string)", wValueOf<VK::I8>), JS("java.lang", "Byte", "toString", "string(schar)", wToStringRadix<32>),
     JS("java.lang", "Byte", "compare", "int(schar,schar)", wCompare), JS("java.lang", "Byte", "hashCode", "int(schar)", wHashStatic),
     // metodi dei wrapper (ricevente Integer...)
+    // Number (Object qui): intValue(), doubleValue()... dei wrapper numerici
+    J_("java.lang", "object", "intValue", "int()", wValue<VK::I32>), J_("java.lang", "object", "longValue", "long()", wValue<VK::I64>),
+    J_("java.lang", "object", "doubleValue", "double()", wValue<VK::F64>), J_("java.lang", "object", "floatValue", "float()", wValue<VK::F32>),
+    J_("java.lang", "object", "shortValue", "short()", wValue<VK::I16>), J_("java.lang", "object", "byteValue", "schar()", wValue<VK::I8>),
     J_("java.lang", "Integer", "intValue", "int()", wValue<VK::I32>), J_("java.lang", "Integer", "longValue", "long()", wValue<VK::I64>),
     J_("java.lang", "Integer", "doubleValue", "double()", wValue<VK::F64>), J_("java.lang", "Integer", "floatValue", "float()", wValue<VK::F32>),
     J_("java.lang", "Integer", "shortValue", "short()", wValue<VK::I16>), J_("java.lang", "Integer", "byteValue", "schar()", wValue<VK::I8>),

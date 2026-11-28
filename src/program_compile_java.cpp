@@ -7,6 +7,7 @@
 #include "program_vm.hpp"
 #include <algorithm>
 #include <cstring>
+#include <functional>
 #include <set>
 
 namespace fx::prog {
@@ -115,7 +116,8 @@ const char* Compiler::javaSam(TypeP f) const {
     return "apply";
 }
 
-bool Compiler::javaNativeSub(NK from, NK to) {
+bool Compiler::javaNativeSub(NK from, NK to) { return javaNativeKindSub(from, to); }
+bool javaNativeKindSub(NK from, NK to) {
     if (from == to) return true;
     auto list = [](NK k) { return k == NK::JArrayList || k == NK::JLinkedList || k == NK::JStack || k == NK::JList; };
     auto set = [](NK k) { return k == NK::JHashSet || k == NK::JLinkedHashSet || k == NK::JTreeSet || k == NK::JSortedSet || k == NK::JSet; };
@@ -1241,6 +1243,178 @@ std::string Compiler::javaLambdaName(Node* n) {
     if (it != javaLambdaIdx_.end()) idx = it->second;
     else { idx = javaLambdaNext_[cls_]++; javaLambdaIdx_[n] = idx; }
     return (cls_ ? jv::javaName(cls_) : std::string("Main")) + ".lambda$" + m + "$" + std::to_string(idx);
+}
+
+// ---------------------------------------------------------------- stringhe costanti (JLS 15.29)
+bool Compiler::javaConstText(Node* n, std::string& out, int depth) {
+    if (!n || depth > 64) return false;
+    switch (n->k) {
+    case K::StrLit: out = units_[unit_].strings[n->str]; return true;
+    case K::CharLit: {
+        const char16_t c = static_cast<char16_t>(n->ival);
+        out = utf16To8(std::u16string(1, c));
+        return true;
+    }
+    case K::BoolLit: out = n->ival ? "true" : "false"; return true;
+    case K::FloatLit: {
+        // float con il suffisso f: Float.toString
+        const bool isF = (n->op & 1) != 0;
+        out = jv::realToString(isF ? static_cast<double>(static_cast<float>(n->dval)) : n->dval, isF);
+        return true;
+    }
+    case K::Name: {
+        const std::string nm = syms_[n->sym];
+        if (LocalVar* v = findLocal(nm)) {
+            if (!v->constInit) return false;
+            return javaConstString(v->constInit, out, depth + 1) || javaConstText(v->constInit, out, depth + 1);
+        }
+        NsEntry* e = nullptr;
+        try { e = lookupGlobalName(nm, ns_, cls_); } catch (const Error&) { e = nullptr; }
+        if (!e || e->kind != NsEntry::Global || !e->global || !e->global->javaConst || !e->global->constInit) return false;
+        const std::uint16_t saveUnit = unit_;
+        unit_ = e->global->constUnit;
+        const bool ok = javaConstString(e->global->constInit, out, depth + 1) || javaConstText(e->global->constInit, out, depth + 1);
+        unit_ = saveUnit;
+        return ok;
+    }
+    default: break;
+    }
+    if (n->k == K::Binary && n->op == Plus) {
+        std::string s;
+        if (javaConstString(n, s, depth + 1)) { out = s; return true; }
+    }
+    // costante intera (anche long e char calcolati)
+    EV probe = exprType(n);
+    TypeP t = stripRef(probe.type);
+    if (!t || t->boxed) return false;
+    std::int64_t v = 0;
+    if (isIntegral(t) && t->k != TK::Bool && t->k != TK::C16 && constInt(n, v)) { out = std::to_string(v); return true; }
+    if (t->k == TK::C16 && constInt(n, v)) { out = utf16To8(std::u16string(1, static_cast<char16_t>(v))); return true; }
+    return false;
+}
+bool Compiler::javaConstString(Node* n, std::string& out, int depth) {
+    if (!n || depth > 64) return false;
+    if (n->k == K::StrLit) { out = units_[unit_].strings[n->str]; return true; }
+    if (n->k == K::Name) {
+        std::string s;
+        EV probe = exprType(n);
+        if (!probe.type || stripRef(probe.type)->k != TK::Str) return false;
+        if (!javaConstText(n, s, depth + 1)) return false;
+        out = s;
+        return true;
+    }
+    if (n->k != K::Binary || n->op != Plus) return false;
+    // tipo String: almeno un operando String (a sinistra si valuta prima)
+    EV pa = exprType(n->a), pb = exprType(n->b);
+    TypeP ta = stripRef(pa.type), tb = stripRef(pb.type);
+    if (!ta || !tb || (ta->k != TK::Str && tb->k != TK::Str)) return false;
+    std::string a, b;
+    if (!(ta->k == TK::Str ? javaConstString(n->a, a, depth + 1) : javaConstText(n->a, a, depth + 1))) return false;
+    if (!(tb->k == TK::Str ? javaConstString(n->b, b, depth + 1) : javaConstText(n->b, b, depth + 1))) return false;
+    out = a + b;
+    return true;
+}
+
+// ---------------------------------------------------------------- wildcard
+bool Compiler::javaArgCovariant(TypeP from, TypeP to) const {
+    from = stripRef(from);
+    to = stripRef(to);
+    if (!from || !to) return false;
+    if (from == to || to->k == TK::Dynamic) return true;
+    if (from->k == TK::Class && to->k == TK::Class && from->cls && to->cls) return from->cls->derivesFrom(to->cls) || javaSameGeneric(from->cls, to->cls);
+    if (from->k == TK::Native && to->k == TK::Native && (from->nk == to->nk || javaNativeSub(from->nk, to->nk)) && from->args.size() == to->args.size()) {
+        for (std::size_t i = 0; i < from->args.size(); ++i) if (!javaArgCovariant(from->args[i], to->args[i])) return false;
+        return true;
+    }
+    return false;
+}
+bool Compiler::javaSameGeneric(const ClassInfo* from, const ClassInfo* to) const {
+    if (!from || !to || from == to || from->typeArgs.empty() || from->typeArgs.size() != to->typeArgs.size()) return false;
+    const std::size_t a = from->name.find('<'), b = to->name.find('<');
+    if (a == std::string::npos || b == std::string::npos || from->name.compare(0, a, to->name, 0, b) != 0 || a != b || from->outer != to->outer) return false;
+    for (std::size_t i = 0; i < from->typeArgs.size(); ++i) if (!javaArgCovariant(from->typeArgs[i], to->typeArgs[i])) return false;
+    return true;
+}
+
+// ---------------------------------------------------------------- inferenza dalle lambda (JLS 18.5.2, in piccolo)
+TypeP Compiler::javaLambdaReturn(Node* lam, const std::vector<TypeP>& ps) {
+    if (!fn_ || !lam || !lam->b || lam->b->k != K::Block || lam->b->list.empty()) return nullptr;
+    Node* ret = lam->b->list[0];
+    if (ret->k != K::Return || !ret->a) return nullptr;          // solo i corpi d'espressione (x -> espressione)
+    const std::size_t depth = scopes_.size();
+    const std::int32_t saveN = fn_->nlocals;
+    const std::size_t saveLocals = fn_->locals.size();
+    const auto saveFree = freeSlots_;
+    TypeP r = nullptr;
+    pushScope();
+    try {
+        for (std::size_t i = 0; i < ps.size() && i < lam->list.size(); ++i) {
+            TypeP pt = lam->list[i]->type && lam->list[i]->type->f != TF::Auto ? resolveType(lam->list[i]->type, false) : ps[i];
+            addLocal(syms_[lam->list[i]->sym], pt ? stripRef(pt) : tObject_, lam->list[i]->pos);
+        }
+        EV e = exprType(ret->a);
+        r = e.type ? stripRef(e.type) : nullptr;
+    } catch (const Error&) {
+        r = nullptr;
+    }
+    scopes_.resize(depth);
+    fn_->nlocals = saveN;
+    fn_->locals.resize(saveLocals);
+    freeSlots_ = saveFree;
+    if (r && r->k == TK::Void) return nullptr;
+    return r;
+}
+void Compiler::javaDeduceLambdas(Node* fnDecl, const std::vector<Node*>& args, std::vector<std::pair<std::string, TypeP>>& bind,
+                                 const std::vector<std::string>& names) {
+    auto bound = [&](const std::string& n) -> TypeP { for (auto& b : bind) if (b.first == n) return b.second; return nullptr; };
+    auto isName = [&](TypeNode* t) { return t && t->f == TF::Named && t->qual.empty() && t->args.empty() && std::find(names.begin(), names.end(), syms_[t->name]) != names.end(); };
+    // TypeNode di un argomento: il tipo legato, un tipo concreto, o null se dipende da un parametro libero
+    std::function<TypeP(TypeNode*)> typeOf = [&](TypeNode* t) -> TypeP {
+        if (!t) return nullptr;
+        if (isName(t)) return bound(syms_[t->name]);
+        try {
+            auto saveT = tbind_;
+            for (auto& b : bind) tbind_.push_back(b);
+            TypeP r = resolveType(t, false);
+            tbind_ = saveT;
+            return r;
+        } catch (const Error&) { return nullptr; }
+    };
+    for (int pass = 0; pass < 2; ++pass) {
+        for (std::size_t i = 0; i < fnDecl->list.size() && i < args.size(); ++i) {
+            Node* a = args[i];
+            if (a->k != K::Lambda && a->k != K::MethodRef) continue;
+            TypeNode* pt = fnDecl->list[i]->type;
+            if (!pt || pt->f != TF::Named || pt->args.empty()) continue;
+            const JavaFunc* jf = nullptr;
+            for (const JavaFunc& f : kJavaFuncs) if (syms_[pt->name] == f.name) jf = &f;
+            if (!jf || jf->ret == 'v' || jf->ret == 'b' || jf->ret == 'i' || jf->ret == 'd' || jf->ret == 'l') continue;
+            const std::size_t ri = static_cast<std::size_t>(jf->ret - '0');
+            if (ri >= pt->args.size() || !isName(pt->args[ri]) || bound(syms_[pt->args[ri]->name])) continue;
+            std::vector<TypeP> ps;
+            bool ready = true;
+            for (const char* q = jf->params; *q && ready; ++q) {
+                if (*q == 'i') { ps.push_back(tI32_); continue; }
+                if (*q == 'd') { ps.push_back(tF64_); continue; }
+                if (*q == 'l') { ps.push_back(tI64_); continue; }
+                const std::size_t k = static_cast<std::size_t>(*q - '0');
+                TypeP t = k < pt->args.size() ? typeOf(pt->args[k]) : nullptr;
+                if (!t) ready = false;
+                else ps.push_back(t);
+            }
+            if (!ready) continue;
+            Node* lam = a;
+            if (a->k == K::MethodRef) {
+                // il riferimento a metodo come lambda (tipo funzione con il risultato Object provvisorio)
+                std::vector<TypeP> bps = ps;
+                try { lam = javaMethodRef(a, funcOf(tObject_, bps)); } catch (const Error&) { continue; }
+            }
+            TypeP r = javaLambdaReturn(lam, ps);
+            if (!r) continue;
+            if (isNumeric(r) && !r->boxed && r->k != TK::Enum) r = boxedFor(r);
+            bind.push_back({syms_[pt->args[ri]->name], r});
+        }
+    }
 }
 
 } // namespace fx::prog

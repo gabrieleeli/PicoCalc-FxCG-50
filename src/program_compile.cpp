@@ -696,6 +696,9 @@ TypeP Compiler::resolveType(TypeNode* t, bool allowVoid) {
     case TF::Named: break;
     }
     const std::string& w = syms_[t->name];
+    // Java: wildcard ? / ? extends T (il limite) / ? super T (Object): niente tipi esistenziali, le conversioni
+    // tra gli argomenti dei generici accettano le sottoclassi
+    if (lang_ == Dialect::Java && w == "?" && t->qual.empty()) return t->inner && t->rank != 2 ? resolveType(t->inner, false) : tObject_;
     if (t->builtin) {
         bool ok = false;
         const TK k = builtinKind(w, lang_, ok);
@@ -828,6 +831,14 @@ TypeP Compiler::resolveType(TypeNode* t, bool allowVoid) {
     if (!e && lang_ == Dialect::CSharp && !path.empty()) {
         // System.Collections.Generic.List...: si toglie il namespace standard
         if (path.rfind("System::", 0) == 0) e = lookupGlobalName(w, ns_, cls_);
+    }
+    if (e && lang_ == Dialect::Java && e->kind == NsEntry::Class && e->cls && !e->cls->typeArgs.empty() && !t->args.empty()) {
+        // dentro Coppia<A, B> il nome Coppia e' l'istanza; con gli argomenti (Coppia<A, C>) e' il generico
+        auto sc = classScope_.find(e->cls);
+        for (Namespace* p = sc != classScope_.end() && sc->second ? sc->second->parent : nullptr; p; p = p->parent) {
+            auto it = p->members.find(w);
+            if (it != p->members.end() && it->second.kind == NsEntry::Template) { e = &it->second; break; }
+        }
     }
     if (e) {
         switch (e->kind) {

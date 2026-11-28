@@ -268,6 +268,13 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
         cands.push_back(c);
     };
     for (Function* f : fns) {
+        // istanze gia' create di un template considerato qui: si rideducono (altrimenti due istanze sono ambigue)
+        if (!tmpls.empty() && f->name.find('<') != std::string::npos) {
+            bool again = false;
+            const std::string base = f->simple.substr(0, f->simple.find('<'));
+            for (TemplateDef* t : tmpls) if (t->node && t->node->a && syms_[t->node->a->sym] == base) again = true;
+            if (again) continue;
+        }
         Candidate c;
         c.fn = f;
         for (const Param& p : f->params) { c.params.push_back(p.type); c.refs.push_back(p.byRef); }
@@ -297,6 +304,8 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
             if (!at) continue;
             ok = deduce(fn->list[i]->type, at, bind, deducible);
         }
+        // Java: i tipi che dipendono dal risultato delle lambda e dei riferimenti a metodi
+        if (ok && lang_ == Dialect::Java) javaDeduceLambdas(fn, args, bind, deducible);
         tbind_ = saveT;
         if (!ok) continue;
         std::vector<TypeP> targsAll;
@@ -774,6 +783,11 @@ EV Compiler::binary(Node* n) {
     const bool cs = lang_ == Dialect::CSharp || lang_ == Dialect::Java;
     // concatenazione di stringhe (C#, Java)
     if (op == Plus && cs && (ta->k == TK::Str || tb->k == TK::Str)) {
+        if (lang_ == Dialect::Java) {
+            // espressione costante: un solo letterale, condiviso ("ja" + "va" == "java")
+            std::string folded;
+            if (javaConstString(n, folded)) { pushString(folded, lang_, false); r.type = tCsStr_; return r; }
+        }
         rvalue(n->a, nullptr);
         if (ta->k == TK::Enum && lang_ == Dialect::CSharp) callBuiltinOnStack("enum", "#box", "any(self)", 1, ta);
         if (ta->k != TK::Str) emit(Op::ToStr, 0, static_cast<std::uint8_t>(lang_));

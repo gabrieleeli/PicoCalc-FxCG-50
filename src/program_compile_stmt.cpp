@@ -831,6 +831,9 @@ void Compiler::returnStmt(Node* n) {
     } else if (n->a->k == K::Lambda) {
         // return x => ...: i tipi dei parametri dal tipo del risultato (Func<int, Func<int, int>>)
         rvalue(n->a, rt);
+    } else if (lang_ == Dialect::Java) {
+        // Java: il tipo del risultato guida new X<>(), le lambda, i riferimenti a metodi e gli switch
+        rvalue(n->a, rt);
     } else {
         EV e = expr(n->a);
         // restituire una variabile locale per valore: niente copia, niente distruttore
@@ -1035,7 +1038,9 @@ void Compiler::declareLocalVars(Node* n) {
         const std::string nm = syms_[d->sym];
         TypeP t = resolveType(d->type, false);
         if (t->k == TK::Void) error("variabile di tipo void", d->pos);
-        const bool isConst = (d->mods & (MConst | MConstexpr)) != 0 || (d->type && d->type->isConst);
+        // Java: final con il valore iniziale non si riassegna (javac: cannot assign a value to final variable)
+        const bool isConst = (d->mods & (MConst | MConstexpr)) != 0 || (d->type && d->type->isConst) ||
+                             (lang_ == Dialect::Java && (d->mods & MFinal) && d->a);
         if (isStatic && lang_ != Dialect::CSharp && lang_ != Dialect::Java) {
             // static locale: un globale con il nome nascosto, inizializzato una volta
             staticLocal(d, t, nm);
@@ -1117,6 +1122,7 @@ void Compiler::declareLocalVars(Node* n) {
         // costante intera di compilazione (const int N = 5;)
         std::int64_t cv = 0;
         if (isConst && d->a && isIntegral(t) && d->a->k != K::InitList && constInt(d->a, cv)) { v.hasConstValue = true; v.constValue = Value::ofInt(vkOf(t), cv); }
+        if (lang_ == Dialect::Java && (d->mods & MFinal) && d->a && javaConstantInit(d->a, t)) v.constInit = d->a;
         initVariable(v, d, d->pos);
         if (boxed) emit(Op::NewBox, v.slot);
         if (v.needsDtor && scopes_.back().cleanupStart < 0) scopes_.back().cleanupStart = here();
