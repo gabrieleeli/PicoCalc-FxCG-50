@@ -342,9 +342,13 @@ void picturePlot(std::unique_ptr<testrig::Rig>& r) {
 }
 
 void python(std::unique_ptr<testrig::Rig>& r) {
+    // v1.22.0: elenco di CODE/PY con F4 SHELL e F3 NEW (capitolo 17); i casi per voce in python_flow_test
     r->type("l");
     CHECK(r->fw.apps().activeId() == AppId::Python && screen<PythonApp>(*r) == "list");
-    r->key(pk::F5);                                                         // SHELL
+    // PY-09: lo script ricevuto da Link in PICOCALC/PY (v1.17.0) si propone di convertirlo una volta
+    r->key(pk::F1);                                                         // Si'
+    CHECK(fileExists("PICOCALC/CODE/PY/HI.py") && r->ws().python.migrationOffered);
+    r->key(pk::F4);                                                         // SHELL
     CHECK(screen<PythonApp>(*r) == "shell");
     r->enter("6*7");
     r->settle();
@@ -359,11 +363,14 @@ void python(std::unique_ptr<testrig::Rig>& r) {
     CHECK(screen<PythonApp>(*r) == "run");
     r->key(pk::Break);
     r->settle();
-    CHECK(screen<PythonApp>(*r) == "shell" && r->ws().python.history.size() >= 3);
+    const auto* app = dynamic_cast<const PythonApp*>(r->fw.apps().active());
+    bool forty2 = false, interrupted = false;
+    for (const auto& l : app->consoleLines()) { forty2 |= l == "42"; interrupted |= l.find("KeyboardInterrupt") != std::string::npos; }
+    CHECK(screen<PythonApp>(*r) == "shell" && forty2 && interrupted);
     r->key(pk::Esc);                                                        // all'elenco
     r->key(pk::F3); r->enter("DEMO");                                       // NEW
-    CHECK(screen<PythonApp>(*r) == "edit" && fileExists("PICOCALC/PY/DEMO.py"));
-    r->key(pk::F1);                                                         // RUN
+    CHECK(screen<PythonApp>(*r) == "edit" && fileExists("PICOCALC/CODE/PY/DEMO.py"));
+    r->key(pk::F2);                                                         // RUN
     r->settle();
     CHECK(screen<PythonApp>(*r) == "shell" && !r->error());
     r->home();

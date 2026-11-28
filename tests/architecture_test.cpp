@@ -228,8 +228,9 @@ int main() {
             for (AppId id : v116) CHECK(appInfo(id).status == AppStatus::Available);
             // v1.19.0: Geometry esce dalle Base (parita' completa con il capitolo 14).
             // v1.21.0: Program esce dalle Base (capitolo 8 nei quattro linguaggi, Java compreso).
+            // v1.22.0: Python esce dalle Base (capitolo 17: script in CODE/PY, CATALOG, moduli, import).
             const std::set<AppId> v117Base = {AppId::Spreadsheet, AppId::DynaGraph, AppId::Recursion, AppId::ConicGraphs,
-                                              AppId::Financial, AppId::Link, AppId::PicturePlot, AppId::Python};
+                                              AppId::Financial, AppId::Link, AppId::PicturePlot};
             for (AppId id : v117Base)
                 ::testutil::report(appInfo(id).status == AppStatus::Base || !modeCompiled(id), "v1.17.0 modes are Base on the Plus", appInfo(id).name, 0, "Plus");
             ::testutil::report(appInfo(AppId::Geometry).status == AppStatus::Available || !modeCompiled(AppId::Geometry), "v1.19.0 Geometry e' Available", "Geometry", 0, "Plus");

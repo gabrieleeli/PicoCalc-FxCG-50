@@ -61,7 +61,7 @@ void fillAll(Workspace& ws) {
     ws.link.sent = 4; ws.link.lastName = "WORKSPACE";
     geo::addLine(ws.geometry, geo::Kind::Segment, geo::addPoint(ws.geometry, 0, 0), geo::addPoint(ws.geometry, 3, 4));
     ws.pictplot.points.push_back(pplot::Point{1, 2}); ws.pictplot.background = "PICT01.pcpict";
-    ws.python.lastScript = "DEMO.py"; ws.python.history = {"1+2"};
+    ws.python.lastScript = "DEMO.py"; ws.python.folder = "scuola"; ws.python.migrationOffered = true;
 }
 bool sameModes(const Workspace& a, const Workspace& b) {
     return a.sheet == b.sheet && a.dyna == b.dyna && a.recursion == b.recursion && a.conic == b.conic && a.financial == b.financial &&

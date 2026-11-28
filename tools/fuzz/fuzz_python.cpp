@@ -10,7 +10,7 @@ namespace {
 struct NullCanvas final : py::Canvas {
     void setPixel(int, int, std::uint8_t, std::uint8_t, std::uint8_t) override {}
     bool getPixel(int, int, std::uint8_t&, std::uint8_t&, std::uint8_t&) override { return false; }
-    void drawString(int, int, const std::string&, std::uint8_t, std::uint8_t, std::uint8_t, bool) override {}
+    void drawString(int, int, const std::string&, std::uint8_t, std::uint8_t, std::uint8_t, py::TextSize) override {}
     void clear() override {}
     void show() override {}
 };

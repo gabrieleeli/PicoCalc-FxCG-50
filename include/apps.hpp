@@ -1287,7 +1287,38 @@ private:
 FXAI_BASE_APP(PicturePlotApp, PicturePlot)
 #endif
 #if FXAI_MODE_PYTHON
-FXAI_BASE_APP(PythonApp, Python)
+// v1.22.0: Python alla parita' del capitolo 17 (script in PICOCALC/CODE/PY, import dalla
+// cartella e da LIB/PY, CATALOG, SHELL con la storia, casioplot 384 x 192, turtle, matplotl).
+class PythonApp final : public App {
+public:
+    PythonApp();
+    ~PythonApp() override;
+    AppId id() const override { return AppId::Python; }
+    void enter(Context& ctx) override;
+    void leave(Context& ctx) override;
+    void key(Context& ctx, const KeyEvent& ev) override;
+    void draw(Context& ctx, gfx::Canvas& c) override;
+    bool tick(Context& ctx) override;
+    bool ownsSetup() const override { return true; }
+    std::string screenName() const;      // schermata attiva (test, simulatore)
+    bool open() const noexcept { return v_ != nullptr; }
+    // test e simulatore
+    std::vector<std::string> listRows() const;            // righe dell'elenco ("[cartella]", "nome.py  123")
+    int listSelected() const;
+    std::string editorText() const;
+    std::string editorFile() const;
+    std::size_t cursorLine() const;
+    std::size_t cursorColumn() const;
+    std::vector<std::string> consoleLines() const;
+    bool consoleError(std::size_t line) const;
+    std::string prompt() const;
+    int highlighted() const;                              // riga evidenziata della storia (-1 nessuna)
+    bool caseFlip() const;
+    bool plotPixel(int x, int y, std::uint8_t& r, std::uint8_t& g, std::uint8_t& b) const;   // tela 384 x 192
+    struct View;
+private:
+    std::unique_ptr<View> v_;
+};
 #endif
 #if FXAI_MODE_DISTRIBUTION
 FXAI_BASE_APP(DistributionApp, Distribution)    // v1.18.0

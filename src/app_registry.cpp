@@ -49,7 +49,7 @@ const char* const kSrcLink[] = {"src/apps/link_app.cpp", "src/link_protocol.cpp"
 const char* const kSrcGeometry[] = {"src/apps/geometry_app.cpp", "src/apps/geometry_view.cpp", "src/geometry.cpp", "src/geometry_build.cpp",
                                     "src/geometry_measure.cpp", "src/geometry_anim.cpp", "src/geometry_file.cpp", nullptr};
 const char* const kSrcPicturePlot[] = {"src/apps/picture_plot_app.cpp", "src/picture_plot.cpp", nullptr};
-const char* const kSrcPython[] = {"src/apps/python_app.cpp", "src/python_port.cpp", nullptr};
+const char* const kSrcPython[] = {"src/apps/python_app.cpp", "src/python_port.cpp", "src/python_modules.cpp", nullptr};
 const char* const kSrcDistribution[] = {"src/apps/distribution_app.cpp", "src/distribution.cpp", nullptr};
 constexpr AppStatus BaseStatus = AppStatus::Base;
 #else
@@ -224,10 +224,10 @@ constexpr AppInfo kApps[AppCount] = {
      "Conversioni di unita' (10 grandezze, prefissi SI); il risultato va in Ans",
      nullptr, s::Expression | Ui | s::Units, d::Settings | d::Memory, 0, kConversionSrc},
 #if FXAI_BOARD_PICO_PLUS_2W
-    {AppId::Python, "Python", "L", rgb888To565(40, 120, 180), BaseStatus,
-     "MicroPython: script .py con editor, RUN, SHELL (REPL) e output sul display; moduli math e casioplot minimo; heap separato in PSRAM; AC = KeyboardInterrupt",
-     "Base v1.17.0: mancano per la parita' (cap. 17) il menu delle funzioni, il CATALOG, il debug degli script e i moduli random/turtle/matplotl.",
-     s::Widgets | s::Editor | s::Storage | Shell | s::TextEdit | s::StepTask | s::Hardware | Core, d::Settings | d::Python, 0, FXAI_SRC(Python), Plus},
+    {AppId::Python, "Python", "L", rgb888To565(40, 120, 180), AppStatus::Available,
+     "MicroPython (cap. 17): script .py in PICOCALC/CODE/PY con RUN, OPEN, NEW, SHELL, DELETE, SEARCH; editor con FILE, SYMBOL, CHAR, COMMAND, OPERAT, JUMP, SEARCH e rientro automatico; CATALOG; SHELL con la storia; moduli math, random, casioplot (384x192), turtle, matplotl; import dalla cartella e da LIB/PY",
+     nullptr,
+     s::Widgets | s::Editor | s::Storage | Shell | s::TextEdit | s::StepTask | s::Hardware | s::Interp | Core, d::Settings | d::Python, 0, FXAI_SRC(Python), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::Python, "Python", "L", rgb888To565(40, 120, 180), AppStatus::Planned,
      "Script MicroPython con heap separato e output sul display",

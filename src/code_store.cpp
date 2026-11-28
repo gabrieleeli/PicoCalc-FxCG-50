@@ -126,6 +126,15 @@ bool validItemName(const std::string& n) noexcept {
     for (char c : n) if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-' || c == '.')) return false;
     return n.find("..") == std::string::npos;
 }
+bool pythonName(const std::string& name) noexcept {
+    static const char* const kReserved[] = {"False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue",
+                                            "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in",
+                                            "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield"};
+    if (name.empty() || name.size() > 8 || std::isdigit(static_cast<unsigned char>(name[0]))) return false;
+    for (char c : name) if (!std::isalnum(static_cast<unsigned char>(c))) return false;
+    for (const char* r : kReserved) if (name == r) return false;
+    return true;
+}
 
 // ================================================================ archivio
 files::Status Store::ready() {
@@ -659,8 +668,9 @@ files::Status Store::newProject(Lang l, const std::string& dir, const std::strin
 }
 
 // ---------------------------------------------------------------- migrazione
-bool Store::hasLegacy(files::FileSystem& old) {
+bool Store::hasLegacy(files::FileSystem& old, bool pythonOnly) {
     for (const char* d : {"PICOCALC/PROG", "PICOCALC/PY"}) {
+        if (pythonOnly && std::strcmp(d, "PICOCALC/PY") != 0) continue;
         std::vector<files::Entry> entries;
         if (old.list(d, entries) != files::Status::Ok) continue;
         for (const auto& e : entries) {
@@ -671,10 +681,11 @@ bool Store::hasLegacy(files::FileSystem& old) {
     }
     return false;
 }
-Store::Migration Store::migrate(files::FileSystem& old, bool removeOld) {
+Store::Migration Store::migrate(files::FileSystem& old, bool removeOld, bool pythonOnly) {
     Migration m;
     if (ready() != files::Status::Ok) { m.failed = 1; m.notes.push_back(message(files::Status::NoCard)); return m; }
     for (const char* d : {"PICOCALC/PROG", "PICOCALC/PY"}) {
+        if (pythonOnly && std::strcmp(d, "PICOCALC/PY") != 0) continue;
         std::vector<files::Entry> entries;
         if (old.list(d, entries) != files::Status::Ok) continue;
         std::sort(entries.begin(), entries.end(), [](const files::Entry& a, const files::Entry& b) { return a.name < b.name; });
