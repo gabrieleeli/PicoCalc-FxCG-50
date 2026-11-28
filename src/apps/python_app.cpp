@@ -748,7 +748,11 @@ bool modalKey(Context& ctx, V& v, const KeyEvent& evIn, const KeyEvent& ev) {
             if (rs != files::Status::Ok) storeError(ctx, rs);
             const std::string base = v.nameFor == NameFor::SaveAs ? parentOf(v.file) : ctx.ws.python.folder;
             const std::string rel = (base.empty() ? std::string() : base + "/") + name + ".py";
-            if (st.exists(folderPath(rel))) throw MathError("Nome gia' usato: " + name + ".py");
+            // gia' usato, senza distinguere le maiuscole (17-2; FAT non le distingue)
+            std::vector<code::Item> items;
+            (void)st.list(folderPath(base), items, code::SortBy::Name);
+            for (const auto& it : items)
+                if (lower(it.name) == lower(name + ".py")) throw MathError("Nome gia' usato: " + it.name);
             const files::Status ws = st.writeText(folderPath(rel), v.nameFor == NameFor::SaveAs ? toFile(v.editor.text()) : std::string());
             if (ws != files::Status::Ok) storeError(ctx, ws);
             v.modal = Modal::None;
@@ -892,10 +896,11 @@ bool PythonApp::tick(Context& ctx) {
     if (waiting && v.screen == Plot) v.screen = Shell;
     if (!v.runner.running()) {
         v.frames = v.session ? v.session->errorFrames() : std::vector<py::ErrorFrame>{};
-        const bool error = v.session && v.session->outcome() == py::Outcome::Exception;
-        // alla fine di uno script che ha disegnato si mostra il disegno, salvo un errore
-        if (v.script && v.plot.dirty() && !error) v.screen = Plot;
-        else if (v.screen == Plot && error) v.screen = Shell;
+        const py::Outcome out = v.session ? v.session->outcome() : py::Outcome::Ok;
+        const bool clean = out == py::Outcome::Ok || out == py::Outcome::Exit;
+        // alla fine di uno script che ha disegnato si mostra il disegno, salvo un errore o AC (il messaggio nella SHELL)
+        if (v.script && v.plot.dirty() && clean) v.screen = Plot;
+        else if (v.screen == Plot && !clean) v.screen = Shell;
         v.script = false;
         v.shell.fkeys.set(v.screen == Plot ? &kNoneMenu : &kShellMenu);
     } else if (waiting && v.screen == Shell) {
@@ -907,33 +912,38 @@ bool PythonApp::tick(Context& ctx) {
 void PythonApp::key(Context& ctx, const KeyEvent& evIn) {
     if (!v_) enter(ctx);
     View& v = *v_;
-    const bool confirmed = v.shell.modalKey(evIn,
-        [&](int tag, bool yes) {
-            if (tag == ConfirmDelete && yes) {
-                if (const Entry* e = selectedEntry(v)) {
-                    code::Store st(sd(ctx));
-                    const files::Status rs = st.remove(folderPath(relOf(ctx, e->name)));
-                    if (rs != files::Status::Ok) storeError(ctx, rs);
-                    refresh(ctx, v);
-                    setListKeys(v);
-                }
-            } else if (tag == ConfirmSaveRun && yes) {
-                save(ctx, v);
-                startRun(ctx, v, v.editor.text(), v.file, Edit);
-            } else if (tag == ConfirmSaveExit) {
-                if (yes) save(ctx, v);
-                v.modified = false;
-                v.screen = List;
+    // Conferme: Si' (F1/EXE) e No (F6/EXIT) hanno entrambi un effetto (non salvare, non convertire)
+    if (v.shell.confirm.active()) {
+        const int answer = v.shell.confirm.key(evIn);
+        if (answer < 0) return;
+        const int tag = v.shell.confirm.tag();
+        const bool yes = answer == 1;
+        v.shell.confirm.close();
+        if (tag == ConfirmDelete && yes) {
+            if (const Entry* e = selectedEntry(v)) {
+                code::Store st(sd(ctx));
+                const files::Status rs = st.remove(folderPath(relOf(ctx, e->name)));
+                if (rs != files::Status::Ok) storeError(ctx, rs);
                 refresh(ctx, v);
                 setListKeys(v);
-            } else if (tag == ConfirmMigrate) {
-                ctx.ws.python.migrationOffered = true;
-                ctx.markDirty();
-                if (yes) migrate(ctx, v);
             }
-        },
-        [](int) {}, [](int, int) {});
-    if (confirmed) return;
+        } else if (tag == ConfirmSaveRun && yes) {
+            save(ctx, v);
+            startRun(ctx, v, v.editor.text(), v.file, Edit);
+        } else if (tag == ConfirmSaveExit) {
+            if (yes) save(ctx, v);
+            v.modified = false;
+            v.screen = List;
+            refresh(ctx, v);
+            setListKeys(v);
+        } else if (tag == ConfirmMigrate) {
+            ctx.ws.python.migrationOffered = true;
+            ctx.markDirty();
+            if (yes) migrate(ctx, v);
+        }
+        return;
+    }
+    if (v.shell.modalKey(evIn, [](int, bool) {}, [](int) {}, [](int, int) {})) return;
     const KeyEvent ev = flipped(v, evIn);
     if (modalKey(ctx, v, evIn, ev)) return;
     // CATALOG: SHIFT+4 o OPTN nell'editor e nella SHELL
