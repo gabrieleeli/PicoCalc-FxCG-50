@@ -273,15 +273,30 @@ Value box(Vm& vm, Value v) {
 }
 
 // ---------------------------------------------------------------- caratteri (U+0000-U+00FF esatti, poi regole di base)
+// v1.21.0: oltre il latino, il greco e il cirillico anche i blocchi principali come intervalli (DJ7):
+// latino esteso aggiuntivo, ebraico, arabo, devanagari, thai, kana, ideogrammi CJK, hangul, larghezza piena.
 bool isLetter(char16_t c) {
     if (c < 0x80) return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
     if (c < 0x100) return c == 0xAA || c == 0xB5 || c == 0xBA || (c >= 0xC0 && c != 0xD7 && c != 0xF7);
     if (c >= 0x100 && c <= 0x24F) return true;                  // latino esteso
-    if (c >= 0x370 && c <= 0x3FF) return c != 0x37E && c != 0x387 && c >= 0x386;   // greco
-    if (c >= 0x400 && c <= 0x4FF) return c < 0x482 || c >= 0x48A;                   // cirillico
-    return false;
+    if (c >= 0x370 && c <= 0x3FF) return c != 0x37E && c != 0x387 && c != 0x38B && c != 0x38D && c != 0x3A2 && c >= 0x386;   // greco
+    if (c >= 0x400 && c <= 0x52F) return c < 0x482 || c >= 0x48A;                   // cirillico e supplemento
+    if ((c >= 0x5D0 && c <= 0x5EA) || (c >= 0x5EF && c <= 0x5F2)) return true;     // ebraico
+    if ((c >= 0x620 && c <= 0x64A) || c == 0x66E || c == 0x66F || (c >= 0x671 && c <= 0x6D3)) return true;   // arabo
+    if ((c >= 0x904 && c <= 0x939) || (c >= 0x958 && c <= 0x961)) return true;      // devanagari
+    if (c >= 0xE01 && c <= 0xE30) return true;                                      // thai
+    if (c >= 0x1E00 && c <= 0x1EFF) return true;                                    // latino esteso aggiuntivo
+    if ((c >= 0x3041 && c <= 0x3096) || (c >= 0x30A1 && c <= 0x30FA)) return true;  // hiragana, katakana
+    if ((c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0xAC00 && c <= 0xD7A3)) return true;   // CJK, hangul
+    return (c >= 0xFF21 && c <= 0xFF3A) || (c >= 0xFF41 && c <= 0xFF5A);           // latino a larghezza piena
 }
-bool isDigit(char16_t c) { return c >= '0' && c <= '9'; }
+// Valore di una cifra decimale Unicode (Nd) o -1: ASCII, arabo-indiche, devanagari, larghezza piena.
+int unicodeDigit(char16_t c) {
+    for (char16_t base : {u'0', u'\u0660', u'\u06F0', u'\u0966', u'\u0E50', u'\uFF10'})
+        if (c >= base && c <= base + 9) return c - base;
+    return -1;
+}
+bool isDigit(char16_t c) { return unicodeDigit(c) >= 0; }
 bool isWhitespace(char16_t c) {
     return c == ' ' || (c >= 0x09 && c <= 0x0D) || (c >= 0x1C && c <= 0x1F) || c == 0x1680 || (c >= 0x2000 && c <= 0x2006) ||
            (c >= 0x2008 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x205F || c == 0x3000;
@@ -289,29 +304,55 @@ bool isWhitespace(char16_t c) {
 bool isUpper(char16_t c) {
     if (c < 0x80) return c >= 'A' && c <= 'Z';
     if (c < 0x100) return c >= 0xC0 && c <= 0xDE && c != 0xD7;
-    if (c >= 0x100 && c <= 0x17F) return (c & 1) == 0 ? !(c >= 0x138 && c <= 0x148) && c != 0x17F : (c >= 0x139 && c <= 0x148);
+    if (c >= 0x100 && c <= 0x17F) {
+        if (c >= 0x179 && c <= 0x17E) return (c & 1) == 1;       // Ź ź Ż ż Ž ž
+        return (c & 1) == 0 ? !(c >= 0x138 && c <= 0x148) && c != 0x17E : (c >= 0x139 && c <= 0x148);
+    }
+    if (c == 0x386 || (c >= 0x388 && c <= 0x38A) || c == 0x38C || c == 0x38E || c == 0x38F) return true;   // greco accentato
     if (c >= 0x391 && c <= 0x3AB) return c != 0x3A2;
     if (c >= 0x400 && c <= 0x42F) return true;
-    return false;
+    if ((c >= 0x460 && c <= 0x481) || (c >= 0x48A && c <= 0x4BF) || (c >= 0x4D0 && c <= 0x52F)) return (c & 1) == 0;   // cirillico esteso
+    if (c >= 0x4C1 && c <= 0x4CE) return (c & 1) == 1;
+    if (c == 0x4C0) return true;
+    if (c >= 0x1E00 && c <= 0x1EFF) return c == 0x1E9E || ((c & 1) == 0 && (c < 0x1E96 || c > 0x1E9F));
+    if (c >= 0x2160 && c <= 0x216F) return true;                // numeri romani maiuscoli (Other_Uppercase)
+    return c >= 0xFF21 && c <= 0xFF3A;
 }
 bool isLower(char16_t c) {
     if (c < 0x80) return c >= 'a' && c <= 'z';
     if (c < 0x100) return c == 0xAA || c == 0xB5 || c == 0xBA || (c >= 0xDF && c != 0xF7);
     if (c >= 0x100 && c <= 0x17F) return !isUpper(c);
-    if (c >= 0x3AC && c <= 0x3CE) return true;
+    if (c == 0x390 || (c >= 0x3AC && c <= 0x3CE)) return true;
     if (c >= 0x430 && c <= 0x45F) return true;
-    return false;
+    if ((c >= 0x460 && c <= 0x481) || (c >= 0x48A && c <= 0x4BF) || (c >= 0x4D0 && c <= 0x52F)) return (c & 1) == 1;
+    if ((c >= 0x4C1 && c <= 0x4CE)) return (c & 1) == 0;
+    if (c == 0x4CF) return true;
+    if (c >= 0x1E00 && c <= 0x1EFF) return c != 0x1E9E && ((c & 1) == 1 || (c >= 0x1E96 && c <= 0x1E9F));
+    if (c >= 0x2170 && c <= 0x217F) return true;
+    return c >= 0xFF41 && c <= 0xFF5A;
 }
 char16_t toUpperC(char16_t c) {
     if (c >= 'a' && c <= 'z') return static_cast<char16_t>(c - 32);
     if (c == 0xB5) return 0x39C;
     if (c == 0xFF) return 0x178;
     if (c >= 0xE0 && c <= 0xFE && c != 0xF7) return static_cast<char16_t>(c - 32);
-    if (c >= 0x100 && c <= 0x17F && isLower(c) && c != 0x131 && c != 0x138 && c != 0x149) return static_cast<char16_t>(c - 1);
+    if (c == 0x131) return 'I';                                  // ı
+    if (c == 0x17F) return 'S';                                  // ſ
+    if (c >= 0x100 && c <= 0x17F && isLower(c) && c != 0x138 && c != 0x149) return static_cast<char16_t>(c - 1);
+    if (c == 0x3AC) return 0x386;
+    if (c >= 0x3AD && c <= 0x3AF) return static_cast<char16_t>(c - 37);
+    if (c == 0x3CC) return 0x38C;
+    if (c == 0x3CD || c == 0x3CE) return static_cast<char16_t>(c - 63);
     if (c >= 0x3B1 && c <= 0x3CB && c != 0x3C2) return static_cast<char16_t>(c - 32);
     if (c == 0x3C2) return 0x3A3;
     if (c >= 0x430 && c <= 0x44F) return static_cast<char16_t>(c - 32);
     if (c >= 0x450 && c <= 0x45F) return static_cast<char16_t>(c - 80);
+    if (c >= 0x460 && c <= 0x52F && c != 0x4C0 && c != 0x4CF && isLower(c)) return static_cast<char16_t>((c >= 0x4C1 && c <= 0x4CE) ? c - 1 : c - 1);
+    if (c == 0x4CF) return 0x4C0;
+    if (c == 0x1E9B) return 0x1E60;
+    if (c >= 0x1E00 && c <= 0x1EFF && (c & 1) == 1 && (c < 0x1E96 || c > 0x1E9F)) return static_cast<char16_t>(c - 1);
+    if (c >= 0x2170 && c <= 0x217F) return static_cast<char16_t>(c - 16);
+    if (c >= 0xFF41 && c <= 0xFF5A) return static_cast<char16_t>(c - 32);
     return c;
 }
 char16_t toLowerC(char16_t c) {
@@ -320,12 +361,37 @@ char16_t toLowerC(char16_t c) {
     if (c == 0x178) return 0xFF;
     if (c >= 0x100 && c <= 0x17F && isUpper(c) && c != 0x130) return static_cast<char16_t>(c + 1);
     if (c == 0x130) return 'i';
+    if (c == 0x386) return 0x3AC;
+    if (c >= 0x388 && c <= 0x38A) return static_cast<char16_t>(c + 37);
+    if (c == 0x38C) return 0x3CC;
+    if (c == 0x38E || c == 0x38F) return static_cast<char16_t>(c + 63);
     if (c >= 0x391 && c <= 0x3AB && c != 0x3A2) return static_cast<char16_t>(c + 32);
     if (c >= 0x410 && c <= 0x42F) return static_cast<char16_t>(c + 32);
     if (c >= 0x400 && c <= 0x40F) return static_cast<char16_t>(c + 80);
+    if (c == 0x4C0) return 0x4CF;
+    if (c >= 0x460 && c <= 0x52F && isUpper(c)) return static_cast<char16_t>(c + 1);
+    if (c == 0x1E9E) return 0xDF;
+    if (c >= 0x1E00 && c <= 0x1EFF && (c & 1) == 0 && (c < 0x1E96 || c > 0x1E9F)) return static_cast<char16_t>(c + 1);
+    if (c >= 0x2160 && c <= 0x216F) return static_cast<char16_t>(c + 16);
+    if (c >= 0xFF21 && c <= 0xFF3A) return static_cast<char16_t>(c + 32);
     return c;
 }
-std::u16string upper(const std::u16string& s) { std::u16string r = s; for (auto& c : r) c = toUpperC(c); return r; }
+// String.toUpperCase: le regole speciali piu' comuni del JDK (SpecialCasing): ß -> SS, ŉ -> ʼN, ﬀ...ﬆ -> FF...ST
+std::u16string upper(const std::u16string& s) {
+    std::u16string r;
+    r.reserve(s.size());
+    for (char16_t c : s) {
+        if (c == 0xDF) { r += u"SS"; continue; }
+        if (c == 0x149) { r += u"\u02BCN"; continue; }
+        if (c >= 0xFB00 && c <= 0xFB06) {
+            static const char16_t* const lig[] = {u"FF", u"FI", u"FL", u"FFI", u"FFL", u"ST", u"ST"};
+            r += lig[c - 0xFB00];
+            continue;
+        }
+        r += toUpperC(c);
+    }
+    return r;
+}
 std::u16string lower(const std::u16string& s) { std::u16string r = s; for (auto& c : r) c = toLowerC(c); return r; }
 
 // ---------------------------------------------------------------- toString, hashCode, equals, compareTo
@@ -1524,16 +1590,23 @@ void cIsLower(Vm&, NativeCall& c) { c.ret = Value::boolean(isLower(static_cast<c
 void cToUpper(Vm&, NativeCall& c) { c.ret = c.args[0].k == VK::I32 ? Value::i32(toUpperC(static_cast<char16_t>(I(c, 0)))) : Value::ofInt(VK::C16, toUpperC(static_cast<char16_t>(I(c, 0)))); }
 void cToLower(Vm&, NativeCall& c) { c.ret = c.args[0].k == VK::I32 ? Value::i32(toLowerC(static_cast<char16_t>(I(c, 0)))) : Value::ofInt(VK::C16, toLowerC(static_cast<char16_t>(I(c, 0)))); }
 int digitOf(char16_t x, int radix) {
-    int d = -1;
-    if (x >= '0' && x <= '9') d = x - '0';
+    int d = unicodeDigit(x);
+    if (d >= 0) {}
+    else if (x >= 0xFF21 && x <= 0xFF3A) d = x - 0xFF21 + 10;     // lettere a larghezza piena
+    else if (x >= 0xFF41 && x <= 0xFF5A) d = x - 0xFF41 + 10;
     else if (x >= 'a' && x <= 'z') d = x - 'a' + 10;
     else if (x >= 'A' && x <= 'Z') d = x - 'A' + 10;
     return d >= 0 && d < radix ? d : -1;
 }
 void cNumeric(Vm&, NativeCall& c) {
     const char16_t x = static_cast<char16_t>(I(c, 0));
-    const int d = digitOf(x, 36);
-    c.ret = Value::i32(d >= 0 ? d : -1);
+    int d = digitOf(x, 36);
+    if (x == 0xB2 || x == 0xB3) d = x - 0xB0;                    // ² ³
+    else if (x == 0xB9) d = 1;                                   // ¹
+    else if (x >= 0xBC && x <= 0xBE) d = -2;                     // ¼ ½ ¾: non interi
+    else if (x >= 0xFF21 && x <= 0xFF3A) d = x - 0xFF21 + 10;    // lettere a larghezza piena come A-Z
+    else if (x >= 0xFF41 && x <= 0xFF5A) d = x - 0xFF41 + 10;
+    c.ret = Value::i32(d >= 0 || d == -2 ? d : -1);
 }
 void cDigit(Vm&, NativeCall& c) { c.ret = Value::i32(digitOf(static_cast<char16_t>(I(c, 0)), static_cast<int>(I(c, 1)))); }
 void cForDigit(Vm&, NativeCall& c) {

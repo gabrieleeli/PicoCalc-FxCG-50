@@ -992,8 +992,10 @@ void mEntry(Vm& vm, NativeCall& c) {
 // ================================================================ List.of, Set.of, Map.of, Collections
 std::vector<Value> argsOrArray(const NativeCall& c, int from) {
     std::vector<Value> out;
-    if (c.argc == from + 1 && c.args[from].holdsObj() && c.args[from].o->kind == OK::Array) {
-        ArrayObj* a = static_cast<ArrayObj*>(c.args[from].o);
+    // un array di riferimenti da solo e' l'array dei varargs; un array di primitivi e' un elemento (List<int[]>)
+    const ArrayObj* one = c.argc == from + 1 && c.args[from].holdsObj() && c.args[from].o->kind == OK::Array ? static_cast<ArrayObj*>(c.args[from].o) : nullptr;
+    if (one && (!one->elem || one->elem->boxed || (!isNumeric(one->elem) && one->elem->k != TK::Bool))) {
+        const ArrayObj* a = one;
         for (std::uint32_t i = 0; i < a->count; ++i) out.push_back(a->get(i));
         return out;
     }
@@ -2143,7 +2145,7 @@ const NativeEntry kUtil[] = {
     JS("Arrays", "fill", "void(object,any)", arFill), JS("Arrays", "fill", "void(object,int,int,any)", arFill),
     JS("Arrays", "copyOf", "arg0(object,int)", arCopyOf), JS("Arrays", "copyOfRange", "arg0(object,int,int)", arCopyOfRange),
     JS("Arrays", "equals", "bool(object,object)", arEquals), JS("Arrays", "deepEquals", "bool(object,object)", arDeepEquals),
-    JS("Arrays", "asList", "j:List<arg0>(object,...)", arAsList), JS("Arrays", "binarySearch", "int(object,any)", arBinarySearch),
+    JS("Arrays", "asList", "j:List<arg0>(object,...)", arAsList), JS("Arrays", "asList", "j:List<object>()", arAsList), JS("Arrays", "binarySearch", "int(object,any)", arBinarySearch),
     JS("Arrays", "binarySearch", "int(object,any,j:Comparator<E0>)", arBinarySearch), JS("Arrays", "binarySearch", "int(object,int,int,any)", arBinarySearch),
     JS("Arrays", "hashCode", "int(object)", arHashCode), JS("Arrays", "stream", "void(object)", cStream), JS("Arrays", "setAll", "void(object,j:IntFunction<E0>)", arSetAll),
     {L::Java, "", "array", "clone", "self()", arrClone, 0},

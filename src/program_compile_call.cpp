@@ -41,6 +41,10 @@ TypeP Compiler::substMarkers(TypeP t, const std::vector<EV>& probes) {
         std::vector<TypeP> as;
         for (TypeP a : t->args) {
             TypeP b = substMarkers(a, probes);
+            // un solo array di riferimenti a un parametro varargs e' l'array degli argomenti (JLS 15.12.4.2):
+            // Arrays.asList(arr) con Integer[] e' List<Integer>; con int[] resta List<int[]>
+            if (b != a && b && b->k == TK::Array && b->elem && probes.size() == 1 && a->k == TK::Dynamic && a->size == -10 &&
+                (b->elem->boxed || (!isNumeric(b->elem) && b->elem->k != TK::Bool))) b = b->elem;
             if (b != a && b && isNumeric(b) && !b->boxed && b->k != TK::Enum) b = boxedFor(b);
             if (b != a && b && (b->k == TK::Null || b->k == TK::Void)) b = tObject_;
             changed = changed || b != a;
