@@ -1524,11 +1524,14 @@ NativeObj* newRandom(Vm& vm, bool seeded, std::int64_t seed) {
     r->state.push_back(0);                                // nextNextGaussian (bit)
     return r;
 }
+// Il Random di Math.random(): uno per programma, nella cache della macchina (radice del GC;
+// niente variabili globali ne' thread_local, che sul Pico non ci sono)
 Value randomObj(Vm& vm) {
-    static thread_local Vm* owner = nullptr;
-    static thread_local NativeObj* shared = nullptr;
-    if (owner != &vm || !shared) { shared = newRandom(vm, false, 0); shared->flags |= FRoot; owner = &vm; }
-    return Value::ref(shared);
+    for (const auto& e : vm.typeCache) if (e.first == "#Math.random") return Value::ref(e.second);
+    NativeObj* r = newRandom(vm, false, 0);
+    r->flags |= FRoot;
+    vm.typeCache.push_back({"#Math.random", r});
+    return Value::ref(r);
 }
 void rnNew(Vm& vm, NativeCall& c) { NativeObj* r = newRandom(vm, c.argc > 0, c.argc > 0 ? I(c, 0) : 0); r->type = c.type; c.ret = Value::ref(r); }
 NativeObj* rnd(Vm& vm, const Value& v) { if (v.isNull()) npe(vm, "Random null"); return nativeArg(vm, v); }
@@ -1649,15 +1652,17 @@ bool intToken(const std::string& t, std::int64_t lo, std::int64_t hi, std::int64
     bool neg = false;
     if (s[0] == '-' || s[0] == '+') { neg = s[0] == '-'; i = 1; }
     if (i >= s.size()) return false;
-    __int128 v = 0;
+    // modulo su 64 bit senza segno (niente __int128 sull'ARM); oltre |lo| o hi: fuori intervallo
+    const std::uint64_t limit = neg ? static_cast<std::uint64_t>(-(lo + 1)) + 1u : static_cast<std::uint64_t>(hi);
+    std::uint64_t v = 0;
     for (; i < s.size(); ++i) {
         if (s[i] < '0' || s[i] > '9') return false;
-        v = v * 10 + (s[i] - '0');
-        if (v > (static_cast<__int128>(1) << 70)) { overflow = true; v = 0; }
+        const std::uint64_t d = static_cast<std::uint64_t>(s[i] - '0');
+        if (overflow || v > (limit - d) / 10u) { overflow = true; continue; }   // le altre cifre si controllano ancora
+        v = v * 10u + d;
     }
-    if (neg) v = -v;
-    if (overflow || v < lo || v > hi) { overflow = true; return true; }
-    out = static_cast<std::int64_t>(v);
+    if (overflow) return true;
+    out = !neg ? static_cast<std::int64_t>(v) : v == 0 ? 0 : -static_cast<std::int64_t>(v - 1u) - 1;
     return true;
 }
 bool doubleToken(const std::string& t, double& out) {

@@ -228,6 +228,13 @@ set(FXAI_PLUS_SIZE_SOURCES
   ${FXAI_ROOT}/src/program_regex.cpp ${FXAI_ROOT}/src/program_fdlibm.cpp
   ${FXAI_ROOT}/src/lib_manager.cpp ${FXAI_ROOT}/src/lib_fetch.cpp ${FXAI_ROOT}/src/code_store.cpp
   ${FXAI_ROOT}/src/program_mode.cpp ${FXAI_ROOT}/src/apps/program_app.cpp)
+# v1.21.0: sulla Plus anche i controller d'interfaccia di Statistics, Geometry e Table
+# (menu, elenchi, moduli: un tasto alla volta) sono ottimizzati per dimensione, come
+# previsto in ANALISI_FONTI_v1.21.0.md §7; i motori di calcolo (stat_engine, geometry_*,
+# table), il disegno (graph_plot, geometry_view, stat_plot) e il ciclo dell'interprete
+# restano a FXAI_OPT_LEVEL.
+set(FXAI_PLUS_UI_SIZE_SOURCES
+  ${FXAI_ROOT}/src/apps/statistics_plus_app.cpp ${FXAI_ROOT}/src/apps/geometry_app.cpp ${FXAI_ROOT}/src/apps/table_app.cpp)
 # Sorgenti compilati (relativi al repository), per architecture_test.
 set(FXAI_COMPILED_SOURCES)
 foreach(_s ${FXAI_CORE_SOURCES})

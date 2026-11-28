@@ -109,8 +109,9 @@ endif()
 # v1.21.0: sulla Plus anche i sorgenti a -Os sul Pico 2 W dalla v1.16.0
 # (eActivity, editor di testo, workspace, file, SYSTEM, MEMORY, AI Chat, shell
 # delle modalita'): codice d'interfaccia e di I/O, non di calcolo.
+# v1.21.0: e i controller d'interfaccia di Statistics, Geometry e Table (FXAI_PLUS_UI_SIZE_SOURCES).
 if(FXAI_BOARD STREQUAL "PICO_PLUS_2W")
-  set_property(SOURCE ${FXAI_PLUS_SIZE_SOURCES} ${FXAI_PICO2W_SIZE_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -Os)
+  set_property(SOURCE ${FXAI_PLUS_SIZE_SOURCES} ${FXAI_PICO2W_SIZE_SOURCES} ${FXAI_PLUS_UI_SIZE_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -Os)
 endif()
 if(FXAI_ENABLE_LTO)
   # Whole-target LTO breaks the SDK's -Wl,--wrap mechanism (pico_stdio,
@@ -137,6 +138,14 @@ pico_set_program_version(${FXAI_TARGET} "${FXAI_VERSION} (${FXAI_BOARD_SUFFIX})"
 pico_set_program_description(${FXAI_TARGET} "PicoCalc FX-CG50 AI firmware for ${FXAI_BOARD_DISPLAY_NAME}")
 pico_enable_stdio_usb(${FXAI_TARGET} 1)
 pico_enable_stdio_uart(${FXAI_TARGET} 0)
+# v1.21.0: sulla Plus snprintf e' quello del compilatore (newlib, esatto come glibc sul PC):
+# il printf leggero del Pico SDK limita i reali a 9 cifre (poi zeri) e arrotonda con i double,
+# mentre Program formatta i reali con tutte le cifre (printf("%.17g") del C, double.ToString di
+# C#, Double.toString e String.format di Java, cout con la precisione). Il Pico 2 W, congelato,
+# resta con il printf del Pico SDK.
+if(FXAI_BOARD STREQUAL "PICO_PLUS_2W")
+  pico_set_printf_implementation(${FXAI_TARGET} compiler)
+endif()
 pico_add_extra_outputs(${FXAI_TARGET})
 
 # Post-build check (v1.15.0: bloccante): errore oltre la partizione firmware e

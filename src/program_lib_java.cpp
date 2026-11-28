@@ -13,7 +13,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <charconv>
 #include <cstring>
 #include <limits>
 
@@ -32,27 +31,83 @@ std::u16string text(Vm& vm, const Value& v) {
 Value jstr(Vm& vm, std::u16string_view s) { return wstr(vm, s); }
 Value jstr8(Vm& vm, const std::string& s) { return wstr(vm, utf8To16(s)); }
 
+namespace {
+// Cifre (senza zeri finali) ed esponente di un decimale scritto da "%.*e" o costruito qui.
+void splitE(const char* s, std::string& digits, int& exp10) {
+    digits.clear();
+    const char* p = s;
+    for (; *p && *p != 'e'; ++p) if (*p >= '0' && *p <= '9') digits += *p;
+    exp10 = *p ? std::atoi(p + 1) : 0;
+}
+// Il decimale una unita' dell'ultima cifra piu' su (dir 1) o piu' giu' (dir -1): 99 -> 10 E+1, 10 -> 9 E-1.
+bool stepDecimal(std::string& digits, int& exp10, int dir) {
+    if (dir > 0) {
+        std::size_t i = digits.size();
+        while (i > 0 && digits[i - 1] == '9') digits[--i] = '0';
+        if (i == 0) { digits.insert(digits.begin(), '1'); digits.pop_back(); ++exp10; return true; }
+        ++digits[i - 1];
+        return true;
+    }
+    std::size_t i = digits.size();
+    while (i > 0 && digits[i - 1] == '0') digits[--i] = '9';
+    if (i == 0) return false;
+    --digits[i - 1];
+    if (digits[0] == '0') { if (digits.size() == 1) return false; digits.erase(0, 1); --exp10; }
+    return true;
+}
+} // namespace
+// Il decimale piu' corto che identifica il valore, come Double/Float.toString del JDK 19+ (Giulietti):
+// tra i decimali che si rileggono uguali quelli della lunghezza minima, il piu' vicino (a parita' la cifra
+// pari, come l'arrotondamento di printf); con una cifra sola anche quelli di due cifre (4.9E-324).
+// Senza std::to_chars, le cui tabelle costano 130 KB di flash: la precisione minima di "%.*e" che
+// strtod/strtof rilegge uguale (ricerca binaria: se p cifre bastano bastano anche p+1) e, per
+// l'asimmetria dell'intervallo alle potenze di due, il vicino con una cifra in meno.
+void shortestDecimal(double d, bool isFloat, std::string& digits, int& exp10) {
+    const float f = std::fabs(static_cast<float>(d));
+    const double v = isFloat ? static_cast<double>(f) : std::fabs(d);
+    char buf[48];
+    auto same = [&](const char* t) { return isFloat ? std::strtof(t, nullptr) == f : std::strtod(t, nullptr) == v; };
+    auto text = [&](const std::string& dg, int e) {
+        std::snprintf(buf, sizeof buf, "%c%s%se%d", dg[0], dg.size() > 1 ? "." : "", dg.c_str() + 1, e);
+        return buf;
+    };
+    int lo = 1, hi = isFloat ? 9 : 17;
+    while (lo < hi) {
+        const int mid = (lo + hi) / 2;
+        std::snprintf(buf, sizeof buf, "%.*e", mid - 1, v);
+        if (same(buf)) hi = mid; else lo = mid + 1;
+    }
+    std::snprintf(buf, sizeof buf, "%.*e", lo - 1, v);
+    splitE(buf, digits, exp10);
+    if (lo > 1) {
+        std::string dg;
+        int e = 0;
+        std::snprintf(buf, sizeof buf, "%.*e", lo - 2, v);
+        splitE(buf, dg, e);
+        for (int dir : {1, -1}) {
+            std::string cand = dg;
+            int ce = e;
+            if (stepDecimal(cand, ce, dir) && same(text(cand, ce))) { digits = cand; exp10 = ce; break; }
+        }
+    }
+    while (digits.size() > 1 && digits.back() == '0') digits.pop_back();
+    if (digits.size() == 1) {
+        std::snprintf(buf, sizeof buf, "%.1e", v);
+        std::string two;
+        int e2 = 0;
+        splitE(buf, two, e2);
+        if (same(buf)) { digits = two; exp10 = e2; }
+        while (digits.size() > 1 && digits.back() == '0') digits.pop_back();
+    }
+}
 std::string realToString(double d, bool isFloat) {
     if (std::isnan(d)) return "NaN";
     if (std::isinf(d)) return d > 0 ? "Infinity" : "-Infinity";
     if (d == 0) return std::signbit(d) ? "-0.0" : "0.0";
-    // il decimale piu' corto che identifica il valore (Ryu di std::to_chars, come l'algoritmo di Giulietti
-    // del JDK 19+); con una sola cifra il JDK scrive il decimale di due cifre piu' vicino (4.9E-324)
-    char buf[64];
-    const float f = static_cast<float>(d);
-    std::to_chars_result tr = isFloat ? std::to_chars(buf, buf + sizeof buf - 1, f, std::chars_format::scientific)
-                                      : std::to_chars(buf, buf + sizeof buf - 1, d, std::chars_format::scientific);
-    *tr.ptr = 0;
-    if (buf[1] == 'e' || (buf[0] == '-' && buf[2] == 'e')) std::snprintf(buf, sizeof buf, "%.1e", isFloat ? static_cast<double>(f) : d);
-    std::string s = buf;
-    const std::size_t e = s.find('e');
-    std::string mant = s.substr(0, e);
-    const int exp = std::atoi(s.c_str() + e + 1);
-    const bool neg = mant[0] == '-';
-    if (neg) mant.erase(0, 1);
     std::string digits;
-    for (char c : mant) if (c != '.') digits += c;
-    while (digits.size() > 1 && digits.back() == '0') digits.pop_back();
+    int exp = 0;
+    shortestDecimal(d, isFloat, digits, exp);
+    const bool neg = std::signbit(d);
     std::string out;
     const double a = std::fabs(d);
     if (a >= 1e-3 && a < 1e7) {
@@ -1190,6 +1245,11 @@ void mPow(Vm&, NativeCall& c) {
 }
 void mAtan2(Vm&, NativeCall& c) { c.ret = Value::f64(std::atan2(D(c, 0), D(c, 1))); }
 void mHypot(Vm&, NativeCall& c) { c.ret = Value::f64(std::hypot(D(c, 0), D(c, 1))); }
+// scalb(x, n) = x * 2^n con un solo arrotondamento (come ldexp)
+void mScalb(Vm&, NativeCall& c) { c.ret = Value::f64(std::ldexp(D(c, 0), static_cast<int>(std::clamp<std::int64_t>(I(c, 1), -4000, 4000)))); }
+void mScalbF(Vm&, NativeCall& c) {
+    c.ret = Value::f32(std::ldexp(static_cast<float>(D(c, 0)), static_cast<int>(std::clamp<std::int64_t>(I(c, 1), -400, 400))));
+}
 void mIEEE(Vm&, NativeCall& c) { c.ret = Value::f64(std::remainder(D(c, 0), D(c, 1))); }
 void mAbsI(Vm&, NativeCall& c) { const std::int32_t v = i32a(c, 0); c.ret = Value::i32(v < 0 ? static_cast<std::int32_t>(0u - static_cast<std::uint32_t>(v)) : v); }
 void mAbsL(Vm&, NativeCall& c) { const std::int64_t v = I(c, 0); c.ret = Value::i64(v < 0 ? static_cast<std::int64_t>(0ull - static_cast<std::uint64_t>(v)) : v); }
@@ -1276,7 +1336,9 @@ std::int64_t parseJavaInt(Vm& vm, const std::string& s, int radix, std::int64_t 
     std::size_t i = 0;
     bool neg = false;
     if (s[0] == '-' || s[0] == '+') { neg = s[0] == '-'; i = 1; if (s.size() == 1) nfe(vm, s, radix); }
-    __int128 v = 0;
+    // modulo su 64 bit senza segno (niente __int128 sull'ARM): al piu' |lo| per i negativi, hi per gli altri
+    const std::uint64_t limit = neg ? static_cast<std::uint64_t>(-(lo + 1)) + 1u : static_cast<std::uint64_t>(hi);
+    std::uint64_t v = 0;
     for (; i < s.size(); ++i) {
         const char ch = s[i];
         int d = -1;
@@ -1284,12 +1346,12 @@ std::int64_t parseJavaInt(Vm& vm, const std::string& s, int radix, std::int64_t 
         else if (ch >= 'a' && ch <= 'z') d = ch - 'a' + 10;
         else if (ch >= 'A' && ch <= 'Z') d = ch - 'A' + 10;
         if (d < 0 || d >= radix) nfe(vm, s, radix);
-        v = v * radix + d;
-        if (v > static_cast<__int128>(hi) + 1) nfe(vm, s, radix);
+        const std::uint64_t ud = static_cast<std::uint64_t>(d), ur = static_cast<std::uint64_t>(radix);
+        if (v > (limit - ud) / ur) nfe(vm, s, radix);
+        v = v * ur + ud;
     }
-    if (neg) v = -v;
-    if (v < lo || v > hi) nfe(vm, s, radix);
-    return static_cast<std::int64_t>(v);
+    if (!neg) return static_cast<std::int64_t>(v);
+    return v == 0 ? 0 : -static_cast<std::int64_t>(v - 1u) - 1;
 }
 template <VK K> void wParse(Vm& vm, NativeCall& c) {
     const std::string s = javaNumText(vm, c.args[0]);
@@ -1298,7 +1360,8 @@ template <VK K> void wParse(Vm& vm, NativeCall& c) {
     if (K == VK::I64) { lo = INT64_MIN; hi = INT64_MAX; }
     if (K == VK::I16) { lo = -32768; hi = 32767; }
     if (K == VK::I8) { lo = -128; hi = 127; }
-    const std::int64_t v = parseJavaInt(vm, s, radix, lo, hi);
+    // Short/Byte: come il JDK, prima Integer.parseInt, poi l'intervallo ("Value out of range")
+    const std::int64_t v = parseJavaInt(vm, s, radix, K == VK::I64 ? lo : INT32_MIN, K == VK::I64 ? hi : INT32_MAX);
     if ((K == VK::I16 || K == VK::I8) && (v < lo || v > hi))
         raise(vm, "NumberFormatException", "Value out of range. Value:\"" + s + "\" Radix:" + std::to_string(radix));
     c.ret = Value::ofInt(K, v);
@@ -1446,6 +1509,7 @@ void dIsInf(Vm&, NativeCall& c) { c.ret = Value::boolean(std::isinf(D(c, 0))); }
 void dIsFinite(Vm&, NativeCall& c) { c.ret = Value::boolean(std::isfinite(D(c, 0))); }
 void dToBits(Vm&, NativeCall& c) { double d = D(c, 0); std::int64_t b; if (std::isnan(d)) b = 0x7ff8000000000000ll; else std::memcpy(&b, &d, 8); c.ret = Value::i64(b); }
 void dFromBits(Vm&, NativeCall& c) { const std::int64_t b = I(c, 0); double d; std::memcpy(&d, &b, 8); c.ret = Value::f64(d); }
+void fFromBits(Vm&, NativeCall& c) { const std::int32_t b = static_cast<std::int32_t>(I(c, 0)); float f; std::memcpy(&f, &b, 4); c.ret = Value::f32(f); }
 void fToBits(Vm&, NativeCall& c) { float f = static_cast<float>(D(c, 0)); std::int32_t b; if (std::isnan(f)) b = 0x7fc00000; else std::memcpy(&b, &f, 4); c.ret = Value::i32(b); }
 void dToString(Vm& vm, NativeCall& c) { c.ret = jstr8(vm, realToString(D(c, 0), false)); }
 void fToString(Vm& vm, NativeCall& c) { c.ret = jstr8(vm, realToString(D(c, 0), true)); }
@@ -1771,6 +1835,7 @@ const NativeEntry kJava[] = {
     JS("java.lang", "Math", "signum", "float(float)", mSignumF),
     JS("java.lang", "Math", "pow", "double(double,double)", mPow), JS("java.lang", "Math", "atan2", "double(double,double)", mAtan2),
     JS("java.lang", "Math", "hypot", "double(double,double)", mHypot), JS("java.lang", "Math", "IEEEremainder", "double(double,double)", mIEEE),
+    JS("java.lang", "Math", "scalb", "double(double,int)", mScalb), JS("java.lang", "Math", "scalb", "float(float,int)", mScalbF),
     JS("java.lang", "Math", "abs", "int(int)", mAbsI), JS("java.lang", "Math", "abs", "long(long)", mAbsL),
     JS("java.lang", "Math", "abs", "float(float)", mAbsF), JS("java.lang", "Math", "abs", "double(double)", mAbsD),
     JS("java.lang", "Math", "max", "int(int,int)", mMaxI<true>), JS("java.lang", "Math", "max", "long(long,long)", mMaxL<true>),
@@ -1858,6 +1923,7 @@ const NativeEntry kJava[] = {
     JS("java.lang", "Float", "valueOf", "Float(float)", fValueOf), JS("java.lang", "Float", "toString", "string(float)", fToString),
     JS("java.lang", "Float", "compare", "int(float,float)", wCompare), JS("java.lang", "Float", "isNaN", "bool(float)", dIsNaN),
     JS("java.lang", "Float", "isInfinite", "bool(float)", dIsInf), JS("java.lang", "Float", "floatToIntBits", "int(float)", fToBits),
+    JS("java.lang", "Float", "intBitsToFloat", "float(int)", fFromBits),
     JS("java.lang", "Float", "max", "float(float,float)", mMaxF<true>), JS("java.lang", "Float", "min", "float(float,float)", mMaxF<false>),
     JS("java.lang", "Float", "hashCode", "int(float)", wHashStatic),
     J_("java.lang", "Double", "doubleValue", "double()", wValue<VK::F64>), J_("java.lang", "Double", "intValue", "int()", wValue<VK::I32>),
