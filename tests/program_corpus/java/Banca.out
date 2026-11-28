@@ -1,0 +1,10 @@
+saldo insufficiente su IT1002 (mancano 50.00)
+importo non valido: -5.0
+conto bloccato: IT1002 true
+CR IT1001 Bruno     1691.25
+CC IT1002 Carla       50.00
+CC IT1000 Anna      -150.00
+[apertura 1000.00, versamento 650.00, interessi 41.25]
+movimenti protetti
+{CC=-100.0, CR=1691.25}
+totale 1591.25, interessi su IT1001: 42.28

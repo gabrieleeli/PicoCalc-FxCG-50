@@ -1,0 +1,9 @@
+6
+prima dell'errore
+Exception in thread "main" NonCatturata$ErroreDati: dato non valido: 'cinque'
+	at NonCatturata.analizza(NonCatturata.java:10)
+	at NonCatturata.somma(NonCatturata.java:15)
+	at NonCatturata.main(NonCatturata.java:21)
+Caused by: java.lang.NumberFormatException: For input string: "cinque"
+	at NonCatturata.analizza(NonCatturata.java:8)
+	... 2 more

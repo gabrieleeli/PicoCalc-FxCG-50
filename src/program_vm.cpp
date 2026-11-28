@@ -1295,7 +1295,8 @@ bool Machine::step(step::Budget& budget) {
     vm.budget = nullptr;
     executed_ = vm.executed;
     if (impl_->finished) {
-        if (impl_->error) { state_ = State::Failed; throw Error(*impl_->error); }
+        // Java: l'eccezione non catturata ha anche il codice d'uscita 1 (come il JDK)
+        if (impl_->error) { state_ = State::Failed; exitCode_ = impl_->exitCode; throw Error(*impl_->error); }
         if (impl_->aborted) { state_ = State::Failed; return true; }
         state_ = State::Done;
         exitCode_ = impl_->exitCode;

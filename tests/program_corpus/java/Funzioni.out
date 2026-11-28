@@ -1,0 +1,15 @@
++=10 -=4 *=21 max=7 pot=343 
+Dario:19 Elisa:28 Bruno:28 Carla:34 Anna:34 
+Persona[nome=Bruno, eta=28, citta=Milano] Elisa
+3 1 4
+[ANNA, ELISA]
+11 12 10
+ABABAB
+3 1
+lista [1, 99]
+Carla true
+vuoto true 50
+Milano[Bruno] Napoli[Carla] Roma[Anna, Dario] Torino[Elisa] 
+6 false 6
+ciao dalla lambda
+z1;

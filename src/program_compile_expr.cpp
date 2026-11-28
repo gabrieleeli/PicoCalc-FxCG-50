@@ -878,6 +878,21 @@ EV Compiler::expr(Node* n) {
         break;
     }
     case K::Base: {
+        if (lang_ == Dialect::Java && n->sym) {
+            // Interfaccia.super: this visto come l'interfaccia, chiamata non virtuale del suo metodo default
+            if (!fn_ || !fn_->hasThis || !cls_) error(syms_[n->sym] + ".super fuori da un metodo d'istanza", n->pos);
+            ClassInfo* target = nullptr;
+            std::vector<ClassInfo*> todo(cls_->interfaces.begin(), cls_->interfaces.end());
+            for (std::size_t i = 0; i < todo.size() && !target; ++i) {
+                if (todo[i]->name == syms_[n->sym] || todo[i]->name.rfind(syms_[n->sym] + "<", 0) == 0) target = todo[i];
+                for (ClassInfo* x : todo[i]->interfaces) todo.push_back(x);
+            }
+            if (!target) error(syms_[n->sym] + " non e' un'interfaccia di " + cls_->name, n->pos);
+            emit(Op::LoadL, 0);
+            e.type = classType(target);
+            e.superCall = true;
+            break;
+        }
         if (!fn_ || !fn_->hasThis || !fn_->owner || !fn_->owner->base) error("base fuori da un metodo di una classe derivata", n->pos);
         emit(Op::LoadL, 0);
         e.type = classType(fn_->owner->base);

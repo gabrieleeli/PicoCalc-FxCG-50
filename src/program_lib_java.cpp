@@ -1148,7 +1148,39 @@ void sbCompareTo(Vm& vm, NativeCall& c) {
 // ================================================================ Math
 template <double (*F)(double)> void m1(Vm&, NativeCall& c) { c.ret = Value::f64(F(D(c, 0))); }
 double mSqrt(double x) { return std::sqrt(x); }
-double mCbrt(double x) { return std::cbrt(x); }
+// Math.cbrt del JDK (StrictMath.cbrt, fdlibm s_cbrt.c): cbrt(27) = 3.0 esatto (la libm del C puo' dare 3.0000000000000004)
+double mCbrt(double x) {
+    auto hi = [](double d) { std::uint64_t u; std::memcpy(&u, &d, 8); return static_cast<std::int32_t>(u >> 32); };
+    auto lo = [](double d) { std::uint64_t u; std::memcpy(&u, &d, 8); return static_cast<std::uint32_t>(u); };
+    auto make = [](std::int32_t h, std::uint32_t l) { const std::uint64_t u = (static_cast<std::uint64_t>(static_cast<std::uint32_t>(h)) << 32) | l; double d; std::memcpy(&d, &u, 8); return d; };
+    const std::uint32_t B1 = 715094163, B2 = 696219795;
+    const double C = 5.42857142857142815906e-01, D = -7.05306122448979611050e-01, E = 1.41428571428571436819e+00,
+                 F = 1.60714285714285720630e+00, G = 3.57142857142857150787e-01;
+    std::int32_t hx = hi(x);
+    const std::uint32_t sign = static_cast<std::uint32_t>(hx) & 0x80000000u;
+    hx = static_cast<std::int32_t>(static_cast<std::uint32_t>(hx) ^ sign);
+    if (hx >= 0x7ff00000) return x + x;
+    if ((static_cast<std::uint32_t>(hx) | lo(x)) == 0) return x;
+    x = make(hx, lo(x));
+    double t = 0.0;
+    if (hx < 0x00100000) {
+        t = make(0x43500000, 0);
+        t *= x;
+        t = make(static_cast<std::int32_t>(static_cast<std::uint32_t>(hi(t)) / 3 + B2), lo(t));
+    } else {
+        t = make(static_cast<std::int32_t>(static_cast<std::uint32_t>(hx) / 3 + B1), 0);
+    }
+    double r = t * t / x;
+    double s = C + r * t;
+    t *= G + F / (s + E + D / s);
+    t = make(hi(t) + 1, 0);
+    s = t * t;
+    r = x / s;
+    const double w = t + t;
+    r = (r - t) / (w + r);
+    t = t + t * r;
+    return make(static_cast<std::int32_t>(static_cast<std::uint32_t>(hi(t)) | sign), lo(t));
+}
 double mSin(double x) { return std::sin(x); }
 double mCos(double x) { return std::cos(x); }
 double mTan(double x) { return std::tan(x); }
@@ -1378,6 +1410,45 @@ void wSignum(Vm&, NativeCall& c) { const std::int64_t v = I(c, 0); c.ret = Value
 void wBitCount(Vm&, NativeCall& c) { c.ret = Value::i32(__builtin_popcount(static_cast<std::uint32_t>(I(c, 0)))); }
 void wBitCountL(Vm&, NativeCall& c) { c.ret = Value::i32(__builtin_popcountll(static_cast<std::uint64_t>(I(c, 0)))); }
 void wReverse(Vm&, NativeCall& c) { std::uint32_t x = static_cast<std::uint32_t>(I(c, 0)), r = 0; for (int i = 0; i < 32; ++i) { r = (r << 1) | (x & 1); x >>= 1; } c.ret = Value::i32(static_cast<std::int32_t>(r)); }
+void wReverseL(Vm&, NativeCall& c) { std::uint64_t x = static_cast<std::uint64_t>(I(c, 0)), r = 0; for (int i = 0; i < 64; ++i) { r = (r << 1) | (x & 1); x >>= 1; } c.ret = Value::i64(static_cast<std::int64_t>(r)); }
+template <bool Left> void wRotate(Vm&, NativeCall& c) {
+    const std::uint32_t x = static_cast<std::uint32_t>(I(c, 0));
+    const unsigned d = static_cast<unsigned>(I(c, 1)) & 31u;
+    const std::uint32_t r = d == 0 ? x : Left ? ((x << d) | (x >> (32 - d))) : ((x >> d) | (x << (32 - d)));
+    c.ret = Value::i32(static_cast<std::int32_t>(r));
+}
+template <bool Left> void wRotateL(Vm&, NativeCall& c) {
+    const std::uint64_t x = static_cast<std::uint64_t>(I(c, 0));
+    const unsigned d = static_cast<unsigned>(I(c, 1)) & 63u;
+    const std::uint64_t r = d == 0 ? x : Left ? ((x << d) | (x >> (64 - d))) : ((x >> d) | (x << (64 - d)));
+    c.ret = Value::i64(static_cast<std::int64_t>(r));
+}
+void wHighestOneL(Vm&, NativeCall& c) { const std::uint64_t x = static_cast<std::uint64_t>(I(c, 0)); c.ret = Value::i64(x ? static_cast<std::int64_t>(1ull << (63 - __builtin_clzll(x))) : 0); }
+void wLowestOneL(Vm&, NativeCall& c) { const std::uint64_t x = static_cast<std::uint64_t>(I(c, 0)); c.ret = Value::i64(static_cast<std::int64_t>(x & (0ull - x))); }
+void mathClamp(Vm& vm, NativeCall& c) {
+    // Math.clamp (Java 21): min > max -> IllegalArgumentException
+    if (c.args[0].k == VK::F64 || c.args[1].k == VK::F64 || c.args[2].k == VK::F64 || c.args[0].k == VK::F32) {
+        const double v = D(c, 0), lo = D(c, 1), hi = D(c, 2);
+        if (lo > hi) raise(vm, "IllegalArgumentException", realToString(lo, false) + " > " + realToString(hi, false));
+        c.ret = Value::f64(std::min(std::max(v, lo), hi));
+        return;
+    }
+    const std::int64_t v = I(c, 0), lo = I(c, 1), hi = I(c, 2);
+    if (lo > hi) raise(vm, "IllegalArgumentException", std::to_string(lo) + " > " + std::to_string(hi));
+    c.ret = Value::i32(static_cast<std::int32_t>(std::min(std::max(v, lo), hi)));
+}
+void cToChars(Vm& vm, NativeCall& c) {
+    const std::int64_t cp = I(c, 0);
+    std::vector<Value> vs;
+    if (cp >= 0x10000 && cp <= 0x10FFFF) {
+        const std::int64_t v = cp - 0x10000;
+        vs.push_back(Value::ofInt(VK::C16, 0xD800 + (v >> 10)));
+        vs.push_back(Value::ofInt(VK::C16, 0xDC00 + (v & 0x3FF)));
+    } else vs.push_back(Value::ofInt(VK::C16, static_cast<char16_t>(cp)));
+    ArrayObj* a = vm.newArray(vm.program().prim[static_cast<int>(TK::C16)], static_cast<std::uint32_t>(vs.size()));
+    for (std::size_t i = 0; i < vs.size(); ++i) a->set(static_cast<std::uint32_t>(i), vs[i]);
+    c.ret = Value::ref(a);
+}
 void wHighestOne(Vm&, NativeCall& c) { const std::uint32_t x = static_cast<std::uint32_t>(I(c, 0)); c.ret = Value::i32(x ? static_cast<std::int32_t>(1u << (31 - __builtin_clz(x))) : 0); }
 void wLowestOne(Vm&, NativeCall& c) { const std::uint32_t x = static_cast<std::uint32_t>(I(c, 0)); c.ret = Value::i32(static_cast<std::int32_t>(x & (0u - x))); }
 void wTrailing(Vm&, NativeCall& c) { const std::uint32_t x = static_cast<std::uint32_t>(I(c, 0)); c.ret = Value::i32(x ? __builtin_ctz(x) : 32); }
@@ -1420,7 +1491,17 @@ void cForDigit(Vm&, NativeCall& c) {
     const std::int64_t d = I(c, 0), r = I(c, 1);
     c.ret = Value::ofInt(VK::C16, (d < 0 || r < 2 || r > 36 || d >= r) ? 0 : (d < 10 ? '0' + d : 'a' + d - 10));
 }
-void cToString(Vm& vm, NativeCall& c) { c.ret = jstr(vm, std::u16string(1, static_cast<char16_t>(I(c, 0)))); }
+void cToString(Vm& vm, NativeCall& c) {
+    const std::int64_t cp = I(c, 0);
+    if (c.args[0].k != VK::C16 && cp >= 0x10000 && cp <= 0x10FFFF) {
+        // Character.toString(int codePoint): coppia di surrogati
+        const std::int64_t v = cp - 0x10000;
+        c.ret = jstr(vm, std::u16string{static_cast<char16_t>(0xD800 + (v >> 10)), static_cast<char16_t>(0xDC00 + (v & 0x3FF))});
+        return;
+    }
+    if (c.args[0].k != VK::C16 && (cp < 0 || cp > 0x10FFFF)) raise(vm, "IllegalArgumentException", "Not a valid Unicode code point: 0x" + [&] { char b[16]; std::snprintf(b, sizeof b, "%llX", static_cast<unsigned long long>(static_cast<std::uint32_t>(cp))); return std::string(b); }());
+    c.ret = jstr(vm, std::u16string(1, static_cast<char16_t>(cp)));
+}
 void cValueOf(Vm& vm, NativeCall& c) { c.ret = box(vm, Value::ofInt(VK::C16, static_cast<char16_t>(I(c, 0)))); }
 void cCompare(Vm&, NativeCall& c) { c.ret = Value::i32(I(c, 0) - I(c, 1)); }
 void cIsAlphabetic(Vm&, NativeCall& c) { c.ret = Value::boolean(isLetter(static_cast<char16_t>(I(c, 0)))); }
@@ -1702,6 +1783,12 @@ const NativeEntry kJava[] = {
     JS("java.lang", "Integer", "max", "int(int,int)", mMaxI<true>), JS("java.lang", "Integer", "min", "int(int,int)", mMaxI<false>),
     JS("java.lang", "Integer", "signum", "int(int)", wSignum), JS("java.lang", "Integer", "bitCount", "int(int)", wBitCount),
     JS("java.lang", "Integer", "reverse", "int(int)", wReverse), JS("java.lang", "Integer", "reverseBytes", "int(int)", wReverseBytes),
+    JS("java.lang", "Integer", "rotateLeft", "int(int,int)", wRotate<true>), JS("java.lang", "Integer", "rotateRight", "int(int,int)", wRotate<false>),
+    JS("java.lang", "Long", "rotateLeft", "long(long,int)", wRotateL<true>), JS("java.lang", "Long", "rotateRight", "long(long,int)", wRotateL<false>),
+    JS("java.lang", "Long", "reverse", "long(long)", wReverseL), JS("java.lang", "Long", "highestOneBit", "long(long)", wHighestOneL),
+    JS("java.lang", "Long", "lowestOneBit", "long(long)", wLowestOneL),
+    JS("java.lang", "Math", "clamp", "int(long,int,int)", mathClamp), JS("java.lang", "Math", "clamp", "double(double,double,double)", mathClamp),
+    JS("java.lang", "Character", "toChars", "array<char>(int)", cToChars), JS("java.lang", "Character", "toString", "string(int)", cToString),
     JS("java.lang", "Integer", "highestOneBit", "int(int)", wHighestOne), JS("java.lang", "Integer", "lowestOneBit", "int(int)", wLowestOne),
     JS("java.lang", "Integer", "numberOfTrailingZeros", "int(int)", wTrailing), JS("java.lang", "Integer", "numberOfLeadingZeros", "int(int)", wLeading),
     JS("java.lang", "Integer", "hashCode", "int(int)", wHashStatic), JS("java.lang", "Integer", "abs", "int(int)", mAbsI),

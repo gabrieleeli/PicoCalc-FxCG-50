@@ -170,8 +170,10 @@ public:
             const Token& t = toks_[q];
             if (isP(t, At)) {                             // annotazione: @Nome(...)
                 ++q;
-                if (toks_[q].t == T::Ident && syms_[toks_[q].sym] == "interface") return true;
-                while (toks_[q].t == T::Ident || isP(toks_[q], Dot)) ++q;
+                if (toks_[q].t == T::Ident && syms_[toks_[q].sym] == "interface") return true;   // @interface
+                // il nome dell'annotazione: Nome o a.b.Nome (non le parole che seguono)
+                if (toks_[q].t == T::Ident) ++q;
+                while (isP(toks_[q], Dot) && toks_[q + 1].t == T::Ident) q += 2;
                 if (isP(toks_[q], LParen)) {
                     int depth = 0;
                     for (; toks_[q].t != T::End; ++q) { if (isP(toks_[q], LParen)) ++depth; else if (isP(toks_[q], RParen) && --depth == 0) { ++q; break; } }
@@ -1563,11 +1565,26 @@ public:
                     continue;
                 }
                 if (isWord("class")) error("letterali di classe (Tipo.class) non supportati");
-                if (isWord("super")) error("Interfaccia.super.metodo() non supportato");
-                if (isP(Lt)) error("argomenti di tipo espliciti nella chiamata (obj.<T>m()) non supportati");
+                if (isWord("super")) {
+                    // Interfaccia.super.metodo(): il metodo default di quell'interfaccia
+                    ++p_;
+                    Node* sp = pool_.node(K::Base, at);
+                    sp->sym = e->k == K::Name || e->k == K::Member ? e->sym : 0;
+                    if (!sp->sym) error("atteso Interfaccia.super");
+                    if (!isP(Dot)) error("Interfaccia.super vuole .metodo(...)");
+                    e = sp;
+                    continue;
+                }
+                std::vector<TypeNode*> explicitArgs;
+                if (isP(Lt)) {
+                    // obj.<T>m(...), Classe.<K, V>m(...): argomenti di tipo espliciti del metodo generico
+                    explicitArgs = typeArgs();
+                    if (!(cur().t == T::Ident && isP(peek(), LParen))) error("argomenti di tipo espliciti: attesa la chiamata di un metodo");
+                }
                 Node* m = pool_.node(K::Member, at);
                 m->a = e;
                 m->sym = ident("il nome di un membro");
+                m->targs = explicitArgs;
                 e = m;
                 continue;
             }

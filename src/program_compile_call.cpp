@@ -35,6 +35,20 @@ TypeP Compiler::substMarkers(TypeP t, const std::vector<EV>& probes) {
         return tDyn_;
     }
     if (t->k == TK::Ref) { TypeP e = substMarkers(t->elem, probes); return e == t->elem ? t : refTo(e); }
+    if (lang_ == Dialect::Java && t->k == TK::Native && !t->args.empty()) {
+        // Java: Optional<arg0>, List<arg0>, Map<arg0,arg1>: gli argomenti di tipo dagli argomenti (con il boxing)
+        bool changed = false;
+        std::vector<TypeP> as;
+        for (TypeP a : t->args) {
+            TypeP b = substMarkers(a, probes);
+            if (b != a && b && isNumeric(b) && !b->boxed && b->k != TK::Enum) b = boxedFor(b);
+            if (b != a && b && (b->k == TK::Null || b->k == TK::Void)) b = tObject_;
+            changed = changed || b != a;
+            as.push_back(b);
+        }
+        return changed ? nativeOf(t->nk, as) : t;
+    }
+    if (lang_ == Dialect::Java && t->k == TK::Array && t->elem) { TypeP e = substMarkers(t->elem, probes); return e == t->elem ? t : arrayOf(e, t->size, t->rank); }
     if (t->k == TK::Func) {
         bool changed = false;
         std::vector<TypeP> ps;
@@ -76,7 +90,16 @@ EV Compiler::call(Node* n) {
         const bool recv = f.hasReceiver && !selfRecv;
         std::string what = callee->k == K::Name || callee->k == K::Member || callee->k == K::Arrow || callee->k == K::Scope ? syms_[callee->sym] : std::string("funzione");
         if (lang_ == Dialect::Java) javaCallNode_ = n;
+        const TypeP saveHint = javaFnHint_;
+        if (lang_ == Dialect::Java && !targs.empty() && !f.natives.empty()) {
+            // Map.Entry.<K, V>comparingByValue(), Comparator.<T>naturalOrder(): gli argomenti espliciti al posto del tipo voluto
+            std::vector<TypeP> bx;
+            for (TypeP a : targs) bx.push_back(isNumeric(a) && !a->boxed ? boxedFor(a) : a);
+            if (bx.size() == 2) { TypeP e = nativeOf(NK::JMapEntry, bx); javaFnHint_ = funcOf(tI32_, {e, e}); }
+            else javaFnHint_ = funcOf(tI32_, {bx[0], bx[0]});
+        }
         EV r = callOverloads(f.fns, f.natives, f.templates, n->list, targs, n->pos, recv, f.type, f.superCall, what);
+        javaFnHint_ = saveHint;
         return r;
     }
     // valore funzione
@@ -423,7 +446,11 @@ EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<
         if (f->isAbstract && superCall) error("chiamata di un metodo astratto della base", at);
         if (f->isStatic && !f->isCtor && f->owner) javaTouch(f->owner);   // Java: inizializzazione al primo uso
         const bool iface = f->owner && f->owner->isInterface && !f->isStatic;
-        if (iface && !superCall) emit(Op::CallI, selector(f->simple, f->params.size()), total);
+        if (iface && !superCall) {
+            emit(Op::CallI, selector(f->simple, f->params.size()), total);
+            // metodo default: anche per le lambda che realizzano l'interfaccia (e gli oggetti senza il metodo)
+            if (!f->isAbstract && f->defined && f->index + 1 <= 0xFFFF) fn_->code.back().c = static_cast<std::uint16_t>(f->index + 1);
+        }
         else if (f->isVirtual && f->vslot >= 0 && !superCall && !f->isCtor) emit(Op::CallV, f->vslot, total);
         else emit(Op::Call, f->index, total);
         if (lang_ == Dialect::Java && callNode && !probing_ && !f->isCtor) {

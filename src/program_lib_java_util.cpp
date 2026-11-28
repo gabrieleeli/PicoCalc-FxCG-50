@@ -1532,6 +1532,16 @@ Value randomObj(Vm& vm) {
 void rnNew(Vm& vm, NativeCall& c) { NativeObj* r = newRandom(vm, c.argc > 0, c.argc > 0 ? I(c, 0) : 0); r->type = c.type; c.ret = Value::ref(r); }
 NativeObj* rnd(Vm& vm, const Value& v) { if (v.isNull()) npe(vm, "Random null"); return nativeArg(vm, v); }
 void rnSetSeed(Vm& vm, NativeCall& c) { NativeObj* r = rnd(vm, c.args[0]); r->state[0] = static_cast<std::int64_t>(scramble(I(c, 1))); r->state[1] = 0; }
+void rnNextBytes(Vm& vm, NativeCall& c) {
+    // come il JDK: un nextInt() ogni quattro byte, dal byte basso
+    NativeObj* r = rnd(vm, c.args[0]);
+    if (c.args[1].isNull()) npe(vm, "Cannot read the array length because \"bytes\" is null");
+    ArrayObj* a = arrayArg(vm, c.args[1]);
+    for (std::uint32_t i = 0; i < a->count;) {
+        std::int32_t v = nextBits(r, 32);
+        for (int n = static_cast<int>(std::min<std::uint32_t>(a->count - i, 4)); n-- > 0; v >>= 8) a->set(i++, Value::ofInt(VK::I8, static_cast<std::int8_t>(v)));
+    }
+}
 void rnNextInt(Vm& vm, NativeCall& c) {
     NativeObj* r = rnd(vm, c.args[0]);
     if (c.argc == 1) { c.ret = Value::i32(nextInt(r)); return; }
@@ -2137,7 +2147,7 @@ const NativeEntry kUtil[] = {
     J_("Optional", "isPresent", "bool()", opIsPresent), J_("Optional", "isEmpty", "bool()", opIsEmpty), J_("Optional", "get", "T()", opGet),
     J_("Optional", "orElse", "T(T)", opOrElse), J_("Optional", "orElseGet", "T(j:Supplier<T>)", opOrElseGet), J_("Optional", "orElseThrow", "T()", opOrElseThrow),
     J_("Optional", "orElseThrow", "T(func)", opOrElseThrow), J_("Optional", "ifPresent", "void(j:Consumer<T>)", opIfPresent),
-    J_("Optional", "ifPresentOrElse", "void(j:Consumer<T>,j:Runnable)", opIfPresentOrElse), J_("Optional", "map", "j:Optional<object>(func)", opMap),
+    J_("Optional", "ifPresentOrElse", "void(j:Consumer<T>,j:Runnable)", opIfPresentOrElse), J_("Optional", "map", "j:Optional<object>(j:Function<T,object>)", opMap),
     J_("Optional", "filter", "self(j:Predicate<T>)", opFilter), J_("Optional", "toString", "string()", cToString),
     J_("Optional", "equals", "bool(object)", cEquals), J_("Optional", "hashCode", "int()", cHashCode),
     // StringJoiner
@@ -2164,7 +2174,7 @@ const NativeEntry kUtil[] = {
     JC("Random", "self()", rnNew), JC("Random", "self(long)", rnNew), J_("Random", "setSeed", "void(long)", rnSetSeed),
     J_("Random", "nextInt", "int()", rnNextInt), J_("Random", "nextInt", "int(int)", rnNextInt), J_("Random", "nextInt", "int(int,int)", rnNextInt),
     J_("Random", "nextLong", "long()", rnNextLong), J_("Random", "nextDouble", "double()", rnNextDouble), J_("Random", "nextFloat", "float()", rnNextFloat),
-    J_("Random", "nextBoolean", "bool()", rnNextBoolean), J_("Random", "nextGaussian", "double()", rnNextGaussian), J_("Random", "ints", "void()", rnInts),
+    J_("Random", "nextBoolean", "bool()", rnNextBoolean), J_("Random", "nextGaussian", "double()", rnNextGaussian), J_("Random", "nextBytes", "void(array<schar>)", rnNextBytes), J_("Random", "ints", "void()", rnInts),
     // Scanner
     JC("Scanner", "self(object)", scNew),
     J_("Scanner", "next", "string()", scNext), J_("Scanner", "nextInt", "int()", scNextInt<VK::I32>), J_("Scanner", "nextLong", "long()", scNextInt<VK::I64>),
@@ -2192,7 +2202,7 @@ const NativeEntry kUtil[] = {
     {L::Java, "java.io", "Writer", "write", "void(string,int,int)", wrWrite, 0}, {L::Java, "java.io", "Writer", "append", "self(object)", wrWrite, 0},
     {L::Java, "java.io", "Writer", "newLine", "void()", wrNewLine, 0}, {L::Java, "java.io", "Writer", "flush", "void()", wrFlush, 0},
     {L::Java, "java.io", "Writer", "close", "void()", rdClose, 0},
-    {L::Java, "java.nio.file", "Path", "of", "j:Path(string,string,...)", pathOfNew, St}, {L::Java, "java.nio.file", "Paths", "get", "j:Path(string,string,...)", pathOfNew, St},
+    {L::Java, "java.nio.file", "Path", "of", "j:Path(string,...)", pathOfNew, St}, {L::Java, "java.nio.file", "Paths", "get", "j:Path(string,...)", pathOfNew, St},
     {L::Java, "java.nio.file", "Path", "toString", "string()", pathToString, 0}, {L::Java, "java.nio.file", "Path", "getFileName", "j:Path()", fGetName, 0},
     {L::Java, "java.nio.file", "Files", "readAllLines", "j:List<string>(object)", filesReadAllLines, St},
     {L::Java, "java.nio.file", "Files", "readString", "string(object)", filesReadString, St},

@@ -1,0 +1,25 @@
+Cannot invoke "String.length()" because "s" is null
+Cannot invoke "String.length()" because "p.nome" is null
+Cannot invoke "String.trim()" because the return value of "NullPointer.getNome()" is null
+Cannot invoke "NullPointer.getNome()" because "q" is null
+Cannot read field "arr" because "q" is null
+Cannot load from int array because "a" is null
+Cannot store to int array because "a" is null
+Cannot read the array length because "a" is null
+Cannot invoke "String.length()" because "sa[1]" is null
+Cannot invoke "java.lang.Integer.intValue()" because "boxed" is null
+Cannot invoke "java.lang.Integer.intValue()" because "boxed" is null
+Cannot invoke "java.util.List.size()" because "lista" is null
+Cannot invoke "java.util.List.iterator()" because "lista" is null
+Cannot invoke "java.lang.Integer.intValue()" because the return value of "java.util.Map.get(Object)" is null
+Cannot invoke "String.length()" because the return value of "NullPointer.nullo()" is null
+Cannot invoke "String.isEmpty()" because "NullPointer.sta" is null
+Cannot read field "figlio" because "p.figlio" is null
+Cannot assign field "nome" because "q" is null
+Cannot invoke "String.hashCode()" because "<local1>" is null
+Cannot throw exception because "null" is null
+Cannot invoke "Object.toString()" because "o" is null
+Cannot invoke "String.equals(Object)" because "t" is null
+Cannot read the array length because "cs" is null
+Cannot load from object array because "xs" is null
+Cannot store to int array because "mm[1]" is null
