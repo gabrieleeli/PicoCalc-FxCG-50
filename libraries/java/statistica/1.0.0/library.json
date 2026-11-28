@@ -1,0 +1,18 @@
+{
+  "name": "statistica",
+  "version": "1.0.0",
+  "language": "java",
+  "description": "Media, mediana, quartili, deviazioni standard e retta di regressione con r",
+  "author": "PicoCalc FxCG-50",
+  "license": "MIT",
+  "namespace": "picocalc.statistica",
+  "minFirmware": "1.21.0",
+  "dependencies": {},
+  "files": [
+    {
+      "path": "Statistica.java",
+      "sha256": "5bb8d8b9c677850f8ea82813d763a33725027abf15600d77b5d62e9ddd4d3951",
+      "size": 2936
+    }
+  ]
+}

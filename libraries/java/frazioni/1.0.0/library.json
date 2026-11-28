@@ -1,0 +1,18 @@
+{
+  "name": "frazioni",
+  "version": "1.0.0",
+  "language": "java",
+  "description": "Classe Frazione esatta: + - * /, potenze, confronti, parse e valore",
+  "author": "PicoCalc FxCG-50",
+  "license": "MIT",
+  "namespace": "picocalc.frazioni",
+  "minFirmware": "1.21.0",
+  "dependencies": {},
+  "files": [
+    {
+      "path": "Frazione.java",
+      "sha256": "d910b1d5b571de71821b85df5905d8473863cee0bed06bbfd60b43e1cc3c17ac",
+      "size": 2764
+    }
+  ]
+}

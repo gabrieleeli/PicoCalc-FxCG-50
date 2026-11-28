@@ -101,6 +101,41 @@
       "manifestSize": 457,
       "minFirmware": "1.20.0",
       "dependencies": {}
+    },
+    {
+      "name": "frazioni",
+      "version": "1.0.0",
+      "language": "java",
+      "path": "java/frazioni/1.0.0",
+      "description": "Classe Frazione esatta: + - * /, potenze, confronti, parse e valore",
+      "manifestSha256": "4b3bf724c3bc36fb3d50d65325d4e622f834394cb23c2dae2f732fe467c2641e",
+      "manifestSize": 458,
+      "minFirmware": "1.21.0",
+      "dependencies": {}
+    },
+    {
+      "name": "polinomi",
+      "version": "1.0.0",
+      "language": "java",
+      "path": "java/polinomi/1.0.0",
+      "description": "Polinomi a coefficienti razionali esatti: Horner, derivata, somma, prodotto, radici razionali",
+      "manifestSha256": "5b5071efb8ec54eb4c9336aeb23e35df792a340dafcb36669ed2fb8187dd6188",
+      "manifestSize": 513,
+      "minFirmware": "1.21.0",
+      "dependencies": {
+        "frazioni": "^1.0.0"
+      }
+    },
+    {
+      "name": "statistica",
+      "version": "1.0.0",
+      "language": "java",
+      "path": "java/statistica/1.0.0",
+      "description": "Media, mediana, quartili, deviazioni standard e retta di regressione con r",
+      "manifestSha256": "b9071b7cef8058a0eca454dccc284779305a3bc070069deed9e2332b1913ec9b",
+      "manifestSize": 471,
+      "minFirmware": "1.21.0",
+      "dependencies": {}
     }
   ]
 }

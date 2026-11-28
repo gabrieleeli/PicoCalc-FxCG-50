@@ -146,6 +146,22 @@ void testNewAndTemplates() {
     CHECK_EQ_STR(runProject(st, path), "Ciao da Calcolo\n");
     CHECK(st.newProject(Lang::CSharp, "PICOCALC/CODE/CS", "Conti", path) == Status::Ok);
     CHECK_EQ_STR(runProject(st, path), "Ciao da Conti\n");
+    // v1.21.0: progetto Java con un pacchetto in una sottocartella (util/Util.java)
+    CHECK(st.newProject(Lang::Java, "PICOCALC/CODE/JAVA", "Orto", path) == Status::Ok);
+    CHECK(fs.exists("PICOCALC/CODE/JAVA/Orto/Main.java") && fs.exists("PICOCALC/CODE/JAVA/Orto/util/Util.java"));
+    CHECK_EQ_STR(runProject(st, path), "Ciao da Orto\n");
+    {
+        // un file Java da solo e un pacchetto a due livelli
+        std::string p2;
+        CHECK(st.newFile(Lang::Java, "PICOCALC/CODE/JAVA", "Saluto", p2) == Status::Ok);
+        CHECK_EQ_STR(runProject(st, p2), "Ciao\n");
+        (void)fs.makeDirs("PICOCALC/CODE/JAVA/Geo/a/b");
+        const std::string m = "import a.b.Punto;\npublic class Main { public static void main(String[] x) { System.out.println(new Punto(3, 4).norma()); } }\n";
+        const std::string q = "package a.b;\npublic class Punto { final int x, y; public Punto(int x, int y) { this.x = x; this.y = y; } public double norma() { return Math.sqrt(x * x + y * y); } }\n";
+        CHECK(files::writeAtomic(fs, "PICOCALC/CODE/JAVA/Geo/Main.java", reinterpret_cast<const std::uint8_t*>(m.data()), m.size()) == Status::Ok);
+        CHECK(files::writeAtomic(fs, "PICOCALC/CODE/JAVA/Geo/a/b/Punto.java", reinterpret_cast<const std::uint8_t*>(q.data()), q.size()) == Status::Ok);
+        CHECK_EQ_STR(runProject(st, "PICOCALC/CODE/JAVA/Geo"), "5.0\n");
+    }
     CHECK(st.newProject(Lang::Cpp, Cpp, "Gioco", path) == Status::Exists);
     CHECK(st.newProject(Lang::Cpp, Cpp, "a.b", path) == Status::InvalidName);
     // un progetto che non entra nella SD non lascia cartelle a meta'

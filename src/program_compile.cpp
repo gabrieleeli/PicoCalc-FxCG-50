@@ -365,7 +365,30 @@ NsEntry* Compiler::lookupGlobalName(const std::string& n, Namespace* from, Class
             if (ui != u->members.end() && (ui->second.kind != NsEntry::Namespace || lang_ == Dialect::Cpp)) return &ui->second;
         }
     }
-    if (qualified) return lookupScoped(root_.get(), n);
+    if (qualified) {
+        if (NsEntry* e = lookupScoped(root_.get(), n)) return e;
+        if (lang_ == Dialect::Java) {
+            // Classe.Annidata con Classe importata (import a.b.Classe;) o dello stesso pacchetto
+            const std::size_t sep = n.find("::");
+            NsEntry* head = lookupGlobalName(n.substr(0, sep), from, cls);
+            if (head && head->kind == NsEntry::Class && head->cls) {
+                auto sc = classScope_.find(head->cls);
+                if (sc != classScope_.end() && sc->second) return lookupScoped(sc->second, n.substr(sep + 2));
+            }
+        }
+        return nullptr;
+    }
+    if (lang_ == Dialect::Java) {
+        // import a.b.C; (un tipo del programma o di una libreria): il nome semplice in questo file
+        for (const std::string& imp : imports_) {
+            if (imp.rfind("static ", 0) == 0 || imp.size() < 2 || imp.compare(imp.size() - 2, 2, ".*") == 0) continue;
+            const std::size_t dot = imp.rfind('.');
+            if (dot == std::string::npos || imp.compare(dot + 1, std::string::npos, n) != 0) continue;
+            std::string path;
+            for (std::size_t i = 0; i < imp.size(); ++i) { if (imp[i] == '.') path += "::"; else path += imp[i]; }
+            if (NsEntry* e = lookupScoped(root_.get(), path)) return e;
+        }
+    }
     return nullptr;
 }
 

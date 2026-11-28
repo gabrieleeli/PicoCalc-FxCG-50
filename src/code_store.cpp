@@ -489,7 +489,10 @@ files::Status Store::newProject(Lang l, const std::string& dir, const std::strin
         if (st == files::Status::Ok) st = writeText(path + "/Util.cs", "static class Util\n{\n    public static string Nome() => \"" + name + "\";\n}\n");
         break;
     case Lang::Java:
-        st = writeText(path + "/Main.java", "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Ciao da " + name + "\");\n    }\n}\n");
+        // un pacchetto e' una sottocartella (util/Util.java con package util;)
+        st = writeText(path + "/Main.java", "import util.Util;\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Ciao da \" + Util.nome());\n    }\n}\n");
+        if (st == files::Status::Ok) st = fs_->makeDirs(path + "/util");
+        if (st == files::Status::Ok) st = writeText(path + "/util/Util.java", "package util;\n\npublic class Util {\n    public static String nome() {\n        return \"" + name + "\";\n    }\n}\n");
         break;
     case Lang::Python:
         st = writeText(path + "/main.py", "import util\n\nprint(\"Ciao da\", util.nome())\n");
@@ -627,7 +630,6 @@ bool loadProject(Store& store, const std::string& path, prog::Project& out, std:
         // resta un programma di un solo file salvo che sia nella cartella di un progetto
     }
     if (lang == Lang::Python) { error = "i programmi Python si eseguono nella modalita' Python"; return false; }
-    if (lang == Lang::Java) { error = "Java arriva nella v1.21.0"; return false; }
     out.dialect = dialectOf(lang);
     sources = std::make_unique<ProjectSources>(*fs, root);
     out.provider = sources.get();

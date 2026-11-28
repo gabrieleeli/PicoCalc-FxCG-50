@@ -606,7 +606,6 @@ void startRun(Context& ctx, V& v, const std::string& path, bool debug) {
     const std::string what = projectFor(st, path);
     if (!st.isFolder(what) && code::langOfFile(what, l)) {
         if (l == code::Lang::Python) throw MathError("i programmi Python si eseguono nella modalita' Python (CODE/PY)");
-        if (l == code::Lang::Java) throw MathError("Java arriva nella v1.21.0");
     }
     prog::Project project;
     std::string folder, err;

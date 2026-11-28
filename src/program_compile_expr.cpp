@@ -1115,6 +1115,37 @@ EV Compiler::name(Node* n) {
     // namespace, classi, globali, funzioni
     NsEntry* ent = lookupGlobalName(nm, ns_, cls_);
     if (ent) return entryValue(ent, nm, n);
+    // Java: import static a.b.C.m / a.b.C.*: i membri static di C con il nome semplice
+    if (lang_ == Dialect::Java) {
+        for (const std::string& imp : imports_) {
+            if (imp.rfind("static ", 0) != 0) continue;
+            std::string q = imp.substr(7);
+            const bool star = q.size() > 2 && q.compare(q.size() - 2, 2, ".*") == 0;
+            if (star) q.resize(q.size() - 2);
+            else {
+                const std::size_t d = q.rfind('.');
+                if (d == std::string::npos || q.compare(d + 1, std::string::npos, nm) != 0) continue;
+                q.resize(d);
+            }
+            std::string path;
+            for (std::size_t i = 0; i < q.size(); ++i) { if (q[i] == '.') path += "::"; else path += q[i]; }
+            NsEntry* ce = lookupScoped(root_.get(), path);
+            if (!ce || ce->kind != NsEntry::Class || !ce->cls) continue;
+            ClassInfo* c = ce->cls;
+            completeClass(c);
+            ClassInfo* owner = nullptr;
+            if (!javaCall) if (const FieldInfo* f = findField(c, nm, &owner)) if (f->isStatic) {
+                e.cat = EV::Global; e.slot = f->slot; e.type = f->type; e.lvalue = true; e.isConst = f->isConst;
+                if (GlobalVar* g = globalFor(f->slot)) { if (g->hasConstValue) { e.hasConst = true; e.constValue = g->constValue; } if (!g->javaConst) javaTouch(owner); }
+                return e;
+            }
+            bool found = false;
+            std::vector<Function*> ms = findMethods(c, nm, &found);
+            std::vector<Function*> st;
+            for (Function* m : ms) if (m->isStatic) st.push_back(m);
+            if (!st.empty()) { e.cat = EV::FuncGroup; e.fns = st; e.templates = methodTemplates(c, nm); e.type = tDyn_; return e; }
+        }
+    }
     // parametri interi dei template (template<int N>)
     for (auto it = tbind_.rbegin(); it != tbind_.rend(); ++it) {
         if (it->first == nm && it->second && it->second->k == TK::Dynamic && it->second->size >= 0x10000) {
