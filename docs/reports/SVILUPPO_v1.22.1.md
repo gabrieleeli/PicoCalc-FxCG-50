@@ -21,7 +21,7 @@ procedura [HARDWARE_TEST_v1.22.1.md](../HARDWARE_TEST_v1.22.1.md)
 | Blocco a | `fc7e046` CONVERSION, `f0d7c23` budget dopo il blocco a |
 | Blocco b | `bb622d7` costanti fisiche |
 | Blocco c | `3a849c5` Graph e Table, `8de4711` budget dopo il blocco c |
-| Versione | commit finale con `VERSION` = 1.22.1 e la documentazione; PR verso `main` |
+| Versione | `e68e5e6` `VERSION` = 1.22.1 e documentazione, poi note di rilascio, BUILD_STATUS e numeri del cancello; PR verso `main` |
 
 ## 2. Branch → cosa è stato integrato → dove
 
@@ -132,9 +132,9 @@ procedura [HARDWARE_TEST_v1.22.1.md](../HARDWARE_TEST_v1.22.1.md)
 |---|---|---|
 | CTest (`tests/run_host_tests.sh`) | **82/82**: 77 suite C++ con **39 799** controlli (nuove: `conversion_v114_test` 5 636, `physical_constants_test` 9 688, `graph_v118_test` 514, `table_v118_test` 42, `workspace_v118_test` 35, `workspace_v1221_test` 25), `python_modules_test`, `mem_pools_smoke`, `sd_interop_test`, `link_tool_test`, `libraries_index_test` | **55/55**: 53 suite con **16 882** controlli (nuova: `workspace_v1221_test` 5; `architecture_test` 2 606), `mem_pools_smoke`, `sd_interop_test`; le suite di Graph e Table con le attese della v1.22.0 |
 | Suite cambiate | `architecture_test` 3 130, `apps_flow_test` 94, `graph_app_test` 303, `table_test` 172, `font_smoke` 2 567, `cheatsheet_smoke` 695, `workspace_v115_test` 114, `apps_init_test` 3 033 | `architecture_test` 2 606, `cheatsheet_smoke` 365, `font_smoke` 2 567 |
-| ASan + UBSan (bloccante), TSan | ⟨SAN_PLUS⟩ | ⟨SAN_P2W⟩ |
-| Fuzzing (≥ 300 s per harness nuovo o toccato, codice finale) | ⟨FUZZ⟩ | — |
-| Simulatore (`tools/sim_compare.py`) | ⟨SIM_PLUS⟩ | ⟨SIM_P2W⟩ |
+| ASan + UBSan (bloccante), TSan | **82/82** e TSan superato sul codice finale | **55/55**, TSan superato |
+| Fuzzing (≥ 300 s per harness nuovo o toccato, codice finale) | sul codice finale: `fuzz_conversion` **105 512** esecuzioni (303 s), `fuzz_dual` **15 081** (320 s), `fuzz_workspace` **1 394 930** (306 s), `fuzz_expr` **321 687** (310 s), `fuzz_modes` **1 909 014** (306 s), `fuzz_ui` **12 201** (311 s), `fuzz_pcgraph` **2 552 746** (304 s), `fuzz_eactivity` **5 046** (303 s) e con i soli documenti **3 967 546** (303 s): **nessun crash, nessun timeout, nessun artefatto** | — |
+| Simulatore (`tools/sim_compare.py`) | **273 identici** al confronto finale: 245 precedenti invariati (nessuno rigenerato), 28 nuovi (256–264 `tests/sim/conversion.txt`, 265–270 `constants_v1221.txt`, 271–283 `graph_v118.txt`; 259 rigenerato nel blocco b per il raggio di Bohr CODATA 2022) | **245 identici** alla v1.22.0: gli script della v1.22.0 eseguiti con il simulatore del Pico 2 W compilato dal codice della v1.22.0 e da quello della v1.22.1 (`VERSION` 1.22.1) |
 | Relay AI | 15/15 | — |
 
 Compatibilità del record (`workspace_v1221_test`, I12):
@@ -159,10 +159,10 @@ Misure dopo ogni blocco (build Release `--clean`, Pico SDK 2.2.0,
 | blocco b | 3 756 392 | +23 468 | 1 944 228 | catalogo delle costanti +9 128 B |
 | blocco c | 3 785 356 | +52 432 | 1 960 532 | 10 483 B oltre il budget; Pico 2 W +16 304 B |
 | budget dopo c | 3 758 596 | +25 672 | 1 957 784 | Python e comandi grafici a `-Os`; Pico 2 W senza i rami del Dual Screen |
-| **v1.22.1** | ⟨FW_PLUS⟩ | | ⟨FW_P2W⟩ | `VERSION` = 1.22.1 |
+| **v1.22.1** | **3 758 596** | +25 672 | **1 957 784** | `VERSION` = 1.22.1, build `--clean`; stessa dimensione della misura precedente (Pico 2 W: 4 byte diversi, la cifra della versione) |
 
 Budget della Plus: 3 774 873 B (90 % di 4 MB) **non alzato**; restano
-⟨MARGIN⟩. Pico 2 W: budget 2 064 384 B, restano ⟨MARGIN_P2W⟩.
+**16 277 B**. Pico 2 W: budget 2 064 384 B, restano 106 600 B.
 
 Pico 2 W: i blocchi a e b lasciano l'immagine **identica byte per byte** alla
 v1.22.0 (stesso `.bin`). Il blocco c la fa crescere di 13 556 B perché il
@@ -170,9 +170,9 @@ disegno di Graph e Table è ora nel modulo condiviso `graph_view.cpp` (I8):
 nessuna funzione nuova (simboli di `graph_dual.cpp`, `units`, `unitfmt`,
 `physconst` assenti dalla mappa), 55/55 test con le attese della v1.22.0 e le
 245 schermate del simulatore identiche pixel per pixel a quelle della v1.22.0.
-⟨P2W_CMP⟩
+L'immagine finale, confrontata con quella dopo il blocco c (`VERSION` 1.22.0), ha **4 byte diversi**: la cifra della versione in quattro punti («1.22.0» → «1.22.1»). Sulla Plus la dimensione è la stessa e i byte diversi vengono solo dalla stringa `"1.22.1 (pico_plus_2w)"` spostata di 4 byte in `.rodata` (i puntatori che la seguono cambiano di 4); i sorgenti tra le due build sono identici.
 
-⟨RAM⟩
+RAM statica: Plus 315 092 B fino a `__end__` = `0x2004CCD4` (+264 B: preferenze di CONVERSION e stato del Dual Screen), heap SRAM 176 940 B; Pico 2 W 305 356 B (`0x2004A8CC`, +120 B, tutti in `main::firmware`: membri di `GraphApp` usati dal disegno condiviso), heap SRAM 186 164 B. Pila: frame massimi invariati (Plus `libs::FolderSource::poll` 2 080 B, Pico 2 W `SystemApp::enter` 1 968 B); `GraphApp::openProject` 1 856 B su entrambe le schede (+120 B sul Pico 2 W, come `newProject`, per la copia dello stato di Graph); CONVERSION al massimo `unitfmt::convert` 600 B. Nessun warning del compilatore.
 
 Dettagli e hash degli UF2: [BUILD_STATUS.md](../BUILD_STATUS.md).
 
@@ -182,10 +182,10 @@ Dettagli e hash degli UF2: [BUILD_STATUS.md](../BUILD_STATUS.md).
 |---|---|
 | Base | `main` fermo a `00c8de6` (v1.22.0) |
 | `tests/run_host_tests.sh` (due profili) | 82/82 e 55/55 |
-| `--sanitize --tsan` | ⟨GATE_SAN⟩ |
+| `--sanitize --tsan` | Plus 82/82 e TSan, Pico 2 W 55/55 e TSan, sul codice finale |
 | `architecture_test`, `apps_init_test` | superati sui due profili (3 130 e 3 033 controlli sulla Plus; congelamento del Pico 2 W: 23 modalità) |
-| Fuzzing ≥ 300 s per harness nuovo o toccato | ⟨GATE_FUZZ⟩ |
-| Simulatore | ⟨GATE_SIM⟩ |
+| Fuzzing ≥ 300 s per harness nuovo o toccato | 8 harness (9 giri) da 303 a 320 s sul codice finale, nessun crash, timeout o artefatto (§6) |
+| Simulatore | Plus 273/273 identici (245 precedenti invariati, 28 nuovi); Pico 2 W 245/245 identici alla v1.22.0 |
 | Relay | 15/15 |
-| Firmware | ⟨GATE_FW⟩ |
+| Firmware | due schede `--clean`, nessun warning; Plus 3 758 596 B = 89,6 % (< 90 %, restano 16 277 B, budget non alzato); Pico 2 W 1 957 784 B (+13 556 B documentati in §7) |
 | Documentazione | ANALISI_FONTI e SVILUPPO v1.22.1, CONVERSION, PHYSICAL_CONSTANTS, SYMBOL_CHEATSHEET, GRAPH_PARITY, TABLE, PCGRAPH_FORMAT, RUN_MATRIX, MATH_ENGINE, STORAGE, FILE_FORMATS, APPLICATIONS_ARCHITECTURE, HARDWARE_TEST_v1.22.1, FEATURE_MATRIX, ROADMAP, BUILD_STATUS, CHANGELOG, TESTING, README, docs/README, releases/v1.22.1, CONTINUE, VERSION |

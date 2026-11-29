@@ -47,7 +47,7 @@ solo sulla Plus ([reports/SVILUPPO_v1.22.1.md](reports/SVILUPPO_v1.22.1.md)).
 | AddressSanitizer + UBSan bloccante (`--sanitize`) | 82/82 sul codice finale | 55/55 |
 | ThreadSanitizer (`--tsan`) | superato | superato |
 | Relay AI (Python, `unittest`) | 15/15 | — |
-| Fuzzing (≥ 300 s per harness nuovo o toccato) | ⟨FUZZ_BS⟩ | — |
+| Fuzzing (≥ 300 s per harness nuovo o toccato) | sul codice finale: `fuzz_conversion` **105 512** esecuzioni (303 s), `fuzz_dual` **15 081** (320 s), `fuzz_workspace` **1 394 930** (306 s), `fuzz_expr` **321 687** (310 s), `fuzz_modes` **1 909 014** (306 s), `fuzz_ui` **12 201** (311 s), `fuzz_pcgraph` **2 552 746** (304 s), `fuzz_eactivity` **5 046** (303 s) e con i soli documenti **3 967 546** (303 s): **nessun crash, nessun timeout, nessun artefatto** | — |
 | Compatibilità del record | record reali della v1.22.0 letti e riscritti uguali salvo la firma; ritorno alla v1.22.0 vera senza perdere le sezioni `0x0104`, `0x0106`, `0x0113` (`workspace_v1221_test`) | record reale della v1.22.0 (v11) letto e riscritto uguale |
 | Simulatore (`tools/sim_compare.py`) | 273 identici: 245 precedenti invariati, 28 nuovi (256–283) | 245 identici alla v1.22.0 (stessi script, codice della v1.22.0 contro la v1.22.1) |
 
