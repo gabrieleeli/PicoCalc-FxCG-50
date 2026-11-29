@@ -71,6 +71,7 @@ set(FXAI_CORE_SOURCES
   ${FXAI_ROOT}/src/apps/graph_app.cpp
   ${FXAI_ROOT}/src/apps/graph_plot.cpp
   ${FXAI_ROOT}/src/apps/graph_files.cpp
+  ${FXAI_ROOT}/src/apps/graph_view.cpp
   ${FXAI_ROOT}/src/apps/table_app.cpp
   ${FXAI_ROOT}/src/apps/system_app.cpp
   ${FXAI_ROOT}/src/apps/memory_app.cpp
@@ -191,6 +192,13 @@ fxai_feature(SERVICE UNITS     BOARDS PICO_PLUS_2W SYMBOLS 2fx5units 2fx7unitfmt
 # livelli), dalle pagine COSTANTI di SYMBOLS e dalle unita' atomiche di units.cpp;
 # solo sulla Plus (il Pico 2 W congelato tiene le 22 costanti della v1.16.0).
 fxai_feature(SERVICE PHYSCONST BOARDS PICO_PLUS_2W SYMBOLS 2fx9physconst SOURCES src/physical_constants.cpp)
+# v1.22.1: Graph e Table alla parita' completa (dal branch della v1.18.0 mai unito):
+# Dual Screen G+G, Graph to Table e T+G, FORMAT durante lo SKETCH, suffissi ° ʳ ᵍ,
+# immagini a due livelli e cartelle, correzioni E1-E6, solo sulla Plus. Il disegno
+# condiviso dei riquadri (src/apps/graph_view.cpp, codice spostato da graph_plot e
+# table_app) e' compilato su entrambe le schede; sul Pico 2 W congelato tutte le
+# funzioni nuove restano spente (features::kGraphParity) e si comporta come la v1.16.0.
+fxai_feature(SERVICE GRAPHPARITY BOARDS PICO_PLUS_2W SYMBOLS 8GraphApp8dualOnly 8GraphApp10zoomTarget SOURCES src/apps/graph_dual.cpp)
 # Python: MicroPython v1.24.1 (porta embed, third_party/micropython) compilato in C
 # senza warning ne' sanitizer (codice di terzi, come FatFs e LittleFS).
 file(GLOB _fxai_mp_py RELATIVE ${FXAI_ROOT} ${FXAI_ROOT}/third_party/micropython/micropython_embed/py/*.c)
@@ -259,7 +267,9 @@ set(FXAI_PLUS_UI_SIZE_SOURCES
   ${FXAI_ROOT}/src/apps/conic_app.cpp ${FXAI_ROOT}/src/apps/symbols_app.cpp ${FXAI_ROOT}/src/geometry_file.cpp
   # v1.22.1: tabelle e convertitori di CONVERSION e il suo controller (un tasto alla volta)
   ${FXAI_ROOT}/src/units.cpp ${FXAI_ROOT}/src/unit_formats.cpp ${FXAI_ROOT}/src/apps/conversion_plus_app.cpp
-  ${FXAI_ROOT}/src/physical_constants.cpp)
+  ${FXAI_ROOT}/src/physical_constants.cpp
+  # v1.22.1: regole del Dual Screen di Graph e Table (logica, non il disegno delle curve)
+  ${FXAI_ROOT}/src/apps/graph_dual.cpp)
 # v1.22.1: sulla Plus anche il codice freddo fuori dai motori di calcolo e di disegno
 # (un tasto, un salvataggio o un trasferimento alla volta): editor naturale,
 # cronologia e ricalcolo di Run-Matrix (il valutatore resta a -O2), diagnostica,

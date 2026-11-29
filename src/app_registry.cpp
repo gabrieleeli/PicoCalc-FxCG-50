@@ -25,8 +25,13 @@ const char* const kStatisticsSrc[] = {"src/apps/statistics_app.cpp", "src/apps/s
 #else
 const char* const kStatisticsSrc[] = {"src/apps/statistics_app.cpp", nullptr};
 #endif
-const char* const kGraphSrc[] = {"src/apps/graph_app.cpp", "src/apps/graph_plot.cpp", "src/apps/graph_files.cpp", nullptr};
-const char* const kTableSrc[] = {"src/apps/table_app.cpp", nullptr};
+#if FXAI_SERVICE_GRAPHPARITY
+// v1.22.1: Graph e Table alla parita' sulla Plus (Dual Screen in graph_dual.cpp); il disegno condiviso in graph_view.cpp.
+const char* const kGraphSrc[] = {"src/apps/graph_app.cpp", "src/apps/graph_plot.cpp", "src/apps/graph_files.cpp", "src/apps/graph_view.cpp", "src/apps/graph_dual.cpp", nullptr};
+#else
+const char* const kGraphSrc[] = {"src/apps/graph_app.cpp", "src/apps/graph_plot.cpp", "src/apps/graph_files.cpp", "src/apps/graph_view.cpp", nullptr};
+#endif
+const char* const kTableSrc[] = {"src/apps/table_app.cpp", "src/apps/graph_view.cpp", nullptr};
 const char* const kEquationSrc[] = {"src/apps/equation_app.cpp", "src/apps/math_field.cpp", "src/equation.cpp", nullptr};
 const char* const kMemorySrc[] = {"src/apps/memory_app.cpp", nullptr};
 const char* const kSystemSrc[] = {"src/apps/system_app.cpp", nullptr};
@@ -105,7 +110,12 @@ constexpr AppInfo kApps[AppCount] = {
      s::Expression | Ui | s::Stats | s::Storage | s::Models | Shell | s::TextEdit | s::StepTask | s::Graph2D | s::Binding, d::Settings | d::Memory | d::Lists, 0, nullptr, Plus},
 #endif
     {AppId::Graph, "Graph", "5", rgb888To565(60, 70, 200), AppStatus::Available,
+#if FXAI_SERVICE_GRAPHPARITY
+     "Grafici Y=, r=, parametrici, X=, disequazioni (Y1..Y20); trace, zoom, V-Window, sketch con FORMAT, G-Solve, modify, memorie, PICT a due livelli "
+     "e cartelle, progetti .pcgraph; Dual Screen G+G e Graph to Table (parita' del capitolo 5, v1.22.1)",
+#else
      "Grafici Y=, r=, parametrici, X=, disequazioni (Y1..Y20); trace, zoom, V-Window, sketch, G-Solve, modify, memorie, PICT, progetti .pcgraph su microSD",
+#endif
      nullptr, s::Expression | Ui | s::MathRender | s::Storage | s::GraphCore | s::Files,
      d::Settings | d::Memory | d::Functions | d::View | d::Table | d::Lists | d::Graph,
      linkTo(AppId::Table) | linkTo(AppId::RunMatrix), kGraphSrc},
@@ -121,7 +131,12 @@ constexpr AppInfo kApps[AppCount] = {
      s::Expression | Ui | s::MathRender | s::Storage | s::Models | Shell | s::StepTask | s::Graph2D | s::Binding, d::Settings | d::Memory | d::View, 0, nullptr, Plus},
 #endif
     {AppId::Table, "Table", "7", rgb888To565(120, 70, 200), AppStatus::Available,
+#if FXAI_SERVICE_GRAPHPARITY
+     "Tabelle di Y=, r= e parametriche (Y1..Y20) da range o lista, derivate, EDIT/ROW, LISTMEM, STYLE e FORMAT; GPH-CON/GPH-PLT verso Graph "
+     "e Dual Screen T+G (parita' del capitolo 5, v1.22.1)",
+#else
      "Tabelle di Y=, r= e parametriche (Y1..Y20) da range o lista, derivate, EDIT/ROW, LISTMEM; GPH-CON/GPH-PLT verso Graph",
+#endif
      nullptr, s::Expression | Ui | s::MathRender | s::Storage | s::GraphCore | s::ModeShell, d::Settings | d::Memory | d::Functions | d::View | d::Table | d::Lists | d::Graph,
      linkTo(AppId::Graph), kTableSrc},
 #if FXAI_BOARD_PICO_PLUS_2W
@@ -292,7 +307,7 @@ const char* const kHHelp[] = {"cheatsheet.hpp", nullptr};
 #endif
 const char* const kHRunCore[] = {"run_matrix.hpp", nullptr};
 const char* const kHModels[] = {"app_models.hpp", nullptr};
-const char* const kHGraphCore[] = {"graph_model.hpp", "graph_engine.hpp", "graph_solve.hpp", "table_model.hpp", "limits.hpp", nullptr};
+const char* const kHGraphCore[] = {"graph_model.hpp", "graph_engine.hpp", "graph_solve.hpp", "table_model.hpp", "graph_view.hpp", "limits.hpp", nullptr};
 const char* const kHFiles[] = {"file_store.hpp", "graph_file.hpp", "pict.hpp", "csv_io.hpp", nullptr};
 const char* const kHDiag[] = {"diagnostics.hpp", nullptr};
 const char* const kHGraph3D[] = {"graph3d.hpp", "graph3d_model.hpp", "limits.hpp", nullptr};

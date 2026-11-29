@@ -39,6 +39,9 @@ endif()
 if("FXAI_MODE_PYTHON=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_FUZZERS fuzz_python)                 # v1.17.0, solo Pico Plus 2 W
 endif()
+if("FXAI_SERVICE_GRAPHPARITY=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
+  list(APPEND FXAI_FUZZERS fuzz_dual)                   # v1.22.1, solo Pico Plus 2 W: Dual Screen di Graph/Table
+endif()
 if("FXAI_SERVICE_UNITS=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_FUZZERS fuzz_conversion)             # v1.22.1, solo Pico Plus 2 W: formati e simboli di CONVERSION
 endif()

@@ -1,0 +1,29 @@
+// Generatore della fixture workspace_v1_22_1_back.inc: il RITORNO ALLA v1.22.0.
+// Compilato contro fxai_core della v1.22.0 (tag v1.22.0, main 00c8de6) per la Pimoroni Pico Plus 2 W:
+// legge il record v12 scritto dalla v1.22.1 (file del primo argomento, prodotto da
+// FXAI_DUMP_V1221=<file> build/host-pico_plus_2w/workspace_v1221_test) con le sezioni nuove
+// 0x0104 (Dual Screen di Graph), 0x0106 (T+G di Table) e 0x0113 (CONVERSION), che la v1.22.0
+// non conosce e conserva intatte (preservedSections), e lo riscrive come al primo salvataggio.
+#include "workspace.hpp"
+#include <cstdio>
+#include <memory>
+#include <vector>
+using namespace fx;
+int main(int argc, char** argv) {
+    if (argc < 2) return 2;
+    std::FILE* f = std::fopen(argv[1], "rb");
+    if (!f) return 2;
+    std::vector<std::uint8_t> in;
+    for (int c; (c = std::fgetc(f)) != EOF;) in.push_back(static_cast<std::uint8_t>(c));
+    std::fclose(f);
+    auto ws = std::make_unique<Workspace>();
+    if (!deserializeWorkspace(in.data(), in.size(), *ws)) return 1;
+    const auto rec = serializeWorkspace(*ws);
+    std::printf("// Record v12 of v1.22.1 (tests/workspace_v1221_test.cpp, FXAI_DUMP_V1221) read and saved again by v1.22.0\n");
+    std::printf("// (Pimoroni Pico Plus 2 W): sections kept by v1.22.0 without knowing them:");
+    for (const auto& s : ws->preservedSections) std::printf(" 0x%04X", static_cast<unsigned>(s.id));
+    std::printf(".\n// Generated with the v1.22.0 sources (tag v1.22.0, main 00c8de6): tests/fixtures/gen_workspace_v1_22_1_back.cpp.txt.\n");
+    for (std::size_t i = 0; i < rec.size(); ++i) std::printf("0x%02X,%s", rec[i], (i % 20 == 19) ? "\n" : "");
+    std::printf("\n");
+    return 0;
+}

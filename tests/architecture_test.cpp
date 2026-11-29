@@ -87,6 +87,7 @@ int buildFlag(const std::string& name) {
         {"FXAI_BOARD_PICO_PLUS_2W", 0}, {"FXAI_BOARD_PICO2W", 1},
 #endif
         {"FXAI_SERVICE_UNITS", FXAI_SERVICE_UNITS}, {"FXAI_SERVICE_PHYSCONST", FXAI_SERVICE_PHYSCONST},
+        {"FXAI_SERVICE_GRAPHPARITY", FXAI_SERVICE_GRAPHPARITY},
     };
     for (const auto& f : flags) if (name == f.name) return f.value;
     return -1;
