@@ -306,6 +306,9 @@ come nei file, [FILE_FORMATS.md](FILE_FORMATS.md)):
 | `0x0114` | Python | **v1.22.0: versione 2** (il primo byte; la 1 della v1.17.0 si legge, la sua storia della SHELL si scarta): cartella aperta nell'elenco di `CODE/PY` (≤ 255 byte), ultimo script (≤ 255), migrazione di `PICOCALC/PY` già proposta (u8). Gli script non sono nel record: stanno sulla microSD in `PICOCALC/CODE/PY` |
 | `0x0101` | Statistics (v1.18.0) | StatGraph1–3 (tipo, liste, frequenza, marcatore, colore, Color Link, outlier, Pie, Bar, Start/Width), SET di CALC (1Var XList/Freq, 2Var Freq; 2Var XList/YList restano in `Settings`), SET UP (Stat Wind, Resid List, Q1Q3 Type), colori e formule delle 26 liste, risultati dell'ultimo calcolo (VARS › STAT); solo numeri finiti |
 | `0x0117` | Distribution (v1.18.0) | funzione scelta, parametri di ogni funzione usata, Tail, Data, liste, Save Res, ultimo risultato |
+| `0x0104` | Graph (v1.22.1) | Dual Screen di Graph: `u8` modo (0 Off, 1 G+G, 2 GtoT), V-Window del sotto-schermo (9 × `f64`, controllata come la V-Window), 20 × `u8` indicatori (0 principale, 1 «S» solo sotto, 2 «E» entrambi), `u8` tipo della tabella del GtoT (Y=, r=, Param), `u16` righe (≤ 999) + `f64` valori finiti |
+| `0x0106` | Table (v1.22.1) | `u8` Dual Screen T+G (0 Off, 1 On) |
+| `0x0113` | Conversion (v1.22.1) | `u8` numero dei tassi (16) e i tassi (`f64` ≥ 0, unità per 1 EUR; 0 = non impostato), `f64` DPI (0–100 000], `f64` massa molare (0–1E9], `u8` recenti (≤ 8) ciascuno con `u16` voce (tipo << 8 \| indice: 0 grandezza, 1 formato, 2 valute), `u16` da, `u16` a, `i8` prefisso da, `i8` prefisso a (−1…63), `u16` + testo del valore (≤ 64), `u8` preferiti (≤ 16) con `u16` voce |
 
 Una modalità scrive la sua sezione solo quando lo stato è diverso da quello
 iniziale. Regole di lettura in più rispetto alla versione 11:
@@ -359,6 +362,26 @@ e Python riparte dai valori iniziali; gli script restano sulla SD in
 `PICOCALC/CODE/PY` (la v1.21.0 non li vede: la sua modalità Python usa ancora
 `PICOCALC/PY`, che la migrazione «originali tenuti» lascia al suo posto).
 Tornando alla v1.22.0 la cartella e l'ultimo script si rileggono.
+
+**v1.22.1: sezioni nuove della Plus.** Le preferenze di CONVERSION (`0x0113`)
+e il Dual Screen di Graph (`0x0104`) e di Table (`0x0106`) sono **sezioni
+nuove** della versione 1, scritte solo quando lo stato non è quello iniziale:
+un record senza queste funzioni resta byte per byte quello della v1.22.0 salvo
+la firma (verificato con il record reale della v1.22.0 in
+`workspace_v1221_test`). Il branch della v1.14.0 di CONVERSION metteva le
+preferenze in coda a un record «v10», numero già usato dalla v1.14.0 di `main`:
+nella v1.22.1 non esiste un record v10 di CONVERSION. Il Raspberry Pi Pico 2 W
+congelato non scrive queste sezioni e conserva intatte quelle che trova.
+
+**v1.22.1, ritorno alla v1.22.0 sulla Plus.** La v1.22.0 non conosce le tre
+sezioni: le **conserva intatte** (`preservedSections`) e le riscrive al
+salvataggio, senza isolarle e senza perdite; tornando alla v1.22.1 si
+ritrovano tassi, preferiti, recenti e Dual Screen. Verificato con la v1.22.0
+vera (fixture `tests/fixtures/workspace_v1_22_1_back.inc`, scritta dai
+sorgenti del tag `v1.22.0`). Le immagini `.pcpict` versione 2 (a due livelli)
+e le cartelle sotto `PICOCALC/PICT` non si aprono con la v1.22.0 (immagine
+«creata da una versione più recente»): prima di tornare indietro conviene
+salvare di nuovo le immagini senza livelli (Esporta BMP) o tenerle nella radice.
 
 ## Programmi e librerie sulla microSD (v1.20.0)
 

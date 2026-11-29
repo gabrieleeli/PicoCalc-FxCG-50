@@ -1,5 +1,81 @@
 # Changelog
 
+## v1.22.1 — CONVERSION completo, catalogo delle costanti, Graph e Table alla parità
+
+Base: `main` = `00c8de6` (v1.22.0). La v1.22.1 porta in `main` le funzioni di
+**tre branch mai uniti**, adattate al codice della v1.22.0 senza unire le
+versioni vecchie: `claude/blissful-albattani-1dx6nb` (CONVERSION),
+`claude/physical-constants-codata-rtl5rv` (costanti) e
+`claude/graph-table-parity-v118-1is1v6` (Graph e Table). Tutte le funzioni
+nuove sono **solo sulla Pimoroni Pico Plus 2 W**; il **Raspberry Pi Pico 2 W
+resta congelato** alla v1.16.0 (stesse modalità e schermate; l'immagine
+cresce di 13 556 B per il disegno di Graph e Table nel modulo condiviso
+`graph_view.cpp`). Inventario dei 30 branch:
+[reports/ANALISI_FONTI_v1.22.1.md](reports/ANALISI_FONTI_v1.22.1.md);
+rapporto: [reports/SVILUPPO_v1.22.1.md](reports/SVILUPPO_v1.22.1.md); guide:
+[CONVERSION.md](CONVERSION.md), [PHYSICAL_CONSTANTS.md](PHYSICAL_CONSTANTS.md),
+[GRAPH_PARITY.md](GRAPH_PARITY.md), [TABLE.md](TABLE.md). **Nessuna prova su
+hardware fisico**: procedura [HARDWARE_TEST_v1.22.1.md](HARDWARE_TEST_v1.22.1.md)
+(HW-354…HW-371).
+
+### Nuovo (solo Pimoroni Pico Plus 2 W)
+- **CONVERSION completo** (MENU › K): 77 grandezze raggruppate e 771 unità con
+  i fattori esatti e le fonti, prefissi SI e IEC, conversioni non lineari (dB,
+  pH, AWG, L/100 km) e derivate (fotone, E=mc², kT, moli con la massa
+  molare), 19 conversioni di formato (basi, IEEE-754, numeri romani, Unicode,
+  date, coordinate, colori…), taglie, valute con i tassi inseriti
+  dall'utente; ricerca, SWAP, ALL, PREFIX, COPY, preferiti e recenti; il
+  valore si scrive come espressione, il risultato è esatto quando possibile e
+  va in Ans.
+- **OPTN › CONVERT** e `valore[da]▶[a]` di Run-Matrix leggono la **stessa
+  tabella**: le 106 unità della fx-CG50 danno gli stessi risultati di prima
+  bit per bit; le altre unità e i prefissi si scrivono a mano
+  (`10[nm]▶[eV]`, `30[dBm]▶[W]`).
+- **Catalogo delle costanti**: 73 costanti CODATA 2022, esatte SI 2019 e
+  astronomiche IAU in 7 gruppi, un'unica tabella per il parser (nomi della
+  v1.13 invariati, alias), la cronologia e l'editor (glifi come `mₑ`, un solo
+  token per `g₀`), **OPTN › CONST a due livelli** (gruppo → costante), le
+  **7 pagine COSTANTI di Symbols** con valore, unità e incertezza, e le unità
+  di CONVERSION che dipendono da costanti.
+- **Graph e Table alla parità del capitolo 5**: **Dual Screen G+G** (V-Window
+  del sotto-schermo, COPY, indicatori S/E, ZOOM sul sotto-schermo), **Graph to
+  Table** (EXE nel TRACE, CHANGE, R•DEL, LISTMEM), **T+G** in Table, FORMAT
+  durante lo SKETCH, suffissi ° ʳ ᵍ negli editor (OPTN › ANGLE), coordinate
+  accanto al puntatore, tasto della variabile nel TRACE, immagini `.pcpict`
+  **v2 a due livelli**, **cartelle** sotto `PICOCALC/PICT`, cursore del Fade
+  I/O, `Graph Y=sin`; Setup con «Dual Screen».
+- Glifi nuovi: ø ħ ‰ ⇄ ₕ ₖ ₘ ₙ ₚ ⊕ ☉.
+- Record v12: sezioni nuove `0x0104` (Graph), `0x0106` (Table) e `0x0113`
+  (preferenze di CONVERSION), scritte solo se diverse dai valori iniziali;
+  parte Dual delle strisce di eActivity; chiavi nuove del `.pcgraph`.
+
+### Corretto (solo Pimoroni Pico Plus 2 W)
+- E1–E6 del branch di Graph e Table: Tangent e Norm dello SKETCH, colore del
+  primo grafico, FORMAT dei grafici incollati, TRACE dopo GPH-CON, EXE nella
+  lista delle funzioni, STYLE e FORMAT di Table ([GRAPH_PARITY.md](GRAPH_PARITY.md)).
+- `docs/RUN_MATRIX.md` indicava 103 unità di CONVERT: la tabella ne ha sempre
+  avute 106 (anche sul Pico 2 W).
+
+### Compatibilità
+- Il record della v1.22.0 si legge senza avvisi; tornando alla v1.22.0 le
+  sezioni `0x0104`, `0x0106` e `0x0113` restano nel record e la v1.22.1 le
+  ritrova (provato con il codice vero della v1.22.0). Le immagini a due
+  livelli e le cartelle di `PICOCALC/PICT` non si aprono con la v1.22.0.
+
+### Interno
+- Tre servizi solo Plus (`FXAI_SERVICE_UNITS`, `FXAI_SERVICE_PHYSCONST`,
+  `FXAI_SERVICE_GRAPHPARITY`) con il controllo della mappa del linker del
+  Pico 2 W; `architecture_test` valuta gli `#if` di scheda e di servizio.
+- Budget della Plus invariato (90 %): `-Os` sul codice freddo
+  (`FXAI_PLUS_COLD_SIZE_SOURCES`) e sul controller di Python, con la riduzione
+  della tela di casioplot spostata nel nucleo (`py::drawReduced`); immagine
+  della Plus di 3 758 596 B (89,6 %, +25 672 B sulla v1.22.0).
+- Test nuovi `conversion_v114_test`, `physical_constants_test`,
+  `graph_v118_test`, `table_v118_test`, `workspace_v118_test`,
+  `workspace_v1221_test` (record reali della v1.22.0 sulle due schede e
+  ritorno alla v1.22.0); fuzzer nuovi `fuzz_conversion` e `fuzz_dual`;
+  schermate 256–283 (259 rigenerata per il raggio di Bohr CODATA 2022).
+
 ## v1.22.0 — Python alla parità del capitolo 17
 
 Base: `main` = `c055018` (v1.21.0). Sulla **Pimoroni Pico Plus 2 W** la

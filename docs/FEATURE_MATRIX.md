@@ -1,4 +1,20 @@
-# Feature matrix — v1.22.0
+# Feature matrix — v1.22.1
+
+La v1.22.1 integra le funzioni di tre branch mai uniti, **solo sulla Pimoroni
+Pico Plus 2 W**: **CONVERSION completo** (77 grandezze, 771 unità con prefissi
+SI e IEC, 19 formati, taglie, valute; OPTN › CONVERT e `[da]▶[a]` sulla stessa
+tabella), il **catalogo delle costanti** (73 costanti CODATA 2022, SI 2019 e
+IAU: parser, OPTN › CONST, Symbols) e **Graph e Table alla parità del capitolo
+5** (Dual Screen G+G, Graph to Table, T+G, FORMAT nello SKETCH, suffissi,
+immagini a due livelli e cartelle, E1–E6)
+([reports/ANALISI_FONTI_v1.22.1.md](reports/ANALISI_FONTI_v1.22.1.md),
+[reports/SVILUPPO_v1.22.1.md](reports/SVILUPPO_v1.22.1.md),
+[CONVERSION.md](CONVERSION.md), [PHYSICAL_CONSTANTS.md](PHYSICAL_CONSTANTS.md),
+[GRAPH_PARITY.md](GRAPH_PARITY.md), [TABLE.md](TABLE.md)). Il **Raspberry Pi
+Pico 2 W resta congelato alla v1.16.0**: nessuna funzione nuova; la sua
+immagine cresce di 13 556 B per lo spostamento del disegno di Graph e Table in
+`graph_view.cpp`, con le schermate del simulatore identiche alla v1.22.0.
+Nessuna voce è provata su hardware ([HARDWARE_TEST_v1.22.1.md](HARDWARE_TEST_v1.22.1.md)).
 
 La v1.22.0 porta **Python alla parità del capitolo 17** sulla **Pimoroni Pico
 Plus 2 W** (stato **Available**): script `.py` sulla microSD in
@@ -272,7 +288,9 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Forme esatte conservate nelle memorie Mat/Vct (fino a 64 elementi nella v1.11.0; dalla v1.13.0 senza limite per memoria, budget della scheda, celle decimali conservate) | TESTED ON HOST (v1.13.0) |
 | Errori Dimension ERROR / Type ERROR con posizione | TESTED ON HOST (v1.10.0) |
 | Vettori: somma, prodotto scalare/vettoriale, norma, angolo (API C++) | TESTED ON HOST |
-| Conversioni metriche (10 grandezze, prefissi SI) | TESTED ON HOST |
+| Conversioni metriche (10 grandezze, prefissi SI; Pico 2 W) | TESTED ON HOST |
+| Plus (v1.22.1): unica tabella delle unità (77 categorie, 771 unità, prefissi SI/IEC, lineari, affini, inverse, funzioni; fattori esatti e fonti), conversioni esatte, 19 conversioni di formato | TESTED ON HOST | `conversion_v114_test` (5 636 controlli), `fuzz_conversion`; [CONVERSION.md](CONVERSION.md) generato dal test |
+| Plus (v1.22.1): catalogo delle costanti (73, CODATA 2022, SI 2019, IAU) per parser, glifi, CONST, SYMBOLS e unità; nomi della v1.13 invariati | TESTED ON HOST | `physical_constants_test` (9 688 controlli); [PHYSICAL_CONSTANTS.md](PHYSICAL_CONSTANTS.md) |
 | Limiti di lunghezza/annidamento e budget di stack ("Stack ERROR", "Memory ERROR") | TESTED ON HOST (budget del firmware verificato solo con `-fstack-usage`) |
 
 ## Modalità
@@ -306,12 +324,14 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Graph: progetti `.pcgraph` su microSD (NEW/OPEN/SAVE/SAVE AS/RENAME/DELETE) | TESTED ON SIMULATOR | scheda simulata; formato in [PCGRAPH_FORMAT.md](PCGRAPH_FORMAT.md) |
 | Graph: budget dei punti 40 000/400 000 con la PSRAM (6000/24 000 senza) | TESTED ON HOST | `graphics_memory_test`: 20 parametriche dense complete con la PSRAM, troncate senza |
 | Graph: layer statici in PSRAM durante TRACE/puntatore | TESTED ON HOST | immagine identica al pixel a un ridisegno completo (`graphics_memory_test`) |
-| Graph: Dual Screen G+G/GtoT, Graph to Table | NOT STARTED | |
+| Graph: Dual Screen G+G/GtoT, Graph to Table | TESTED ON SIMULATOR | **v1.22.1, solo Plus**: `graph_v118_test`, screenshot 271–277; Pico 2 W: non presente (congelato) |
+| Graph (Plus, v1.22.1): FORMAT durante lo SKETCH, suffissi ° ʳ ᵍ negli editor, coordinate accanto al puntatore, tasto della variabile, AC torna alla lista, immagini `.pcpict` v2 a due livelli, cartelle sotto `PICOCALC/PICT`, cursore del Fade I/O, `Graph Y=sin`, correzioni E1–E5 | TESTED ON SIMULATOR | `graph_v118_test`, screenshot 278–281; [GRAPH_PARITY.md](GRAPH_PARITY.md) |
 | Graph: disegno dei comandi grafici di Run-Matrix (EXIT torna a Run-Matrix) | TESTED ON SIMULATOR | v1.11.0 |
 | Grafici impliciti (f(x,y)=0) | NOT STARTED | non presenti nella modalità Graph della CG50 (Conic Graphs) |
 | Table: lista delle relazioni, Y=/r=/Param, SET, Variable Range/List, derivate, celle di 6 caratteri | TESTED ON SIMULATOR | [TABLE.md](TABLE.md), screenshot 32, 35–37 |
 | Table: EDIT, ROW DELETE/INSERT/ADD, DELETE, LISTMEM, GPH-CON/GPH-PLT dalle righe | TESTED ON HOST | `table_test` |
-| Table: Dual Screen T+G | NOT STARTED | sessione v1.9.0 |
+| Table: Dual Screen T+G | TESTED ON SIMULATOR | **v1.22.1, solo Plus**: `table_v118_test`, screenshot 282–283 |
+| Table (Plus, v1.22.1): STYLE = stile della linea e OPTN › FORMAT (E6), OPTN › ANGLE, TRACE sulle righe della tabella (E4), AC dopo GPH-CON | TESTED ON HOST | `table_v118_test`, `table_test` |
 | Equation: schermate e tasti del manuale (Select Type, Number of Unknowns/Degree, SOLVE DELETE CLEAR EDIT, REPEAT, EXE/EXIT) | TESTED ON SIMULATOR | v1.12.0; screenshot 08, 62–76 (`tests/sim/equation.txt`) |
 | Equation: coefficienti come espressioni esatte e complesse, editor Math/Line, EDIT | TESTED ON SIMULATOR | v1.12.0 |
 | Equation SIML 2–6: soluzioni esatte/decimali, No Solution, Infinitely Many Solutions con la formula, complessi, S⇔D | TESTED ON SIMULATOR | v1.12.0 (`equation_v112_test`) |
@@ -323,9 +343,9 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Sistemi di disequazioni (interfaccia) | NOT STARTED | estensione non presente sulla fx-CG50; API `solveInequalitySystem` (grado ≤ 2) TESTED ON HOST |
 | System / Set Up | TESTED ON HOST | |
 | Memory | TESTED ON HOST | |
-| Conversion | TESTED ON HOST | |
+| Conversion | TESTED ON SIMULATOR | **v1.22.1, Plus**: convertitore completo (categorie raggruppate, ricerca, SWAP, ALL, PREFIX, COPY, preferiti e recenti nella sezione `0x0113`, valute), `apps_flow_test`, screenshot 256–264; Pico 2 W: 10 grandezze (v1.16.0) |
 | AI Chat (Claude / ChatGPT) | TESTED ON HOST | con trasporto simulato; rete reale da collaudare |
-| Symbols (guida) | TESTED ON HOST | |
+| Symbols (guida) | TESTED ON SIMULATOR | **v1.22.1, Plus**: 7 pagine COSTANTI con scorrimento, screenshot 268–270; Run-Matrix OPTN › CONST a due livelli, screenshot 265–267 |
 | eActivity (v1.16.0, entrambe le schede): elenco dei file con cartelle (3 livelli), OPEN, NEW, DELETE («Delete eActivity?»), SEARCH («Not Found»), MEMO (JUMP, EDIT, DETAIL, DELETE, DEL-ALL, «No MEMO») | TESTED ON SIMULATOR | `eactivity_test` (due profili); screenshot 108, 109, 126, 127 |
 | eActivity: righe di testo (255 byte, a capo sulle parole, EXE a capo, AC sulla riga visualizzata, A⇔a, CHAR), espressioni Math nel testo (MATH, modelli, ← → dentro e fuori), TEXT ⇔ CALC | TESTED ON SIMULATOR | screenshot 110, 111, 120 |
 | eActivity: righe di calcolo con il nucleo di Run-Matrix (forme esatte, S⇔D da OPTN, scorrimento), ricalcolo delle righe seguenti fino alla riga di stop a passi con AC → Break | TESTED ON SIMULATOR | screenshot 112; `fuzz_eactivity` |
@@ -410,6 +430,7 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | File `.pcsheet`, `.pcdyna`, `.pcrecur`, `.pcconic`, `.pcfin`, `.pcgeo`, `.pcplot`, `.pclink` (v1.17.0, solo Plus) | TESTED ON HOST (`base_modes_test`, `fuzz_sheet`, `fuzz_modes`, `fuzz_link`) |
 | Record v12 (v1.17.0, solo Plus): firma della scheda e della versione, CRC per sezione, sezioni `0x0100 + AppId` delle dieci modalità (`0x0103`, `0x0105`, `0x0107`, `0x0108`, `0x010A`, `0x010B`, `0x010D`, `0x0110`, `0x0111`, `0x0114`), sezione danneggiata isolata con avviso all'avvio, migrazione dal record v11 della v1.16.0 (fixture); parti delle modalità nelle strisce dell'eActivity | TESTED ON HOST (`workspace_v117_test`, `apps_init_test`, `fuzz_workspace`) |
 | Record v12 (v1.18.0, solo Plus): sezione `0x0101` di Statistics (StatGraph1–3, SET di CALC, SET UP, colori e formule delle 26 liste, risultati dell'ultimo calcolo) e `0x0117` di Distribution, scritte solo se diverse dai valori iniziali, isolate se danneggiate; un record senza le sezioni (v1.17.0 e prima) si legge con i valori iniziali | TESTED ON HOST (`statistics_test`, `statistics_flow_test` U02, `base_modes_test`, `fuzz_stats`, `fuzz_workspace`) |
+| Record v12 (v1.22.1, solo Plus): sezioni `0x0104` (Dual Screen di Graph), `0x0106` (T+G di Table) e `0x0113` (preferenze di CONVERSION), scritte solo se diverse dai valori iniziali, isolate se danneggiate; parte Dual delle strisce di eActivity; il record reale della v1.22.0 si legge e si riscrive uguale salvo la firma; la v1.22.0 vera conserva le tre sezioni e tornando alla v1.22.1 non si perde nulla | TESTED ON HOST (`workspace_v1221_test` con le fixture del tag v1.22.0, `workspace_v118_test`, `conversion_v114_test`, `fuzz_workspace`, `fuzz_dual`) |
 | Matrici e vettori salvati nel workspace (record v6) | TESTED ON HOST (v1.10.0) |
 | Matrici e liste come file CSV (manuale 2-48, 3-18) | TESTED ON HOST (v1.11.0) |
 | Record v9 (v1.13.0): List File, Sub Name, r e θ, Str, function memory, variabili Dyna/Recursion/TVM, celle decimali, ENG/◢/stringhe della cronologia; lettura dei record v7 della v1.11.0 (fixture) | TESTED ON HOST |
