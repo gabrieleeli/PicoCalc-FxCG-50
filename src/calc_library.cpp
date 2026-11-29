@@ -15,6 +15,8 @@ constexpr double kPi = 3.14159265358979323846;
 void need(bool ok, const char* what) { if (!ok) argumentError(what); }
 bool integral(double v) { return std::isfinite(v) && v == std::floor(v); }
 
+#if !FXAI_SERVICE_UNITS
+// Pico 2 W congelato: la tabella della v1.13.1 (sulla Plus: units.cpp).
 // ---------------------------------------------------------------- unita'
 const char* const kCategories[] = {"LENGTH", "AREA", "VOLUME", "TIME", "TMPR", "VELOCITY", "MASS", "FORCE", "PRESSURE", "ENERGY", "POWER", nullptr};
 // Fattori verso le unita' SI (m, m², m³, s, K, m/s, kg, N, Pa, J, W).
@@ -47,6 +49,7 @@ const UnitInfo kUnits[] = {
     {"W", 10, 1, 0}, {"calth/s", 10, 4.184, 0}, {"hp", 10, 745.69987158227, 0}, {"ft\xE2\x80\xA2lbf/s", 10, 1.3558179483314, 0},
     {"Btu/min", 10, 17.584264210, 0},
 };
+#endif
 
 // ---------------------------------------------------------------- distribuzioni
 // Inversa monotona per bisezione: il piu' piccolo x con cdf(x) >= target
@@ -124,6 +127,39 @@ long dayNumber(double m, double d, double y) {
 }
 } // namespace
 
+#if FXAI_SERVICE_UNITS
+const char* const* unitCategories() noexcept { return units::fxCategoryNames(); }
+std::vector<const UnitInfo*> unitsOf(std::size_t category) {
+    std::vector<const UnitInfo*> out;
+    if (category >= 11) return out;
+    std::size_t first = 0, count = 0;
+    units::unitsOf(category, first, count);
+    for (std::size_t i = first; i < first + count; ++i)
+        if (units::unit(i).has(units::flag::FxCG50)) out.push_back(&units::unit(i));
+    return out;
+}
+const UnitInfo* findUnit(const std::string& name) noexcept {
+    for (std::size_t c = 0; unitCategories()[c]; ++c) {
+        const units::Ref r = units::find(c, name);
+        if (r && r.prefix < 0 && r.unit->has(units::flag::FxCG50)) return r.unit;
+    }
+    return nullptr;
+}
+double convertUnit(double value, const UnitInfo& from, const UnitInfo& to) { return units::convertLinear(value, from, to); }
+bool unitToken(const std::string& name, bool extended) noexcept {
+    return findUnit(name) != nullptr || (extended && units::known(name, false, true));
+}
+double convertUnitNames(double value, const std::string& from, const std::string& to) {
+    const UnitInfo* a = findUnit(from);
+    const UnitInfo* b = findUnit(to);
+    if (a && b) return convertUnit(value, *a, *b);
+    units::Ref ra, rb;
+    const int r = units::resolve(from, to, ra, rb, false, true);
+    if (r == 2) throw SyntaxError("Syntax ERROR: unita' sconosciuta [" + (units::known(from, false, true) ? to : from) + "]");
+    if (r == 1) argumentError(("[" + from + "] e [" + to + "] misurano grandezze diverse").c_str());
+    return units::convert(value, ra, rb);
+}
+#else
 const char* const* unitCategories() noexcept { return kCategories; }
 std::vector<const UnitInfo*> unitsOf(std::size_t category) {
     std::vector<const UnitInfo*> out;
@@ -138,6 +174,7 @@ double convertUnit(double value, const UnitInfo& from, const UnitInfo& to) {
     if (from.category != to.category) throw MathError("Argument ERROR: [" + std::string(from.name) + "] e [" + to.name + "] misurano grandezze diverse");
     return (value + from.offset) * from.factor / to.factor - to.offset;
 }
+#endif
 
 // ---------------------------------------------------------------- distribuzioni
 double normPD(double x, double sigma, double mu) { return stats::normalPd(x, sigma, mu); }

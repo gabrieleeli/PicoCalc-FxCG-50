@@ -259,6 +259,33 @@ constexpr std::uint16_t ModeBase = 0x0100;
 constexpr std::size_t MaxSections = 64;                     // sezioni di un record
 constexpr std::size_t MaxSectionBytes = 4u * 1024u * 1024u; // una sezione (il record e' comunque limitato dallo slot)
 } // namespace section
+#if FXAI_SERVICE_UNITS
+// v1.22.1 (solo Pimoroni Pico Plus 2 W): preferenze di CONVERSION (sezione
+// 0x0113 del record v12): tassi delle valute inseriti dall'utente, DPI dei
+// pixel, massa molare, conversioni recenti e preferite. Le unita' sono nella
+// tabella di units.hpp; qui solo i riferimenti, controllati dal controller.
+struct ConversionState {
+    static constexpr std::size_t Currencies = 16;     // codici in conversion_plus_app.cpp (EUR, USD, ...)
+    static constexpr std::size_t MaxRecent = 8;
+    static constexpr std::size_t MaxFavorites = 16;
+    static constexpr std::size_t MaxValue = 64;        // caratteri del valore di una conversione recente
+    // Valute: unita' di ciascuna valuta per 1 EUR, inserite dall'utente (0 = non impostato).
+    std::array<double, Currencies> rates{};
+    double dpi{96};                  // pixel: punti per pollice
+    double molarMass{18.015};        // g/mol per Moli <-> massa
+    // Voce dell'elenco: (tipo << 8) | indice; tipo 0 grandezza, 1 formato, 2 valute.
+    struct Recent {
+        std::uint16_t entry{0};
+        std::uint16_t from{0}, to{0};
+        std::int8_t fromPrefix{-1}, toPrefix{-1};
+        std::string value;
+        bool operator==(const Recent&) const = default;
+    };
+    std::vector<Recent> recent;      // la piu' recente per prima
+    std::vector<std::uint16_t> favorites;
+    bool operator==(const ConversionState&) const = default;
+};
+#endif
 struct Workspace;
 // Codifica di una sezione conosciuta da questo firmware (src/workspace_sections.cpp).
 struct SectionCodec {
@@ -372,6 +399,9 @@ struct Workspace final : NameResolver, CollectionResolver, ServiceResolver {
 #endif
 #if FXAI_MODE_DISTRIBUTION
     dmode::State distribution;                  // modalita' Base Distribution
+#endif
+#if FXAI_SERVICE_UNITS
+    ConversionState conversion;                 // v1.22.1: CONVERSION (sezione 0x0113)
 #endif
 #if FXAI_BOARD_PICO_PLUS_2W
     // Record v12: sezioni di modalita' danneggiate trovate all'ultima lettura e

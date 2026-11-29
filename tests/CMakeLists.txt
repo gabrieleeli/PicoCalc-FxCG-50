@@ -84,6 +84,10 @@ endif()
 if("FXAI_MODE_GEOMETRY=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_TESTS geometry_test geometry_flow_test)
 endif()
+# v1.22.1: CONVERSION completo con l'unica tabella delle unita' (solo Pimoroni Pico Plus 2 W)
+if("FXAI_SERVICE_UNITS=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
+  list(APPEND FXAI_TESTS conversion_v114_test)
+endif()
 # v1.17.0: Link, prova di andata e ritorno con lo strumento per il PC (Python)
 if("FXAI_MODE_LINK=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   add_executable(link_peer ${CMAKE_CURRENT_LIST_DIR}/link_peer.cpp)
@@ -172,6 +176,10 @@ endforeach()
 
 # The architecture test reads the sources it checks.
 target_compile_definitions(architecture_test PRIVATE FXAI_SOURCE_ROOT="${FXAI_ROOT}")
+if(TARGET conversion_v114_test)
+  # conversion_v114_test genera e confronta docs/CONVERSION.md.
+  target_compile_definitions(conversion_v114_test PRIVATE FXAI_SOURCE_ROOT="${FXAI_ROOT}")
+endif()
 # v1.15.0 (F1): sorgenti compilati per questa scheda, confrontati con il registro.
 string(REPLACE ";" "," _fxai_compiled "${FXAI_COMPILED_SOURCES}")
 target_compile_definitions(architecture_test PRIVATE FXAI_COMPILED_SOURCES="${_fxai_compiled}")

@@ -178,6 +178,13 @@ fxai_feature(MODE PICTUREPLOT  BOARDS PICO_PLUS_2W SYMBOLS PicturePlotApp SOURCE
 fxai_feature(SERVICE STATFULL  BOARDS PICO_PLUS_2W SYMBOLS FitTask AnovaTask StatPlusView
   SOURCES src/stat_engine.cpp src/dist_core.cpp src/apps/statistics_plus_app.cpp src/apps/stat_plot.cpp)
 fxai_feature(MODE DISTRIBUTION BOARDS PICO_PLUS_2W SYMBOLS DistributionApp SOURCES src/distribution.cpp src/apps/distribution_app.cpp)
+# v1.22.1: CONVERSION completo (dal branch della v1.14.0 mai unito): l'unica tabella
+# delle unita' (units.cpp, letta anche da OPTN › CONVERT e da valore[da]▶[a] di
+# Run-Matrix), le conversioni di formato e il controller nuovo, solo sulla
+# Pimoroni Pico Plus 2 W; sul Pico 2 W congelato restano la tabella e la
+# modalita' della v1.16.0 (calc_library.cpp, conversion_app.cpp).
+fxai_feature(SERVICE UNITS     BOARDS PICO_PLUS_2W SYMBOLS 2fx5units 2fx7unitfmt
+  SOURCES src/units.cpp src/unit_formats.cpp src/apps/conversion_plus_app.cpp)
 # Python: MicroPython v1.24.1 (porta embed, third_party/micropython) compilato in C
 # senza warning ne' sanitizer (codice di terzi, come FatFs e LittleFS).
 file(GLOB _fxai_mp_py RELATIVE ${FXAI_ROOT} ${FXAI_ROOT}/third_party/micropython/micropython_embed/py/*.c)
@@ -243,7 +250,9 @@ set(FXAI_PLUS_UI_SIZE_SOURCES
   ${FXAI_ROOT}/src/apps/equation_app.cpp ${FXAI_ROOT}/src/apps/matrix_editor.cpp ${FXAI_ROOT}/src/apps/link_app.cpp
   ${FXAI_ROOT}/src/apps/financial_app.cpp ${FXAI_ROOT}/src/apps/picture_plot_app.cpp ${FXAI_ROOT}/src/apps/distribution_app.cpp
   ${FXAI_ROOT}/src/apps/dyna_app.cpp ${FXAI_ROOT}/src/apps/recursion_app.cpp ${FXAI_ROOT}/src/apps/spreadsheet_app.cpp
-  ${FXAI_ROOT}/src/apps/conic_app.cpp ${FXAI_ROOT}/src/apps/symbols_app.cpp ${FXAI_ROOT}/src/geometry_file.cpp)
+  ${FXAI_ROOT}/src/apps/conic_app.cpp ${FXAI_ROOT}/src/apps/symbols_app.cpp ${FXAI_ROOT}/src/geometry_file.cpp
+  # v1.22.1: tabelle e convertitori di CONVERSION e il suo controller (un tasto alla volta)
+  ${FXAI_ROOT}/src/units.cpp ${FXAI_ROOT}/src/unit_formats.cpp ${FXAI_ROOT}/src/apps/conversion_plus_app.cpp)
 # Sorgenti compilati (relativi al repository), per architecture_test.
 set(FXAI_COMPILED_SOURCES)
 foreach(_s ${FXAI_CORE_SOURCES})

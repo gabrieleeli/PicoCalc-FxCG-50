@@ -84,6 +84,9 @@ void Workspace::resetAll() {
 #if FXAI_MODE_DISTRIBUTION
     dmode::reset(distribution);
 #endif
+#if FXAI_SERVICE_UNITS
+    conversion = ConversionState{};
+#endif
 #if FXAI_BOARD_PICO_PLUS_2W
     damagedSections.clear();
     recordOrigin.clear();

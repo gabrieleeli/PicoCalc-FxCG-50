@@ -478,14 +478,17 @@ int main() {
                                 "sd_card.hpp", "fatfs_store.hpp", "value.hpp", "csv_io.hpp", "graph_commands.hpp", "calc_library.hpp", "equation.hpp", "limits.hpp",
                                 "graph3d_model.hpp",
                                 // v1.15.0: servizi puri delle fondamenta (F2, F3, F6, F8, F9)
-                                "step_task.hpp", "typed_files.hpp", "features.hpp", "binding.hpp", "program.hpp"};
+                                "step_task.hpp", "typed_files.hpp", "features.hpp", "binding.hpp", "program.hpp",
+                                // v1.22.1: l'unica tabella delle unita' e le conversioni di formato (puro calcolo)
+                                "units.hpp", "unit_formats.hpp"};
         const char* engineSrc[] = {"src/expression.cpp", "src/exact.cpp", "src/memory.cpp", "src/math_engine.cpp", "src/number_format.cpp",
                                    "src/solvers.cpp", "src/statistics.cpp", "src/run_matrix.cpp", "src/workspace.cpp", "src/storage.cpp", "src/app_models.cpp",
                                    "src/graph_model.cpp", "src/graph_engine.cpp", "src/graph_solve.cpp", "src/file_store.cpp", "src/graph_file.cpp", "src/pict.cpp",
                                    "src/sd_card.cpp", "src/fatfs_store.cpp", "src/value.cpp", "src/csv_io.cpp", "src/graph_commands.cpp",
                                    "src/calc_library.cpp", "src/equation.cpp", "src/graph3d_model.cpp",
                                    "src/step_task.cpp", "src/typed_files.cpp", "src/workspace_sections.cpp", "src/binding.cpp",
-                                   "src/coroutine.cpp", "src/program_lex.cpp", "src/program_parse.cpp", "src/program_parse_cs.cpp", "src/program_parse_java.cpp", "src/program_compile.cpp", "src/program_compile_decl.cpp", "src/program_compile_stmt.cpp", "src/program_compile_expr.cpp", "src/program_compile_call.cpp", "src/program_natives.cpp", "src/program_vm.cpp", "src/program_heap.cpp", "src/program_format.cpp", "src/program_lib.cpp", "src/program_lib_c.cpp", "src/program_lib_cpp.cpp", "src/program_lib_cs.cpp", "src/program_fx.cpp", "src/program_project.cpp", "src/sha256.cpp", "src/json_lite.cpp", "src/lib_manager.cpp", "src/lib_fetch.cpp", "src/code_store.cpp"};
+                                   "src/coroutine.cpp", "src/program_lex.cpp", "src/program_parse.cpp", "src/program_parse_cs.cpp", "src/program_parse_java.cpp", "src/program_compile.cpp", "src/program_compile_decl.cpp", "src/program_compile_stmt.cpp", "src/program_compile_expr.cpp", "src/program_compile_call.cpp", "src/program_natives.cpp", "src/program_vm.cpp", "src/program_heap.cpp", "src/program_format.cpp", "src/program_lib.cpp", "src/program_lib_c.cpp", "src/program_lib_cpp.cpp", "src/program_lib_cs.cpp", "src/program_fx.cpp", "src/program_project.cpp", "src/sha256.cpp", "src/json_lite.cpp", "src/lib_manager.cpp", "src/lib_fetch.cpp", "src/code_store.cpp",
+                                   "src/units.cpp", "src/unit_formats.cpp"};
         for (const char* h : engine)
             for (const auto& inc : includesOf(codeOnly(readFile(std::string("include/") + h))))
                 ::testutil::report(appLayer.count(inc) == 0, "engine header independent of the UI", h, 0, inc);

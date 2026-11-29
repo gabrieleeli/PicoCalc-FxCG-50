@@ -231,7 +231,9 @@ int main() {
         const std::size_t base = features::kSpreadsheet + features::kDynaGraph + features::kRecursion + features::kConicGraphs + features::kProgram +
                                  features::kFinancial + features::kLink + features::kGeometry + features::kPicturePlot + features::kPython +
                                  // v1.18.0: Statistics (0x0101) sulla Plus e Distribution (0x0117).
-                                 (board::config::kIsPicoPlus2W ? 1u : 0u) + features::kDistribution;
+                                 (board::config::kIsPicoPlus2W ? 1u : 0u) + features::kDistribution +
+                                 // v1.22.1: CONVERSION (0x0113) sulla Plus.
+                                 features::kUnits;
         CHECK(n == (features::kEActivity ? 1u : 0u) + base);
     }
     return testutil::finish("workspace_v115_test");

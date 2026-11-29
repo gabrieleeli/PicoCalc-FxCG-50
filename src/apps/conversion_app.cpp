@@ -1,4 +1,11 @@
-// CONVERSION: metric conversions (length, area, volume, time, speed, mass,
+// CONVERSION.
+#if FXAI_SERVICE_UNITS
+// v1.22.1: sulla Pimoroni Pico Plus 2 W il convertitore completo e' in
+// src/apps/conversion_plus_app.cpp (tabella unica di units.hpp, formati di
+// unit_formats.hpp, valute). Qui sotto, nell'#else, la modalita' della v1.16.0
+// del Raspberry Pi Pico 2 W congelato.
+#else
+// CONVERSION (Pico 2 W, v1.16.0): metric conversions (length, area, volume, time, speed, mass,
 // pressure, energy, power, temperature) using point_a::convert.
 #include "apps.hpp"
 #include "point_a.hpp"
@@ -73,3 +80,4 @@ void ConversionApp::draw(Context& ctx, gfx::Canvas& c) {
     ui::softKeys(c, k);
 }
 } // namespace fx::app
+#endif
