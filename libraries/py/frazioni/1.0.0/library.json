@@ -1,0 +1,17 @@
+{
+  "name": "frazioni",
+  "version": "1.0.0",
+  "language": "py",
+  "description": "Classe Frazione esatta: + - * / **, confronti, numero misto, da testo",
+  "author": "PicoCalc FxCG-50",
+  "license": "MIT",
+  "minFirmware": "1.22.0",
+  "dependencies": {},
+  "files": [
+    {
+      "path": "frazioni.py",
+      "sha256": "a091193d3454a01097c3414a5953676d7bc670020c12878aaceda19ba9e0c5ab",
+      "size": 3430
+    }
+  ]
+}

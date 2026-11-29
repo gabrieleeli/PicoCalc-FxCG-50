@@ -14,9 +14,9 @@
 //    turtle e matplotl scritti in Python.
 #include "apps.hpp"
 #include "code_store.hpp"
-#include "lib_manager.hpp"
 #include "line_editor.hpp"
 #include "mem_pools.hpp"
+#include "python_files.hpp"
 #include "python_port.hpp"
 #include "text_editor.hpp"
 #include <algorithm>
@@ -359,52 +359,6 @@ private:
     std::uint16_t tcol_{0};
 };
 
-// ---------------------------------------------------------------- file per import
-// "" = la cartella dello script; "/lib/<nome>/..." = una libreria installata in LIB/PY.
-class SdFiles final : public py::Files {
-public:
-    void set(files::FileSystem* fs, std::string folder, std::vector<std::pair<std::string, std::string>> libs) {
-        fs_ = fs;
-        folder_ = std::move(folder);
-        libs_ = std::move(libs);
-    }
-    std::vector<std::string> sysPath() const {
-        std::vector<std::string> p{""};
-        for (const auto& l : libs_) p.push_back("/lib/" + l.first);
-        p.push_back("/builtin");
-        return p;
-    }
-    Kind stat(const std::string& path) override {
-        const std::string real = map(path);
-        if (real.empty() || !fs_) return Kind::None;
-        code::Store st(fs_);
-        if (st.isFolder(real)) return Kind::Dir;
-        return st.exists(real) ? Kind::File : Kind::None;
-    }
-    bool read(const std::string& path, std::string& out) override {
-        const std::string real = map(path);
-        if (real.empty() || !fs_) return false;
-        code::Store st(fs_);
-        return st.readText(real, out, code::MaxEditBytes) == files::Status::Ok;
-    }
-private:
-    std::string map(const std::string& path) const {
-        if (path.find("..") != std::string::npos) return {};
-        if (path.rfind("/lib/", 0) == 0) {
-            const std::string rest = path.substr(5);
-            const std::size_t s = rest.find('/');
-            const std::string name = rest.substr(0, s);
-            for (const auto& l : libs_) if (l.first == name) return s == std::string::npos ? l.second : l.second + rest.substr(s);
-            return {};
-        }
-        if (path.empty() || path[0] == '/') return {};
-        return folder_ + "/" + path;
-    }
-    files::FileSystem* fs_{nullptr};
-    std::string folder_;
-    std::vector<std::pair<std::string, std::string>> libs_;
-};
-
 struct Entry {
     std::string name;
     bool dir{false};
@@ -437,7 +391,7 @@ struct PythonApp::View {
     bool catToShell{false};
     // sessione
     PlotCanvas plot;
-    SdFiles pyFiles;
+    py::SdFiles pyFiles;                         // import: cartella dello script, LIB/PY (python_files.cpp)
     std::unique_ptr<py::Session> session;
     step::Runner runner;
     bool script{false};                          // gira uno script (non una riga della SHELL)
@@ -552,10 +506,7 @@ void openEditor(Context& ctx, V& v, const std::string& rel) {
 
 // ---------------------------------------------------------------- sessione e SHELL
 void preparePaths(Context& ctx, V& v, const std::string& folderRel) {
-    std::vector<std::pair<std::string, std::string>> libs;
-    if (files::FileSystem* fs = sd(ctx); fs && fs->status() == files::Status::Ok)
-        for (const libs::Installed& l : libs::listInstalled(*fs, "py")) if (l.manifestOk) libs.emplace_back(l.manifest.name, l.root);
-    v.pyFiles.set(sd(ctx), folderPath(folderRel), std::move(libs));
+    v.pyFiles.setInstalled(sd(ctx), folderPath(folderRel));
     v.session->setFiles(&v.pyFiles);
     v.session->setSysPath(v.pyFiles.sysPath());
 }

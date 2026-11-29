@@ -269,6 +269,18 @@ int main() {
     r->key(pk::F1); r->settle();                                            // main.py (il primo)
     CHECK(has(consoleText(*r), "7 1/2"));
     r->key(pk::Esc);
+    // QP25: import distingue le maiuscole come CPython anche su FAT: Frazioni.py che importa
+    // la libreria frazioni non importa se stesso; "import util" non trova Util.py
+    put(card(), kRoot + "maiusc/Frazioni.py", "from frazioni import Frazione\nprint('fr', Frazione(3, 4))\n");
+    put(card(), kRoot + "maiusc/Util.py", "x = 42\n");
+    put(card(), kRoot + "maiusc/main.py", "try:\n    import util\nexcept ImportError:\n    print('util no')\nimport Util\nprint('Util', Util.x)\n");
+    openIn(*r, "maiusc");
+    r->key(pk::F1); r->settle();                                            // Frazioni.py (il primo)
+    CHECK(has(consoleText(*r), "fr 3/4"));
+    r->key(pk::Esc);
+    r->key(pk::F6); r->enter("main"); r->key(pk::F1); r->settle();
+    CHECK(has(consoleText(*r), "util no") && has(consoleText(*r), "Util 42"));
+    r->key(pk::Esc);
 
     // ---- PY-54...PY-56, PY-66, PY-67: il disegno, EXIT alla SHELL, input() alla SHELL, turtle e matplotl
     put(card(), kRoot + "disegno.py", "from casioplot import *\nfor x in range(384):\n    set_pixel(x, 100, (255, 0, 0))\nshow_screen()\nn = input('n? ')\nprint('n =', n)\n");
