@@ -311,7 +311,14 @@ int main() {
     {
         TA* t = r.tableWith({"x", "x^2"}, 0, 998, 1);
         r.key(pckey::Home); r.key(pckey::Down);
-        r.key(pckey::F4); r.type("3");                                // STYLE: Green
+        if (features::kGraphParity) {
+            // v1.22.1 (Plus, E6): STYLE e' lo stile della linea, OPTN › FORMAT stile e colore (manuale 5-33)
+            r.key(pckey::F4); r.type("3");                            // STYLE: Broken
+            CHECK(ws.functions[1].style == LineStyle::Broken);
+            r.key(pckey::F8); r.type("2"); r.type("3");               // OPTN > FORMAT > Line Color: Green
+        } else {
+            r.key(pckey::F4); r.type("3");                            // STYLE: Green (Pico 2 W, v1.16.0)
+        }
         CHECK(ws.functions[1].color == 2);
         r.key(pckey::F1);                                             // SELECT: Y2 off
         CHECK(!ws.functions[1].selected);

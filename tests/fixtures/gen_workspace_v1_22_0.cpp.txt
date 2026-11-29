@@ -1,0 +1,40 @@
+// Generatore della fixture workspace_v1_22_0.inc (sorgenti della v1.22.0: tag v1.22.0, main 00c8de6).
+// Compilato contro fxai_core della v1.22.0 con il profilo della scheda (FXAI_TEST_BOARD=PICO_PLUS_2W o PICO2W):
+// record v12 della Pimoroni Pico Plus 2 W (sezioni delle modalita') e v11 del Raspberry Pi Pico 2 W.
+// Contenuto: Deg, cronologia {10[cm]>[in], physc*2, {1,2,3}->List 1, 2.5->A}, Y1=sin(x) e Y2=x^2-1
+// (accese, Y2 rossa), V-Window -6.3..6.3 / -3.1..3.1, TABLE -3..3 passo 0.5, Fade 40 %,
+// eActivity cartella SCUOLA; sulla Plus anche foglio, Geometry, Python (sezione 0x0114 v2).
+#include "workspace.hpp"
+#include "run_matrix.hpp"
+#include <cstdio>
+#include <memory>
+using namespace fx;
+int main() {
+    auto ws = std::make_unique<Workspace>();
+    ws->settings.angle = AngleMode::Degrees;
+    ws->apply();
+    runCalculation(*ws, "10[cm]\xE2\x96\xB6[in]");
+    runCalculation(*ws, "physc*2");
+    runCalculation(*ws, "{1,2,3}\xE2\x86\x92List 1");
+    runCalculation(*ws, "2.5\xE2\x86\x92" "A");
+    ws->functions[0].expr = "sin(x)"; ws->functions[0].selected = true;
+    ws->functions[1].expr = "x^2-1"; ws->functions[1].selected = true; ws->functions[1].color = 1;
+    ws->view.xmin = -6.3; ws->view.xmax = 6.3; ws->view.ymin = -3.1; ws->view.ymax = 3.1;
+    ws->table.start = -3; ws->table.end = 3; ws->table.step = 0.5;
+    ws->graph.settings.fade = 40;
+    ws->eactivity.folder = "SCUOLA";
+#if FXAI_BOARD_PICO_PLUS_2W
+    ws->sheet.sheet.set(sheet::Ref{0, 1}, "2");
+    ws->sheet.sheet.set(sheet::Ref{1, 1}, "=A1*3");
+    geo::addLine(ws->geometry, geo::Kind::Segment, geo::addPoint(ws->geometry, 0, 0), geo::addPoint(ws->geometry, 3, 4));
+    ws->python.lastScript = "DEMO.py"; ws->python.folder = "scuola";
+#endif
+    const auto rec = serializeWorkspace(*ws);
+    std::printf("// Workspace record written by v1.22.0 (%s, format version %u): see tests/fixtures/gen_workspace_v1_22_0.cpp.txt.\n",
+                FXAI_BOARD_PICO_PLUS_2W ? "Pimoroni Pico Plus 2 W" : "Raspberry Pi Pico 2 W", static_cast<unsigned>(rec[4]));
+    std::printf("// Generated with the v1.22.0 sources (tag v1.22.0, main 00c8de6).\n");
+    for (std::size_t i = 0; i < rec.size(); ++i) std::printf("0x%02X,%s", rec[i], (i % 20 == 19) ? "\n" : "");
+    std::printf("\n");
+    auto back = std::make_unique<Workspace>();
+    return deserializeWorkspace(rec.data(), rec.size(), *back) ? 0 : 1;
+}

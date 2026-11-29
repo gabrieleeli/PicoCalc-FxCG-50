@@ -11,6 +11,7 @@
 #include "graph_engine.hpp"
 #include "graph3d.hpp"
 #include "table_model.hpp"
+#include "graph_view.hpp"
 #include "pict.hpp"
 #include "statistics.hpp"
 #if FXAI_BOARD_PICO_PLUS_2W
@@ -187,8 +188,16 @@ public:
     AppId id() const override { return AppId::Symbols; }
     void key(Context& ctx, const KeyEvent& ev) override;
     void draw(Context& ctx, gfx::Canvas& c) override;
+#if FXAI_SERVICE_PHYSCONST
+    unsigned page() const noexcept { return page_; }
+    unsigned selected() const noexcept { return selected_; }
+    unsigned firstVisible() const noexcept { return first_; }
+private:
+    unsigned page_{0}, selected_{0}, first_{0};   // first_: prima voce visibile (pagine che scorrono, v1.22.1)
+#else
 private:
     unsigned page_{0}, selected_{0};
+#endif
 };
 
 // Campo di input Math/Line (v1.12.0): lo stesso editor naturale di Run-Matrix
@@ -628,6 +637,7 @@ public:
     int probePixel(Context& ctx, gfx::Canvas& c, int row, int column) override;
 
     enum class Screen : std::uint8_t { List, Edit, Plot, Window, Setup, Format, Files };
+    struct SketchStyle { std::uint8_t color; LineStyle style; };   // colour and style of a SKETCH element
     // Plot screen states: plain graph, Trace (cursor on a curve), free pointer,
     // choice of a graph, G-Solve results, integral limits, Modify.
     enum class Mode : std::uint8_t { View, Trace, Pointer, Select, Results, Integral, Modify };
@@ -645,6 +655,24 @@ public:
     const std::vector<graph::Curve>& curves() const noexcept { return curves_; }
     bool cursor(double& x, double& y) const noexcept;    // trace/pointer position in graph coordinates
     const std::string& infoText() const noexcept { return bottomText_; }   // coordinates line shown last
+    const std::string& titleText() const noexcept { return topText_; }     // v1.18.0: first line shown last
+    const std::string& pointerLabel() const noexcept { return pointerLabel_; }   // v1.18.0: coordinates next to the trace pointer
+    // v1.18.0, Dual Screen (manual 5-23, 5-36, 5-55): G+G, GtoT (Graph) and T+G (TABLE's GPH-CON).
+    enum class Layout : std::uint8_t { Full, GraphGraph, GraphTable, TableGraph };
+    Layout layout(Context& ctx) const;
+    Layout builtLayout() const noexcept { return builtLayout_; }
+    // v1.22.1: sul Pico 2 W congelato la disposizione e' sempre lo schermo pieno, una
+    // costante per il compilatore (i rami del Dual Screen non entrano nell'immagine).
+    bool isLayout(Layout l) const noexcept { return features::kGraphParity ? builtLayout_ == l : l == Layout::Full; }
+    const std::vector<graph::Curve>& subCurves() const noexcept { return subCurves_; }
+    const std::vector<table::Column>& gtotTable() const noexcept { return gtotCols_; }
+    bool tableActive() const noexcept { return tableActive_; }          // GtoT: the table pane has the keys
+    const graphview::TableCursor& gtotCursor() const noexcept { return gtotCursor_; }
+    bool windowEditsSub() const noexcept { return windowSub_; }         // V-Window form of the sub-screen (F6 SOTTO)
+    const SketchStyle& sketchPen() const noexcept { return sketchFormat_; }      // v1.18.0: FORMAT of the running SKETCH operation
+    bool traceLines() const noexcept { return traceLines_; }            // supplementary lines of TRACE (manual 5-54)
+    bool fadeSliderOpen() const noexcept { return fadeSlider_; }        // Fade I/O slider (manual 5-12)
+    const std::string& filesFolder() const noexcept { return files_.folder; }
     static constexpr int PlotLeft = graphgeo::Left, PlotRight = graphgeo::Right, PlotTop = graphgeo::Top, PlotBottom = graphgeo::Bottom;
 
     // What the pointer, the trace cursor, the graph choice or a pop-up is for.
@@ -659,15 +687,17 @@ public:
         None, Type, Convert, Tool, Style, GMem, BuiltIn, File, ListOptn, EditMore, EditVars, EditList,
         Zoom, Sketch, SketchPlot, SketchLine, SketchItems, SketchItem, Solve, SolveIntegral, PlotOptn,
         Picture, PictureStore, PictureRecall, BgvWin, VMem, Square, Color, StyleSketch,
+        DualOptn, GtoTOptn, EditAngle,                  // v1.18.0
     };
     // Number / text pop-up purposes.
     enum class Ask : std::uint8_t {
         None, TraceValue, XValue, YValue, IntLower, IntUpper, ModifyValue, ModifyStep, GMemStore, GMemRecall,
         VMemStore, VMemRecall, PictStore, PictRecall, PictSaveAs, BmpSaveAs, ProjectSaveAs, ProjectRename, SketchText,
         RefY, RefR, RefXt, RefYt, RefX, Factor, FactorY, Fade, BgvSaveAs,
+        GtoTListMem, FolderNew,                         // v1.18.0
     };
-    enum class Browse : std::uint8_t { Projects, Pictures, Background };
-    enum class Confirm : std::uint8_t { None, DeleteFunction, DeleteFile, Overwrite, NewProject, OpenProject, BgvLoad, BgvSave, ClearSketch };
+    enum class Browse : std::uint8_t { Projects, Pictures, Background, PictSaveAs, BgvSaveAs };   // v1.18.0: folders and SAVE•AS
+    enum class Confirm : std::uint8_t { None, DeleteFunction, DeleteFile, Overwrite, NewProject, OpenProject, BgvLoad, BgvSave, ClearSketch, GtoTDeleteAll };
 
 private:
     struct Line { int fn; int sub; };                    // relation list line (sub 1 = Yt of a parametric pair)
@@ -699,7 +729,7 @@ private:
     void openSetup(Context& ctx);
     void applySetup(Context& ctx);
     void formatKey(Context& ctx, const KeyEvent& ev);
-    void openFormat(Context& ctx, int function, int sketchItem);
+    void openFormat(Context& ctx, int function, int sketchItem, int pasted = -1);   // sketchItem -2: the running SKETCH operation
     void menuChoice(Context& ctx, Menu menu, int choice);
     void showMenu(Menu m, const char* title, std::vector<std::string> items);
     void ask(Ask a, const std::string& prompt, const std::string& initial = {}, bool text = false);
@@ -739,7 +769,23 @@ private:
     void zoomAction(Context& ctx, int choice);
     void plotMenu(Context& ctx, Menu menu, int choice);
     bool plotAnswer(Context& ctx, Ask a, const std::string& text);
-    void bgvSave(Context& ctx, const std::string& path);
+    void bgvSave(Context& ctx, const std::string& path, bool keepView = false);
+    // v1.18.0: Dual Screen
+    graph::Viewport mainViewport(const Context& ctx) const { return graphview::viewport(ctx.ws.view, mainPane_); }
+    graph::Viewport subViewport(const Context& ctx) const { return graphview::viewport(ctx.ws.graph.dual.sub, graphview::Pane::Sub); }
+    bool onPane(const Context& ctx, const graph::Plot& p, bool sub) const;
+    // parts: bit 0 = background layer (picture with Fade, grid, axes, labels), bit 1 = graph layer.
+    void drawPaneLayers(Context& ctx, gfx::Canvas& c, bool sub, int parts = 3);
+#if FXAI_SERVICE_GRAPHPARITY
+    // v1.22.1 (solo Plus, graph_dual.cpp): Graph to Table e T+G.
+    void drawTablePane(Context& ctx, gfx::Canvas& c);
+    void tableKeyGtoT(Context& ctx, const KeyEvent& ev);
+    void storeGtoT(Context& ctx, const graph::Plot& p);
+    bool gtotColumns(Context& ctx);
+#endif
+    void dualOnly(Context& ctx, const char* what) const;             // error when the Dual Screen is not Off
+    ViewWindow& zoomTarget(Context& ctx);                             // G+G: ZOOM writes the sub-screen V-Window (D2)
+    void sketchFormatOpen(Context& ctx);
     void sketchAction(Context& ctx, Action a);
     void pointerDone(Context& ctx);
     void addSketch(Context& ctx, SketchItem item);
@@ -756,7 +802,7 @@ private:
     void newProject(Context& ctx);
     void saveProject(Context& ctx, const std::string& name);
     void openProject(Context& ctx, const std::string& name);
-    void openFiles(Context& ctx, Browse purpose);
+    void openFiles(Context& ctx, Browse purpose, const std::string& folder = {});
     void filesKey(Context& ctx, const KeyEvent& ev);
     void drawFiles(Context& ctx, gfx::Canvas& c);
     void storeGraphMemory(Context& ctx, int n);
@@ -829,6 +875,7 @@ private:
     // files
     struct FileList { std::vector<files::Entry> entries; int selected{0}, first{0}; Browse purpose{Browse::Projects}; std::string folder; std::string status; } files_;
     std::string pendingName_;
+    std::string saveFolder_;                             // v1.18.0: folder chosen for PICTURE / BGV-WIN SAVE•AS
     std::vector<std::string> windowText_;                // V-Window texts when the form was filled
     std::uint32_t lastBlink_{0};
     std::vector<std::int16_t> shade_;                    // integral shading: column, y0, y1 triples
@@ -850,6 +897,26 @@ private:
     bool keepPointer_{false};                            // next pointer starts at the trace point
     std::uint64_t fingerprint_{0};                       // data the plots were built from
     std::uint64_t sourceFingerprint(Context& ctx) const;
+    // v1.18.0: Dual Screen and the other parity items
+    graphview::Pane mainPane_{graphview::Pane::Full};
+    Layout builtLayout_{Layout::Full};
+    ViewWindow builtSub_{};
+    std::vector<graph::Curve> subCurves_;                // G+G: curves of the sub-screen
+    std::vector<char> onMain_;                           // plot drawn in the main screen (all but the G+G "S" ones)
+    std::size_t subRenderPlot_{0};
+    bool forceFull_{false};                              // PxlTest from Run-Matrix: always the full screen
+    bool tableActive_{false};
+    graphview::TableCursor gtotCursor_, tgCursor_;
+    std::vector<table::Column> gtotCols_;
+    std::string gtotError_;
+    std::uint64_t gtotKey_{0};
+    bool windowSub_{false};
+    std::vector<std::pair<std::uint8_t, LineStyle>> pastedFormat_;   // colour and style of the pasted graphs
+    int formatPasted_{-1};                               // FORMAT of a pasted graph (index in pasted_)
+    SketchStyle sketchFormat_{0, LineStyle::Normal};             // FORMAT during a SKETCH operation (style, colour)
+    bool sketchFormatSet_{false};
+    std::string pointerLabel_;
+    bool fadeSlider_{false};                             // Fade I/O slider (manual 5-12)
 };
 
 // TABLE: values of the Y= functions of the shared relation list (Y1..Y20,
@@ -875,7 +942,7 @@ public:
     bool cell(Context& ctx, int row, int column, double& out);
     std::string cellText(Context& ctx, int row, int column);
 private:
-    enum class Menu : std::uint8_t { None, Type, Style, Row, Optn };
+    enum class Menu : std::uint8_t { None, Type, Style, Row, Optn, Angle, Format, FormatStyle, FormatColor, Setup };
     enum class Ask : std::uint8_t { None, EditValue, ListMem };
     enum class Confirm : std::uint8_t { None, DeleteFunction, DeleteTable };
     struct Line { int fn; int sub; };                    // relation list line (sub 1 = Yt of a parametric pair)
@@ -963,6 +1030,76 @@ private:
     FileDialog dialog_;
 };
 
+#if FXAI_SERVICE_UNITS
+// v1.22.1 (solo Pimoroni Pico Plus 2 W; dal branch della v1.14.0): CONVERSION
+// completo (conversion_plus_app.cpp): tutte le grandezze di units.hpp (77
+// categorie, prefissi SI e IEC, derivate), le conversioni di formato di
+// unit_formats.hpp e le valute con tassi inseriti dall'utente. Il valore e'
+// un'espressione (A-Z, Ans); il risultato va in Ans. Preferenze nella sezione
+// 0x0113 del record (Workspace::conversion).
+class ConversionApp final : public App {
+public:
+    enum class Screen : std::uint8_t { Menu, Convert, All, Pick, Prefix, Rates };
+    AppId id() const override { return AppId::Conversion; }
+    void enter(Context& ctx) override;
+    void key(Context& ctx, const KeyEvent& ev) override;
+    void draw(Context& ctx, gfx::Canvas& c) override;
+    // Stato visibile (test e simulatore).
+    Screen screen() const noexcept { return screen_; }
+    std::uint16_t entry() const noexcept { return entry_; }
+    const std::string& result() const noexcept { return result_; }
+    const std::string& exactResult() const noexcept { return exact_; }
+    const std::string& query() const noexcept { return query_; }
+    std::string fromName() const;
+    std::string toName() const;
+    std::size_t menuRows() const noexcept { return rows_.size(); }
+    const ResultList& allList() const noexcept { return all_; }
+    // Apre una voce: (tipo << 8) | indice; tipo 0 grandezza, 1 formato, 2 valute.
+    void open(Context& ctx, std::uint16_t code);
+    void setValue(const std::string& text) { value_ = text; }
+    void setUnits(std::uint16_t from, std::uint16_t to) { from_ = from; to_ = to; fromPrefix_ = toPrefix_ = -1; }
+private:
+    struct Row { std::uint16_t code; std::int16_t recent; const char* header; };
+    void buildMenu(Context& ctx);
+    void menuKey(Context& ctx, const KeyEvent& ev);
+    void convertKey(Context& ctx, const KeyEvent& ev);
+    void pickKey(Context& ctx, const KeyEvent& ev);
+    void ratesKey(Context& ctx, const KeyEvent& ev);
+    void convert(Context& ctx);
+    void showAll(Context& ctx);
+    void swap();
+    void copy(Context& ctx);
+    void remember(Context& ctx);
+    void buildPick();
+    std::size_t optionCount() const;
+    std::string optionName(std::size_t i, bool withLabel) const;
+    std::string paramText(Context& ctx) const;
+    bool hasParam() const;
+    double convertValue(Context& ctx, double v, std::size_t from, int fromPrefix, std::size_t to, int toPrefix) const;
+    void drawMenu(Context& ctx, gfx::Canvas& c);
+    void drawConvert(Context& ctx, gfx::Canvas& c);
+    void drawPick(Context& ctx, gfx::Canvas& c);
+    void drawRates(Context& ctx, gfx::Canvas& c);
+
+    Screen screen_{Screen::Menu};
+    std::vector<Row> rows_;
+    int sel_{0};
+    mutable int first_{0};
+    std::string query_;
+    std::uint16_t entry_{0};
+    std::uint16_t from_{0}, to_{1};
+    int fromPrefix_{-1}, toPrefix_{-1};
+    std::string value_{"1"};
+    double formatParam_{0};
+    int field_{0};                       // 0 valore, 1 da, 2 a, 3 parametro
+    bool editing_{false};
+    LineEditor editor_{120};
+    bool pickTo_{false};
+    std::vector<std::uint16_t> pick_;    // opzioni (o prefissi) filtrate
+    std::string result_, exact_, copyText_;
+    ResultList all_;
+};
+#else   // Pico 2 W congelato: la classe della v1.16.0
 class ConversionApp final : public App {
 public:
     AppId id() const override { return AppId::Conversion; }
@@ -974,6 +1111,7 @@ private:
     Form form_;
     std::string result_;
 };
+#endif
 
 class AiChatApp final : public App {
 public:

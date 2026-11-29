@@ -68,7 +68,7 @@ enum class Modal : std::uint8_t { None, Name, ListSearch, TextSearch, Line, Grid
 enum class NameFor : std::uint8_t { New, SaveAs };
 constexpr int ConfirmDelete = 1, ConfirmSaveRun = 2, ConfirmSaveExit = 3, ConfirmMigrate = 4;
 constexpr int EditRows = 16, ShellRows = 14, Cols = ui::ScreenW / 8;
-constexpr int DispW = 320, DispH = 160;                  // la tela 384 x 192 ridotta di 5/6
+constexpr int DispW = py::ReducedW, DispH = py::ReducedH;   // la tela 384 x 192 ridotta di 5/6 (py::drawReduced)
 const char* const kRoot = "PICOCALC/CODE/PY";
 
 // ---------------------------------------------------------------- evidenziazione di Python
@@ -314,23 +314,7 @@ public:
     // Disegno ridotto nello schermo, con l'angolo in alto a sinistra in (ox, oy).
     void draw(gfx::Canvas& c, int ox, int oy) const {
         c.rect(ox, oy, DispW, DispH, Bg, true);
-        if (px_) {
-            for (int dy = 0; dy < DispH; ++dy) {
-                const int sy0 = dy * py::CanvasH / DispH, sy1 = std::max(sy0 + 1, (dy + 1) * py::CanvasH / DispH);
-                for (int dx = 0; dx < DispW; ++dx) {
-                    const int sx0 = dx * py::CanvasW / DispW, sx1 = std::max(sx0 + 1, (dx + 1) * py::CanvasW / DispW);
-                    std::uint16_t best = 0xFFFF;
-                    int bestInk = -1;
-                    for (int sy = sy0; sy < sy1; ++sy)
-                        for (int sx = sx0; sx < sx1; ++sx) {
-                            const std::uint16_t v = px_[sy * py::CanvasW + sx];
-                            const int ink = 3 * 63 - (((v >> 11) & 31) * 2 + ((v >> 5) & 63) + (v & 31) * 2);
-                            if (ink > bestInk) { bestInk = ink; best = v; }
-                        }
-                    if (best != 0xFFFF) c.pixel(ox + dx, oy + dy, best);
-                }
-            }
-        }
+        if (px_) py::drawReduced(c, px_, ox, oy);       // ciclo caldo nel nucleo (-O2)
         if (haveTurtle_ && tvis_) {
             // freccia della tartaruga: punta nella direzione, coordinate della tela ridotte
             const double a = th_ * 3.14159265358979323846 / 180.0;

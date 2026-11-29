@@ -186,6 +186,12 @@ struct TableRange {
     GraphType funcType{GraphType::Y};        // Table Func: Y=, r= or Param, one type per table (manual 5-34)
     std::vector<double> rows;                // the generated table: values of x / θ / T, editable (ROW, EDIT)
     bool generated{false};                   // false: TABLE shows the relation list (no table)
+    // v1.22.1 (Plus): Setup «Dual Screen» di TABLE = T+G (manuale 5-36; sezione 0x0106):
+    // tabella nel sotto-schermo, grafico GPH-CON/GPH-PLT nel principale.
+    bool dual{false};
+    // Grafico gia' disegnato nel principale del T+G (non salvato): resta visibile
+    // mentre la tabella e' attiva, fino a FORMULA, DELETE o a una tabella nuova.
+    Draw shown{Draw::None};
 };
 
 // Dati della modalita' EQUATION (record v8). I coefficienti sono numeri con la
@@ -259,6 +265,33 @@ constexpr std::uint16_t ModeBase = 0x0100;
 constexpr std::size_t MaxSections = 64;                     // sezioni di un record
 constexpr std::size_t MaxSectionBytes = 4u * 1024u * 1024u; // una sezione (il record e' comunque limitato dallo slot)
 } // namespace section
+#if FXAI_SERVICE_UNITS
+// v1.22.1 (solo Pimoroni Pico Plus 2 W): preferenze di CONVERSION (sezione
+// 0x0113 del record v12): tassi delle valute inseriti dall'utente, DPI dei
+// pixel, massa molare, conversioni recenti e preferite. Le unita' sono nella
+// tabella di units.hpp; qui solo i riferimenti, controllati dal controller.
+struct ConversionState {
+    static constexpr std::size_t Currencies = 16;     // codici in conversion_plus_app.cpp (EUR, USD, ...)
+    static constexpr std::size_t MaxRecent = 8;
+    static constexpr std::size_t MaxFavorites = 16;
+    static constexpr std::size_t MaxValue = 64;        // caratteri del valore di una conversione recente
+    // Valute: unita' di ciascuna valuta per 1 EUR, inserite dall'utente (0 = non impostato).
+    std::array<double, Currencies> rates{};
+    double dpi{96};                  // pixel: punti per pollice
+    double molarMass{18.015};        // g/mol per Moli <-> massa
+    // Voce dell'elenco: (tipo << 8) | indice; tipo 0 grandezza, 1 formato, 2 valute.
+    struct Recent {
+        std::uint16_t entry{0};
+        std::uint16_t from{0}, to{0};
+        std::int8_t fromPrefix{-1}, toPrefix{-1};
+        std::string value;
+        bool operator==(const Recent&) const = default;
+    };
+    std::vector<Recent> recent;      // la piu' recente per prima
+    std::vector<std::uint16_t> favorites;
+    bool operator==(const ConversionState&) const = default;
+};
+#endif
 struct Workspace;
 // Codifica di una sezione conosciuta da questo firmware (src/workspace_sections.cpp).
 struct SectionCodec {
@@ -373,6 +406,9 @@ struct Workspace final : NameResolver, CollectionResolver, ServiceResolver {
 #if FXAI_MODE_DISTRIBUTION
     dmode::State distribution;                  // modalita' Base Distribution
 #endif
+#if FXAI_SERVICE_UNITS
+    ConversionState conversion;                 // v1.22.1: CONVERSION (sezione 0x0113)
+#endif
 #if FXAI_BOARD_PICO_PLUS_2W
     // Record v12: sezioni di modalita' danneggiate trovate all'ultima lettura e
     // isolate (la modalita' e' ripartita dai valori iniziali). Non salvato.
@@ -470,11 +506,25 @@ constexpr std::uint8_t Equation = 5;   // coefficienti, Solver e soluzioni di EQ
 constexpr std::uint8_t Matrices = 6;   // Mat A-Z, Vct A-Z, MatAns, VctAns, ListAns
 constexpr std::uint8_t Graph3D = 7;    // le tre funzioni, la V-Window e il Setup del 3D Graph, lo zoom
 constexpr std::uint8_t Count = 8;
+#if FXAI_SERVICE_GRAPHPARITY
+// v1.22.1 (solo Plus): Dual Screen di Graph e Table (G+G/GtoT, V-Window del
+// sotto-schermo, indicatori, tabella del GtoT, T+G). encodeParts la aggiunge da
+// sola, solo se le parti chiedono Graph o Table e lo stato non e' quello
+// iniziale: un documento senza Dual Screen resta leggibile dai firmware precedenti.
+constexpr std::uint8_t Dual = 8;
+#endif
 // v1.17.0 (solo Plus): la sezione di una modalita' Base come parte (strisce di
 // eActivity delle modalita' nuove): id ModeBase + AppId, la codifica della sezione.
 constexpr std::uint8_t ModeBase = 0x40;
 } // namespace part
 std::vector<std::uint8_t> encodePart(const Workspace& ws, std::uint8_t part);
+#if FXAI_SERVICE_GRAPHPARITY
+// v1.22.1 (solo Plus): codifica del Dual Screen di Graph (sezione 0x0104 del
+// record e parte Dual): u8 modo, V-Window del sotto-schermo (9 x f64), 20 x u8
+// indicatori, u8 tipo e u16 + f64 della tabella del GtoT. false: dati non validi.
+void encodeGraphDual(const GraphDual& d, std::vector<std::uint8_t>& out);
+bool decodeGraphDual(const std::uint8_t* data, std::size_t size, GraphDual& out);
+#endif
 // Sostituisce la parte con i dati; false (workspace invariato) se non sono validi.
 bool decodePart(Workspace& ws, std::uint8_t part, const std::uint8_t* data, std::size_t size);
 // Riporta la parte ai valori iniziali (striscia nuova, documento nuovo).

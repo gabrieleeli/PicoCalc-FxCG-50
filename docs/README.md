@@ -1,9 +1,14 @@
 # Documentazione
 
-## Documenti attuali (v1.22.0)
+## Documenti attuali (v1.22.1)
 
 | Documento | Contenuto |
 |---|---|
+| [reports/ANALISI_FONTI_v1.22.1.md](reports/ANALISI_FONTI_v1.22.1.md) | v1.22.1: inventario dei 30 branch remoti (commit fuori da `main`, confronto degli alberi con i commit di versione), i tre branch con funzioni mai unite e come adattarle al codice di oggi, decisioni D1–D6 |
+| [reports/SVILUPPO_v1.22.1.md](reports/SVILUPPO_v1.22.1.md) | v1.22.1: tabella branch → cosa è stato integrato → dove, che cosa non è stato portato e perché, decisioni I1–I12, errori trovati, test, fuzzing, simulatore, firmware dopo ogni blocco, cancello |
+| [CONVERSION.md](CONVERSION.md) · [PHYSICAL_CONSTANTS.md](PHYSICAL_CONSTANTS.md) · [SYMBOL_CHEATSHEET.md](SYMBOL_CHEATSHEET.md) | v1.22.1 (Plus): tabella delle unità generata dal test (77 grandezze, 771 unità, fonti), catalogo delle 73 costanti CODATA 2022, SI 2019 e IAU, pagine COSTANTI di Symbols |
+| [GRAPH_PARITY.md](GRAPH_PARITY.md) · [TABLE.md](TABLE.md) · [PCGRAPH_FORMAT.md](PCGRAPH_FORMAT.md) | v1.22.1 (Plus): parità di Graph e Table con il capitolo 5 (Dual Screen G+G, Graph to Table, T+G, FORMAT nello SKETCH, E1–E6), chiavi nuove del `.pcgraph` |
+| [HARDWARE_TEST_v1.22.1.md](HARDWARE_TEST_v1.22.1.md) | collaudo della v1.22.1: aggiornamento dalla v1.22.0 e ritorno, Pico 2 W invariato, CONVERSION, CONVERT, CONST, Symbols e glifi sul pannello, Dual Screen, GtoT, T+G, FORMAT, immagini a due livelli e cartelle, tempi (HW-354…HW-371) |
 | [reports/ANALISI_FONTI_v1.22.0.md](reports/ANALISI_FONTI_v1.22.0.md) | v1.22.0: tabella del capitolo 17 voce per voce (PY-01…PY-82), moduli math, random, casioplot, turtle e matplotl, import dalla cartella e da `LIB/PY`, budget della flash, differenze (DP) e domande con le risposte scelte prima del codice |
 | [reports/SVILUPPO_v1.22.0.md](reports/SVILUPPO_v1.22.0.md) | v1.22.0: decisioni (S1–S17, con QP25 sulle maiuscole negli import e QP26 sui sorgenti UTF-8), scostamenti dall'analisi, codice, differenze da CPython misurate (DP8–DP14), errori trovati (prove differenziali con CPython, fuzzer), test, firmware, cancello |
 | [PYTHON.md](PYTHON.md) · [LIBRARIES.md](LIBRARIES.md) · [examples/program](examples/program/README.md) | v1.22.0: guida di Python (elenco, editor, SHELL, CATALOG, moduli, import, casioplot, turtle, matplotl) e le librerie Python (`LIB/PY`) con gli esempi `Frazioni.py` e `Statistiche.py` |

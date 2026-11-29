@@ -8,6 +8,9 @@
 #include "calc_library.hpp"
 #include "limits.hpp"
 #include "math_engine.hpp"
+#if FXAI_SERVICE_PHYSCONST
+#include "physical_constants.hpp"
+#endif
 #if FXAI_BOARD_PICO_PLUS_2W
 #include "stat_engine.hpp"
 #endif
@@ -99,6 +102,14 @@ int functionMemoryIndex(const std::string& f){
     for(std::size_t i=2;i<f.size();++i){if(f[i]<'0'||f[i]>'9')return 0;v=v*10+(f[i]-'0');}
     return v>=1&&v<=20&&f[2]!='0'?v:0;
 }
+#if FXAI_SERVICE_PHYSCONST
+// v1.22.1 (Plus): costanti con nome (pi, phi, physc, physme, na...) da una sola
+// tabella, physical_constants.cpp. La "e" di Nepero, di una lettera, e' a parte
+// (evalToken): "E" e' la variabile, le lettere singole non sono mai nomi della tabella.
+const physconst::ConstDef* namedConstant(const std::string& lowerName){
+    return lowerName.size()>1?physconst::findConstant(lowerName):nullptr;
+}
+#else
 struct ConstInfo { const char* name; double value; };
 const ConstInfo kConstants[] = {
     {"pi",kPi},{"tau",2*kPi},{"phi",1.6180339887498948482},{"goldenratio",1.6180339887498948482},
@@ -109,6 +120,7 @@ const ConstInfo kConstants[] = {
     {"kb",1.380649e-23},{"elementarycharge",1.602176634e-19},{"qe",1.602176634e-19},
     {"standardgravity",9.80665},{"g0",9.80665},
 };
+#endif
 // Names resolved at evaluation time (not constants): memory values and bindings.
 constexpr const char* kSpecialNames[] = {"ans","preans","theta","r_var"};
 // Variables owned by other applications (VARS menu), resolved through EvalContext::names.
@@ -204,7 +216,11 @@ bool stringName(const std::string& n){
 }
 bool isConstantName(const std::string& lowerName){
     if(explicitVariable(lowerName)||specialCollection(lowerName)||stringName(lowerName))return true;
+#if FXAI_SERVICE_PHYSCONST
+    if(namedConstant(lowerName))return true;
+#else
     for(const auto& c:kConstants)if(lowerName==c.name)return true;
+#endif
     for(const char* s:kSpecialNames)if(lowerName==s)return true;
     return isSystemName(lowerName);
 }
@@ -273,7 +289,12 @@ public:
             // Unita' di CONVERT dopo un valore: 10[cm] (non l'indice di Mat A[...] ne' una riga di matrice).
             if(c=='['&&unitAllowed(out)){
                 const std::size_t e=s_.find(']',p_+1);
+#if FXAI_SERVICE_UNITS
+                // v1.22.1 (Plus): le unita' non fx-CG50 solo se seguite da ▶[ (10[nm]▶[eV]).
+                if(e!=std::string::npos&&calclib::unitToken(s_.substr(p_+1,e-p_-1),s_.compare(e+1,4,"\xE2\x96\xB6[")==0)){
+#else
                 if(e!=std::string::npos&&calclib::findUnit(s_.substr(p_+1,e-p_-1))){
+#endif
                     out.push_back({TT::Op,s_.substr(p_+1,e-p_-1),'U',at(p_),at(e-p_+1)});p_=e+1;continue;
                 }
             }
@@ -549,7 +570,11 @@ private:
         // ▶[unita']: destinazione di una conversione metrica (10[cm]▶[in]).
         if(s_.compare(p_,4,"\xE2\x96\xB6[")==0){
             const std::size_t e=s_.find(']',p_+4);
+#if FXAI_SERVICE_UNITS
+            if(e!=std::string::npos&&calclib::unitToken(s_.substr(p_+4,e-p_-4),true)){
+#else
             if(e!=std::string::npos&&calclib::findUnit(s_.substr(p_+4,e-p_-4))){
+#endif
                 out.push_back({TT::Op,s_.substr(p_+4,e-p_-4),'V',at(p_),at(e-p_+1)});p_=e+1;return;
             }
             throw SyntaxError("Syntax ERROR: unita' sconosciuta dopo \xE2\x96\xB6",static_cast<int>(p_),static_cast<int>(e==std::string::npos?3:e-p_+1));
@@ -1654,6 +1679,17 @@ template<typename T> FXAI_NOINLINE T callFunctionMemory(const ast::Node& n,Env& 
 // valore[da]▶[a]: conversione metrica.
 template<typename T> FXAI_NOINLINE double convertNode(const ast::Node& n,Env& env){
     if(n.children.size()!=3||!n.children[0]||!n.children[1]||!n.children[2])throw SyntaxError("Syntax ERROR: conversione non valida");
+#if FXAI_SERVICE_UNITS
+    // v1.22.1 (Plus): tutte le unita' di units.hpp (anche con prefisso) con la sintassi [ ]▶[ ].
+    auto unit=[](const ast::Node& u){
+        const std::string& t=u.text;
+        if(t.size()<=2||!calclib::unitToken(t.substr(1,t.size()-2),true))throw SyntaxError("Syntax ERROR: unita' sconosciuta "+t,u.pos,u.len);
+        return t.substr(1,t.size()-2);
+    };
+    const double v=asReal<T>(evalNode<T>(*n.children[0],env),"conversione");
+    env.at=&n;
+    return calclib::convertUnitNames(v,unit(*n.children[1]),unit(*n.children[2]));
+#else
     auto unit=[](const ast::Node& u){
         const std::string& t=u.text;
         const calclib::UnitInfo* info=t.size()>2?calclib::findUnit(t.substr(1,t.size()-2)):nullptr;
@@ -1663,6 +1699,7 @@ template<typename T> FXAI_NOINLINE double convertNode(const ast::Node& n,Env& en
     const double v=asReal<T>(evalNode<T>(*n.children[0],env),"conversione");
     env.at=&n;
     return calclib::convertUnit(v,*unit(*n.children[1]),*unit(*n.children[2]));
+#endif
 }
 template<typename T> FXAI_NOINLINE T callFunction(const ast::Node& n,Env& env){
     if(env.ctx.integerBase){
@@ -1715,10 +1752,18 @@ template<typename T> FXAI_NOINLINE T evalToken(const ast::Node& n,Env& env){
         }
         double bound=0;
         if(lookupBinding(env,n.text,bound))return fromReal<T>(bound);
+#if FXAI_SERVICE_PHYSCONST
+        if(n.text=="e")return fromReal<T>(physconst::findConstant("e")->value);
+#else
         if(n.text=="e")return fromReal<T>(std::exp(1.0));
+#endif
         if(n.text=="i"){if constexpr(std::is_same_v<T,double>)throw NonRealError("Non-Real ERROR: i richiede il modo complesso");else return Complex(0,1);}
         const std::string low=lower(n.text);
+#if FXAI_SERVICE_PHYSCONST
+        if(const auto* k=namedConstant(low))return fromReal<T>(k->value);
+#else
         for(const auto& k:kConstants)if(low==k.name)return fromReal<T>(k.value);
+#endif
         const CalculatorMemory* mem=env.ctx.memory;
         if(low=="ans"||low=="preans"){
             if(!mem)throw MathError("Math ERROR: Ans non disponibile");
@@ -3220,6 +3265,17 @@ private:
                 if(count!=3)throw SyntaxError("Syntax ERROR: conversione non valida");
                 C v=eval(*n.children[0]);
                 env.at=&n;
+#if FXAI_SERVICE_UNITS
+                auto unit=[](const ast::Node& u){
+                    const std::string& t=u.text;
+                    if(t.size()<=2||!calclib::unitToken(t.substr(1,t.size()-2),true))throw SyntaxError("Syntax ERROR: unita' sconosciuta "+t,u.pos,u.len);
+                    return t.substr(1,t.size()-2);
+                };
+                const std::string from=unit(*n.children[1]);
+                const std::string to=unit(*n.children[2]);
+                if(v.scalar()){v.s=D::fromDouble(calclib::convertUnitNames(D::toReal(v.s,"conversione"),from,to));return v;}
+                for(E& e:v.v)e=D::fromDouble(calclib::convertUnitNames(D::toReal(e,"conversione"),from,to));
+#else
                 auto unit=[](const ast::Node& u){
                     const std::string& t=u.text;
                     const calclib::UnitInfo* info=t.size()>2?calclib::findUnit(t.substr(1,t.size()-2)):nullptr;
@@ -3230,6 +3286,7 @@ private:
                 const calclib::UnitInfo* to=unit(*n.children[2]);
                 if(v.scalar()){v.s=D::fromDouble(calclib::convertUnit(D::toReal(v.s,"conversione"),*from,*to));return v;}
                 for(E& e:v.v)e=D::fromDouble(calclib::convertUnit(D::toReal(e,"conversione"),*from,*to));
+#endif
                 return v;
             }
         }
@@ -3722,5 +3779,13 @@ const char* equationMatrixName(int index) noexcept{
     return index>=0&&index<4?names[index]:"";
 }
 bool isReservedWord(const std::string& lowerName){return isFunctionName(lowerName)||isConstantName(lowerName)||operatorWord(lowerName)!=0;}
+#if FXAI_SERVICE_PHYSCONST
+bool isNonConstantName(const std::string& lowerName){
+    if(isFunctionName(lowerName)||operatorWord(lowerName)||explicitVariable(lowerName)||specialCollection(lowerName)||
+       stringName(lowerName)||isSystemName(lowerName)||isListName(lowerName)||referenceName(lowerName))return true;
+    for(const char* s:kSpecialNames)if(lowerName==s)return true;
+    return false;
+}
+#endif
 void seedRandom(std::uint32_t seed) noexcept{g_rng=seed?seed:0x9E3779B9u;}
 } // namespace fx

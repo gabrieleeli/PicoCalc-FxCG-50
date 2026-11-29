@@ -54,6 +54,7 @@ std::string readFile(const std::string& relative) {
     std::stringstream ss; ss << in.rdbuf();
     return ss.str();
 }
+std::string activeCode(const std::string& s);
 // Removes // and /* */ comments and string literals so that words in comments do not count.
 std::string codeOnly(const std::string& s) {
     std::string out; out.reserve(s.size());
@@ -70,6 +71,62 @@ std::string codeOnly(const std::string& s) {
             i = j; continue;
         }
         out += s[i];
+    }
+    return activeCode(out);
+}
+// v1.22.1: le righe dentro #if/#else delle opzioni di questa build (scheda e
+// servizi solo Plus) che il preprocessore toglie non contano: sul Pico 2 W
+// congelato non c'e' il codice della Plus e viceversa. Le direttive restano;
+// le condizioni che non sono un nome della tabella tengono entrambi i rami.
+int buildFlag(const std::string& name) {
+    struct F { const char* name; int value; };
+    static const F flags[] = {
+#if FXAI_BOARD_PICO_PLUS_2W
+        {"FXAI_BOARD_PICO_PLUS_2W", 1}, {"FXAI_BOARD_PICO2W", 0},
+#else
+        {"FXAI_BOARD_PICO_PLUS_2W", 0}, {"FXAI_BOARD_PICO2W", 1},
+#endif
+        {"FXAI_SERVICE_UNITS", FXAI_SERVICE_UNITS}, {"FXAI_SERVICE_PHYSCONST", FXAI_SERVICE_PHYSCONST},
+        {"FXAI_SERVICE_GRAPHPARITY", FXAI_SERVICE_GRAPHPARITY},
+    };
+    for (const auto& f : flags) if (name == f.name) return f.value;
+    return -1;
+}
+std::string activeCode(const std::string& s) {
+    std::string out;
+    std::vector<int> stack;   // per #if: 1 ramo attivo, 0 inattivo, -1 sconosciuto (entrambi)
+    auto live = [&] { for (int v : stack) if (v == 0) return false; return true; };
+    std::size_t i = 0;
+    while (i < s.size()) {
+        std::size_t e = s.find('\n', i);
+        if (e == std::string::npos) e = s.size();
+        std::string line = s.substr(i, e - i);
+        std::size_t t = line.find_first_not_of(" \t");
+        const std::string d = t == std::string::npos ? std::string() : line.substr(t);
+        auto word = [&](std::size_t from) {
+            std::size_t a = d.find_first_not_of(" \t", from), b = a;
+            while (b < d.size() && (std::isalnum(static_cast<unsigned char>(d[b])) || d[b] == '_' || d[b] == '!')) ++b;
+            return a == std::string::npos ? std::string() : d.substr(a, b - a);
+        };
+        if (d.rfind("#if ", 0) == 0 || d.rfind("#ifdef ", 0) == 0 || d.rfind("#ifndef ", 0) == 0) {
+            std::string w = word(d.find(' '));
+            const bool neg = d.rfind("#ifndef", 0) == 0 || (!w.empty() && w[0] == '!');
+            if (!w.empty() && w[0] == '!') w.erase(0, 1);
+            const int f = buildFlag(w);
+            const bool simple = d.find("&&") == std::string::npos && d.find("||") == std::string::npos;
+            stack.push_back(f < 0 || !simple ? -1 : ((f != 0) != neg ? 1 : 0));
+        } else if (d.rfind("#elif", 0) == 0) {
+            if (!stack.empty()) stack.back() = -1;
+        } else if (d.rfind("#else", 0) == 0) {
+            if (!stack.empty() && stack.back() >= 0) stack.back() = 1 - stack.back();
+        } else if (d.rfind("#endif", 0) == 0) {
+            if (!stack.empty()) stack.pop_back();
+            out += line;
+        }
+        const bool conditional = d.rfind("#if", 0) == 0 || d.rfind("#el", 0) == 0;
+        if (d.rfind("#endif", 0) != 0) out += (conditional || live()) ? line : std::string();
+        out += '\n';
+        i = e + 1;
     }
     return out;
 }
@@ -478,14 +535,17 @@ int main() {
                                 "sd_card.hpp", "fatfs_store.hpp", "value.hpp", "csv_io.hpp", "graph_commands.hpp", "calc_library.hpp", "equation.hpp", "limits.hpp",
                                 "graph3d_model.hpp",
                                 // v1.15.0: servizi puri delle fondamenta (F2, F3, F6, F8, F9)
-                                "step_task.hpp", "typed_files.hpp", "features.hpp", "binding.hpp", "program.hpp"};
+                                "step_task.hpp", "typed_files.hpp", "features.hpp", "binding.hpp", "program.hpp",
+                                // v1.22.1: l'unica tabella delle unita' e le conversioni di formato (puro calcolo)
+                                "units.hpp", "unit_formats.hpp"};
         const char* engineSrc[] = {"src/expression.cpp", "src/exact.cpp", "src/memory.cpp", "src/math_engine.cpp", "src/number_format.cpp",
                                    "src/solvers.cpp", "src/statistics.cpp", "src/run_matrix.cpp", "src/workspace.cpp", "src/storage.cpp", "src/app_models.cpp",
                                    "src/graph_model.cpp", "src/graph_engine.cpp", "src/graph_solve.cpp", "src/file_store.cpp", "src/graph_file.cpp", "src/pict.cpp",
                                    "src/sd_card.cpp", "src/fatfs_store.cpp", "src/value.cpp", "src/csv_io.cpp", "src/graph_commands.cpp",
                                    "src/calc_library.cpp", "src/equation.cpp", "src/graph3d_model.cpp",
                                    "src/step_task.cpp", "src/typed_files.cpp", "src/workspace_sections.cpp", "src/binding.cpp",
-                                   "src/coroutine.cpp", "src/program_lex.cpp", "src/program_parse.cpp", "src/program_parse_cs.cpp", "src/program_parse_java.cpp", "src/program_compile.cpp", "src/program_compile_decl.cpp", "src/program_compile_stmt.cpp", "src/program_compile_expr.cpp", "src/program_compile_call.cpp", "src/program_natives.cpp", "src/program_vm.cpp", "src/program_heap.cpp", "src/program_format.cpp", "src/program_lib.cpp", "src/program_lib_c.cpp", "src/program_lib_cpp.cpp", "src/program_lib_cs.cpp", "src/program_fx.cpp", "src/program_project.cpp", "src/sha256.cpp", "src/json_lite.cpp", "src/lib_manager.cpp", "src/lib_fetch.cpp", "src/code_store.cpp"};
+                                   "src/coroutine.cpp", "src/program_lex.cpp", "src/program_parse.cpp", "src/program_parse_cs.cpp", "src/program_parse_java.cpp", "src/program_compile.cpp", "src/program_compile_decl.cpp", "src/program_compile_stmt.cpp", "src/program_compile_expr.cpp", "src/program_compile_call.cpp", "src/program_natives.cpp", "src/program_vm.cpp", "src/program_heap.cpp", "src/program_format.cpp", "src/program_lib.cpp", "src/program_lib_c.cpp", "src/program_lib_cpp.cpp", "src/program_lib_cs.cpp", "src/program_fx.cpp", "src/program_project.cpp", "src/sha256.cpp", "src/json_lite.cpp", "src/lib_manager.cpp", "src/lib_fetch.cpp", "src/code_store.cpp",
+                                   "src/units.cpp", "src/unit_formats.cpp"};
         for (const char* h : engine)
             for (const auto& inc : includesOf(codeOnly(readFile(std::string("include/") + h))))
                 ::testutil::report(appLayer.count(inc) == 0, "engine header independent of the UI", h, 0, inc);

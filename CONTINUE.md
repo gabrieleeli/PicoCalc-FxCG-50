@@ -1,31 +1,43 @@
 # CONTINUE — punto di ripresa del progetto PicoCalc FX-CG50 AI
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
-Ultimo aggiornamento: **v1.22.0 — Python alla parità del capitolo 17,
-Python Available** sulla Pimoroni Pico Plus 2 W, branch **`main`** (tag
-`v1.22.0` da creare con il workflow `.github/workflows/release.yml`, azione
-«publish»).
-Rapporti: `docs/reports/ANALISI_FONTI_v1.22.0.md` (tabella del capitolo 17
-voce per voce PY-01…PY-82, moduli, import, budget, DP1–DP7, QP1–QP24),
-`docs/reports/SVILUPPO_v1.22.0.md` (decisioni S1–S17 con QP25 e QP26,
-scostamenti, DP8–DP14, errori F1–F17, test, firmware, cancello). Versioni
-precedenti: `ANALISI_FONTI_v1.15.0…v1.21.0.md`, `SVILUPPO_v1.15.0…v1.21.0.md`.
+Ultimo aggiornamento: **v1.22.1 — integrazione dei branch mai uniti**
+(CONVERSION completo, catalogo delle costanti, Graph e Table alla parità del
+capitolo 5) sulla Pimoroni Pico Plus 2 W, branch
+**`claude/picocalc-v1-22-1-integration-vfpept`** con la PR verso `main` (tag
+`v1.22.1` da creare dopo il merge con il workflow
+`.github/workflows/release.yml`, azione «publish»; il tag `v1.22.0` esiste già
+con la release).
+Rapporti: `docs/reports/ANALISI_FONTI_v1.22.1.md` (inventario dei 30 branch
+remoti, che cosa portare e come, decisioni D1–D6),
+`docs/reports/SVILUPPO_v1.22.1.md` (tabella branch → integrato → dove,
+decisioni I1–I12, errori, budget, cancello). Versioni precedenti:
+`ANALISI_FONTI_v1.15.0…v1.22.0.md`, `SVILUPPO_v1.15.0…v1.22.0.md`.
 
 > **Pico 2 W congelato alla v1.16.0.** Nessuna funzione, schermata o crescita
 > dell'immagine sul Raspberry Pi Pico 2 W, salvo correzioni di errori
 > condivise. Nella v1.18.0 l'immagine del Pico 2 W è **identica** a quella
 > della v1.17.0 salvo i 4 byte della stringa della versione (1 944 228 B); nella
 > v1.19.0, nella v1.20.0, nella v1.21.0 e nella v1.22.0 è ancora di 1 944 228 B,
-> uguale alla precedente salvo la versione e la data. **Plus: budget del 90 %
-> (3 774 873 B)**; nella v1.22.0 l'immagine è di 3 732 924 B (89,0 %, restano 41 949 B) con `-Os` sul
+> uguale alla precedente salvo la versione e la data. Nella **v1.22.1** cresce
+> di 13 556 B (1 957 784 B) **senza funzioni nuove**: il disegno di Graph e
+> Table è passato nel modulo condiviso `src/apps/graph_view.cpp` (lo stesso
+> codice per le due schede); le 245 schermate del simulatore del Pico 2 W sono
+> identiche pixel per pixel a quelle della v1.22.0. **Plus: budget del 90 %
+> (3 774 873 B)**; nella v1.22.1 l'immagine è di 3 758 596 B (89,6 %, restano
+> 16 277 B) con in più `-Os` sul codice freddo (`FXAI_PLUS_COLD_SIZE_SOURCES`:
+> editor naturale, cronologia di Run-Matrix, diagnostica, avvio, Link, file,
+> HTTPS, widget, comandi grafici) e sul controller di Python (la riduzione
+> della tela è nel nucleo `python_port.cpp`, a `-O2`); nella v1.22.0 era di 3 732 924 B (89,0 %) con `-Os` sul
 > codice di Program fuori dal ciclo della macchina (`FXAI_PLUS_SIZE_SOURCES`),
 > sui sorgenti del Pico 2 W e su tutti i controller d'interfaccia freddi
 > (`FXAI_PLUS_UI_SIZE_SOURCES`: dalla v1.22.0 anche Run-Matrix, Graph, 3D
 > Graph, Equation, editor delle matrici, Link, Financial, Picture Plot,
 > Distribution, Dyna, Recursion, Spreadsheet, Conic, Symbols e i file di
 > Geometry, −130 KB), con il printf della newlib (esatto) al posto di quello
-> del Pico SDK; il controller di Python è ancora a `-O2` (riduzione della
-> tela) ed è la prima riserva.
+> del Pico SDK. Riserve misurate per la v1.23.0: motori di calcolo a `-Os`
+> (`equation.cpp` −25,7 KB, `stat_engine.cpp` −24,1 KB, `statistics.cpp`
+> −12,2 KB, `exact.cpp` −11,6 KB), da valutare con i tempi sul Cortex-M33.
 > `architecture_test` fallisce se cambia l'insieme delle modalità aperte del
 > Pico 2 W (23 modalità) o se una modalità Base vi compare. Le modalità nuove
 > sono solo per la Pimoroni Pico Plus 2 W. Budget del Pico 2 W: immagine ≤ 2 064 384 B.
@@ -53,18 +65,46 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.20.0 | **Program** sulla microSD: C, C++, C#, gestore dei file, editor, DEBUG, libreria `fx`, gestore delle librerie; Program resta Base | **fatta** |
 | v1.21.0 | **Java in Program**; tabella del capitolo 8 completa per i quattro linguaggi → Program Available | **fatta** |
 | v1.22.0 | **Python (cap. 17)** con gli script sulla microSD (`CODE/PY`), `import` dalla cartella e da `LIB/PY`, turtle e matplotl → Python Available | **fatta** |
-| **v1.23.0** | **Graph e Table**: Dual Screen G+G/GtoT/T+G, Graph to Table, FORMAT nello SKETCH | **PROSSIMA** |
-| v1.24.0… | Recursion, Dyna Graph, Conic Graphs, Financial, Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.31.0), chiusura (v1.32.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
+| v1.22.1 | integrazione dei branch mai uniti: **Graph e Table alla parità (cap. 5)** con Dual Screen G+G, Graph to Table, T+G, FORMAT nello SKETCH; **CONVERSION completo**; **catalogo delle costanti** | **fatta** (PR verso `main`) |
+| **v1.23.0** | **Recursion** (5-45): bn, cn, an = f(n), grafico di fase, convergenza | **PROSSIMA** |
+| v1.24.0… | Dyna Graph, Conic Graphs, Financial, Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.30.0), chiusura (v1.31.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
 (niente codice, grafica o testi copiati da Casio); `ANALISI_FONTI_v<ver>.md`
 con la tabella di parità **prima** del codice; un test per voce; una modalità è
 Available solo con la tabella completa; nessun «TESTED ON HARDWARE» senza prova
-fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-353**).
+fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-371**).
 Plus: immagine < 90 % della partizione da 4 MB (controllo bloccante).
 
 ### Decisioni prese
 
+- **Integrazione dei branch (v1.22.1)**: mai il merge delle versioni vecchie;
+  solo le funzioni nuove, adattate al codice di oggi, dietro opzioni
+  `fxai_feature` **solo Plus** (`UNITS`, `PHYSCONST`, `GRAPHPARITY` →
+  `FXAI_SERVICE_*` e `features::kUnits`, `kPhysConst`, `kGraphParity`); sul
+  Pico 2 W il codice della v1.16.0 resta nei rami `#else` e la mappa del
+  linker controlla che i simboli nuovi non ci siano. `architecture_test`
+  valuta gli `#if` di scheda e di servizio (`activeCode`).
+- **CONVERSION (Plus, v1.22.1)**: una sola tabella delle unità
+  (`src/units.cpp`, 77 categorie, 771 unità, fattori esatti con le fonti) per
+  la modalità K, OPTN › CONVERT e `[da]▶[a]` di Run-Matrix; formati in
+  `src/unit_formats.cpp`; controller `src/apps/conversion_plus_app.cpp`
+  (quello della v1.16.0 resta in `conversion_app.cpp`); preferenze (tassi,
+  preferiti, recenti, dpi, massa molare) nella **sezione `0x0113`** v1,
+  `Workspace::conversion`; `docs/CONVERSION.md` è generato da
+  `conversion_v114_test` (`FXAI_UPDATE_DOCS=1`).
+- **Costanti (Plus, v1.22.1)**: un solo catalogo (`src/physical_constants.cpp`,
+  73 costanti CODATA 2022, SI 2019, IAU in 7 gruppi) per parser, glifi,
+  OPTN › CONST, Symbols e unità (`physconst::value`); i nomi del parser della
+  v1.13 restano; il fattore di `[u]` del menu CONVERT resta quello della
+  fx-CG50.
+- **Graph e Table (Plus, v1.22.1)**: disegno nel modulo condiviso
+  `src/apps/graph_view.cpp` (anche sul Pico 2 W, stesso comportamento);
+  Dual Screen, GtoT e T+G in `src/apps/graph_dual.cpp` (solo Plus);
+  `GraphApp::isLayout`, `kParity`; sezioni **`0x0104`** (Graph) e **`0x0106`**
+  (Table) v1, parte Dual delle strisce; `.pcpict` **v2** a due livelli sulla
+  Plus (`pict::FormatVersion`), cartelle sotto `PICOCALC/PICT`; il Pico 2 W
+  resta a 255 elementi per lista e al `.pcpict` v1.
 - **Program (v1.20.0, Java dalla v1.21.0)**: sottoinsiemi interpretati di
   C11, C++17, C# 10 e Java 17 come **file sorgente standard** in
   `PICOCALC/CODE/<LING>` sulla microSD (progetti = cartelle); i `.pcprog`
@@ -126,6 +166,21 @@ Plus: immagine < 90 % della partizione da 4 MB (controllo bloccante).
 
 ## 1. Stato attuale
 
+**v1.22.1** (sopra la v1.22.0): porta in `main` i tre branch con funzioni mai
+unite (inventario di 30 branch in `docs/reports/ANALISI_FONTI_v1.22.1.md`),
+tutte **solo sulla Pimoroni Pico Plus 2 W**: **CONVERSION completo** (da
+`claude/blissful-albattani-1dx6nb`: 77 grandezze, 771 unità, prefissi SI e
+IEC, 19 formati, taglie, valute con i tassi dell'utente, preferiti e recenti;
+OPTN › CONVERT sulla stessa tabella), il **catalogo delle costanti** (da
+`claude/physical-constants-codata-rtl5rv`: CONST a due livelli, 7 pagine
+COSTANTI di Symbols, glifi), **Graph e Table alla parità del capitolo 5** (da
+`claude/graph-table-parity-v118-1is1v6`: Dual Screen G+G, Graph to Table, T+G,
+FORMAT nello SKETCH, suffissi ° ʳ ᵍ, immagini a due livelli e cartelle,
+E1–E6). Modalità con la parità: Run-Matrix, EQUATION, 3D Graph, eActivity,
+Statistics, Geometry, Program, Python, Graph e Table (queste sei solo sulla
+Plus). Numeri in `docs/reports/SVILUPPO_v1.22.1.md` e `docs/BUILD_STATUS.md`.
+**Nessuna prova su hardware**: `docs/HARDWARE_TEST_v1.22.1.md` (HW-354…HW-371).
+
 **v1.22.0** (sopra la v1.21.0): sulla **Pimoroni Pico Plus 2 W** Python arriva
 alla **parità del capitolo 17** e diventa **Available**: elenco di
 `PICOCALC/CODE/PY` con cartelle e byte (RUN, OPEN, NEW con i nomi del
@@ -165,27 +220,29 @@ Graph, eActivity, Statistics (Plus), Geometry (Plus). Numeri in
 `docs/reports/SVILUPPO_v1.20.0.md` e `docs/BUILD_STATUS.md`. **Nessuna prova su
 hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
-## 2. Prossima sessione: v1.23.0 = Graph e Table (Dual Screen, solo Plus)
+## 2. Prossima sessione: v1.23.0 = Recursion (5-45, solo Plus)
 
-1. `git fetch origin main`; branch di sessione da `main`.
-2. `docs/reports/ANALISI_FONTI_v1.23.0.md` **prima del codice**: tabella dei
-   capitoli 5 e 6 (Graph, Table) voce per voce per quello che manca (Dual
-   Screen G+G, GtoT, T+G; Graph to Table; FORMAT nello SKETCH), con la
-   regola: una voce = un test, schermate nuove dal numero 256.
-3. **Budget**: misurare l'immagine della Plus con la mappa del linker
-   (`tools/map_sizes.py`); prima riserva: il controller di Python
-   (`src/apps/python_app.cpp`, ancora a `-O2`) a `-Os` se la riduzione della
-   tela resta abbastanza veloce, poi altri sorgenti freddi.
-4. Il Pico 2 W resta congelato: Graph e Table sono condivisi, quindi le
-   funzioni nuove vanno dietro opzioni solo Plus (`fxai_feature`) e
-   `architecture_test` deve restare verde con l'immagine del Pico 2 W identica
-   salvo la versione.
-5. Poi v1.24.0 Recursion (ROADMAP).
+1. `git fetch origin main`; branch di sessione da `main` (dopo il merge della
+   PR della v1.22.1 e la release `v1.22.1`).
+2. `docs/reports/ANALISI_FONTI_v1.23.0.md` **prima del codice**: tabella della
+   sezione 5-45 (Recursion) voce per voce per quello che manca alla Base della
+   v1.17.0 (bn, cn, an = f(n), grafico di fase, convergenza), con la regola:
+   una voce = un test, schermate nuove dal numero **284**.
+3. **Budget**: restano 16 277 B sotto il 90 %; misurare con la mappa del
+   linker (`tools/map_sizes.py`); riserve misurate: motori di calcolo a `-Os`
+   (`equation.cpp`, `stat_engine.cpp`, `statistics.cpp`, `exact.cpp`, circa
+   −73 KB in tutto) dopo aver misurato i tempi.
+4. Il Pico 2 W resta congelato: Recursion è una modalità Base solo Plus;
+   `architecture_test` deve restare verde e l'immagine del Pico 2 W uguale
+   alla v1.22.1 salvo la versione.
+5. Poi v1.24.0 Dyna Graph (ROADMAP).
 
 ## 3. Cosa è stato fatto nelle ultime sessioni (v1.15.0, v1.16.0, v1.17.0)
 
 | Area | Contenuto |
 |---|---|
+| Git (v1.22.1) | partenza da `main` = `00c8de6` (v1.22.0 con le note della PR #4; release `v1.22.0` pubblicata dal workflow); commit per blocco su `claude/picocalc-v1-22-1-integration-vfpept`; PR verso `main` |
+| v1.22.1 | `ANALISI_FONTI_v1.22.1.md` (30 branch); blocco a: `units.cpp`, `unit_formats.cpp`, `conversion_plus_app.cpp`, sezione `0x0113`, CONVERT sulla tabella unica, `conversion_v114_test`, `fuzz_conversion`, screenshot 256–264; blocco b: `physical_constants.cpp`, CONST, Symbols, glifi in `tools/gen_fonts.py` (`PLUS_ONLY`), `physical_constants_test`, screenshot 265–270; blocco c: `graph_view.cpp`, `graph_dual.cpp`, sezioni `0x0104`/`0x0106`, `.pcpict` v2, `graph_v118_test`, `table_v118_test`, `workspace_v118_test`, `fuzz_dual`, screenshot 271–283; `workspace_v1221_test` con i record reali della v1.22.0 (fixture generate dal tag) e il ritorno alla v1.22.0; budget: `FXAI_PLUS_COLD_SIZE_SOURCES` e controller di Python a `-Os` |
 | Git (v1.22.0) | partenza da `main` = `c055018` (v1.21.0); commit intermedi su `claude/blissful-knuth-x1ei65`; un solo commit su `main` in fast-forward |
 | v1.22.0 | `ANALISI_FONTI_v1.22.0.md` (PY-01…PY-82, QP1–QP24); controller d'interfaccia della Plus a `-Os` (−130 KB); MicroPython EXTRA_FEATURES con `random`, complessi, import dei file; `python_port.cpp` (Restart, console, cornici, tela), `python_files.cpp` (`py::SdFiles`), `src/python_modules` (turtle, matplotl), `pcevex.c`; `python_app.cpp` riscritto; `libraries/py` (2 librerie); test `python_test`, `python_flow_test`, `python_modules_test` (nuove), `libraries_test`, `code_store_test`; fuzzer `fuzz_python` (import dalla SD), `fuzz_codestore`; screenshot 245–255 (146, 147, 172 rigenerati); errori F1–F17 |
 | Git (v1.21.0) | partenza da `main` = `807e4dc` (v1.20.0); commit intermedi su `claude/blissful-knuth-x1ei65`; un solo commit su `main` in fast-forward |
@@ -205,7 +262,7 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 4. Collaudo fisico
 
-Resta prioritario appena la PicoCalc è disponibile: HW-01…HW-353 (log USB
+Resta prioritario appena la PicoCalc è disponibile: HW-01…HW-371 (log USB
 dall'accensione, righe `[psram]`, `[flash]`, `[mem]`, `[DIAG]`, `[fault]`,
 foto). Per la v1.17.0 in particolare: la coroutine di Python sul Cortex-M33
 (cambio di contesto, MSPLIM, KeyboardInterrupt, RecursionError senza
@@ -216,6 +273,14 @@ modulo, revisione della scheda).
 
 ## 5. Problemi noti / da verificare
 
+- v1.22.1: tempi del ridisegno del Dual Screen (due riquadri), di GtoT con
+  999 righe, della conversione ALL con 771 unità e del disegno di casioplot
+  con il controller di Python a `-Os` sul Cortex-M33 (HW-363, HW-370);
+  leggibilità dei glifi nuovi (ħ ₕ ₖ ₘ ₙ ₚ ⊕ ☉ ø ‰ ⇄) sul pannello (HW-362);
+  aggiornamento dalla v1.22.0 e ritorno con le sezioni `0x0104`, `0x0106`,
+  `0x0113` (HW-354, HW-371; provato sul PC con il codice vero della v1.22.0);
+  le immagini `.pcpict` v2 e le cartelle di `PICOCALC/PICT` non si aprono con
+  la v1.22.0; margine della Plus di 16 277 B;
 - v1.22.0: tempi di MicroPython, dell'`import` di turtle e matplotl e della
   riduzione della tela sul Cortex-M33 (HW-344…HW-349), aggiornamento della
   sezione `0x0114` v1 → v2 e ritorno alla v1.21.0 (HW-334, HW-353), librerie

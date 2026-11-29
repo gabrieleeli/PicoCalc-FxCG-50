@@ -25,12 +25,22 @@ const char* const kStatisticsSrc[] = {"src/apps/statistics_app.cpp", "src/apps/s
 #else
 const char* const kStatisticsSrc[] = {"src/apps/statistics_app.cpp", nullptr};
 #endif
-const char* const kGraphSrc[] = {"src/apps/graph_app.cpp", "src/apps/graph_plot.cpp", "src/apps/graph_files.cpp", nullptr};
-const char* const kTableSrc[] = {"src/apps/table_app.cpp", nullptr};
+#if FXAI_SERVICE_GRAPHPARITY
+// v1.22.1: Graph e Table alla parita' sulla Plus (Dual Screen in graph_dual.cpp); il disegno condiviso in graph_view.cpp.
+const char* const kGraphSrc[] = {"src/apps/graph_app.cpp", "src/apps/graph_plot.cpp", "src/apps/graph_files.cpp", "src/apps/graph_view.cpp", "src/apps/graph_dual.cpp", nullptr};
+#else
+const char* const kGraphSrc[] = {"src/apps/graph_app.cpp", "src/apps/graph_plot.cpp", "src/apps/graph_files.cpp", "src/apps/graph_view.cpp", nullptr};
+#endif
+const char* const kTableSrc[] = {"src/apps/table_app.cpp", "src/apps/graph_view.cpp", nullptr};
 const char* const kEquationSrc[] = {"src/apps/equation_app.cpp", "src/apps/math_field.cpp", "src/equation.cpp", nullptr};
 const char* const kMemorySrc[] = {"src/apps/memory_app.cpp", nullptr};
 const char* const kSystemSrc[] = {"src/apps/system_app.cpp", nullptr};
+#if FXAI_SERVICE_UNITS
+// v1.22.1: sulla Plus il controller completo e l'unica tabella delle unita' (conversion_app.cpp tiene la v1.16.0 nell'#else).
+const char* const kConversionSrc[] = {"src/apps/conversion_app.cpp", "src/apps/conversion_plus_app.cpp", "src/units.cpp", "src/unit_formats.cpp", nullptr};
+#else
 const char* const kConversionSrc[] = {"src/apps/conversion_app.cpp", nullptr};
+#endif
 const char* const kAiChatSrc[] = {"src/apps/ai_chat_app.cpp", nullptr};
 const char* const kSymbolsSrc[] = {"src/apps/symbols_app.cpp", nullptr};
 const char* const kGraph3DSrc[] = {"src/apps/graph3d_app.cpp", "src/apps/graph3d_plot.cpp", nullptr};
@@ -100,7 +110,12 @@ constexpr AppInfo kApps[AppCount] = {
      s::Expression | Ui | s::Stats | s::Storage | s::Models | Shell | s::TextEdit | s::StepTask | s::Graph2D | s::Binding, d::Settings | d::Memory | d::Lists, 0, nullptr, Plus},
 #endif
     {AppId::Graph, "Graph", "5", rgb888To565(60, 70, 200), AppStatus::Available,
+#if FXAI_SERVICE_GRAPHPARITY
+     "Grafici Y=, r=, parametrici, X=, disequazioni (Y1..Y20); trace, zoom, V-Window, sketch con FORMAT, G-Solve, modify, memorie, PICT a due livelli "
+     "e cartelle, progetti .pcgraph; Dual Screen G+G e Graph to Table (parita' del capitolo 5, v1.22.1)",
+#else
      "Grafici Y=, r=, parametrici, X=, disequazioni (Y1..Y20); trace, zoom, V-Window, sketch, G-Solve, modify, memorie, PICT, progetti .pcgraph su microSD",
+#endif
      nullptr, s::Expression | Ui | s::MathRender | s::Storage | s::GraphCore | s::Files,
      d::Settings | d::Memory | d::Functions | d::View | d::Table | d::Lists | d::Graph,
      linkTo(AppId::Table) | linkTo(AppId::RunMatrix), kGraphSrc},
@@ -116,7 +131,12 @@ constexpr AppInfo kApps[AppCount] = {
      s::Expression | Ui | s::MathRender | s::Storage | s::Models | Shell | s::StepTask | s::Graph2D | s::Binding, d::Settings | d::Memory | d::View, 0, nullptr, Plus},
 #endif
     {AppId::Table, "Table", "7", rgb888To565(120, 70, 200), AppStatus::Available,
+#if FXAI_SERVICE_GRAPHPARITY
+     "Tabelle di Y=, r= e parametriche (Y1..Y20) da range o lista, derivate, EDIT/ROW, LISTMEM, STYLE e FORMAT; GPH-CON/GPH-PLT verso Graph "
+     "e Dual Screen T+G (parita' del capitolo 5, v1.22.1)",
+#else
      "Tabelle di Y=, r= e parametriche (Y1..Y20) da range o lista, derivate, EDIT/ROW, LISTMEM; GPH-CON/GPH-PLT verso Graph",
+#endif
      nullptr, s::Expression | Ui | s::MathRender | s::Storage | s::GraphCore | s::ModeShell, d::Settings | d::Memory | d::Functions | d::View | d::Table | d::Lists | d::Graph,
      linkTo(AppId::Graph), kTableSrc},
 #if FXAI_BOARD_PICO_PLUS_2W
@@ -220,9 +240,17 @@ constexpr AppInfo kApps[AppCount] = {
     {AppId::Graph3D, "3D Graph", "J", rgb888To565(70, 60, 190), AppStatus::Available,
      "Fino a 3 grafici: modelli Line, Plane, Sphere, Cylinder, Cone, Z=, Param, Rot X/Y; V-Window 3D, Setup, FORMAT, 3D G-Mem e V-Mem, rotazione, zoom e viste, TRACE, G-Solve (CROSS, INTSECT, RELATION), SKETCH, PICTURE; z-buffer in PSRAM",
      nullptr, s::Expression | Ui | s::MathRender | s::Storage | s::Files | s::Graph3D | s::StepTask, d::Settings | d::Memory | d::Graph3D, 0, kGraph3DSrc},
+#if FXAI_SERVICE_UNITS
+    {AppId::Conversion, "Conversion", "K", rgb888To565(220, 90, 120), AppStatus::Available,
+     "Convertitore completo: 77 grandezze e 771 unita' (le 106 della fx-CG50 in comune con Run-Matrix), prefissi SI e IEC, "
+     "conversioni non lineari (dB, pH, AWG, L/100 km) e derivate (fotone, E=mc\xC2\xB2, kT, moli), 19 formati (basi, IEEE-754, romani, "
+     "date, colori...), taglie e valute con tassi dell'utente; valore come espressione, risultato esatto quando possibile e in Ans",
+     nullptr, s::Expression | s::Exact | Ui | s::Units, d::Settings | d::Memory, 0, kConversionSrc},
+#else
     {AppId::Conversion, "Conversion", "K", rgb888To565(220, 90, 120), AppStatus::Available,
      "Conversioni di unita' (10 grandezze, prefissi SI); il risultato va in Ans",
      nullptr, s::Expression | Ui | s::Units, d::Settings | d::Memory, 0, kConversionSrc},
+#endif
 #if FXAI_BOARD_PICO_PLUS_2W
     {AppId::Python, "Python", "L", rgb888To565(40, 120, 180), AppStatus::Available,
      "MicroPython (cap. 17): script .py in PICOCALC/CODE/PY con RUN, OPEN, NEW, SHELL, DELETE, SEARCH; editor con FILE, SYMBOL, CHAR, COMMAND, OPERAT, JUMP, SEARCH e rientro automatico; CATALOG; SHELL con la storia; moduli math, random, casioplot (384x192), turtle, matplotl; import dalla cartella e da LIB/PY",
@@ -248,7 +276,11 @@ constexpr AppInfo kApps[AppCount] = {
 #endif
 };
 
+#if FXAI_SERVICE_PHYSCONST
+const char* const kHExpression[] = {"expression.hpp", "expression_ast.hpp", "value.hpp", "calc_library.hpp", "physical_constants.hpp", nullptr};
+#else
 const char* const kHExpression[] = {"expression.hpp", "expression_ast.hpp", "value.hpp", "calc_library.hpp", nullptr};
+#endif
 const char* const kHExact[] = {"exact.hpp", nullptr};
 const char* const kHEditor[] = {"natural_editor.hpp", "line_editor.hpp", nullptr};
 const char* const kHRender[] = {"math_renderer.hpp", nullptr};
@@ -263,11 +295,19 @@ const char* const kHMathCore[] = {"math_engine.hpp", "limits.hpp", nullptr};
 const char* const kHWidgets[] = {"ui_kit.hpp", "app_widgets.hpp", "graphics_engine.hpp", "font_renderer.hpp", nullptr};
 const char* const kHNetwork[] = {"net.hpp", "ai_protocol.hpp", "ai_client.hpp", nullptr};
 const char* const kHStorage[] = {"storage.hpp", nullptr};
+#if FXAI_SERVICE_UNITS
+const char* const kHUnits[] = {"units.hpp", "unit_formats.hpp", "point_a.hpp", nullptr};   // v1.22.1: l'unica tabella delle unita'
+#else
 const char* const kHUnits[] = {"point_a.hpp", nullptr};
+#endif
+#if FXAI_SERVICE_PHYSCONST
+const char* const kHHelp[] = {"cheatsheet.hpp", "physical_constants.hpp", nullptr};   // v1.22.1: pagine COSTANTI
+#else
 const char* const kHHelp[] = {"cheatsheet.hpp", nullptr};
+#endif
 const char* const kHRunCore[] = {"run_matrix.hpp", nullptr};
 const char* const kHModels[] = {"app_models.hpp", nullptr};
-const char* const kHGraphCore[] = {"graph_model.hpp", "graph_engine.hpp", "graph_solve.hpp", "table_model.hpp", "limits.hpp", nullptr};
+const char* const kHGraphCore[] = {"graph_model.hpp", "graph_engine.hpp", "graph_solve.hpp", "table_model.hpp", "graph_view.hpp", "limits.hpp", nullptr};
 const char* const kHFiles[] = {"file_store.hpp", "graph_file.hpp", "pict.hpp", "csv_io.hpp", nullptr};
 const char* const kHDiag[] = {"diagnostics.hpp", nullptr};
 const char* const kHGraph3D[] = {"graph3d.hpp", "graph3d_model.hpp", "limits.hpp", nullptr};
@@ -328,6 +368,9 @@ const MemberSection kMembers[] = {
     // Una variabile di sistema puo' essere della V-Window, di TABLE, di GRAPH (Xfct) o di Dyna/Recursion/TVM.
     {"storeSystemVariable", d::View | d::Table | d::Graph | d::Strings},
     {"statisticVariable", d::Settings | d::Lists}, {"pixelProbe", d::Graph},
+#if FXAI_SERVICE_UNITS
+    {"conversion", d::Settings},   // v1.22.1: preferenze di CONVERSION (sezione 0x0113)
+#endif
 };
 } // namespace
 

@@ -1,4 +1,4 @@
-# Architettura delle applicazioni — v1.19.0
+# Architettura delle applicazioni — v1.22.1
 
 Questo documento descrive **come sono costruite tutte le modalità** (quelle
 disponibili e quelle future), quali servizi condivisi usano, quali dati si
@@ -106,7 +106,7 @@ display) → `tick()` per lavoro periodico (rete) → `leave()`.
 
 | Servizio | Header | Usato da |
 |---|---|---|
-| Expression | `expression.hpp`, `expression_ast.hpp`, `calc_library.hpp` (v1.13.0: CONVERT, distribuzioni, PROB, TVM, nomi del CATALOG; funzioni pure senza stato) | tutte le modalità di calcolo: **un solo** parser e valutatore |
+| Expression | `expression.hpp`, `expression_ast.hpp`, `calc_library.hpp` (v1.13.0: CONVERT, distribuzioni, PROB, TVM, nomi del CATALOG; funzioni pure senza stato); v1.22.1, solo Plus: `physical_constants.hpp` (unica tabella delle costanti: nomi e valori del parser, glifi) | tutte le modalità di calcolo: **un solo** parser e valutatore |
 | Exact | `exact.hpp` | Run-Matrix (frazioni, radicali, π), Equation (v1.12.0), eActivity (v1.16.0); previsto per Program |
 | Editor | `natural_editor.hpp`, `line_editor.hpp` | Run-Matrix, Graph, Equation (celle e Solver tramite `MathField`, v1.12.0), form |
 | MathRender | `math_renderer.hpp` | Run-Matrix, Graph, Symbols, eActivity (espressioni nel testo, righe di calcolo) |
@@ -118,12 +118,12 @@ display) → `tick()` per lavoro periodico (rete) → `leave()`.
 | Widgets | `ui_kit.hpp`, `app_widgets.hpp` | tutte |
 | Network | `net.hpp`, `ai_protocol.hpp` | AI Chat, System |
 | Storage | `storage.hpp` (via `Firmware`) | persistenza del workspace |
-| Units | `point_a.hpp` | Conversion |
-| Help | `cheatsheet.hpp` | Symbols |
+| Units | `point_a.hpp`; v1.22.1, solo Plus: `units.hpp` (unica tabella delle unità, in flash: 77 categorie, 771 unità, prefissi; la usa anche Run-Matrix tramite `calc_library.hpp`) e `unit_formats.hpp` (conversioni di formato testo → testo) | Conversion |
+| Help | `cheatsheet.hpp`; v1.22.1, solo Plus: `physical_constants.hpp` (pagine COSTANTI generate dalla tabella) | Symbols |
 | RunCore | `run_matrix.hpp` | Run-Matrix, Equation, eActivity (righe di calcolo, v1.16.0); previsto per Program |
 | GraphCmd (v1.11.0) | `graph_commands.hpp` | Run-Matrix: comandi grafici (Plot, F-Line, Graph Y=…) che scrivono V-Window, SKETCH e grafici dei comandi; li disegna Graph |
 | Models | `app_models.hpp` | modelli dati delle modalità future |
-| GraphCore | `graph_model.hpp`, `graph_engine.hpp`, `graph_solve.hpp`, `table_model.hpp` | Graph, Table; previsto per Dyna Graph, Recursion, Conic Graphs (campionamento, viewport, G-Solve) — [GRAPH_ENGINE.md](GRAPH_ENGINE.md) |
+| GraphCore | `graph_model.hpp`, `graph_engine.hpp`, `graph_solve.hpp`, `table_model.hpp`, `graph_view.hpp` (v1.22.1) | Graph, Table; previsto per Dyna Graph, Recursion, Conic Graphs (campionamento, viewport, G-Solve) — [GRAPH_ENGINE.md](GRAPH_ENGINE.md). v1.22.1: `graph_view.cpp` (entrambe le schede) disegna la cornice di un riquadro, le curve, i punti della tabella e la tabella numerica per GraphApp e TableApp; sulla Plus anche i riquadri del **Dual Screen** (principale sopra, sotto-schermo o tabella sotto, 320×140) |
 | Files | `file_store.hpp`, `graph_file.hpp`, `pict.hpp` | Graph (progetti `.pcgraph`, immagini `.pcpict`, BMP sulla microSD), eActivity (righe immagine, cartelle); previsto per Picture Plot, Program — [STORAGE.md](STORAGE.md) |
 | Diag | `diagnostics.hpp` | System (SYSTEM → DIAG: memoria, PSRAM, allocatore, flash, LCD, microSD, flash interna, tempi di GRAPH sul dispositivo, log USB) |
 | Graph3D | `graph3d_model.hpp`, `graph3d.hpp`, `limits.hpp` | 3D Graph: modello puro (funzioni, modelli, V-Window, Setup, validazione del manuale, geometria analitica, INTSECT/RELATION, codifica delle G-Mem) e disegno (reticoli, taglio al box, proiezione θ/φ, z-buffer o pittore, sezioni CROSS), budget dalla memoria presente |
@@ -204,15 +204,15 @@ dell'utente (progetti GRAPH, immagini) sono sulla microSD o nella flash interna
 |---|---|---|---|---|---|
 | Run-Matrix | `RunMatrixApp` + `MatrixEditorView` (`matrix_editor.cpp`) + `AnswerView` (`answer_view.cpp`, v1.11.0) + nucleo `run_matrix.cpp` | calcoli e risultati: input Math o Line (INS, ⌟), forme esatte, matrici/vettori/liste ed editor MAT/VCT con CSV, MatAns/ListAns, cronologia modificabile, variabili, Base-N intera, simboli ingegneristici, Simp, DMS, CLIP; comandi grafici eseguiti da `graph_commands` e disegnati da Graph | Expression, Exact, Editor, MathRender, Format, MathCore, RunCore, Storage, Files, GraphCmd | Settings, Memory, History, Matrices, View e Graph (solo tramite `graph_commands`) | Graph |
 | Statistics | `StatisticsApp`; sulla Plus dalla v1.18.0 `statistics_plus_app.cpp` (editor, menu, moduli, lavori a passi) e `stat_plot.cpp` (grafici), nucleo `stat_engine` e `dist_core` (servizio Stats); sul Pico 2 W il codice della v1.16.0 (`statistics_app.cpp`, nell'`#else`) | parità completa con il capitolo 6 sulla Plus ([STATISTICS.md](STATISTICS.md)): editor a tre pagine, StatGraph1–3, CALC con 12 regressioni, TEST, INTR, DIST, SET UP, VARS › STAT | Expression, Stats, Widgets, Storage, Files; Plus: ModeShell, StepTask | Settings, Lists, Functions; Plus: View, Memory, Matrices, StatData (`0x0101`) | — |
-| Graph | `GraphApp` (`graph_app.cpp`, `graph_plot.cpp`, `graph_files.cpp`) | grafici Y=, r=, parametrici, X=, disequazioni (Y1–Y20); TRACE, ZOOM, V-Window, SKETCH, G-SOLVE, Modify, memorie, PICT, progetti `.pcgraph` — [GRAPH_PARITY.md](GRAPH_PARITY.md) | Expression, Editor, Format, Widgets, MathRender, Storage, GraphCore, Files | Settings, Memory, Functions, View, Table, Lists, Graph | Table |
-| Table | `TableApp` + `table_model` | tabelle di Y=, r= e parametriche da range o lista, derivate, EDIT/ROW/DELETE, LISTMEM, GPH-CON/GPH-PLT — [TABLE.md](TABLE.md) | Expression, Editor, Format, Widgets, MathRender, Storage, GraphCore | Settings, Memory, Functions, View, Table, Lists, Graph | Graph |
+| Graph | `GraphApp` (`graph_app.cpp`, `graph_plot.cpp`, `graph_files.cpp`, `graph_view.cpp`; sulla Plus `graph_dual.cpp`) | grafici Y=, r=, parametrici, X=, disequazioni (Y1–Y20); TRACE, ZOOM, V-Window, SKETCH, G-SOLVE, Modify, memorie, PICT, progetti `.pcgraph`; v1.22.1, solo Plus: Dual Screen G+G e GtoT, FORMAT nello SKETCH, PICT a due livelli con cartelle, parità completa — [GRAPH_PARITY.md](GRAPH_PARITY.md) | Expression, Editor, Format, Widgets, MathRender, Storage, GraphCore, Files | Settings, Memory, Functions, View, Table, Lists, Graph | Table |
+| Table | `TableApp` + `table_model` + `graph_view.cpp` | tabelle di Y=, r= e parametriche da range o lista, derivate, EDIT/ROW/DELETE, LISTMEM, GPH-CON/GPH-PLT; v1.22.1, solo Plus: T+G, STYLE/FORMAT, ANGLE, parità completa — [TABLE.md](TABLE.md) | Expression, Editor, Format, Widgets, MathRender, Storage, GraphCore | Settings, Memory, Functions, View, Table, Lists, Graph | Graph |
 | Equation | `EquationApp` + `MathField` (`math_field.cpp`) + motore `equation.cpp` | SIML, POLY e SOLVER come il manuale fx-CG50 (4-1…4-5), disequazioni come estensione | Expression, Exact, Editor, MathRender, Format, RunCore, Solvers, Storage, EquationCore | Settings, Memory, Equation | — |
 | 3D Graph | `Graph3DApp` (`graph3d_app.cpp` lista e input, `graph3d_plot.cpp` grafico) + `graph3d_model.cpp`, `graph3d.cpp` | capitolo 16 della fx-CG50 ([GRAPH3D.md](GRAPH3D.md)): modelli Line/Plane/Sphere/Cylinder/Cone, Z=, Param, Rot X/Y, V-Window, Setup, FORMAT, 3D G-Mem/V-Mem, rotazione e ROTATE, ZOOM e viste, TRACE, SKETCH, G-Solve CROSS/INTSECT/RELATION, PICTURE, CAPTURE, calcolo progressivo | Expression, Widgets, Editor, Format, MathRender, Storage, Files, Graph3D | Settings, Memory, Graph3D | — |
 | Memory | `MemoryApp` | uso e cancellazione dei dati (anche 3D Graph, 3D G-Mem, 3D V-Win) | Widgets, Storage | tutte | — |
 | System | `SystemApp` | SET UP, retroilluminazione, archivio dei file, Wi-Fi, relay, reset, INFO, DIAG | Widgets, Editor, Format, Network, Storage, Diag, Hardware | tutte (RESET) | — |
-| Conversion | `ConversionApp` | conversioni di unità, risultato in Ans | Expression, Units | Settings, Memory | — |
+| Conversion | `ConversionApp` (Pico 2 W: `conversion_app.cpp`, v1.16.0; Plus: `conversion_plus_app.cpp`, v1.22.1) | Pico 2 W: conversioni metriche (10 grandezze). Plus: convertitore completo (77 grandezze, 771 unità, prefissi SI/IEC, non lineari e derivate, 19 formati, taglie, valute con tassi dell'utente), valore come espressione, risultato esatto e in Ans, preferiti e recenti nella sezione `0x0113` — [CONVERSION.md](CONVERSION.md) | Expression, Units; sulla Plus anche **Exact** | Settings (preferenze: `Workspace::conversion`), Memory | — |
 | AI Chat | `AiChatApp` | chat con Claude/ChatGPT tramite relay | Network, Editor | Settings, Chat | System |
-| Symbols | `SymbolsApp` | guida dei simboli | Help | — | — |
+| Symbols | `SymbolsApp` | guida dei simboli; v1.22.1, solo Plus: 7 pagine COSTANTI con scorrimento ([PHYSICAL_CONSTANTS.md](PHYSICAL_CONSTANTS.md)) | Help | — | — |
 | Distribution (v1.18.0, **Base**, solo Plus) | `DistributionApp` (`distribution_app.cpp`) + nucleo `distribution.cpp` (ModeCore) | 24 funzioni di distribuzione con Data Variable/List, Ans/ListAns, Save Res, DRAW — [DISTRIBUTION.md](DISTRIBUTION.md); stesso nucleo `dist_core` del DIST di Statistics | Expression, Widgets, Editor, Format, Stats, Storage, ModeShell, TypedFiles, StepTask, ModeCore | Settings, Memory, Lists, Distribution (`0x0117`) | — |
 | eActivity (v1.16.0, entrambe) | `EActivityApp` (`eactivity_app.cpp`) + nucleo `eactivity.cpp` | capitolo 10 della fx-CG50: elenco dei file e cartelle, righe di testo con espressioni Math, righe di calcolo (nucleo di Run-Matrix) e ricalcolo fino alla riga di stop, colori, marcatori, memo, immagini, strisce, Notes, memorie per file, SAVE/SAVE·AS/OPT/CAPACITY | Expression, Exact, Editor, MathRender, Format, Widgets, RunCore, Storage, Files, TypedFiles, ModeShell, TextEdit, StepTask, EActivityCore | Settings, Memory, Matrices, Lists (memorie del file), EActivity; le parti delle strisce solo con `encodeParts`/`decodeParts`/`resetPart` | Run-Matrix, Graph, Table, Statistics, Equation, 3D Graph (sessione da striscia del `Context`) |
 
@@ -322,3 +322,24 @@ con 5 errori; senza la modifica passa (468 controlli).
    ogni modalità aperta) e il tipo di file a `typed_files.cpp`.
 5. `architecture_test` verifica che dichiarazioni e sorgenti coincidano.
 6. Aggiornare [FEATURE_MATRIX.md](FEATURE_MATRIX.md) e questo documento.
+
+## v1.22.1: funzioni dei branch mai uniti, solo sulla Pimoroni Pico Plus 2 W
+
+Tre servizi nuovi (`cmake/fxai_sources.cmake`, `include/features.hpp`), accesi
+solo sulla Plus; sul Raspberry Pi Pico 2 W congelato il codice della v1.16.0
+resta nei rami `#else` (come Statistics dalla v1.18.0):
+
+| Servizio | Sorgenti | Cosa | Una sola fonte |
+|---|---|---|---|
+| `FXAI_SERVICE_UNITS` (`kUnits`) | `units.cpp`, `unit_formats.cpp`, `apps/conversion_plus_app.cpp` | CONVERSION completo; CONVERT e `[da]▶[a]` di Run-Matrix sulla stessa tabella | una tabella delle unità per CONVERSION, OPTN › CONVERT e il parser |
+| `FXAI_SERVICE_PHYSCONST` (`kPhysConst`) | `physical_constants.cpp` | catalogo delle costanti: parser, glifi, CONST a due livelli, SYMBOLS, `point_a` | una tabella delle costanti, letta anche dalle unità atomiche di `units.cpp` (`physconst::value`) |
+| `FXAI_SERVICE_GRAPHPARITY` (`kGraphParity`) | `apps/graph_dual.cpp` | Dual Screen, FORMAT nello SKETCH, suffissi, cartelle, `.pcpict` v2, E1–E6 | il disegno di Graph e Table in `graph_view.cpp` (condiviso dalle due schede) |
+
+`architecture_test` valuta gli `#if` della scheda e dei tre servizi (sul Pico 2
+W il codice della Plus non conta, e viceversa) e controlla che le tabelle
+nuove siano moduli del motore senza header dell'interfaccia; il controllo
+della mappa del linker verifica che i simboli dei tre servizi (`fx::units`,
+`fx::unitfmt`, `fx::physconst`, `GraphApp::storeGtoT`, `tableKeyGtoT`) non
+siano nell'immagine del Pico 2 W. Il workspace registra le preferenze di
+CONVERSION come parte della sezione dei dati **Settings** (`ws.conversion`).
+

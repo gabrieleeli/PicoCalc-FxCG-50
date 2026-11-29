@@ -1,0 +1,44 @@
+# Costanti fisiche v1.22.1 (Pimoroni Pico Plus 2 W; dal branch delle costanti
+# CODATA 2022 della v1.14.0, che non aveva screenshot): OPTN › CONST a due
+# livelli dalla tabella unica, inserimento di mₑ e c come token con il glifo,
+# pagine COSTANTI di SYMBOLS che scorrono. Screenshot 265-270 (docs/screenshots).
+type 1
+key OPTN
+key UP
+key EXE
+shot 265_const_groups.png
+type 4
+shot 266_const_atomic.png
+type 6
+type *
+key OPTN
+key UP
+key EXE
+type 2
+type 1
+type ^2
+key EXE
+shot 267_const_mc2.png
+key MENU
+type n
+key RIGHT
+key RIGHT
+key RIGHT
+key RIGHT
+shot 268_symbols_universal.png
+key RIGHT
+key RIGHT
+key DOWN
+key DOWN
+key DOWN
+key DOWN
+key DOWN
+key DOWN
+key DOWN
+key DOWN
+shot 269_symbols_atomic_scroll.png
+key RIGHT
+key RIGHT
+key RIGHT
+key UP
+shot 270_symbols_astro.png

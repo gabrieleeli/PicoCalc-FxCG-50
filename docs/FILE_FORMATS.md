@@ -87,8 +87,13 @@ nel documento: la riga contiene il nome di un file `.pcpict` delle cartelle
 
 Parti del workspace (`encodeParts`): `u8` numero di parti, poi per ogni parte
 `u8` id (1 History, 2 Graph, 3 Table, 4 Lists, 5 Equation, 6 Matrices,
-7 Graph3D) e `blob` dati nella codifica della stessa sezione del record del
-workspace ([STORAGE.md](STORAGE.md)). La decodifica è tutto-o-niente.
+7 Graph3D; v1.22.1, solo Pimoroni Pico Plus 2 W: **8 Dual**) e `blob` dati
+nella codifica della stessa sezione del record del workspace
+([STORAGE.md](STORAGE.md)). La decodifica è tutto-o-niente. La parte **Dual**
+(`u8` T+G di Table, poi la codifica della sezione `0x0104` del Dual Screen di
+Graph) si aggiunge da sola quando una striscia porta Graph o Table e il Dual
+Screen non è quello iniziale: un documento senza Dual Screen resta leggibile
+dalla v1.22.0 e dal Pico 2 W congelato.
 
 ## Dati delle modalità Base (v1.17.0, solo Pimoroni Pico Plus 2 W)
 
@@ -165,6 +170,14 @@ se il CRC dell'intero pacchetto torna, altrimenti NAK. AC manda ABORT
 porta, rumore) vengono scartati e il ricevitore si risincronizza sul prossimo
 `0x7E 'P'`. Lo stesso formato è scritto in Python in `tools/picocalc_link.py`
 ([LINK.md](LINK.md)).
+
+## GRAPH (v1.22.1, solo Pimoroni Pico Plus 2 W)
+
+I progetti `.pcgraph` hanno le chiavi del Dual Screen (`dual`, `subview`,
+`side`, `tabledual`) e le immagini `.pcpict` la **versione 2 a due livelli**
+(sfondo e grafici) e le cartelle sotto `PICOCALC/PICT`:
+[PCGRAPH_FORMAT.md](PCGRAPH_FORMAT.md). Il Pico 2 W congelato ignora le chiavi
+nuove e legge e scrive solo la versione 1 delle immagini.
 
 ## Statistics e Distribution (v1.18.0, solo Pimoroni Pico Plus 2 W)
 

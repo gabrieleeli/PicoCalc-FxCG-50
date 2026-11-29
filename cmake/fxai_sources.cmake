@@ -71,6 +71,7 @@ set(FXAI_CORE_SOURCES
   ${FXAI_ROOT}/src/apps/graph_app.cpp
   ${FXAI_ROOT}/src/apps/graph_plot.cpp
   ${FXAI_ROOT}/src/apps/graph_files.cpp
+  ${FXAI_ROOT}/src/apps/graph_view.cpp
   ${FXAI_ROOT}/src/apps/table_app.cpp
   ${FXAI_ROOT}/src/apps/system_app.cpp
   ${FXAI_ROOT}/src/apps/memory_app.cpp
@@ -178,6 +179,26 @@ fxai_feature(MODE PICTUREPLOT  BOARDS PICO_PLUS_2W SYMBOLS PicturePlotApp SOURCE
 fxai_feature(SERVICE STATFULL  BOARDS PICO_PLUS_2W SYMBOLS FitTask AnovaTask StatPlusView
   SOURCES src/stat_engine.cpp src/dist_core.cpp src/apps/statistics_plus_app.cpp src/apps/stat_plot.cpp)
 fxai_feature(MODE DISTRIBUTION BOARDS PICO_PLUS_2W SYMBOLS DistributionApp SOURCES src/distribution.cpp src/apps/distribution_app.cpp)
+# v1.22.1: CONVERSION completo (dal branch della v1.14.0 mai unito): l'unica tabella
+# delle unita' (units.cpp, letta anche da OPTN › CONVERT e da valore[da]▶[a] di
+# Run-Matrix), le conversioni di formato e il controller nuovo, solo sulla
+# Pimoroni Pico Plus 2 W; sul Pico 2 W congelato restano la tabella e la
+# modalita' della v1.16.0 (calc_library.cpp, conversion_app.cpp).
+fxai_feature(SERVICE UNITS     BOARDS PICO_PLUS_2W SYMBOLS 2fx5units 2fx7unitfmt
+  SOURCES src/units.cpp src/unit_formats.cpp src/apps/conversion_plus_app.cpp)
+# v1.22.1: catalogo delle costanti (dal branch della v1.14.0 mai unito): l'unica
+# tabella physical_constants.cpp (CODATA 2022, SI 2019, IAU) letta dal parser,
+# dall'editor e dalla cronologia (glifi), da OPTN › CONST di Run-Matrix (due
+# livelli), dalle pagine COSTANTI di SYMBOLS e dalle unita' atomiche di units.cpp;
+# solo sulla Plus (il Pico 2 W congelato tiene le 22 costanti della v1.16.0).
+fxai_feature(SERVICE PHYSCONST BOARDS PICO_PLUS_2W SYMBOLS 2fx9physconst SOURCES src/physical_constants.cpp)
+# v1.22.1: Graph e Table alla parita' completa (dal branch della v1.18.0 mai unito):
+# Dual Screen G+G, Graph to Table e T+G, FORMAT durante lo SKETCH, suffissi ° ʳ ᵍ,
+# immagini a due livelli e cartelle, correzioni E1-E6, solo sulla Plus. Il disegno
+# condiviso dei riquadri (src/apps/graph_view.cpp, codice spostato da graph_plot e
+# table_app) e' compilato su entrambe le schede; sul Pico 2 W congelato tutte le
+# funzioni nuove restano spente (features::kGraphParity) e si comporta come la v1.16.0.
+fxai_feature(SERVICE GRAPHPARITY BOARDS PICO_PLUS_2W SYMBOLS 8GraphApp9storeGtoT 8GraphApp12tableKeyGtoT SOURCES src/apps/graph_dual.cpp)
 # Python: MicroPython v1.24.1 (porta embed, third_party/micropython) compilato in C
 # senza warning ne' sanitizer (codice di terzi, come FatFs e LittleFS).
 file(GLOB _fxai_mp_py RELATIVE ${FXAI_ROOT} ${FXAI_ROOT}/third_party/micropython/micropython_embed/py/*.c)
@@ -243,7 +264,26 @@ set(FXAI_PLUS_UI_SIZE_SOURCES
   ${FXAI_ROOT}/src/apps/equation_app.cpp ${FXAI_ROOT}/src/apps/matrix_editor.cpp ${FXAI_ROOT}/src/apps/link_app.cpp
   ${FXAI_ROOT}/src/apps/financial_app.cpp ${FXAI_ROOT}/src/apps/picture_plot_app.cpp ${FXAI_ROOT}/src/apps/distribution_app.cpp
   ${FXAI_ROOT}/src/apps/dyna_app.cpp ${FXAI_ROOT}/src/apps/recursion_app.cpp ${FXAI_ROOT}/src/apps/spreadsheet_app.cpp
-  ${FXAI_ROOT}/src/apps/conic_app.cpp ${FXAI_ROOT}/src/apps/symbols_app.cpp ${FXAI_ROOT}/src/geometry_file.cpp)
+  ${FXAI_ROOT}/src/apps/conic_app.cpp ${FXAI_ROOT}/src/apps/symbols_app.cpp ${FXAI_ROOT}/src/geometry_file.cpp
+  # v1.22.1: tabelle e convertitori di CONVERSION e il suo controller (un tasto alla volta)
+  ${FXAI_ROOT}/src/units.cpp ${FXAI_ROOT}/src/unit_formats.cpp ${FXAI_ROOT}/src/apps/conversion_plus_app.cpp
+  ${FXAI_ROOT}/src/physical_constants.cpp
+  # v1.22.1: regole del Dual Screen di Graph e Table (logica, non il disegno delle curve)
+  ${FXAI_ROOT}/src/apps/graph_dual.cpp)
+# v1.22.1: sulla Plus anche il codice freddo fuori dai motori di calcolo e di disegno
+# (un tasto, un salvataggio o un trasferimento alla volta): editor naturale,
+# cronologia e ricalcolo di Run-Matrix (il valutatore resta a -O2), diagnostica,
+# avvio e autosalvataggio, protocollo di Link, archivio dei file, HTTPS, widget.
+# Recupera circa 84 KB per CONVERSION, costanti e Graph/Table senza alzare il
+# budget del 90 % (docs/reports/SVILUPPO_v1.22.1.md).
+set(FXAI_PLUS_COLD_SIZE_SOURCES
+  ${FXAI_ROOT}/src/natural_editor.cpp ${FXAI_ROOT}/src/run_matrix.cpp ${FXAI_ROOT}/src/diagnostics.cpp
+  ${FXAI_ROOT}/src/firmware.cpp ${FXAI_ROOT}/src/link_protocol.cpp ${FXAI_ROOT}/src/file_store.cpp
+  ${FXAI_ROOT}/src/platform/pico/fetch_pico.cpp ${FXAI_ROOT}/src/apps/widgets.cpp
+  # dopo Graph/Table (blocco c): esecuzione dei comandi grafici (un EXE alla volta) e il
+  # controller di Python, la "prima riserva" della v1.22.0; la riduzione della tela,
+  # il suo ciclo caldo, e' passata nel nucleo (py::drawReduced in python_port.cpp, -O2)
+  ${FXAI_ROOT}/src/graph_commands.cpp ${FXAI_ROOT}/src/apps/python_app.cpp)
 # Sorgenti compilati (relativi al repository), per architecture_test.
 set(FXAI_COMPILED_SOURCES)
 foreach(_s ${FXAI_CORE_SOURCES})

@@ -6,6 +6,11 @@
 #include "workspace.hpp"
 #include "app_registry.hpp"
 #include "features.hpp"
+#if FXAI_SERVICE_UNITS
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#endif
 
 namespace fx {
 namespace {
@@ -56,6 +61,27 @@ bool eactDecode(Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t
     ws.eactivity = std::move(e);
     return true;
 }
+#if FXAI_SERVICE_GRAPHPARITY
+// ---- v1.22.1 (solo Plus; dal branch della v1.18.0): Dual Screen di Graph
+// (sezione 0x0104) e di Table (0x0106), scritte solo se lo stato non e' quello
+// iniziale, quindi un record senza Dual Screen resta identico a quello della
+// v1.22.0; i firmware v1.15.0-v1.22.0 conservano le due sezioni intatte
+// (preservedSections) e le ignorano. Il Pico 2 W congelato non le ha.
+constexpr std::uint16_t GraphId = section::ModeBase + static_cast<std::uint16_t>(app::AppId::Graph);
+constexpr std::uint16_t TableId = section::ModeBase + static_cast<std::uint16_t>(app::AppId::Table);
+bool graphPresent(const Workspace& ws) { return !ws.graph.dual.initial(); }
+void graphEncode(const Workspace& ws, std::vector<std::uint8_t>& out) { encodeGraphDual(ws.graph.dual, out); }
+bool graphDecode(Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) { return decodeGraphDual(d, n, ws.graph.dual); }
+bool tablePresent(const Workspace& ws) { return ws.table.dual; }
+void tableEncode(const Workspace& ws, std::vector<std::uint8_t>& out) { out.push_back(ws.table.dual ? 1 : 0); }
+bool tableDecode(Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) {
+    if (n != 1 || d[0] > 1) return false;
+    ws.table.dual = d[0] != 0;
+    return true;
+}
+void graphReset(Workspace& ws) { ws.graph.dual = GraphDual{}; }
+void tableReset(Workspace& ws) { ws.table.dual = false; }
+#endif
 #if FXAI_BOARD_PICO_PLUS_2W
 // ---- v1.17.0 (solo Pimoroni Pico Plus 2 W): le sezioni delle modalita' Base.
 // Ognuna e' la codifica dello stato del nucleo della modalita' (versione 1);
@@ -67,6 +93,78 @@ constexpr std::uint16_t modeId(app::AppId a) { return static_cast<std::uint16_t>
      [](const Workspace& ws, std::vector<std::uint8_t>& out) { NS::encode(ws.MEMBER, out); },                                        \
      [](Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) { return NS::decode(ws.MEMBER, d, n); },                 \
      [](Workspace& ws) { NS::reset(ws.MEMBER); }}
+#if FXAI_SERVICE_UNITS
+// ---- v1.22.1: CONVERSION (sezione 0x0113, versione 1; prima nella coda del
+// record v10 del branch della v1.14.0, mai pubblicata). u8 numero dei tassi
+// (16) e i tassi (f64, >= 0), f64 DPI, f64 massa molare, u8 recenti (<= 8)
+// con u16 voce, u16 da, u16 a, i8 prefisso da, i8 prefisso a, u16 + testo
+// del valore (<= 64), u8 preferiti (<= 16) con u16 voce. Le voci (tipo << 8 |
+// indice) e le unita' le controlla il controller (voci sconosciute ignorate).
+constexpr std::uint16_t ConversionId = section::ModeBase + static_cast<std::uint16_t>(app::AppId::Conversion);
+bool convPresent(const Workspace& ws) { return !(ws.conversion == ConversionState{}); }
+void putF64(std::vector<std::uint8_t>& o, double v) {
+    std::uint64_t b = 0; std::memcpy(&b, &v, sizeof b);
+    for (int k = 0; k < 8; ++k) o.push_back(static_cast<std::uint8_t>(b >> (8 * k)));
+}
+void convEncode(const Workspace& ws, std::vector<std::uint8_t>& out) {
+    const ConversionState& cv = ws.conversion;
+    out.push_back(static_cast<std::uint8_t>(cv.rates.size()));
+    for (double d : cv.rates) putF64(out, d);
+    putF64(out, cv.dpi); putF64(out, cv.molarMass);
+    const std::size_t recent = std::min(cv.recent.size(), ConversionState::MaxRecent);
+    out.push_back(static_cast<std::uint8_t>(recent));
+    for (std::size_t i = 0; i < recent; ++i) {
+        const auto& r = cv.recent[i];
+        put16(out, r.entry); put16(out, r.from); put16(out, r.to);
+        out.push_back(static_cast<std::uint8_t>(r.fromPrefix)); out.push_back(static_cast<std::uint8_t>(r.toPrefix));
+        const std::size_t n = std::min(r.value.size(), ConversionState::MaxValue);
+        put16(out, n); out.insert(out.end(), r.value.begin(), r.value.begin() + static_cast<std::ptrdiff_t>(n));
+    }
+    const std::size_t fav = std::min(cv.favorites.size(), ConversionState::MaxFavorites);
+    out.push_back(static_cast<std::uint8_t>(fav));
+    for (std::size_t i = 0; i < fav; ++i) put16(out, cv.favorites[i]);
+}
+bool convDecode(Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) {
+    std::size_t i = 0;
+    auto u = [&](std::size_t bytes, std::uint64_t& v) {
+        if (bytes > n - i) return false;
+        v = 0;
+        for (std::size_t k = 0; k < bytes; ++k) v |= static_cast<std::uint64_t>(d[i + k]) << (8 * k);
+        i += bytes;
+        return true;
+    };
+    auto f64 = [&](double& out) { std::uint64_t b = 0; if (!u(8, b)) return false; std::memcpy(&out, &b, sizeof out); return std::isfinite(out); };
+    ConversionState cv;
+    std::uint64_t v = 0;
+    if (!u(1, v) || v != cv.rates.size()) return false;
+    for (double& r : cv.rates) if (!f64(r) || r < 0) return false;
+    if (!f64(cv.dpi) || !f64(cv.molarMass)) return false;
+    if (!(cv.dpi > 0 && cv.dpi <= 1e5) || !(cv.molarMass > 0 && cv.molarMass <= 1e9)) return false;
+    if (!u(1, v) || v > ConversionState::MaxRecent) return false;
+    for (std::uint64_t k = 0, count = v; k < count; ++k) {
+        ConversionState::Recent e;
+        std::uint64_t a = 0, b = 0, c = 0, p = 0, q = 0, len = 0;
+        if (!u(2, a) || !u(2, b) || !u(2, c) || !u(1, p) || !u(1, q) || !u(2, len)) return false;
+        e.entry = static_cast<std::uint16_t>(a); e.from = static_cast<std::uint16_t>(b); e.to = static_cast<std::uint16_t>(c);
+        e.fromPrefix = static_cast<std::int8_t>(p); e.toPrefix = static_cast<std::int8_t>(q);
+        if ((e.entry >> 8) > 2 || e.fromPrefix < -1 || e.fromPrefix > 63 || e.toPrefix < -1 || e.toPrefix > 63 ||
+            len > ConversionState::MaxValue || len > n - i) return false;
+        e.value.assign(reinterpret_cast<const char*>(d + i), static_cast<std::size_t>(len));
+        i += static_cast<std::size_t>(len);
+        cv.recent.push_back(std::move(e));
+    }
+    if (!u(1, v) || v > ConversionState::MaxFavorites) return false;
+    for (std::uint64_t k = 0, count = v; k < count; ++k) {
+        std::uint64_t f = 0;
+        if (!u(2, f) || (f >> 8) > 2) return false;
+        cv.favorites.push_back(static_cast<std::uint16_t>(f));
+    }
+    if (i != n) return false;
+    ws.conversion = std::move(cv);
+    return true;
+}
+void convReset(Workspace& ws) { ws.conversion = ConversionState{}; }
+#endif
 const SectionCodec kCodecs[] = {
     // v1.18.0: Statistics (0x0101: StatGraph, SET, SET UP, colori e formule delle liste, risultati).
     FXAI_MODE_CODEC(stats, statistics, Statistics),
@@ -76,8 +174,14 @@ const SectionCodec kCodecs[] = {
 #if FXAI_MODE_SPREADSHEET
     FXAI_MODE_CODEC(sheet, sheet, Spreadsheet),
 #endif
+#if FXAI_SERVICE_GRAPHPARITY
+    {GraphId, 1, graphPresent, graphEncode, graphDecode, graphReset},   // v1.22.1: 0x0104
+#endif
 #if FXAI_MODE_DYNAGRAPH
     FXAI_MODE_CODEC(dyna, dyna, DynaGraph),
+#endif
+#if FXAI_SERVICE_GRAPHPARITY
+    {TableId, 1, tablePresent, tableEncode, tableDecode, tableReset},   // v1.22.1: 0x0106
 #endif
 #if FXAI_MODE_RECURSION
     FXAI_MODE_CODEC(rec, recursion, Recursion),
@@ -99,6 +203,9 @@ const SectionCodec kCodecs[] = {
 #endif
 #if FXAI_MODE_PICTUREPLOT
     FXAI_MODE_CODEC(pplot, pictplot, PicturePlot),
+#endif
+#if FXAI_SERVICE_UNITS
+    {ConversionId, 1, convPresent, convEncode, convDecode, convReset},   // v1.22.1: 0x0113
 #endif
 #if FXAI_MODE_PYTHON
     FXAI_MODE_CODEC(py, python, Python),
