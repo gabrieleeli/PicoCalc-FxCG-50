@@ -1,9 +1,58 @@
-# Build status — v1.22.0 (Python alla parità del capitolo 17, Python Available sulla Plus; Raspberry Pi Pico 2 W congelato)
+# Build status — v1.22.1 (integrazione dei branch mai uniti: CONVERSION completo, catalogo delle costanti, Graph e Table alla parità sulla Plus; Raspberry Pi Pico 2 W congelato)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.22.0" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.22.1" descrivono le build delle versioni precedenti.
 
-## v1.22.0 — `main`
+## v1.22.1 — branch `claude/picocalc-v1-22-1-integration-vfpept` (PR verso `main`)
+
+Build pulite con `scripts/build.sh --clean --board <scheda>` (Release, `-O2`;
+sul Pico 2 W `-Os` per i sorgenti di `FXAI_PICO2W_SIZE_SOURCES`; sulla Plus
+`-Os` per `FXAI_PLUS_SIZE_SOURCES`, `FXAI_PLUS_UI_SIZE_SOURCES` — **nuovo**:
+anche CONVERSION, unità, formati, costanti e Dual Screen — e per l'elenco
+**nuovo** `FXAI_PLUS_COLD_SIZE_SOURCES`: editor naturale, cronologia di
+Run-Matrix, diagnostica, avvio, Link, archivio dei file, HTTPS, widget,
+comandi grafici e controller di Python), nello stesso ambiente della v1.22.0
+(Pico SDK 2.2.0, `gcc-arm-none-eabi` 13.2.1). Novità: i tre branch mai uniti,
+solo sulla Plus ([reports/SVILUPPO_v1.22.1.md](reports/SVILUPPO_v1.22.1.md)).
+**Nessuna prova su hardware.**
+
+> **Raspberry Pi Pico 2 W congelato alla v1.16.0**: 1 957 784 byte, **+13 556
+> byte** sulla v1.22.0 **senza funzioni nuove**: il disegno di Graph e Table è
+> passato nel modulo condiviso `graph_view.cpp` (lo stesso codice sulle due
+> schede, nessuna copia del disegno vecchio). Prove: mappa del linker con 227
+> oggetti e simboli esclusi (anche `units`, `unitfmt`, `physconst`,
+> `storeGtoT`, `tableKeyGtoT`), nessuno nell'immagine; 55/55 test con le
+> attese della v1.22.0; le 245 schermate del simulatore identiche pixel per
+> pixel a quelle della v1.22.0. I blocchi a e b avevano lasciato l'immagine
+> identica byte per byte alla v1.22.0. Rispetto alla misura dopo il blocco c
+> (`8de4711`, `VERSION` 1.22.0) l'immagine finale cambia in 4 byte, la cifra
+> della versione.
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (7 518 208 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 916 288 byte) |
+| Immagine flash | 3 758 596 byte (`__flash_binary_end` = `0x10395A04`) = 89,6 % della partizione da 4 MB (budget < 90 %: 3 774 873 B, **non alzato**, restano 16 277 B); +25 672 byte rispetto alla v1.22.0: CONVERSION (+94 496 B prima delle riduzioni), catalogo delle costanti (+9 128 B), Graph e Table (+28 964 B prima delle riduzioni), compensati da `-Os` sul codice freddo (−80 156 B) e sul controller di Python e sui comandi grafici (−26 760 B) | **1 957 784 byte** (`0x101DDF98`) = 93 % della partizione da 2 MB, +13 556 B per `graph_view.cpp` condiviso; restano 106 600 B sotto il budget di 2 064 384 B |
+| Codice nuovo nell'immagine | `units.cpp`, `unit_formats.cpp`, `conversion_plus_app.cpp`, `physical_constants.cpp`, `graph_view.cpp`, `graph_dual.cpp`; `py::drawReduced` in `python_port.cpp` | `graph_view.cpp` (disegno spostato, nessuna funzione nuova) |
+| RAM statica | 315 092 byte fino a `__end__` = `0x2004CCD4` (+264: preferenze di CONVERSION e stato del Dual Screen) | 305 356 byte (`0x2004A8CC`, +120: membri di `GraphApp` usati dal disegno condiviso, in `main::firmware`) |
+| Heap SRAM | 176 940 byte (`__end__` → `0x20078000`) | 186 164 byte (−120) |
+| Frame di stack (`-fstack-usage`) | massimo invariato `libs::FolderSource::poll` 2 080 B; `GraphApp::openProject` 1 856 B (nel ciclo principale); CONVERSION al massimo `unitfmt::convert` 600 B | massimo invariato `SystemApp::enter` 1 968 B; `GraphApp::openProject` 1 856 B e `newProject` 1 824 B (+120 ciascuno, la copia dello stato di Graph) |
+| Warning | **nessuno** del compilatore | nessuno |
+| SHA-256 dell'UF2 locale | `c3f9f149738645cafa1e3935c24affd108b012dba6cdb633a76438ba125edee6` | `5cfedee5c204ccae92715296ff47a27a3b08aea6284de7a32c15ea0e63b215ee` |
+
+### Test
+
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | 82/82: 77 suite C++ con **39 799** controlli (nuove: `conversion_v114_test` 5 636, `physical_constants_test` 9 688, `graph_v118_test` 514, `table_v118_test` 42, `workspace_v118_test` 35, `workspace_v1221_test` 25), `python_modules_test`, `mem_pools_smoke`, `sd_interop_test`, `link_tool_test`, `libraries_index_test` | 55/55: 53 suite con **16 882** controlli (nuova: `workspace_v1221_test` 5; `architecture_test` 2 606), `mem_pools_smoke`, `sd_interop_test` |
+| AddressSanitizer + UBSan bloccante (`--sanitize`) | 82/82 sul codice finale | 55/55 |
+| ThreadSanitizer (`--tsan`) | superato | superato |
+| Relay AI (Python, `unittest`) | 15/15 | — |
+| Fuzzing (≥ 300 s per harness nuovo o toccato) | ⟨FUZZ_BS⟩ | — |
+| Compatibilità del record | record reali della v1.22.0 letti e riscritti uguali salvo la firma; ritorno alla v1.22.0 vera senza perdere le sezioni `0x0104`, `0x0106`, `0x0113` (`workspace_v1221_test`) | record reale della v1.22.0 (v11) letto e riscritto uguale |
+| Simulatore (`tools/sim_compare.py`) | 273 identici: 245 precedenti invariati, 28 nuovi (256–283) | 245 identici alla v1.22.0 (stessi script, codice della v1.22.0 contro la v1.22.1) |
+
+## v1.22.0
+
 
 Build pulite con `scripts/build.sh --clean --board <scheda>` (Release, `-O2`;
 sul Pico 2 W `-Os` per i sorgenti di `FXAI_PICO2W_SIZE_SOURCES`; sulla Plus
