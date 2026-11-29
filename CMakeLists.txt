@@ -110,8 +110,10 @@ endif()
 # (eActivity, editor di testo, workspace, file, SYSTEM, MEMORY, AI Chat, shell
 # delle modalita'): codice d'interfaccia e di I/O, non di calcolo.
 # v1.21.0: e i controller d'interfaccia di Statistics, Geometry e Table (FXAI_PLUS_UI_SIZE_SOURCES).
+# v1.22.1: e il codice freddo (FXAI_PLUS_COLD_SIZE_SOURCES: editor, cronologia, diagnostica, avvio, Link, file, HTTPS, widget).
 if(FXAI_BOARD STREQUAL "PICO_PLUS_2W")
-  set_property(SOURCE ${FXAI_PLUS_SIZE_SOURCES} ${FXAI_PICO2W_SIZE_SOURCES} ${FXAI_PLUS_UI_SIZE_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -Os)
+  set_property(SOURCE ${FXAI_PLUS_SIZE_SOURCES} ${FXAI_PICO2W_SIZE_SOURCES} ${FXAI_PLUS_UI_SIZE_SOURCES} ${FXAI_PLUS_COLD_SIZE_SOURCES}
+               APPEND PROPERTY COMPILE_OPTIONS -Os)
 endif()
 if(FXAI_ENABLE_LTO)
   # Whole-target LTO breaks the SDK's -Wl,--wrap mechanism (pico_stdio,

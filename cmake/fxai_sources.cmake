@@ -253,6 +253,16 @@ set(FXAI_PLUS_UI_SIZE_SOURCES
   ${FXAI_ROOT}/src/apps/conic_app.cpp ${FXAI_ROOT}/src/apps/symbols_app.cpp ${FXAI_ROOT}/src/geometry_file.cpp
   # v1.22.1: tabelle e convertitori di CONVERSION e il suo controller (un tasto alla volta)
   ${FXAI_ROOT}/src/units.cpp ${FXAI_ROOT}/src/unit_formats.cpp ${FXAI_ROOT}/src/apps/conversion_plus_app.cpp)
+# v1.22.1: sulla Plus anche il codice freddo fuori dai motori di calcolo e di disegno
+# (un tasto, un salvataggio o un trasferimento alla volta): editor naturale,
+# cronologia e ricalcolo di Run-Matrix (il valutatore resta a -O2), diagnostica,
+# avvio e autosalvataggio, protocollo di Link, archivio dei file, HTTPS, widget.
+# Recupera circa 84 KB per CONVERSION, costanti e Graph/Table senza alzare il
+# budget del 90 % (docs/reports/SVILUPPO_v1.22.1.md).
+set(FXAI_PLUS_COLD_SIZE_SOURCES
+  ${FXAI_ROOT}/src/natural_editor.cpp ${FXAI_ROOT}/src/run_matrix.cpp ${FXAI_ROOT}/src/diagnostics.cpp
+  ${FXAI_ROOT}/src/firmware.cpp ${FXAI_ROOT}/src/link_protocol.cpp ${FXAI_ROOT}/src/file_store.cpp
+  ${FXAI_ROOT}/src/platform/pico/fetch_pico.cpp ${FXAI_ROOT}/src/apps/widgets.cpp)
 # Sorgenti compilati (relativi al repository), per architecture_test.
 set(FXAI_COMPILED_SOURCES)
 foreach(_s ${FXAI_CORE_SOURCES})
