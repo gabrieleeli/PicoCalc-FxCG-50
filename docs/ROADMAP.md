@@ -40,8 +40,8 @@ C++ e C#), la v1.21.0 (Java, Program **Available**) e la v1.22.0 (Python
 [reports/SVILUPPO_v1.21.0.md](reports/SVILUPPO_v1.21.0.md),
 [reports/SVILUPPO_v1.22.0.md](reports/SVILUPPO_v1.22.0.md)); la prossima è
 **Graph e Table** (v1.23.0). La v1.22.0 ha portato a `-Os` gli altri
-controller dell'interfaccia della Plus (−130 KB) e lascia DA-MISURARE di
-margine sul budget del 90 %: altri sorgenti freddi (per esempio il controller
+controller dell'interfaccia della Plus (−130 KB) e lascia 41 949 B di
+margine sul budget del 90 % (immagine di 3 732 924 B): altri sorgenti freddi (per esempio il controller
 di Python, rimasto a `-O2` per la riduzione della tela) sono la prima riserva;
 dalla v1.20.0 le versioni successive sono spostate di uno (Graph e Table
 v1.23.0 … chiusura v1.32.0);

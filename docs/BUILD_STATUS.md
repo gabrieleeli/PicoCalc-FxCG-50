@@ -1,9 +1,52 @@
-# Build status — v1.21.0 (Java in Program, capitolo 8 completo, Program Available sulla Plus; Raspberry Pi Pico 2 W congelato)
+# Build status — v1.22.0 (Python alla parità del capitolo 17, Python Available sulla Plus; Raspberry Pi Pico 2 W congelato)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.21.0" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.22.0" descrivono le build delle versioni precedenti.
 
-## v1.21.0 — `main`
+## v1.22.0 — `main`
+
+Build pulite con `scripts/build.sh --clean --board <scheda>` (Release, `-O2`;
+sul Pico 2 W `-Os` per i sorgenti di `FXAI_PICO2W_SIZE_SOURCES`; sulla Plus
+`-Os` per il codice di Program fuori dal ciclo della macchina,
+`FXAI_PLUS_SIZE_SOURCES`, e per i controller d'interfaccia,
+`FXAI_PLUS_UI_SIZE_SOURCES`, **nuovo**: anche Run-Matrix, Graph, 3D Graph,
+Equation, editor delle matrici, Link, Financial, Picture Plot, Distribution,
+Dyna, Recursion, Spreadsheet, Conic, Symbols e i file di Geometry; printf
+della newlib sulla Plus), nello stesso ambiente della v1.21.0 (Pico SDK 2.2.0,
+`gcc-arm-none-eabi` 13.2.1). Novità: Python alla parità del capitolo 17 sulla
+Plus ([reports/SVILUPPO_v1.22.0.md](reports/SVILUPPO_v1.22.0.md)). **Nessuna prova su hardware.**
+
+> **Raspberry Pi Pico 2 W congelato alla v1.16.0**: 1 944 228 byte, confrontato
+> byte per byte con la v1.21.0 compilata nello stesso ambiente: 5 byte
+> diversi, la cifra della stringa della versione in quattro punti
+> («1.21.0» → «1.22.0») e una cifra della data di compilazione; stesse
+> modalità, stessa RAM statica; mappa del linker: 217 oggetti e simboli
+> esclusi, nessuno nell'immagine.
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (7 466 496 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 889 152 byte) |
+| Immagine flash | 3 732 924 byte (`__flash_binary_end` = `0x1038F5BC`) = 89,0 % della partizione da 4 MB (budget < 90 %: 3 774 873 B, restano 41 949 B); −34 636 byte rispetto alla v1.21.0: controller d'interfaccia a `-Os` (−130 040 B), MicroPython a livello EXTRA_FEATURES con complessi, `collections`, `random` e import dei file (+19 920 B), Python nuovo (232 118 B in tutto: MicroPython 131 925, colla in C 3 611, sessione 13 590, import 7 960, turtle e matplotl come testo 28 091, controller 46 941) | **1 944 228 byte** (`0x101DAAA4`) = 92 % della partizione da 2 MB, identica alla v1.21.0 salvo versione e data; restano 120 156 B sotto il budget di 2 064 384 B |
+| Codice nuovo nell'immagine | `python_files.cpp`, `python_modules.cpp`, `pcevex.c`, `modrandom.c`; `python_port.cpp` e `python_app.cpp` riscritti; `code_store` (nomi di Python, S17) | nessuno |
+| RAM statica | 314 828 byte fino a `__end__` = `0x2004CBCC` (+340: stato della SHELL e della tela, sezione `0x0114` v2) | 305 236 byte (`0x2004A854`, invariata) |
+| Heap SRAM | 177 204 byte (`__end__` → `0x20078000`) | 186 284 byte (invariato) |
+| Frame di stack (`-fstack-usage`) | massimo invariato `libs::FolderSource::poll` 2 080 B; Python: `categories()` 1 616 B (nel ciclo principale), `PlotCanvas::drawString` 648 B sulla pila da 24 KB della coroutine di MicroPython | invariati |
+| Warning | **nessuno** del compilatore | nessuno |
+| SHA-256 dell'UF2 locale | `5c0f30413b45e31bb45f52f273eac1b00404c2d7aaa411f99168db4a6762de08` | `90034bfe2c53e30fb59a069d8c969b471fd2d44311c6f72b84bd7c7cb7d048f9` |
+
+### Test
+
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | 76/76: 71 suite C++ con **23 374** controlli (nuove: `python_test`, `python_flow_test`), `python_modules_test`, `mem_pools_smoke`, `sd_interop_test`, `link_tool_test`, `libraries_index_test` | 54/54: 52 suite con **16 796** controlli (solo `architecture_test` cambia: 2 536), `mem_pools_smoke`, `sd_interop_test` |
+| AddressSanitizer + UBSan bloccante (`--sanitize`) | 76/76 sul codice finale | 54/54 |
+| ThreadSanitizer (`--tsan`) | superato | superato |
+| Relay AI (Python, `unittest`) | 15/15 | — |
+| Fuzzing (≥ 300 s per harness nuovo o toccato) | sul codice finale: `fuzz_python` 822 233 esecuzioni (308 s), `fuzz_codestore` 122 391 (318 s), `fuzz_modes` 596 731 (307 s), `fuzz_ui` 7 527 (317 s): nessun crash né artefatto; i giri precedenti hanno trovato F14 e F16 ([SVILUPPO §6](reports/SVILUPPO_v1.22.0.md)) | — |
+| Prove differenziali | corpus Python di 6 programmi e 30 sequenze della tartaruga identici a CPython 3.13; i 84 programmi di Program invariati | — |
+| Simulatore (`tools/sim_compare.py`) | 245 identici: 231 precedenti invariati, 3 rigenerati per cambiamenti voluti (146, 147, 172), 11 nuovi (245–255) | — |
+
+## v1.21.0
 
 Build pulite con `scripts/build.sh --clean --board <scheda>` (Release, `-O2`;
 sul Pico 2 W `-Os` per i sorgenti di `FXAI_PICO2W_SIZE_SOURCES`; sulla Plus

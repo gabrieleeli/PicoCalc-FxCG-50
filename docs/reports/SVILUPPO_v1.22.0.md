@@ -55,7 +55,7 @@ si sono aggiunte:
 | §4.5 turtle | in più `begin_fill`, `end_fill`, `fillcolor`, `filling`, `mainloop`, la classe `Turtle` | gli esempi di turtle sul PC li usano |
 | §4.6 matplotl | in più `xlim`, `ylim`, `cla`, `import matplotlib.pyplot` | come sopra |
 | §5 controller a `-Os` | `-O2` (S16) | |
-| §6 stima ≈ 3 712 000 B | DA-MISURARE | Python pesa poco più del previsto (fornitore dei file, `pcevex.c`) |
+| §6 stima ≈ 3 712 000 B | **3 732 924 B** (+20 924 sulla stima, −34 636 sulla v1.21.0) | il controller di Python resta a `-O2` (S16) e i moduli turtle e matplotl occupano più del previsto come testo (28 KB invece di 18) |
 | QP25, QP26 | nuove (S11, S12) | trovate dai test e dal fuzzing |
 
 ## 4. Cosa c'è nel codice
@@ -106,17 +106,61 @@ DP1–DP7. In più, misurate contro CPython 3.13:
 | F13 | screenshot 255 | «SHELL Initialized» in rosso dopo un errore (la riga vuota dopo il traceback ereditava il colore) | S6 | `python_test` (errori) |
 | F14 | `fuzz_python` | un letterale di stringa con UTF-8 non valido: `memcpy` con le aree sovrapposte in `qstr_from_strn`, lettura oltre la fine della stringa in `str_subscr` (MicroPython) | S12 (QP26) | `python_test` (sorgenti UTF-8, 14 controlli), `tests/fixtures/fuzz/fuzz_python_*` |
 | F15 | `fuzz_python` (sviluppo) | `compile()` della PicoCalc eseguiva il codice: il ramo «solo compilazione» di `mp_parse_compile_execute` esiste solo con `MICROPY_PY_BUILTINS_COMPILE` | `pcevex.c` compila con `mp_parse` e `mp_compile` | `python_test` (`compile`, `eval`, `exec`) |
-| F16 | `fuzz_codestore` | falso allarme del fuzzer: dopo RENAME o MOVE di una cartella i percorsi vecchi dei file restavano tra quelli «salvati» e un NEW successivo nello stesso percorso sembrava un file rovinato | il fuzzer dimentica i percorsi sotto la cartella spostata | `tests/fixtures/fuzz/fuzz_codestore_renamed_folder` |
+| F16 | `fuzz_codestore` | falso allarme del fuzzer: dopo RENAME, MOVE o DEL di una cartella i percorsi vecchi dei file restavano tra quelli «salvati» e un NEW successivo nello stesso percorso sembrava un file rovinato | il fuzzer dimentica i percorsi sotto la cartella spostata o cancellata | `tests/fixtures/fuzz/fuzz_codestore_renamed_folder`, `fuzz_codestore_removed_folder` |
 | F17 | analisi di F16 | un errore di lettura della SD faceva sembrare libero un nome (NEW, progetto, COPY, MOVE, migrazione) e si poteva scrivere sopra un file; MOVE ripiegava su «copia e cancella» anche se la destinazione esisteva; NEW di Python ignorava un elenco non letto | S17, S8 | `code_store_test` (`testNoOverwriteOnReadError`, file system che sbaglia `stat`) |
 
 ## 7. Test, fuzzing, simulatore
 
-DA-MISURARE
+| Verifica | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | **76/76**: 71 suite C++ con **23 374** controlli (nuove: `python_test` 64, `python_flow_test` 94), `python_modules_test`, `mem_pools_smoke`, `sd_interop_test`, `link_tool_test`, `libraries_index_test` | **54/54**: 52 suite con **16 796** controlli (solo `architecture_test` cambia: 2 536), `mem_pools_smoke`, `sd_interop_test` |
+| Suite cambiate | `python_test` 64 (sorgenti UTF-8 14), `python_flow_test` 94 (QP25), `code_store_test` 438 (nomi di Python, migrazione della sola `PICOCALC/PY`, SD che sbaglia le letture), `libraries_test` 75 (librerie ed esempi Python), `base_modes_test` 456 (sezione `0x0114` v2), `architecture_test` 3 018 (Python Available, `python_files.hpp`), `apps_init_test` 3 033, `base_flow_test` 126 | `architecture_test` 2 536 |
+| ASan + UBSan (bloccante), TSan | **76/76** e TSan superato sul codice finale | **54/54**, TSan superato (il profilo del Pico 2 W non compila Python) |
+| Prove differenziali con CPython 3.13 | corpus `tests/python_corpus` (6 programmi, uscita byte per byte), 30 sequenze della tartaruga contro `turtle.TNavigator`, 2 esempi con le librerie (`docs/examples/program/py`), le librerie `frazioni` e `statistica` (`libraries_test`), le differenze DP8–DP14 misurate su uno script di confronto | — |
+| Fuzzing (≥ 300 s per harness nuovo o toccato) | sul codice finale: `fuzz_python` **822 233** esecuzioni (308 s), `fuzz_codestore` **122 391** (318 s), `fuzz_modes` **596 731** (307 s), `fuzz_ui` **7 527** (317 s): **nessun crash, nessun timeout, nessun artefatto**. Il primo giro aveva trovato F14 (`fuzz_python`) e F16 (`fuzz_codestore`), il secondo un altro falso allarme di `fuzz_codestore` dopo la cancellazione di una cartella (stessa correzione di F16); i casi sono in `tests/fixtures/fuzz/` e fanno da semi | — |
+| Simulatore (`tools/sim_compare.py`) | **245 identici** al confronto finale: 231 precedenti invariati, 3 rigenerati per cambiamenti voluti (146 e 147: la SHELL e la tela di casioplot nuove, F12; 172: Python non è più «Base» nel menu), 11 nuovi (245–255, `tests/sim/python_v122.txt`) | le stesse schermate |
+| Relay AI | 15/15 (`unittest`, ambiente virtuale con `anthropic` e `openai` di `requirements.txt`) | — |
 
 ## 8. Firmware e memoria
 
-DA-MISURARE
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Immagine | **3 732 924 B** = 89,0 % della partizione da 4 MB (−34 636 B sulla v1.21.0; budget 3 774 873 B: restano **41 949 B**) | **1 944 228 B**, identica alla v1.21.0 salvo la stringa della versione e la data (5 byte) |
+| RAM statica | 314 828 B fino a `__end__` = `0x2004CBCC` (+340 B: stato della SHELL e della tela, sezione `0x0114` v2); heap SRAM 177 204 B | invariata |
+| Pila | frame più grande invariato (`libs::FolderSource::poll` 2 080 B); Python: `categories()` 1 616 B (inizializzazione del catalogo, nel ciclo principale), `PlotCanvas::drawString` 648 B (sulla pila da 24 KB della coroutine di MicroPython, nel margine di 4 KB oltre il limite della VM) | invariata |
+| Warning del compilatore | nessuno | nessuno |
+
+Flash di Python sulla Plus (mappa del linker, `tools/map_sizes.py`):
+
+| Parte | Flash (B) |
+|---|---:|
+| MicroPython v1.24.1 (pacchetto `micropython_embed`, livello EXTRA_FEATURES) | 131 925 |
+| Colla e moduli in C (`pyglue.c`, `modcasioplot.c`, `pcevex.c`, `modrandom.c`) | 3 611 |
+| Sessione, console e tela (`python_port.cpp`) | 13 590 |
+| Fornitore dei file per `import` (`python_files.cpp`) | 7 960 |
+| turtle e matplotl come testo (`python_modules.cpp`) | 28 091 |
+| Controller (`python_app.cpp`, `-O2`) | 46 941 |
+| **Totale** | **232 118** |
+
+Budget: la fase 0 ha portato a `-Os` i controller d'interfaccia della Plus
+ancora a `-O2` (−130 040 B) prima di ampliare MicroPython (+19 920 B) e di
+scrivere la modalità; l'immagine finale è più piccola di quella della
+v1.21.0. Il controller di Python a `-Os` (S16) è la prima riserva per la
+v1.23.0.
+
+Dettagli e hash degli UF2: [BUILD_STATUS.md](../BUILD_STATUS.md).
 
 ## 9. Cancello
 
-DA-MISURARE
+| Controllo | Esito |
+|---|---|
+| `git fetch origin main` | `main` fermo a `c055018`: fast-forward |
+| `tests/run_host_tests.sh` (due profili) | 76/76 e 54/54 |
+| `--sanitize --tsan` | Plus 76/76 e TSan, Pico 2 W 54/54 e TSan, sul codice finale |
+| Prove differenziali | corpus Python di 6 programmi e 30 sequenze della tartaruga identici a CPython 3.13; esempi e librerie Python con le uscite di CPython; i 84 programmi di Program invariati |
+| Fuzzing ≥ 300 s per harness toccato | 4 harness da 307 a 318 s sul codice finale, nessun crash (§7) |
+| Simulatore | 231 identici, 3 rigenerati con il motivo, 11 nuovi; confronto finale 245/245 |
+| Firmware | due schede `--clean`, nessun warning; Plus 3 732 924 B = 89,0 % (< 90 %, restano 41 949 B); Pico 2 W 1 944 228 B |
+| Congelamento del Pico 2 W | `architecture_test` («Pico 2 W frozen at v1.16.0»); immagine confrontata byte per byte con la v1.21.0 compilata nello stesso ambiente: **5 byte diversi**, la cifra della versione in quattro punti («1.21.0» → «1.22.0») e una cifra della data |
+| Relay | 15/15 |
+| Documentazione | ANALISI_FONTI e SVILUPPO v1.22.0, PYTHON, LIBRARIES, STORAGE, FILE_FORMATS, PROGRAM, LINK, esempi Python in `docs/examples/program/py`, HARDWARE_TEST_v1.22.0, FEATURE_MATRIX, ROADMAP, BUILD_STATUS, CHANGELOG, TESTING, README, docs/README, APPLICATIONS_ARCHITECTURE, releases/v1.22.0, CONTINUE, `third_party/micropython/README.md`, VERSION |

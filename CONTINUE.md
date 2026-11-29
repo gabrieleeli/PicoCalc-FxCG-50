@@ -17,7 +17,7 @@ precedenti: `ANALISI_FONTI_v1.15.0…v1.21.0.md`, `SVILUPPO_v1.15.0…v1.21.0.md
 > della v1.17.0 salvo i 4 byte della stringa della versione (1 944 228 B); nella
 > v1.19.0, nella v1.20.0, nella v1.21.0 e nella v1.22.0 è ancora di 1 944 228 B,
 > uguale alla precedente salvo la versione e la data. **Plus: budget del 90 %
-> (3 774 873 B)**; nella v1.22.0 l'immagine è di DA-MISURARE con `-Os` sul
+> (3 774 873 B)**; nella v1.22.0 l'immagine è di 3 732 924 B (89,0 %, restano 41 949 B) con `-Os` sul
 > codice di Program fuori dal ciclo della macchina (`FXAI_PLUS_SIZE_SOURCES`),
 > sui sorgenti del Pico 2 W e su tutti i controller d'interfaccia freddi
 > (`FXAI_PLUS_UI_SIZE_SOURCES`: dalla v1.22.0 anche Run-Matrix, Graph, 3D

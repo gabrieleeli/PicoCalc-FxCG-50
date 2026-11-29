@@ -53,7 +53,8 @@ fisico**: procedura [HARDWARE_TEST_v1.22.0.md](HARDWARE_TEST_v1.22.0.md)
 
 ### Interno
 - Controller d'interfaccia della Plus ancora a `-O2` portati a `-Os`
-  (−130 KB) prima di aggiungere Python; immagine della Plus DA-MISURARE.
+  (−130 KB) prima di aggiungere Python: immagine della Plus di 3 732 924 B
+  (89,0 %, −34 636 B sulla v1.21.0).
 - `py::SdFiles` (`src/python_files.cpp`) fornisce i file per `import` alla
   modalità e ai test; turtle e matplotl sono scritti in Python
   (`src/python_modules`, `tools/python_modules.py`).
