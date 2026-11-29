@@ -61,6 +61,9 @@ int templateCount(Lang l) noexcept;
 bool javaTypeName(const std::string& name) noexcept;
 // Nome di file o cartella valido sulla SD (1..40 caratteri A-Z a-z 0-9 _ - . , niente '.' iniziale).
 bool validItemName(const std::string& name) noexcept;
+// v1.22.0 (capitolo 17-2): nome di uno script nuovo di Python, senza l'estensione: 1..8 caratteri
+// A-Z a-z 0-9, non una cifra all'inizio, non una parola riservata di Python (si potra' importare).
+bool pythonName(const std::string& name) noexcept;
 
 struct Item {
     std::string name;
@@ -108,10 +111,13 @@ public:
         int converted{0}, skipped{0}, failed{0};
         std::vector<std::string> notes;                  // "HELLO.pcprog -> CODE/CPP/HELLO.cpp"
     };
-    // Ci sono programmi della v1.17.0 in `old` (flash interna o SD)?
-    static bool hasLegacy(files::FileSystem& old);
-    Migration migrate(files::FileSystem& old, bool removeOld);
+    // Ci sono programmi della v1.17.0 in `old` (flash interna o SD)? pythonOnly (v1.22.0): solo PICOCALC/PY.
+    static bool hasLegacy(files::FileSystem& old, bool pythonOnly = false);
+    Migration migrate(files::FileSystem& old, bool removeOld, bool pythonOnly = false);
 private:
+    // v1.22.0: Ok se `path` e' libero, Exists se c'e' gia', altrimenti l'errore della SD: un errore di
+    // lettura non deve mai far scrivere sopra un file che esiste (trovato da fuzz_codestore)
+    files::Status freeName(const std::string& path);
     files::Status copyTree(const std::string& from, const std::string& to);
     files::Status loadPasswords(std::vector<std::pair<std::string, std::string>>& out);
     files::Status savePasswords(const std::vector<std::pair<std::string, std::string>>& in);

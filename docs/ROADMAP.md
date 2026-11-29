@@ -1,4 +1,4 @@
-# Roadmap — dopo la v1.21.0
+# Roadmap — dopo la v1.22.0
 
 **Piano dalla v1.17.0** ([reports/ANALISI_FONTI_v1.17.0.md](reports/ANALISI_FONTI_v1.17.0.md)):
 la v1.17.0 è la **base di tutte le modalità** (ogni modalità del registro si
@@ -19,8 +19,8 @@ budget, relay, documentazione) e un solo commit su `main`.
 | v1.19.0 | **Geometry** (cap. 14, fatta) | parità completa sulla Plus: Draw/Draw Spec, Construct e Transform legati ai genitori (grafo delle dipendenze, ricalcolo incrementale), casella di misura con blocchi e risolutore a passi, testo, etichette, FORMAT, Undo/Redo, View, animazioni con traccia e tabella, `.pcgeo` v2; Geometry **Available** | Plus |
 | v1.20.0 | **Program** (cap. 8 come modalità, fatta: C, C++, C#) | programmi come sorgenti standard sulla microSD (`PICOCALC/CODE`), gestore dei file (NEW, RENAME, COPY, MOVE, DEL-ALL, SEARCH, password), editor con file grandi a blocchi, DEBUG, nucleo dell'interprete nuovo confrontato con gcc/g++/Mono, libreria `fx` completa, gestore delle librerie (indice HTTPS, SHA-256, dipendenze, installazione atomica); Program resta **Base** | Plus |
 | v1.21.0 | **Program: Java** (fatta) | sottoinsieme di Java 17 (riferimento JDK 21) sul nucleo della v1.20.0 (classi, interfacce, generici con la cancellazione, record, enum, lambda, eccezioni con le pile del JDK, `java.util`, `Scanner`, `String.format` con i controlli del Formatter), progetti con i pacchetti, librerie Java (`LIB/JAVA`), 33 programmi confrontati con javac/java 21; tabella del capitolo 8 completa per i quattro linguaggi → Program **Available** | Plus |
-| **v1.22.0** | **Python (cap. 17)** | parità del capitolo 17 con gli script sulla microSD (`PICOCALC/CODE/PY`), menu delle funzioni, CATALOG, moduli `random`, `turtle`, `matplotl`, `import` dalle librerie (`LIB/PY`) | Plus |
-| v1.23.0 | Graph e Table | Dual Screen G+G/GtoT/T+G, Graph to Table, FORMAT nello SKETCH | Plus |
+| v1.22.0 | **Python (cap. 17, fatta)** | parità del capitolo 17 con gli script sulla microSD (`PICOCALC/CODE/PY`): elenco, editor con i menu del manuale, CATALOG, SHELL con la storia, errori in rosso, casioplot sulla tela 384 × 192, `random`, `turtle`, `matplotl`, `import` dalla cartella e dalle librerie (`LIB/PY`), sorgenti confrontati con CPython 3.13 → Python **Available** | Plus |
+| **v1.23.0** | **Graph e Table** | Dual Screen G+G/GtoT/T+G, Graph to Table, FORMAT nello SKETCH | Plus |
 | v1.24.0 | Recursion (5-45) | bn, cn, an = f(n), grafico di fase, convergenza | Plus |
 | v1.25.0 | Dyna Graph (5-42) | BUILT-IN, Locus, Dynamic Graph Memory | Plus |
 | v1.26.0 | Conic Graphs (5-50) | forme polari e parametriche, direttrice, asse, latus rectum, ZOOM | Plus |
@@ -32,16 +32,19 @@ budget, relay, documentazione) e un solo commit su `main`.
 | v1.32.0 | chiusura: revisione completa e recap | | entrambe |
 
 La v1.18.0 (Statistics), la v1.19.0 (Geometry), la v1.20.0 (Program in C,
-C++ e C#) e la v1.21.0 (Java, Program **Available**) sono fatte
+C++ e C#), la v1.21.0 (Java, Program **Available**) e la v1.22.0 (Python
+**Available**) sono fatte
 ([reports/SVILUPPO_v1.18.0.md](reports/SVILUPPO_v1.18.0.md),
 [reports/SVILUPPO_v1.19.0.md](reports/SVILUPPO_v1.19.0.md),
 [reports/SVILUPPO_v1.20.0.md](reports/SVILUPPO_v1.20.0.md),
-[reports/SVILUPPO_v1.21.0.md](reports/SVILUPPO_v1.21.0.md)); la prossima è
-**Python** (v1.22.0): la flash della Plus ha ancora circa 10 KB di margine
-sul budget del 90 %, quindi la v1.22.0 comincia spostando altri controller
-dell'interfaccia a `-Os` (§ 6 del rapporto della v1.21.0); dalla v1.20.0 le
-versioni successive sono spostate di uno (Graph e Table v1.23.0 … chiusura
-v1.32.0);
+[reports/SVILUPPO_v1.21.0.md](reports/SVILUPPO_v1.21.0.md),
+[reports/SVILUPPO_v1.22.0.md](reports/SVILUPPO_v1.22.0.md)); la prossima è
+**Graph e Table** (v1.23.0). La v1.22.0 ha portato a `-Os` gli altri
+controller dell'interfaccia della Plus (−130 KB) e lascia 41 949 B di
+margine sul budget del 90 % (immagine di 3 732 924 B): altri sorgenti freddi (per esempio il controller
+di Python, rimasto a `-O2` per la riduzione della tela) sono la prima riserva;
+dalla v1.20.0 le versioni successive sono spostate di uno (Graph e Table
+v1.23.0 … chiusura v1.32.0);
 l'ordine delle versioni successive è una proposta da confermare all'inizio di ognuna (cosa manca a ogni modalità Base è
 nel campo `missing` del registro e in [FEATURE_MATRIX.md](FEATURE_MATRIX.md)).
 E-CON4 resta External.
@@ -51,7 +54,7 @@ aggiungono funzioni solo alla Pimoroni Pico Plus 2 W; sul Pico 2 W entrano
 soltanto correzioni di errori condivise (controllo in `architecture_test`, che
 fallisce se cambia l'insieme delle modalità aperte del Pico 2 W). Le prove su
 hardware continuano la numerazione: la v1.20.0 arriva a HW-313, la v1.21.0 a
-HW-333.
+HW-333, la v1.22.0 a HW-353.
 
 La v1.14.0 completa il **3D Graph** (capitolo 16 del manuale fx-CG50: modelli
 Line, Plane, Sphere, Cylinder, Cone, grafici Z=, Param, Rot X/Y, V-Window con
@@ -195,7 +198,7 @@ Stato e progetto di ogni modalità in [APPLICATIONS_ARCHITECTURE.md](APPLICATION
 | Picture Plot | **Base dalla v1.17.0**: mancano fotogrammi, AXTRANS, Plot List, Fade I/O |
 | 3D Graph | **parità completata nella v1.14.0** ([GRAPH3D.md](GRAPH3D.md)); differenze inevitabili: griglia ≤ 25 e pittore senza PSRAM, tasti della PicoCalc; collaudo su hardware (HW-170…HW-189) |
 | Link | **Base dalla v1.17.0** (workspace e file in pacchetti `.pclink` su USB seriale, `tools/picocalc_link.py`): mancano la selezione di più file e le immagini dello schermo; il protocollo Casio tra calcolatrici non è supportato |
-| Python | **Base dalla v1.17.0** (MicroPython v1.24.1, heap separato, casioplot): mancano il menu delle funzioni, il CATALOG, il debug e i moduli `random`, `turtle`, `matplotl` (v1.22.0, con gli script in `PICOCALC/CODE/PY` sulla microSD) |
+| Python | **parità completata nella v1.22.0** sulla Plus ([PYTHON.md](PYTHON.md)); differenze inevitabili DP1–DP14 di [reports/SVILUPPO_v1.22.0.md](reports/SVILUPPO_v1.22.0.md) (MicroPython 1.24.1 invece di 1.9.4 e i suoi limiti rispetto a CPython, disegno ridotto sullo schermo da 320 punti, sequenze di `random`) |
 | E-CON4 | non realizzabile (data logger esterno); al più import CSV nelle liste |
 
 ## 5. Piattaforma

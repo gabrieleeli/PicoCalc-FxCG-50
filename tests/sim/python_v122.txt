@@ -1,0 +1,99 @@
+# v1.22.0 (solo Pimoroni Pico Plus 2 W): Python alla parita' del capitolo 17 con gli
+# script in PICOCALC/CODE/PY: elenco con le cartelle e i byte, NEW con il nome, editor
+# con COMMAND e il rientro, CATALOG per categorie con la ricerca, RUN con una libreria
+# di LIB/PY, errore in rosso (anche in un modulo importato) con la riga evidenziata,
+# casioplot sulla tela 384 x 192 ridotta, turtle, matplotl, SHELL inizializzata con la
+# storia. Screenshot 245-255.
+sdcopy tests/sim/python_v122/onda.py PICOCALC/CODE/PY/onda.py
+sdcopy tests/sim/python_v122/stella.py PICOCALC/CODE/PY/stella.py
+sdcopy tests/sim/python_v122/grafico.py PICOCALC/CODE/PY/grafico.py
+sdcopy tests/sim/python_v122/errore.py PICOCALC/CODE/PY/errore.py
+sdcopy tests/sim/python_v122/util.py PICOCALC/CODE/PY/util.py
+sdcopy docs/examples/program/py/Frazioni.py PICOCALC/CODE/PY/Frazioni.py
+sdcopy docs/examples/program/py/Statistiche.py PICOCALC/CODE/PY/Statistiche.py
+sdcopy tests/python_corpus/Classi.py PICOCALC/CODE/PY/corso/Classi.py
+sdcopy libraries/py/frazioni/1.0.0 PICOCALC/LIB/PY/frazioni
+sdcopy libraries/py/statistica/1.0.0 PICOCALC/LIB/PY/statistica
+type l
+wait 200
+shot 245_python_list.png
+key F3
+type prova
+shot 246_python_new_name.png
+key EXE
+key F6
+key F1
+key F5
+type 5
+key DOWN
+key END
+type print(i, i ** 2)
+key EXE
+type q = i
+key SHIFT
+key EXE
+type print('fine', q)
+shot 247_python_editor_command.png
+key OPTN
+key F6
+key DOWN
+key DOWN
+key EXE
+type s
+shot 248_python_catalog.png
+key EXIT
+key F1
+key F1
+key EXIT
+key F6
+type Fra
+key EXE
+key F1
+wait 2000
+shot 249_python_run_library.png
+key EXIT
+key F6
+type errore
+key EXE
+key F1
+wait 2000
+shot 250_python_error.png
+key UP
+key RIGHT
+key RIGHT
+shot 251_python_error_highlight.png
+key EXIT
+key F6
+type onda
+key EXE
+key F1
+wait 3000
+shot 252_python_casioplot.png
+key EXIT
+key EXIT
+key F6
+type stella
+key EXE
+key F1
+wait 3000
+shot 253_python_turtle.png
+key EXIT
+key EXIT
+key F6
+type grafico
+key EXE
+key F1
+wait 3000
+shot 254_python_matplotl.png
+key EXIT
+key EXIT
+key F4
+type import math
+key EXE
+type [math.factorial(n) for n in range(10)]
+key EXE
+key UP
+key UP
+shot 255_python_shell_initialized.png
+key EXIT
+key MENU

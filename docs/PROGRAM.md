@@ -74,7 +74,9 @@ cartella.
   il modello nel file principale e un modulo `util` (C/C++: `util.h` e
   `util.c`/`.cpp`; C#: `Util.cs`; Java: il pacchetto `util/Util.java`); la
   password di un progetto protegge il file principale. **NEW › Cartella**
-  chiede solo il nome. Per Python c'è solo *Ciao* fino alla v1.22.0.
+  chiede solo il nome. Per Python c'è solo *Ciao*; dalla v1.22.0 gli script
+  si scrivono ed eseguono nella modalità [Python](PYTHON.md), il cui NEW crea
+  un file vuoto come la calcolatrice (17-2).
 - **RECENT**: gli ultimi 8 file aperti, il più recente per primo; EXE riapre
   il file nell'editor alla riga e alla colonna in cui lo si è lasciato; un
   file sparito esce dall'elenco con «File non trovato».

@@ -136,6 +136,28 @@
       "manifestSize": 471,
       "minFirmware": "1.21.0",
       "dependencies": {}
+    },
+    {
+      "name": "frazioni",
+      "version": "1.0.0",
+      "language": "py",
+      "path": "py/frazioni/1.0.0",
+      "description": "Classe Frazione esatta: + - * / **, confronti, numero misto, da testo",
+      "manifestSha256": "263414bebd43897c945c60017025b5808778bc350df8a3bbc30d176a7bc41b17",
+      "manifestSize": 420,
+      "minFirmware": "1.22.0",
+      "dependencies": {}
+    },
+    {
+      "name": "statistica",
+      "version": "1.0.0",
+      "language": "py",
+      "path": "py/statistica/1.0.0",
+      "description": "Media, mediana, moda, varianza, deviazione, quartili e regressione lineare di liste",
+      "manifestSha256": "4e2c9f6f1b75d6b7121215b04145ea72cca9b2f35f69c52068c7edaa64356d18",
+      "manifestSize": 438,
+      "minFirmware": "1.22.0",
+      "dependencies": {}
     }
   ]
 }

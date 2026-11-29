@@ -1,16 +1,24 @@
 // v1.20.0: le librerie pubblicate nella cartella libraries/ del repository
-// (v1.21.0: anche Java, con i pacchetti nel campo namespace del manifest).
+// (v1.21.0: anche Java, con i pacchetti nel campo namespace del manifest;
+// v1.22.0: anche Python, importate da LIB/PY con sys.path come nella modalita').
 // Il repository vero (index.json, manifest con le impronte di
 // tools/libraries.py) si copia su una SD di prova; ogni libreria si installa
 // con LIB (impronte, dipendenze, giornale) e si usa da un programma d'esempio
 // che si compila ed esegue con l'interprete. I risultati attesi sono quelli
-// di gcc, g++ e mono per gli stessi programmi con gli stessi file.
+// di gcc, g++ e mono per gli stessi programmi con gli stessi file (Python: CPython 3).
 #include "code_store.hpp"
 #include "file_store.hpp"
 #include "lib_manager.hpp"
 #include "program.hpp"
 #include "test_util.hpp"
 #include "workspace.hpp"
+#if FXAI_MODE_PYTHON
+#include "board_config.hpp"
+#include "board_port.hpp"
+#include "mem_pools.hpp"
+#include "python_files.hpp"
+#include "python_port.hpp"
+#endif
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -115,9 +123,76 @@ int runExamples(code::Store& st, Workspace& ws) {
     }
     return n;
 }
+#if FXAI_MODE_PYTHON
+// Esegue uno script Python come RUN della modalita' (righe di input da 'input'):
+// la console senza l'ultima riga vuota; un errore aggiunge ERR[...].
+std::string runPy(files::FileSystem& fs, const std::string& folder, const std::string& name, const std::string& source,
+                  const std::vector<std::string>& input = {}) {
+    std::uint32_t now = 1000;
+    py::SdFiles provider;                       // lo stesso fornitore della modalita' (python_files.cpp)
+    provider.setInstalled(&fs, folder);
+    py::Session s([&now] { return now; }, nullptr);
+    s.setFiles(&provider);
+    s.setSysPath(provider.sysPath());
+    s.runScript(source, name);
+    std::size_t next = 0;
+    for (int k = 0; k < 400000 && s.running(); ++k) {
+        if (s.waitingInput()) { s.provideInput(next < input.size() ? input[next++] : std::string()); continue; }
+        step::Clock clock = [&now] { return now; };
+        step::Budget b(64000, 20, &clock);
+        (void)s.step(b);
+        now += 25;
+    }
+    std::string out;
+    for (const auto& l : s.console()) out += l + "\n";
+    if (out.size() >= 2 && out.compare(out.size() - 2, 2, "\n\n") == 0) out.pop_back();
+    if (s.outcome() != py::Outcome::Ok) out += "ERR[" + std::to_string(static_cast<int>(s.outcome())) + "]";
+    return out;
+}
+std::string slurpFile(const std::filesystem::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+// Esempi Python di docs/examples/program/py: lo script va in PICOCALC/CODE/PY.
+int runPyExamples(files::FileSystem& fs) {
+    namespace fsys = std::filesystem;
+    std::vector<fsys::path> srcs;
+    for (const auto& e : fsys::directory_iterator(fsys::path(FXAI_EXAMPLES_DIR) / "py"))
+        if (e.path().extension() == ".py") srcs.push_back(e.path());
+    std::sort(srcs.begin(), srcs.end());
+    int n = 0;
+    for (const auto& src : srcs) {
+        const std::string text = slurpFile(src);
+        put(static_cast<RamFileSystem&>(fs), "PICOCALC/CODE/PY/" + src.filename().string(), text);
+        std::vector<std::string> input;
+        fsys::path in = src;
+        in.replace_extension(".in");
+        if (fsys::exists(in)) {
+            const std::string t = slurpFile(in);
+            for (std::size_t a = 0; a < t.size();) {
+                std::size_t b = t.find('\n', a);
+                if (b == std::string::npos) b = t.size();
+                input.push_back(t.substr(a, b - a));
+                a = b + 1;
+            }
+        }
+        const std::string got = runPy(fs, "PICOCALC/CODE/PY", src.filename().string(), text, input);
+        fsys::path outp = src;
+        outp.replace_extension(".out");
+        const std::string want = slurpFile(outp);
+        ::testutil::report(got == want, src.filename().string().c_str(), __FILE__, __LINE__, got == want ? std::string() : "uscita:\n" + got);
+        ++n;
+    }
+    return n;
+}
+#endif
 } // namespace
 
 int main() {
+#if FXAI_MODE_PYTHON
+    board::init();
+    if (board::config::kHasPsram) mem::testing::simulatePsram(board::config::kPsramExpectedBytes);   // heap di 512 KB come sulla Plus
+#endif
     RamFileSystem sd;
     CHECK(copyRepo(sd) >= 20);
     std::vector<std::uint8_t> data;
@@ -125,9 +200,9 @@ int main() {
     std::vector<IndexEntry> index;
     std::string err;
     CHECK(parseIndex(std::string(data.begin(), data.end()), index, err));
-    CHECK(index.size() == 12);
+    CHECK(index.size() == 14);
     Version fw;
-    (void)Version::parse("1.21.0", fw);
+    (void)Version::parse("1.22.0", fw);
     // ogni libreria si installa dal repository (impronte e dipendenze dell'indice vero)
     FolderSource source(sd, "REPO");
     for (const IndexEntry& e : index) {
@@ -142,7 +217,7 @@ int main() {
         if (in.state() != Installer::State::Done) std::fprintf(stderr, "  %s: %s\n", e.name.c_str(), in.error().c_str());
     }
     const auto installed = listInstalled(sd, "");
-    CHECK(installed.size() == 12);
+    CHECK(installed.size() == 14);
     for (const Installed& l : installed) {
         const VerifyReport r = verify(sd, l);
         CHECK(l.manifestOk && r.ok);
@@ -298,6 +373,27 @@ public class Sta {
     }
 }
 )~"), "6.02 6.2 1.4142 1.5811\ny = 0.0500 + 1.9900x (r = 0.9987)\n");
+    // ---- Python (v1.22.0): import dalla radice della libreria in LIB/PY (sys.path come RUN)
+#if FXAI_MODE_PYTHON
+    CHECK_EQ_STR(runPy(sd, "PICOCALC/CODE/PY", "fra.py", R"~(from frazioni import Frazione, da_testo
+a, b = Frazione(1, 3), Frazione(1, 6)
+print(a + b, a * 6, a - b, a / b, Frazione(6, -8), a > b, a != b, Frazione(1, 8) == 0.125, a == "1/3")
+print(Frazione(22, 7).misto(), da_testo(" -5/10 "), da_testo("2 1/2"), float(Frazione(3, 4)), abs(Frazione(-2, 3)), 1 - a, 2 / a, a ** -2)
+try:
+    Frazione(1, 0)
+except ZeroDivisionError as e:
+    print("errore:", e)
+)~"), "1/2 2 1/6 2 -3/4 True True True False\n3 1/7 -1/2 5/2 0.75 2/3 2/3 6 9\nerrore: denominatore zero\n");
+    CHECK_EQ_STR(runPy(sd, "PICOCALC/CODE/PY", "sta.py", R"~(import statistica
+from statistica import media, mediana, moda, quartili, regressione_lineare
+print(media([1, 2, 3, 4]), mediana([3, 1, 2]), mediana([1, 2, 3, 4]), moda([1, 2, 2, 3, 3]))
+print(round(statistica.varianza([1, 2, 3, 4]), 4), round(statistica.deviazione([1, 2, 3, 4], True), 6), quartili([1, 2, 3, 4, 5, 6, 7, 8]))
+print(regressione_lineare([1, 2, 3], [2, 4, 6]))
+r = statistica.riassunto([2, 4, 4, 4, 5, 5, 7, 9])
+print(sorted(r), r["n"], r["media"], r["sigma"], round(r["s"], 6))
+)~"), "2.5 2.0 2.5 [2, 3]\n1.25 1.290994 (2.5, 6.5)\n(2.0, 0.0, 1.0)\n['Q1', 'Q3', 'max', 'media', 'mediana', 'min', 'n', 's', 'sigma'] 8 5.0 2.0 2.13809\n");
+    CHECK(runPyExamples(sd) >= 2);
+#endif
     // ---- esempi della documentazione (docs/examples/program), anche con le librerie installate
     {
         Workspace ws;

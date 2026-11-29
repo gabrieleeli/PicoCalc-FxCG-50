@@ -126,6 +126,15 @@ bool validItemName(const std::string& n) noexcept {
     for (char c : n) if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-' || c == '.')) return false;
     return n.find("..") == std::string::npos;
 }
+bool pythonName(const std::string& name) noexcept {
+    static const char* const kReserved[] = {"False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue",
+                                            "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in",
+                                            "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield"};
+    if (name.empty() || name.size() > 8 || std::isdigit(static_cast<unsigned char>(name[0]))) return false;
+    for (char c : name) if (!std::isalnum(static_cast<unsigned char>(c))) return false;
+    for (const char* r : kReserved) if (name == r) return false;
+    return true;
+}
 
 // ================================================================ archivio
 files::Status Store::ready() {
@@ -260,16 +269,25 @@ files::Status Store::spliceBlock(const std::string& path, std::uint64_t offset, 
 files::Status Store::makeFolder(const std::string& path) {
     if (!fs_) return files::Status::NoCard;
     if (!validItemName(baseName(path))) return files::Status::InvalidName;
-    if (exists(path)) return files::Status::Exists;
+    if (const files::Status f = freeName(path); f != files::Status::Ok) return f;
     return fs_->makeDirs(path);
 }
 bool Store::exists(const std::string& path) { files::Entry e; return fs_ && fs_->stat(path, e) == files::Status::Ok; }
+files::Status Store::freeName(const std::string& path) {
+    if (!fs_) return files::Status::NoCard;
+    files::Entry e;
+    const files::Status st = fs_->stat(path, e);
+    if (st == files::Status::Ok) return files::Status::Exists;
+    return st == files::Status::NotFound ? files::Status::Ok : st;
+}
 bool Store::isFolder(const std::string& path) { files::Entry e; return fs_ && fs_->stat(path, e) == files::Status::Ok && e.directory; }
 files::Status Store::rename(const std::string& path, const std::string& newName) {
     if (!fs_) return files::Status::NoCard;
     if (!validItemName(newName)) return files::Status::InvalidName;
     const std::string to = dirName(path) + "/" + newName;
-    if (lower(to) != lower(path) && exists(to)) return files::Status::Exists;
+    if (lower(to) != lower(path)) {
+        if (const files::Status f = freeName(to); f != files::Status::Ok) return f;
+    }
     const files::Status st = fs_->rename(path, to);
     if (st == files::Status::Ok) movePasswords(path, to, false);    // la password segue il file
     return st;
@@ -318,16 +336,17 @@ files::Status Store::copy(const std::string& from, const std::string& toDir, std
     if (!exists(from)) return files::Status::NotFound;
     std::string name = baseName(from);
     std::string to = toDir + "/" + name;
-    if (lower(to) == lower(from) || exists(to)) {
+    files::Status f = lower(to) == lower(from) ? files::Status::Exists : freeName(to);
+    if (f == files::Status::Exists) {
         // copia nella stessa cartella: NOME_1, NOME_2...
         const std::string e = isFolder(from) ? std::string() : extOf(name);
         const std::string stem = e.empty() ? name : name.substr(0, name.size() - e.size());
-        for (int k = 1; k < 100; ++k) {
+        for (int k = 1; k < 100 && f == files::Status::Exists; ++k) {
             to = toDir + "/" + stem + "_" + std::to_string(k) + e;
-            if (!exists(to)) break;
+            f = freeName(to);
         }
-        if (exists(to)) return files::Status::Exists;
     }
+    if (f != files::Status::Ok) return f;               // anche un errore della SD: mai sopra un file
     if (isFolder(from) && (lower(to) + "/").rfind(lower(from) + "/", 0) == 0) return files::Status::InvalidName;   // dentro se stessa
     const files::Status st = copyTree(from, to);
     if (st != files::Status::Ok) { (void)libs::removeTree(*fs_, to); return st; }
@@ -339,9 +358,10 @@ files::Status Store::move(const std::string& from, const std::string& toDir) {
     if (!fs_) return files::Status::NoCard;
     const std::string to = toDir + "/" + baseName(from);
     if (lower(to) == lower(from)) return files::Status::Ok;
-    if (exists(to)) return files::Status::Exists;
+    if (const files::Status f = freeName(to); f != files::Status::Ok) return f;
     if (isFolder(from) && (lower(toDir) + "/").rfind(lower(from) + "/", 0) == 0) return files::Status::InvalidName;
     files::Status st = fs_->rename(from, to);
+    if (st == files::Status::Exists) return st;          // la destinazione c'e': niente copia sopra
     if (st != files::Status::Ok) {
         // altri volumi o rinomina non ammessa: copia e cancellazione
         st = copyTree(from, to);
@@ -619,14 +639,14 @@ files::Status Store::newFile(Lang l, const std::string& dir, const std::string& 
     // Java: il file prende il nome della classe pubblica (un identificatore)
     if (l == Lang::Java && !javaTypeName(stem)) return files::Status::InvalidName;
     path = dir + "/" + n;
-    if (exists(path)) return files::Status::Exists;
+    if (const files::Status f = freeName(path); f != files::Status::Ok) return f;
     return writeText(path, templateFor(l, stem, false, index));
 }
 files::Status Store::newProject(Lang l, const std::string& dir, const std::string& name, std::string& path, int index) {
     if (!fs_) return files::Status::NoCard;
     if (!validItemName(name) || name.find('.') != std::string::npos) return files::Status::InvalidName;
     path = dir + "/" + name;
-    if (exists(path)) return files::Status::Exists;
+    if (const files::Status f = freeName(path); f != files::Status::Ok) return f;
     files::Status st = fs_->makeDirs(path);
     if (st != files::Status::Ok) return st;
     switch (l) {
@@ -659,8 +679,9 @@ files::Status Store::newProject(Lang l, const std::string& dir, const std::strin
 }
 
 // ---------------------------------------------------------------- migrazione
-bool Store::hasLegacy(files::FileSystem& old) {
+bool Store::hasLegacy(files::FileSystem& old, bool pythonOnly) {
     for (const char* d : {"PICOCALC/PROG", "PICOCALC/PY"}) {
+        if (pythonOnly && std::strcmp(d, "PICOCALC/PY") != 0) continue;
         std::vector<files::Entry> entries;
         if (old.list(d, entries) != files::Status::Ok) continue;
         for (const auto& e : entries) {
@@ -671,10 +692,11 @@ bool Store::hasLegacy(files::FileSystem& old) {
     }
     return false;
 }
-Store::Migration Store::migrate(files::FileSystem& old, bool removeOld) {
+Store::Migration Store::migrate(files::FileSystem& old, bool removeOld, bool pythonOnly) {
     Migration m;
     if (ready() != files::Status::Ok) { m.failed = 1; m.notes.push_back(message(files::Status::NoCard)); return m; }
     for (const char* d : {"PICOCALC/PROG", "PICOCALC/PY"}) {
+        if (pythonOnly && std::strcmp(d, "PICOCALC/PY") != 0) continue;
         std::vector<files::Entry> entries;
         if (old.list(d, entries) != files::Status::Ok) continue;
         std::sort(entries.begin(), entries.end(), [](const files::Entry& a, const files::Entry& b) { return a.name < b.name; });
@@ -695,11 +717,16 @@ Store::Migration Store::migrate(files::FileSystem& old, bool removeOld) {
             } else (void)langOfFile(e.name, l);
             const std::string stem = e.name.substr(0, e.name.size() - x.size());
             std::string dest = rootOf(l) + "/" + stem + extensionOf(l);
-            if (exists(dest)) {
+            files::Status f = freeName(dest);
+            if (f == files::Status::Exists) {
                 std::string have;
                 if (readText(dest, have) == files::Status::Ok && have == text) { ++m.skipped; continue; }   // gia' migrato
-                for (int k = 1; k < 100 && exists(dest); ++k) dest = rootOf(l) + "/" + stem + "_" + std::to_string(k) + extensionOf(l);
+                for (int k = 1; k < 100 && f == files::Status::Exists; ++k) {
+                    dest = rootOf(l) + "/" + stem + "_" + std::to_string(k) + extensionOf(l);
+                    f = freeName(dest);
+                }
             }
+            if (f != files::Status::Ok) { ++m.failed; m.notes.push_back(e.name + ": " + message(f)); continue; }   // mai sopra un file
             const files::Status st = writeText(dest, text);
             if (st != files::Status::Ok) { ++m.failed; m.notes.push_back(e.name + ": " + message(st)); continue; }
             ++m.converted;

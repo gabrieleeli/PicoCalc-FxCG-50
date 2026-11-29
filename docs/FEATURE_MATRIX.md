@@ -1,5 +1,19 @@
-# Feature matrix — v1.21.0
+# Feature matrix — v1.22.0
 
+La v1.22.0 porta **Python alla parità del capitolo 17** sulla **Pimoroni Pico
+Plus 2 W** (stato **Available**): script `.py` sulla microSD in
+`PICOCALC/CODE/PY` con le cartelle e i byte (RUN, OPEN, NEW con i nomi del
+manuale, SHELL, DELETE, SEARCH), editor con FILE, SYMBOL, CHAR, A⇔a, COMMAND,
+OPERAT, JUMP, SEARCH e il rientro di due spazi, CATALOG per categorie, SHELL
+con la storia di 200 righe e gli errori in rosso, MicroPython v1.24.1 a livello
+EXTRA_FEATURES (f-string, testo unicode, complessi, `random`), casioplot sulla
+tela di 384 × 192 punti, **turtle** e **matplotl**, `import` dalla cartella e
+dalle librerie di `PICOCALC/LIB/PY` (due librerie d'esempio)
+([reports/ANALISI_FONTI_v1.22.0.md](reports/ANALISI_FONTI_v1.22.0.md),
+[reports/SVILUPPO_v1.22.0.md](reports/SVILUPPO_v1.22.0.md),
+[PYTHON.md](PYTHON.md)). Il **Raspberry Pi Pico 2 W resta congelato alla
+v1.16.0** (immagine identica salvo la stringa della versione). Nessuna voce è
+provata su hardware ([HARDWARE_TEST_v1.22.0.md](HARDWARE_TEST_v1.22.0.md)).
 La v1.21.0 aggiunge **Java** a Program sulla **Pimoroni Pico Plus 2 W** e
 porta Program allo stato **Available**: sottoinsieme di Java 17 interpretato
 dal sorgente (`.java` in `PICOCALC/CODE/JAVA`, pacchetti = cartelle, librerie
@@ -357,6 +371,12 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Geometry: SET UP (Grid, Grid Space, Axes, Angle, Length Unit, Number Format), sezione `0x0110` versione 2 (versione 1 migrata, danneggiata isolata), limiti con Memory ERROR (1 000 oggetti con la PSRAM, 250 senza) | TESTED ON HOST | S01, P03, P04; `fuzz_geometry` (formato e sequenze di comandi) |
 | Picture Plot (v1.17.0, Base, solo Plus): sfondo `.pcpict`, punti numerati con il cursore (fino a 999), coordinate in List 1/List 2, regressione di Statistics sopra lo sfondo, file `.pcplot` | TESTED ON SIMULATOR | screenshot 145; [PICTURE_PLOT.md](PICTURE_PLOT.md) |
 | Python (v1.17.0, Base, solo Plus): MicroPython v1.24.1 vero (interi grandi, `math`, eccezioni), SHELL con blocchi e cronologia, script `.py` con l'editor di testo, `input()`, AC → KeyboardInterrupt, esecuzione a passi su una pila propria (coroutine), heap separato 512 KB PSRAM / 48 KB SRAM, `casioplot` | TESTED ON SIMULATOR | `base_modes_test`, `fuzz_python`; screenshot 146, 147; pila e MSPLIM sul dispositivo da collaudare (HW-241…HW-243); [PYTHON.md](PYTHON.md) |
+| Python (v1.22.0, **Available**, solo Plus): elenco di `PICOCALC/CODE/PY` con cartelle e byte, RUN, OPEN, NEW (1–8 caratteri, niente cifra iniziale né parole riservate né doppioni), SHELL, DELETE con conferma, SEARCH; migrazione di `PICOCALC/PY` proposta una volta; messaggi della SD (PY-01…PY-09) | TESTED ON SIMULATOR | `python_flow_test`, `code_store_test`; screenshot 245, 246 |
+| Python (v1.22.0): editor con FILE › SAVE/SAV·AS (CR+LF), RUN con «Salvare ed eseguire?», SYMBOL, CHAR (UTF-8), A⇔a, COMMAND (if, if·else, if·elif, for, for·range, while), OPERAT, JUMP › TOP/BOTTOM/LINE, SEARCH («Not Found»), rientro di due spazi dopo `:`, SHIFT+EXE, CTRL+C/X/V, evidenziazione, file grandi «Invalid Data Size» (PY-10…PY-23) | TESTED ON SIMULATOR | `python_flow_test`; screenshot 247 |
+| Python (v1.22.0): CATALOG (SHIFT+4, OPTN) con le categorie All, Built-in, math, random, casioplot, turtle, matplotl, Symbol, ricerca per prefisso, blocchi del catalogo (PY-30, PY-31) | TESTED ON SIMULATOR | `python_flow_test`; screenshot 248 |
+| Python (v1.22.0): SHELL con la storia di 200 righe, righe del risultato fino a 509 caratteri, evidenziazione e copia, «SHELL Initialized», `input()`, AC; errori in rosso con file e riga, EXIT alla riga dell'errore nell'editor (PY-40…PY-47, PY-70, PY-71) | TESTED ON SIMULATOR | `python_flow_test`, `python_test`; screenshot 249–251, 255 |
+| Python (v1.22.0): casioplot sulla tela di 384 × 192 punti ridotta di 5/6, tre dimensioni del testo, colori controllati; turtle (geometria = `turtle.TNavigator` di CPython) e matplotl (`plot`, `scatter`, `bar`, `hist`, `boxplot`, `text`, `arrow`, assi e tacche automatici; alias `matplotlib.pyplot`) (PY-50…PY-56, PY-66, PY-67) | TESTED ON SIMULATOR | `python_test` (tabella di CPython), `python_flow_test`; screenshot 147, 252–254 |
+| Python (v1.22.0): MicroPython a livello EXTRA_FEATURES (f-string, testo unicode, complessi, `collections`, `random` con il seme dall'orologio), `import` dalla cartella dello script e da `PICOCALC/LIB/PY` con le maiuscole come CPython, sorgenti UTF-8 controllati (anche `exec`/`eval`/`compile`), librerie `frazioni` e `statistica`; sezione `0x0114` v2 (PY-60…PY-68, PY-80) | TESTED ON HOST | `python_test` (corpus di 6 programmi = CPython 3.13), `libraries_test`, `base_modes_test`, `fuzz_python`; differenze DP1–DP14 in [reports/SVILUPPO_v1.22.0.md](reports/SVILUPPO_v1.22.0.md) |
 | Distribution (v1.18.0, Base, solo Plus): elenco delle 24 funzioni, Data Variable/List, CALC con Ans o ListAns e Save Res, DRAW delle continue, AC sulle liste e sulle inverse; sezione `0x0117`; nessun tipo di file | TESTED ON SIMULATOR | `base_modes_test`, `base_flow_test`, `apps_init_test`, `fuzz_stats`, `fuzz_modes`; screenshot 172–174; [DISTRIBUTION.md](DISTRIBUTION.md); manca alla parità: schermo diviso dal vivo, limiti sul grafico, tabella, strisce |
 | Statistics (fase 1 della v1.17.0) | TESTED ON SIMULATOR | solo inizializzazione (`apps_init_test`); parità completa nella v1.18.0 |
 | E-CON4 | NOT STARTED | richiede un data logger esterno: non realizzabile sulla PicoCalc (stato External) |

@@ -184,8 +184,10 @@ file(GLOB _fxai_mp_py RELATIVE ${FXAI_ROOT} ${FXAI_ROOT}/third_party/micropython
 list(SORT _fxai_mp_py)
 set(FXAI_MICROPYTHON_C ${_fxai_mp_py}
   third_party/micropython/micropython_embed/shared/runtime/gchelper_generic.c
-  third_party/micropython/usermod/picocalc/modcasioplot.c third_party/micropython/usermod/picocalc/pyglue.c)
-fxai_feature(MODE PYTHON       BOARDS PICO_PLUS_2W SYMBOLS PythonApp pc_py_glue SOURCES src/python_port.cpp src/apps/python_app.cpp ${FXAI_MICROPYTHON_C})
+  third_party/micropython/usermod/picocalc/modcasioplot.c third_party/micropython/usermod/picocalc/modrandom.c
+  third_party/micropython/usermod/picocalc/pcevex.c
+  third_party/micropython/usermod/picocalc/pyglue.c)
+fxai_feature(MODE PYTHON       BOARDS PICO_PLUS_2W SYMBOLS PythonApp pc_py_glue SOURCES src/python_port.cpp src/python_modules.cpp src/python_files.cpp src/apps/python_app.cpp ${FXAI_MICROPYTHON_C})
 if(FXAI_MODE_PYTHON)
   set(_fxai_mp_abs)
   foreach(_s ${FXAI_MICROPYTHON_C})
@@ -234,7 +236,14 @@ set(FXAI_PLUS_SIZE_SOURCES
 # table), il disegno (graph_plot, geometry_view, stat_plot) e il ciclo dell'interprete
 # restano a FXAI_OPT_LEVEL.
 set(FXAI_PLUS_UI_SIZE_SOURCES
-  ${FXAI_ROOT}/src/apps/statistics_plus_app.cpp ${FXAI_ROOT}/src/apps/geometry_app.cpp ${FXAI_ROOT}/src/apps/table_app.cpp)
+  ${FXAI_ROOT}/src/apps/statistics_plus_app.cpp ${FXAI_ROOT}/src/apps/geometry_app.cpp ${FXAI_ROOT}/src/apps/table_app.cpp
+  # v1.22.0: gli altri controller d'interfaccia (un tasto alla volta) e i formati dei file di Geometry;
+  # i percorsi di calcolo e di disegno (motore, grafici, 3D, foglio, VM di Program e di Python) restano a -O2
+  ${FXAI_ROOT}/src/apps/run_matrix_app.cpp ${FXAI_ROOT}/src/apps/graph_app.cpp ${FXAI_ROOT}/src/apps/graph3d_app.cpp
+  ${FXAI_ROOT}/src/apps/equation_app.cpp ${FXAI_ROOT}/src/apps/matrix_editor.cpp ${FXAI_ROOT}/src/apps/link_app.cpp
+  ${FXAI_ROOT}/src/apps/financial_app.cpp ${FXAI_ROOT}/src/apps/picture_plot_app.cpp ${FXAI_ROOT}/src/apps/distribution_app.cpp
+  ${FXAI_ROOT}/src/apps/dyna_app.cpp ${FXAI_ROOT}/src/apps/recursion_app.cpp ${FXAI_ROOT}/src/apps/spreadsheet_app.cpp
+  ${FXAI_ROOT}/src/apps/conic_app.cpp ${FXAI_ROOT}/src/apps/symbols_app.cpp ${FXAI_ROOT}/src/geometry_file.cpp)
 # Sorgenti compilati (relativi al repository), per architecture_test.
 set(FXAI_COMPILED_SOURCES)
 foreach(_s ${FXAI_CORE_SOURCES})

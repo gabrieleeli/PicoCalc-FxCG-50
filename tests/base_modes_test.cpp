@@ -595,7 +595,7 @@ struct TestCanvas final : py::Canvas {
     int pixels{0}, strings{0}, shows{0};
     void setPixel(int, int, std::uint8_t, std::uint8_t, std::uint8_t) override { ++pixels; }
     bool getPixel(int, int, std::uint8_t& r, std::uint8_t& g, std::uint8_t& b) override { r = 1; g = 2; b = 3; return true; }
-    void drawString(int, int, const std::string&, std::uint8_t, std::uint8_t, std::uint8_t, bool) override { ++strings; }
+    void drawString(int, int, const std::string&, std::uint8_t, std::uint8_t, std::uint8_t, py::TextSize) override { ++strings; }
     void clear() override {}
     void show() override { ++shows; }
 };
@@ -687,12 +687,22 @@ void python() {
     CHECK(!py::Session::active());
     const std::size_t after = mem::stats(mem::Pool::SRAM).used + mem::stats(mem::Pool::PSRAM_BOARD).used;
     CHECK(after == before);                                     // heap e pila liberati
+    // PY-80 (v1.22.0): sezione 0x0114 versione 2; la versione 1 della v1.17.0 si legge (storia scartata)
     py::State st;
-    st.lastScript = "DEMO.py"; st.history = {"1+2", "x=3"};
+    st.folder = "scuola"; st.lastScript = "scuola/OCTA.py"; st.migrationOffered = true;
     std::vector<std::uint8_t> b;
     py::encode(st, b);
     py::State back;
-    CHECK(py::decode(back, b.data(), b.size()) && back == st);
+    CHECK(b[0] == 2 && py::decode(back, b.data(), b.size()) && back == st);
+    const std::uint8_t v1[] = {1, 7, 0, 'D', 'E', 'M', 'O', '.', 'p', 'y', 2, 3, 0, '1', '+', '2', 3, 0, 'x', '=', '3'};
+    py::State old;
+    CHECK(py::decode(old, v1, sizeof v1) && old.lastScript == "DEMO.py" && old.folder.empty() && !old.migrationOffered);
+    std::vector<std::uint8_t> bad = b;
+    bad.back() = 2;                                             // migrazione: solo 0 o 1
+    py::State keep = st;
+    CHECK(!py::decode(keep, bad.data(), bad.size()) && keep == st);
+    const std::uint8_t v3[] = {3, 0, 0, 0, 0, 0};
+    CHECK(!py::decode(keep, v3, sizeof v3));
 }
 #if FXAI_MODE_DISTRIBUTION
 // v1.18.0: nucleo della modalita' Base Distribution (stato, sezione 0x0117) sul

@@ -1,0 +1,17 @@
+{
+  "name": "statistica",
+  "version": "1.0.0",
+  "language": "py",
+  "description": "Media, mediana, moda, varianza, deviazione, quartili e regressione lineare di liste",
+  "author": "PicoCalc FxCG-50",
+  "license": "MIT",
+  "minFirmware": "1.22.0",
+  "dependencies": {},
+  "files": [
+    {
+      "path": "statistica.py",
+      "sha256": "a425d6f0e9da4193d21bf6a9da7c39749bc1b888944223ba4370cf38342a1410",
+      "size": 2199
+    }
+  ]
+}

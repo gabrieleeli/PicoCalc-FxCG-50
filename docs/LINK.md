@@ -17,7 +17,7 @@ calcolatrici non è supportato). Stato **Base**.
 ## Sul PC: `tools/picocalc_link.py`
 ```bash
 python3 tools/picocalc_link.py receive --port /dev/ttyACM0 -o workspace.pclink --extract ricevuti
-python3 tools/picocalc_link.py send --port /dev/ttyACM0 conti.pcsheet hi.py:PICOCALC/PY/HI.py
+python3 tools/picocalc_link.py send --port /dev/ttyACM0 conti.pcsheet hi.py:PICOCALC/CODE/PY/hi.py   # v1.22.0: gli script Python stanno in CODE/PY
 python3 tools/picocalc_link.py list workspace.pclink
 ```
 Senza dipendenze (porta seriale POSIX in modalità raw; usa pyserial se c'è).

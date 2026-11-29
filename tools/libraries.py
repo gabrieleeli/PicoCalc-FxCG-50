@@ -59,12 +59,13 @@ def sha256(data):
 
 
 def library_files(folder):
-    """File della libreria (tutti tranne library.json), percorsi con '/' in ordine."""
+    """File della libreria (tutti tranne library.json), percorsi con '/' in ordine.
+    Si saltano i file nascosti e la cache di CPython (__pycache__, *.pyc: v1.22.0)."""
     out = []
     for root, dirs, files in os.walk(folder):
-        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d != "__pycache__")
         for f in sorted(files):
-            if f.startswith("."):
+            if f.startswith(".") or f.endswith(".pyc"):
                 continue
             full = os.path.join(root, f)
             rel = os.path.relpath(full, folder).replace(os.sep, "/")

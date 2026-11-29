@@ -122,8 +122,9 @@ std::vector<Mode> modes() {
                  [](Workspace& w) { return str(w.distribution.kind) + str(w.distribution.hasResult) + str(w.distribution.lastResult); }, -1});
 #endif
 #if FXAI_MODE_PYTHON
-    m.push_back({AppId::Python, [](Rig& r) { r.key(pk::F5); r.enter("1+2"); r.settle(); r.key(pk::Esc); },
-                 [](Workspace& w) { return str(w.python.history.size()); }, -1});
+    // v1.22.0: F4 SHELL (capitolo 17), una riga, EXIT all'elenco; la sonda: cartella, ultimo script, migrazione
+    m.push_back({AppId::Python, [](Rig& r) { r.key(pk::F4); r.enter("1+2"); r.settle(); r.key(pk::Esc); },
+                 [](Workspace& w) { return w.python.folder + "|" + w.python.lastScript + "|" + str(w.python.migrationOffered); }, -1});
 #endif
     return m;
 }

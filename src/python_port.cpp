@@ -10,9 +10,11 @@
 // restano tra una riga e l'altra); l'ultimo lavoro e' mp_deinit.
 #include "python_port.hpp"
 #include "board_config.hpp"
+#include "font_renderer.hpp"
 #include "mem_pools.hpp"
 #include "mode_codec.hpp"
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <new>
 #include <stdexcept>
@@ -36,14 +38,15 @@ extern "C" void __sanitizer_finish_switch_fiber(void* fakeStackSave, const void*
 extern "C" {
 void pc_py_glue_init(void* heap, std::size_t heapSize, void* stackTop, std::size_t stackLimit);
 void pc_py_glue_deinit(void);
-int pc_py_glue_exec(const char* src, std::size_t len, int single);
+int pc_py_glue_exec(const char* src, std::size_t len, int single, const char* name);
+void pc_py_glue_set_path(std::size_t n, const char* const* paths);
 void pc_py_glue_interrupt(void);
 int pc_py_glue_continue(const char* text);
 }
 
 namespace fx::py {
 namespace {
-enum class Job : std::uint8_t { None, Script, Line, Continue, Quit };
+enum class Job : std::uint8_t { None, Script, Line, Continue, Quit, Restart };
 Session::Impl* g_impl = nullptr;
 } // namespace
 
@@ -55,6 +58,10 @@ struct Session::Impl {
     std::size_t heapBytes{0};
     Job job{Job::None};
     std::string source;
+    std::string name;                             // file negli errori ("<stdin>" per la SHELL)
+    Files* files{nullptr};
+    std::vector<std::string> sysPath{"", "/builtin"};
+    bool pathDirty{true};
     int result{0};
     bool jobDone{false};
     bool finished{false};                         // la coroutine e' terminata (dopo Quit o un errore fatale)
@@ -114,13 +121,27 @@ void coroutineBody() {
     pc_py_glue_init(im->heap, im->heapBytes, im->stack + StackBytes, StackBytes - StackMarginBytes);
     for (;;) {
         if (im->job == Job::Quit) break;
-        if (im->job == Job::Continue) {
+        if (im->job == Job::Restart) {
+            // interprete nuovo nello stesso heap: deinit e init sulla pila della coroutine
+            pc_py_glue_deinit();
+            pc_py_glue_init(im->heap, im->heapBytes, im->stack + StackBytes, StackBytes - StackMarginBytes);
+            im->pathDirty = true;
+            im->job = Job::None;
+            im->jobDone = true;
+        } else if (im->job == Job::Continue) {
             // Il lexer di MicroPython alloca nell'heap GC: si lavora sulla pila della coroutine.
             im->result = pc_py_glue_continue(im->source.c_str());
             im->job = Job::None;
             im->jobDone = true;
         } else if (im->job == Job::Script || im->job == Job::Line) {
-            im->result = pc_py_glue_exec(im->source.c_str(), im->source.size(), im->job == Job::Line ? 1 : 0);
+            if (im->pathDirty) {
+                std::vector<const char*> p;
+                for (const auto& e : im->sysPath) p.push_back(e.c_str());
+                pc_py_glue_set_path(p.size(), p.data());
+                im->pathDirty = false;
+            }
+            im->result = pc_py_glue_exec(im->source.c_str(), im->source.size(), im->job == Job::Line ? 1 : 0,
+                                         im->job == Job::Line ? "" : im->name.c_str());
             im->job = Job::None;
             im->jobDone = true;
         }
@@ -181,6 +202,7 @@ bool Session::active() noexcept { return g_active; }
 Session::Session(Clock clock, Canvas* canvas) : impl_(std::make_unique<Impl>(*this, canvas)), clock_(std::move(clock)) {
     if (g_active) throw std::logic_error("Python: una sola sessione alla volta");
     lines_.assign(1, std::string());
+    kinds_.assign(1, 0);
     // Heap separato: nella PSRAM se c'e', altrimenti un heap piccolo in SRAM.
     const bool psram = mem::available(mem::Pool::PSRAM_BOARD);
     heapBytes_ = psram ? PsramHeapBytes : SramHeapBytes;
@@ -237,8 +259,15 @@ Session::~Session() {
     if (g_impl == impl_.get()) g_impl = nullptr;
 }
 
-void Session::runScript(const std::string& source) {
+void Session::setFiles(Files* files) noexcept { impl_->files = files; }
+void Session::setSysPath(std::vector<std::string> path) {
+    impl_->sysPath = std::move(path);
+    impl_->pathDirty = true;
+}
+void Session::runScript(const std::string& source, const std::string& name) {
     impl_->source = source;
+    impl_->name = name;
+    frames_.clear();
     impl_->job = Job::Script;
     impl_->jobDone = false;
     state_ = State::Running;
@@ -246,6 +275,7 @@ void Session::runScript(const std::string& source) {
 }
 void Session::runLine(const std::string& source) {
     impl_->source = source;
+    frames_.clear();
     impl_->job = Job::Line;
     impl_->jobDone = false;
     state_ = State::Running;
@@ -259,6 +289,15 @@ bool Session::needsMoreInput(const std::string& text) const {
     im.jobDone = false;
     im.toCoroutine();
     return im.jobDone && im.result != 0;
+}
+bool Session::restart() {
+    if (state_ != State::Idle || impl_->finished) return false;
+    Impl& im = *impl_;
+    im.job = Job::Restart;
+    im.jobDone = false;
+    im.toCoroutine();
+    frames_.clear();
+    return im.jobDone;
 }
 void Session::provideInput(const std::string& line) {
     impl_->line = line;
@@ -289,32 +328,103 @@ void Session::write(const char* s, std::size_t n) {
     for (std::size_t i = 0; i < n; ++i) {
         const char c = s[i];
         if (c == '\r') continue;
-        if (c == '\n' || lines_.back().size() >= 200) {
+        // a capo oltre ConsoleColumns caratteri (17-14: 509), mai dentro un carattere UTF-8
+        const bool lead = (static_cast<unsigned char>(c) & 0xC0) != 0x80;
+        if (c == '\n' || (lead && cols_ >= ConsoleColumns)) {
             lines_.emplace_back();
-            if (lines_.size() > ConsoleLines) lines_.erase(lines_.begin());
+            kinds_.push_back(0);                     // il colore lo decide il primo carattere della riga
+            cols_ = 0;
+            if (lines_.size() > ConsoleLines) { lines_.erase(lines_.begin()); kinds_.erase(kinds_.begin()); }
             if (c == '\n') continue;
         }
+        if (errorOut_) kinds_.back() = 1;
+        if (lead) ++cols_;
         lines_.back() += c;
     }
 }
 
+// ---------------------------------------------------------------- testo e tela (v1.22.0)
+void textCell(TextSize size, int& advance, int& height) noexcept {
+    switch (size) {
+    case TextSize::Small: advance = 6; height = 12; break;
+    case TextSize::Medium: advance = 8; height = 16; break;
+    default: advance = 12; height = 24; break;
+    }
+}
+int textWidth(const std::string& utf8, TextSize size) noexcept {
+    int a = 0, h = 0;
+    textCell(size, a, h);
+    return static_cast<int>(font::glyphCount(utf8.c_str())) * a;
+}
+void Canvas::line(int x0, int y0, int x1, int y1, std::uint8_t r, std::uint8_t g, std::uint8_t b, int width) {
+    // Bresenham con un pennello quadrato di width punti; fuori dalla tela niente
+    width = std::clamp(width, 1, 64);
+    const int lo = -(width - 1) / 2, hi = width / 2;
+    if (std::abs(static_cast<long>(x1) - x0) > 4 * CanvasW || std::abs(static_cast<long>(y1) - y0) > 4 * CanvasH) {
+        // segmento lunghissimo: si accorcia al riquadro della tela allargato (niente cicli infiniti)
+        const double ax = x0, ay = y0, bx = x1, by = y1;
+        double t0 = 0, t1 = 1;
+        const double dx = bx - ax, dy = by - ay;
+        const double p[4] = {-dx, dx, -dy, dy};
+        const double q[4] = {ax + 2.0 * CanvasW, 3.0 * CanvasW - ax, ay + 2.0 * CanvasH, 3.0 * CanvasH - ay};
+        for (int k = 0; k < 4; ++k) {
+            if (p[k] == 0) { if (q[k] < 0) return; continue; }
+            const double t = q[k] / p[k];
+            if (p[k] < 0) t0 = std::max(t0, t); else t1 = std::min(t1, t);
+        }
+        if (t0 > t1) return;
+        x0 = static_cast<int>(ax + t0 * dx); y0 = static_cast<int>(ay + t0 * dy);
+        x1 = static_cast<int>(ax + t1 * dx); y1 = static_cast<int>(ay + t1 * dy);
+    }
+    const int dx = std::abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+    const int dy = -std::abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+    int err = dx + dy;
+    for (;;) {
+        if (width == 1) setPixel(x0, y0, r, g, b);
+        else for (int yy = lo; yy <= hi; ++yy) for (int xx = lo; xx <= hi; ++xx) setPixel(x0 + xx, y0 + yy, r, g, b);
+        if (x0 == x1 && y0 == y1) break;
+        const int e2 = 2 * err;
+        if (e2 >= dy) { err += dy; x0 += sx; }
+        if (e2 <= dx) { err += dx; y0 += sy; }
+    }
+}
+void Canvas::fillRect(int x, int y, int w, int h, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
+    if (w < 0) { x += w; w = -w; }
+    if (h < 0) { y += h; h = -h; }
+    const int x0 = std::max(x, 0), y0 = std::max(y, 0);
+    const int x1 = std::min<long>(static_cast<long>(x) + w, CanvasW), y1 = std::min<long>(static_cast<long>(y) + h, CanvasH);
+    for (int yy = y0; yy < y1; ++yy) for (int xx = x0; xx < x1; ++xx) setPixel(xx, yy, r, g, b);
+}
+
 // ---------------------------------------------------------------- stato nel workspace
 void reset(State& s) { s = State{}; }
+// Versione 2 (v1.22.0): cartella, ultimo script, migrazione proposta. La versione 1 (v1.17.0):
+// ultimo script e storia della SHELL, che si scarta (il manuale la cancella uscendo dalla modalita').
 void encode(const State& s, std::vector<std::uint8_t>& out) {
     codec::Writer w{out};
-    w.u8(1);
+    w.u8(2);
+    w.str(s.folder);
     w.str(s.lastScript);
-    w.u8(static_cast<std::uint8_t>(std::min<std::size_t>(s.history.size(), 20)));
-    for (std::size_t i = 0; i < s.history.size() && i < 20; ++i) w.str(s.history[i]);
+    w.u8(s.migrationOffered ? 1 : 0);
 }
 bool decode(State& s, const std::uint8_t* data, std::size_t size) {
     codec::Reader r{data, size};
-    if (r.u8() != 1) return false;
+    const std::uint8_t v = r.u8();
     State t;
-    t.lastScript = r.str(64);
-    const std::size_t n = r.u8();
-    if (n > 20) return false;
-    for (std::size_t i = 0; i < n; ++i) t.history.push_back(r.str(255));
+    if (v == 1) {
+        t.lastScript = r.str(64);
+        const std::size_t n = r.u8();
+        if (n > 20) return false;
+        for (std::size_t i = 0; i < n; ++i) (void)r.str(255);
+    } else if (v == 2) {
+        t.folder = r.str(255);
+        t.lastScript = r.str(255);
+        const std::uint8_t m = r.u8();
+        if (m > 1) return false;
+        t.migrationOffered = m == 1;
+    } else {
+        return false;
+    }
     if (!r.end()) return false;
     s = std::move(t);
     return true;
@@ -365,13 +475,98 @@ int pc_py_get_pixel(int x, int y, int* r, int* g, int* b) {
     *r = rr; *g = gg; *b = bb;
     return 1;
 }
-void pc_py_draw_string(int x, int y, const char* s, int r, int g, int b, int large) {
-    if (g_impl && g_impl->canvas) try { g_impl->canvas->drawString(x, y, s, static_cast<std::uint8_t>(r), static_cast<std::uint8_t>(g), static_cast<std::uint8_t>(b), large != 0); } catch (...) {}
+void pc_py_draw_string(int x, int y, const char* s, int r, int g, int b, int size) {
+    // x o y fuori dalla tela: niente (17-21)
+    if (x < 0 || y < 0 || x >= fx::py::CanvasW || y >= fx::py::CanvasH) return;
+    const auto ts = size <= 0 ? fx::py::TextSize::Small : size == 1 ? fx::py::TextSize::Medium : fx::py::TextSize::Large;
+    if (g_impl && g_impl->canvas) try { g_impl->canvas->drawString(x, y, s, static_cast<std::uint8_t>(r), static_cast<std::uint8_t>(g), static_cast<std::uint8_t>(b), ts); } catch (...) {}
+}
+void pc_py_line(int x0, int y0, int x1, int y1, int r, int g, int b, int width) {
+    if (g_impl && g_impl->canvas) try { g_impl->canvas->line(x0, y0, x1, y1, static_cast<std::uint8_t>(r), static_cast<std::uint8_t>(g), static_cast<std::uint8_t>(b), width); } catch (...) {}
+}
+void pc_py_rect(int x, int y, int w, int h, int r, int g, int b) {
+    if (g_impl && g_impl->canvas) try { g_impl->canvas->fillRect(x, y, w, h, static_cast<std::uint8_t>(r), static_cast<std::uint8_t>(g), static_cast<std::uint8_t>(b)); } catch (...) {}
+}
+void pc_py_turtle(double x, double y, double heading, int visible, int r, int g, int b) {
+    if (g_impl && g_impl->canvas) try { g_impl->canvas->turtle(x, y, heading, visible != 0, static_cast<std::uint8_t>(r), static_cast<std::uint8_t>(g), static_cast<std::uint8_t>(b)); } catch (...) {}
+}
+int pc_py_text_width(const char* s, int size) {
+    return fx::py::textWidth(s, size <= 0 ? fx::py::TextSize::Small : size == 1 ? fx::py::TextSize::Medium : fx::py::TextSize::Large);
+}
+int pc_py_text_height(int size) {
+    int a = 0, h = 0;
+    fx::py::textCell(size <= 0 ? fx::py::TextSize::Small : size == 1 ? fx::py::TextSize::Medium : fx::py::TextSize::Large, a, h);
+    return h;
+}
+void pc_py_error_output(int on) {
+    if (g_impl) g_impl->owner.setErrorOutput(on != 0);
+}
+void pc_py_error_frame(const char* file, int line) {
+    if (!g_impl) return;
+    try { g_impl->owner.noteErrorFrame(file ? file : "", line); } catch (...) {}
 }
 void pc_py_clear_screen(void) { if (g_impl && g_impl->canvas) try { g_impl->canvas->clear(); } catch (...) {} }
 void pc_py_show_screen(void) {
     if (!g_impl || !g_impl->canvas) return;
     try { g_impl->canvas->show(); } catch (...) {}
     g_impl->toMain();                            // il firmware ridisegna lo schermo
+}
+}
+// ---------------------------------------------------------------- import e random (v1.22.0)
+namespace {
+// "/builtin/<nome>.py": i moduli scritti in Python; il resto al fornitore della modalita'
+constexpr const char* kBuiltin = "/builtin";
+int builtinStat(const std::string& path) {
+    if (path == kBuiltin) return 2;
+    if (path.rfind(std::string(kBuiltin) + "/", 0) != 0) return -1;
+    const std::string n = path.substr(std::strlen(kBuiltin) + 1);
+    if (n.size() >= 4 && n.compare(n.size() - 3, 3, ".py") == 0) return fx::py::builtinModuleSource(n.substr(0, n.size() - 3)) ? 1 : 0;
+    for (const auto& m : fx::py::builtinModuleNames()) if (m.rfind(n + "/", 0) == 0) return 2;   // pacchetto (matplotlib)
+    return 0;
+}
+bool readPath(const std::string& path, std::string& out) {
+    if (builtinStat(path) >= 0) {
+        if (builtinStat(path) != 1) return false;
+        out = fx::py::builtinModuleSource(path.substr(std::strlen(kBuiltin) + 1, path.size() - std::strlen(kBuiltin) - 4));
+        return true;
+    }
+    return g_impl && g_impl->files && g_impl->files->read(path, out);
+}
+std::string g_lastRead, g_lastPath;               // il file letto da size() e poi da read()
+std::uint32_t g_seedCounter = 0;
+} // namespace
+extern "C" {
+unsigned int pc_py_random_seed(void) {
+    const std::uint32_t t = g_impl ? g_impl->owner.clockNow() : 0;
+    return (t * 2654435761u) ^ (++g_seedCounter * 0x9E3779B9u) ^ 0x2545F491u;
+}
+int pc_py_file_stat(const char* p) {
+    const std::string path = p ? p : "";
+    const int b = builtinStat(path);
+    if (b >= 0) return b;
+    if (!g_impl || !g_impl->files) return 0;
+    try {
+        switch (g_impl->files->stat(path)) {
+        case fx::py::Files::Kind::File: return 1;
+        case fx::py::Files::Kind::Dir: return 2;
+        default: return 0;
+        }
+    } catch (...) { return 0; }
+}
+long pc_py_file_size(const char* p) {
+    try {
+        g_lastPath = p ? p : "";
+        g_lastRead.clear();
+        if (!readPath(g_lastPath, g_lastRead)) { g_lastPath.clear(); return -1; }
+        return static_cast<long>(g_lastRead.size());
+    } catch (...) { return -1; }
+}
+int pc_py_file_read(const char* p, char* buf, std::size_t len) {
+    if (!p || g_lastPath != p || g_lastRead.size() != len) return 0;
+    std::memcpy(buf, g_lastRead.data(), len);
+    g_lastRead.clear();
+    g_lastRead.shrink_to_fit();
+    g_lastPath.clear();
+    return 1;
 }
 }
