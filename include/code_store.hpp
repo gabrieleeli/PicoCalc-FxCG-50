@@ -115,6 +115,9 @@ public:
     static bool hasLegacy(files::FileSystem& old, bool pythonOnly = false);
     Migration migrate(files::FileSystem& old, bool removeOld, bool pythonOnly = false);
 private:
+    // v1.22.0: Ok se `path` e' libero, Exists se c'e' gia', altrimenti l'errore della SD: un errore di
+    // lettura non deve mai far scrivere sopra un file che esiste (trovato da fuzz_codestore)
+    files::Status freeName(const std::string& path);
     files::Status copyTree(const std::string& from, const std::string& to);
     files::Status loadPasswords(std::vector<std::pair<std::string, std::string>>& out);
     files::Status savePasswords(const std::vector<std::pair<std::string, std::string>>& in);

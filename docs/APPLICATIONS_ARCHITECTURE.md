@@ -235,7 +235,7 @@ record v12, il suo tipo di file in MEMORY › FILES e le operazioni lunghe in un
 | [Link](LINK.md) | `link_protocol.cpp` | trame con CRC, Sender/Receiver a passi, pacchetti del workspace e dei file, APPLY | Widgets, Storage, Files, ModeShell, TypedFiles, StepTask, ModeCore | tutte (pacchetto del workspace) | — |
 | [Geometry](GEOMETRY.md) — **Available dalla v1.19.0** | `geometry.cpp` (oggetti, grafo delle dipendenze, ricalcolo incrementale, intersezioni), `geometry_build.cpp` (Draw, Construct, Transform, Edit), `geometry_measure.cpp` (misure, blocchi, risolutore `SolveTask`), `geometry_anim.cpp` (`AnimationTask`, tabella), `geometry_file.cpp` (sezione e `.pcgeo` v1/v2) | parità del capitolo 14: Draw/Draw Spec, Construct e Transform legati ai genitori, casella di misura con blocchi, testo, etichette, FORMAT, Undo/Redo, View, animazioni con traccia e tabella | Expression, Widgets, Editor, Format, Storage, ModeShell, TypedFiles, Files (Pict), MathCore (f(x) in radianti), StepTask, ModeCore (`geometry.hpp`, `geometry_internal.hpp`, `geometry_ui.hpp`) | Settings, Memory, Lists (STORE › LIST e STAT), Geometry | Statistics (STORE › STAT) |
 | [Picture Plot](PICTURE_PLOT.md) | `picture_plot.cpp` | sfondo `.pcpict`, punti numerati, List 1/2, regressione | Expression, Widgets, Editor, Format, Stats, Storage, Files, ModeShell, TypedFiles, Graph2D, ModeCore | Settings, Memory, Lists, PicturePlot | — |
-| [Python](PYTHON.md) | `python_port.cpp` + MicroPython v1.24.1 (`third_party/micropython`) | SHELL, script, `input()`, KeyboardInterrupt, coroutine con pila propria, heap separato, `casioplot` | Widgets, Editor, Storage, ModeShell, TypedFiles, TextEdit, StepTask, Hardware, ModeCore | Settings, Python | — |
+| [Python](PYTHON.md) — **Available dalla v1.22.0** | `python_port.cpp` (sessione, console, tela), `python_files.cpp` (`py::SdFiles`: file per `import`), `python_modules.cpp` (turtle e matplotl scritti in Python) + MicroPython v1.24.1 (`third_party/micropython`, colla `pyglue.c`, `modcasioplot.c`, `pcevex.c`) | parità del capitolo 17: elenco di `CODE/PY`, editor con i menu del manuale, CATALOG, SHELL con la storia e gli errori in rosso, casioplot su 384 × 192, turtle, matplotl, `random`, `import` dalla cartella e da `LIB/PY`; coroutine con pila propria, heap separato | Widgets, Editor, Storage, ModeShell, TextEdit, StepTask, Hardware, Interp (archivio `code_store` e librerie `lib_manager` di Program), ModeCore (`python_port.hpp`, `python_files.hpp`) | Settings, Python | Program (stesso archivio `CODE` e stesse librerie) |
 
 Le modalità Base con una sezione propria compaiono anche nelle **strisce**
 dell'eActivity: la parte `part::ModeBase + AppId` (`0x40 + AppId`) salva e
@@ -259,7 +259,8 @@ parità dalla v1.19.0 (nucleo puro in cinque file, controller in
 `src/apps/geometry_app.cpp` e `geometry_view.cpp`: `architecture_test` verifica
 che il nucleo non includa l'interfaccia e che il controller non usi le parti
 interne del nucleo); **Program** è alla parità dalla v1.21.0 (C, C++, C# dalla
-v1.20.0 e Java, capitolo 8 completo); la prossima è Python (v1.22.0). Il piano è in [ROADMAP.md](ROADMAP.md) e in `CONTINUE.md`.
+v1.20.0 e Java, capitolo 8 completo); **Python** è alla parità dalla v1.22.0
+(capitolo 17); la prossima è Graph e Table (v1.23.0). Il piano è in [ROADMAP.md](ROADMAP.md) e in `CONTINUE.md`.
 Sul Raspberry Pi Pico 2 W (congelato alla v1.16.0) le modalità della Plus
 restano `Planned` con il testo «Non disponibile sul Raspberry Pi Pico 2 W…».
 

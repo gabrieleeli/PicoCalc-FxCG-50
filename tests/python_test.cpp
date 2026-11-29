@@ -137,6 +137,11 @@ void errors(py::Session& s, MemFiles& files, std::uint32_t& now) {
         if (contains(s.console()[i], "ZeroDivisionError")) err = s.consoleError(i);
     }
     CHECK(err && plain);
+    // la riga che segue un errore non e' d'errore (schermata 255: "SHELL Initialized" era rossa)
+    s.write("SHELL Initialized\n", 18);
+    bool init = false;
+    for (std::size_t i = 0; i < s.console().size(); ++i) if (s.console()[i] == "SHELL Initialized") init = !s.consoleError(i);
+    CHECK(init && !s.consoleError(s.console().size() - 1));
     const auto& fr = s.errorFrames();
     CHECK(fr.size() == 2 && fr[0].file == "util.py" && fr[0].line == 2 && fr[1].file == "OCTA.py" && fr[1].line == 3);
     // errore di sintassi con la riga; un lavoro senza errori svuota le cornici
@@ -150,6 +155,44 @@ void errors(py::Session& s, MemFiles& files, std::uint32_t& now) {
     s.runLine("1/0");
     run(s, now);
     CHECK(contains(console(s), "<stdin>") && !s.errorFrames().empty() && s.errorFrames()[0].file == "<stdin>");
+}
+
+// v1.22.0: il sorgente deve essere UTF-8 valido come in CPython (fuzz_python: un letterale con
+// byte non validi creava una str non valida e s[0] leggeva oltre la sua fine)
+void utf8Sources(py::Session& s, MemFiles& files, std::uint32_t& now) {
+    std::string out = exec(s, now, "x = 1\ny = '\xF2'\nprint(y[0])\n", "LAT.py");
+    CHECK(s.outcome() == py::Outcome::Exception && contains(out, "SyntaxError: Non-UTF-8 code starting with '\\xf2' on line 2"));
+    CHECK(!s.errorFrames().empty() && s.errorFrames()[0].file == "LAT.py" && s.errorFrames()[0].line == 2);
+    files.files["latino.py"] = "# file scritto in Latin-1\nNOME = 'citt\xE0'\n";
+    out = exec(s, now, "import latino\n", "IMP.py");
+    CHECK(s.outcome() == py::Outcome::Exception && contains(out, "File \"latino.py\", line 2") && contains(out, "'\\xe0' on line 2"));
+    // forme lunghe, surrogati, oltre U+10FFFF, sequenze troncate: rifiutati come in CPython
+    for (const char* bad : {"'\xC0\xAF'", "'\xE0\x80\xAF'", "'\xED\xA0\x80'", "'\xF4\x90\x80\x80'", "'\xF8\x88\x80\x80\x80'", "'\xE2\x82'", "'\x80'"}) {
+        (void)exec(s, now, std::string("v = ") + bad + "\n", "BAD.py");
+        CHECK(s.outcome() == py::Outcome::Exception && contains(console(s), "Non-UTF-8"));
+    }
+    // exec, eval e compile con bytes (anche builtins.exec) controllano il sorgente; con str valido funzionano
+    out = exec(s, now,
+               "import builtins\n"
+               "for f in (lambda: exec(b's = \"\\xf2\"; s[0]'), lambda: eval(b'\"\\xe8\"[0]'), lambda: compile(b'\"\\xf2\"', 'c', 'eval'),\n"
+               "          lambda: builtins.exec(b'\"\\xf2\"[0]')):\n"
+               "    try:\n"
+               "        f()\n"
+               "    except SyntaxError as e:\n"
+               "        print('no:', e)\n"
+               "c = compile('a + 2', 'c', 'eval')\n"
+               "g = {'a': 40}\n"
+               "print(eval(c, g), eval('3 * 4'), type(c).__name__)\n"
+               "exec(compile('b = a * 2', 'c', 'exec'), g)\n"
+               "exec('t = \"citt\xC3\xA0\"[4]', g)\n"
+               "print(g['b'], g['t'], eval(b'1 + 1'), builtins.eval('2 ** 10'))\n",
+               "EVX.py");
+    CHECK(s.outcome() == py::Outcome::Ok);
+    CHECK(contains(out, "no: Non-UTF-8 code starting with '\\xf2' on line 1\nno: Non-UTF-8 code starting with '\\xe8' on line 1\n"
+                        "no: Non-UTF-8 code starting with '\\xf2' on line 1\nno: Non-UTF-8 code starting with '\\xf2' on line 1\n"));
+    CHECK(contains(out, "42 12 code\n80 \xC3\xA0 2 1024\n"));
+    // UTF-8 valido: un carattere di piu' byte e' un carattere
+    CHECK(contains(exec(s, now, "w = 'citt\xC3\xA0 \xE2\x89\xA4 \xF0\x9F\x99\x82'\nprint(len(w), w[4], w[-1] == '\\U0001F642')\n"), "9 \xC3\xA0 True"));
 }
 
 void imports(py::Session& s, MemFiles& files, std::uint32_t& now) {
@@ -374,6 +417,7 @@ int main(int argc, char** argv) {
         s.setFiles(&files);
         consoleLimits(s, now);
         errors(s, files, now);
+        utf8Sources(s, files, now);
         imports(s, files, now);
         casioplotCanvas(s, canvas, now);
         modules(s, now);

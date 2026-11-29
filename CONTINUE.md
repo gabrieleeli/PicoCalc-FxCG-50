@@ -1,30 +1,31 @@
 # CONTINUE — punto di ripresa del progetto PicoCalc FX-CG50 AI
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
-Ultimo aggiornamento: **v1.21.0 — Java in Program, capitolo 8 completo,
-Program Available** sulla Pimoroni Pico Plus 2 W, branch **`main`** (tag
-`v1.21.0` da creare con il workflow `.github/workflows/release.yml`, azione
+Ultimo aggiornamento: **v1.22.0 — Python alla parità del capitolo 17,
+Python Available** sulla Pimoroni Pico Plus 2 W, branch **`main`** (tag
+`v1.22.0` da creare con il workflow `.github/workflows/release.yml`, azione
 «publish»).
-Rapporti: `docs/reports/ANALISI_FONTI_v1.21.0.md` (sottoinsieme di Java 17
-costrutto per costrutto LJ, libreria `java.*`, comportamenti del JDK 21
-misurati, voci del capitolo 8 rimaste, budget, DJ1–DJ11, QJ1–QJ30),
-`docs/reports/SVILUPPO_v1.21.0.md` (decisioni S1–S24, scostamenti, DJ12–DJ17,
-errori F1–F24, test, firmware, cancello). Versioni precedenti:
-`ANALISI_FONTI_v1.15.0…v1.20.0.md`, `SVILUPPO_v1.15.0…v1.20.0.md`.
+Rapporti: `docs/reports/ANALISI_FONTI_v1.22.0.md` (tabella del capitolo 17
+voce per voce PY-01…PY-82, moduli, import, budget, DP1–DP7, QP1–QP24),
+`docs/reports/SVILUPPO_v1.22.0.md` (decisioni S1–S17 con QP25 e QP26,
+scostamenti, DP8–DP14, errori F1–F17, test, firmware, cancello). Versioni
+precedenti: `ANALISI_FONTI_v1.15.0…v1.21.0.md`, `SVILUPPO_v1.15.0…v1.21.0.md`.
 
 > **Pico 2 W congelato alla v1.16.0.** Nessuna funzione, schermata o crescita
 > dell'immagine sul Raspberry Pi Pico 2 W, salvo correzioni di errori
 > condivise. Nella v1.18.0 l'immagine del Pico 2 W è **identica** a quella
 > della v1.17.0 salvo i 4 byte della stringa della versione (1 944 228 B); nella
-> v1.19.0, nella v1.20.0 e nella v1.21.0 è ancora di 1 944 228 B, uguale alla
-> precedente salvo la versione e la data. **Plus: budget del 90 % (3 774 873
-> B)**; nella v1.21.0 l'immagine è di 3 767 560 B (89,8 %, restano 7 313 B) con `-Os` sul codice di
-> Program fuori dal ciclo della macchina (`FXAI_PLUS_SIZE_SOURCES`), sui
-> sorgenti del Pico 2 W e sui controller di Statistics, Geometry e Table
-> (`FXAI_PLUS_UI_SIZE_SOURCES`), e con il printf della newlib (esatto) al
-> posto di quello del Pico SDK: **la v1.22.0 deve prima recuperare spazio**
-> (altri controller freddi a `-Os`: Run-Matrix, Graph, 3D Graph, Equation,
-> editor delle matrici, Link, Financial, circa 250 KB a `-O2`).
+> v1.19.0, nella v1.20.0, nella v1.21.0 e nella v1.22.0 è ancora di 1 944 228 B,
+> uguale alla precedente salvo la versione e la data. **Plus: budget del 90 %
+> (3 774 873 B)**; nella v1.22.0 l'immagine è di DA-MISURARE con `-Os` sul
+> codice di Program fuori dal ciclo della macchina (`FXAI_PLUS_SIZE_SOURCES`),
+> sui sorgenti del Pico 2 W e su tutti i controller d'interfaccia freddi
+> (`FXAI_PLUS_UI_SIZE_SOURCES`: dalla v1.22.0 anche Run-Matrix, Graph, 3D
+> Graph, Equation, editor delle matrici, Link, Financial, Picture Plot,
+> Distribution, Dyna, Recursion, Spreadsheet, Conic, Symbols e i file di
+> Geometry, −130 KB), con il printf della newlib (esatto) al posto di quello
+> del Pico SDK; il controller di Python è ancora a `-O2` (riduzione della
+> tela) ed è la prima riserva.
 > `architecture_test` fallisce se cambia l'insieme delle modalità aperte del
 > Pico 2 W (23 modalità) o se una modalità Base vi compare. Le modalità nuove
 > sono solo per la Pimoroni Pico Plus 2 W. Budget del Pico 2 W: immagine ≤ 2 064 384 B.
@@ -51,14 +52,15 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.19.0 | **Geometry alla parità completa (cap. 14)**, solo Plus | **fatta** |
 | v1.20.0 | **Program** sulla microSD: C, C++, C#, gestore dei file, editor, DEBUG, libreria `fx`, gestore delle librerie; Program resta Base | **fatta** |
 | v1.21.0 | **Java in Program**; tabella del capitolo 8 completa per i quattro linguaggi → Program Available | **fatta** |
-| **v1.22.0** | **Python (cap. 17)** con gli script sulla microSD (`CODE/PY`), `import` da `LIB/PY` | **PROSSIMA** |
-| v1.23.0… | Graph/Table (Dual Screen), Recursion, Dyna Graph, Conic Graphs, Financial, Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.31.0), chiusura (v1.32.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
+| v1.22.0 | **Python (cap. 17)** con gli script sulla microSD (`CODE/PY`), `import` dalla cartella e da `LIB/PY`, turtle e matplotl → Python Available | **fatta** |
+| **v1.23.0** | **Graph e Table**: Dual Screen G+G/GtoT/T+G, Graph to Table, FORMAT nello SKETCH | **PROSSIMA** |
+| v1.24.0… | Recursion, Dyna Graph, Conic Graphs, Financial, Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.31.0), chiusura (v1.32.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
 (niente codice, grafica o testi copiati da Casio); `ANALISI_FONTI_v<ver>.md`
 con la tabella di parità **prima** del codice; un test per voce; una modalità è
 Available solo con la tabella completa; nessun «TESTED ON HARDWARE» senza prova
-fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-333**).
+fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-353**).
 Plus: immagine < 90 % della partizione da 4 MB (controllo bloccante).
 
 ### Decisioni prese
@@ -80,7 +82,17 @@ Plus: immagine < 90 % della partizione da 4 MB (controllo bloccante).
 - **Python**: MicroPython vero (porta `embed` v1.24.1, MIT) in
   `third_party/micropython`, solo Plus; coroutine con pila propria (ucontext
   sul PC, cambio di contesto Cortex-M33 con MSPLIM sul dispositivo), heap
-  separato 512 KB PSRAM / 48 KB SRAM, AC → KeyboardInterrupt.
+  separato 512 KB PSRAM / 48 KB SRAM, AC → KeyboardInterrupt. **v1.22.0**:
+  livello EXTRA_FEATURES, script in `PICOCALC/CODE/PY` (archivio di Program),
+  `import` con il fornitore `py::SdFiles` (cartella dello script,
+  `LIB/PY/<nome>`, moduli in Python nella flash; nomi con le maiuscole come
+  CPython), sorgenti UTF-8 controllati (anche `eval`/`exec`/`compile` di
+  `pcevex.c`), turtle e matplotl scritti in Python (`src/python_modules`,
+  `tools/python_modules.py`), casioplot su una tela di 384 × 192 ridotta di
+  5/6; riferimento dei risultati **CPython 3.13** (corpus
+  `tests/python_corpus`, tartaruga contro `turtle.TNavigator` con
+  `tools/python_ref.py`); il pacchetto `micropython_embed` resta quello
+  generato (si rigenera con il README di `third_party/micropython`).
 - **Distribution**: Base dalla v1.18.0 (MENU › O, 24ª icona solo sulla Plus,
   `AppId::Distribution` in coda all'enum solo sulla Plus), sezione `0x0117`,
   nessun tipo di file; nucleo `dist_core` condiviso con il DIST di Statistics.
@@ -114,6 +126,19 @@ Plus: immagine < 90 % della partizione da 4 MB (controllo bloccante).
 
 ## 1. Stato attuale
 
+**v1.22.0** (sopra la v1.21.0): sulla **Pimoroni Pico Plus 2 W** Python arriva
+alla **parità del capitolo 17** e diventa **Available**: elenco di
+`PICOCALC/CODE/PY` con cartelle e byte (RUN, OPEN, NEW con i nomi del
+manuale, SHELL, DELETE, SEARCH), editor con FILE, SYMBOL, CHAR, A⇔a, COMMAND,
+OPERAT, JUMP, SEARCH e il rientro di due spazi, CATALOG, SHELL con la storia
+di 200 righe e gli errori in rosso, casioplot su 384 × 192, turtle,
+matplotl, `import` dalla cartella e da `LIB/PY` (librerie `frazioni` e
+`statistica`), sezione `0x0114` v2, migrazione di `PICOCALC/PY`. Modalità con
+la parità: Run-Matrix, EQUATION, 3D Graph, eActivity, Statistics (Plus),
+Geometry (Plus), Program (Plus), Python (Plus). Numeri in
+`docs/reports/SVILUPPO_v1.22.0.md` e `docs/BUILD_STATUS.md`. **Nessuna prova su
+hardware**: `docs/HARDWARE_TEST_v1.22.0.md` (HW-334…HW-353).
+
 **v1.21.0** (sopra la v1.20.0): sulla **Pimoroni Pico Plus 2 W** Program
 aggiunge **Java** (`.java` in `CODE/JAVA`, pacchetti = cartelle, librerie
 `LIB/JAVA` con `frazioni`, `polinomi`, `statistica`), completa il capitolo 8
@@ -140,29 +165,29 @@ Graph, eActivity, Statistics (Plus), Geometry (Plus). Numeri in
 `docs/reports/SVILUPPO_v1.20.0.md` e `docs/BUILD_STATUS.md`. **Nessuna prova su
 hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
-## 2. Prossima sessione: v1.22.0 = Python alla parità del capitolo 17 (solo Plus)
+## 2. Prossima sessione: v1.23.0 = Graph e Table (Dual Screen, solo Plus)
 
 1. `git fetch origin main`; branch di sessione da `main`.
-2. **Budget prima di tutto**: la Plus ha pochi KB sotto il 90 %. Spostare a
-   `-Os` altri controller freddi (`FXAI_PLUS_UI_SIZE_SOURCES` in
-   `cmake/fxai_sources.cmake`: Run-Matrix, Graph, 3D Graph, Equation, editor
-   delle matrici, Link, Financial) misurando con la mappa del linker
-   (`tools/map_sizes.py`) e senza toccare i percorsi di calcolo e disegno.
-3. `docs/reports/ANALISI_FONTI_v1.22.0.md` **prima del codice**: tabella del
-   capitolo 17 voce per voce (editor degli script, SHELL, menu delle funzioni,
-   CATALOG, `casioplot`, `random`, `turtle`, `matplotl`), script come file
-   `.py` in `PICOCALC/CODE/PY` (stesso gestore dei file e degli stessi
-   modelli di Program: `code_store::templateCount` per Python è 1 finché non
-   arrivano i modelli), `import` da `LIB/PY`; una voce = un test.
-4. Riusare l'archivio, il gestore dei file, l'editor e il gestore delle
-   librerie di Program (`code_store`, `lib_manager`), MicroPython della
-   v1.17.0 (`third_party/micropython`, coroutine con pila propria).
-5. Poi v1.23.0 Graph e Table (ROADMAP).
+2. `docs/reports/ANALISI_FONTI_v1.23.0.md` **prima del codice**: tabella dei
+   capitoli 5 e 6 (Graph, Table) voce per voce per quello che manca (Dual
+   Screen G+G, GtoT, T+G; Graph to Table; FORMAT nello SKETCH), con la
+   regola: una voce = un test, schermate nuove dal numero 256.
+3. **Budget**: misurare l'immagine della Plus con la mappa del linker
+   (`tools/map_sizes.py`); prima riserva: il controller di Python
+   (`src/apps/python_app.cpp`, ancora a `-O2`) a `-Os` se la riduzione della
+   tela resta abbastanza veloce, poi altri sorgenti freddi.
+4. Il Pico 2 W resta congelato: Graph e Table sono condivisi, quindi le
+   funzioni nuove vanno dietro opzioni solo Plus (`fxai_feature`) e
+   `architecture_test` deve restare verde con l'immagine del Pico 2 W identica
+   salvo la versione.
+5. Poi v1.24.0 Recursion (ROADMAP).
 
 ## 3. Cosa è stato fatto nelle ultime sessioni (v1.15.0, v1.16.0, v1.17.0)
 
 | Area | Contenuto |
 |---|---|
+| Git (v1.22.0) | partenza da `main` = `c055018` (v1.21.0); commit intermedi su `claude/blissful-knuth-x1ei65`; un solo commit su `main` in fast-forward |
+| v1.22.0 | `ANALISI_FONTI_v1.22.0.md` (PY-01…PY-82, QP1–QP24); controller d'interfaccia della Plus a `-Os` (−130 KB); MicroPython EXTRA_FEATURES con `random`, complessi, import dei file; `python_port.cpp` (Restart, console, cornici, tela), `python_files.cpp` (`py::SdFiles`), `src/python_modules` (turtle, matplotl), `pcevex.c`; `python_app.cpp` riscritto; `libraries/py` (2 librerie); test `python_test`, `python_flow_test`, `python_modules_test` (nuove), `libraries_test`, `code_store_test`; fuzzer `fuzz_python` (import dalla SD), `fuzz_codestore`; screenshot 245–255 (146, 147, 172 rigenerati); errori F1–F17 |
 | Git (v1.21.0) | partenza da `main` = `807e4dc` (v1.20.0); commit intermedi su `claude/blissful-knuth-x1ei65`; un solo commit su `main` in fast-forward |
 | v1.21.0 | `ANALISI_FONTI_v1.21.0.md` (LJ, libreria `java.*`, QJ1–QJ30); front-end Java (`program_parse_java.cpp`, `program_compile_java.cpp`), librerie `program_lib_java.cpp`, `program_lib_java_util.cpp`, `program_regex.cpp`, `program_fdlibm.cpp`; capitolo 8 in `program_app.cpp` e `code_store.cpp` (28 modelli); `libraries/java` (3 librerie); test `program_java_ref_test` (nuova), corpus Java (33 programmi = javac/java 21), `program_flow_test`, `code_store_test`; fuzzer `fuzz_java`; simulatore `sd off\|on\|ro`; screenshot 224–244 (6 rigenerati); errori F1–F24 |
 | Git (v1.20.0) | partenza da `main` = `bcd28af` (v1.19.0); commit intermedi su `claude/blissful-knuth-x1ei65`; un solo commit su `main` in fast-forward |
@@ -180,7 +205,7 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 4. Collaudo fisico
 
-Resta prioritario appena la PicoCalc è disponibile: HW-01…HW-333 (log USB
+Resta prioritario appena la PicoCalc è disponibile: HW-01…HW-353 (log USB
 dall'accensione, righe `[psram]`, `[flash]`, `[mem]`, `[DIAG]`, `[fault]`,
 foto). Per la v1.17.0 in particolare: la coroutine di Python sul Cortex-M33
 (cambio di contesto, MSPLIM, KeyboardInterrupt, RecursionError senza
@@ -191,6 +216,11 @@ modulo, revisione della scheda).
 
 ## 5. Problemi noti / da verificare
 
+- v1.22.0: tempi di MicroPython, dell'`import` di turtle e matplotl e della
+  riduzione della tela sul Cortex-M33 (HW-344…HW-349), aggiornamento della
+  sezione `0x0114` v1 → v2 e ritorno alla v1.21.0 (HW-334, HW-353), librerie
+  Python via Wi-Fi (HW-348); limiti di MicroPython rispetto a CPython
+  (DP8–DP14);
 - v1.21.0: reali esatti con il printf della newlib sul dispositivo (HW-316),
   tempi di Java sul Cortex-M33 (HW-321), SD con l'interruttore di protezione
   (HW-326), ritorno alla v1.20.0 che isola la sezione `0x010A` v3 (HW-333);

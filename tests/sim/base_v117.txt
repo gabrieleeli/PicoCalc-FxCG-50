@@ -279,8 +279,9 @@ key EXE
 shot 145_picture_plot_regression.png
 key MENU
 # ---- PYTHON (MicroPython): SHELL e un grafico con casioplot
+# (v1.22.0: la SHELL e' F4 dell'elenco come nel manuale, 17-1; prima era F5)
 type l
-key F5
+key F4
 type 2**100
 key EXE
 type import math

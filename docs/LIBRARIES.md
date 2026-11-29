@@ -1,9 +1,10 @@
-# Librerie dei programmi (v1.20.0, Java dalla v1.21.0)
+# Librerie dei programmi (v1.20.0, Java dalla v1.21.0, Python dalla v1.22.0)
 
-Solo **Pimoroni Pico Plus 2 W**. Una libreria è codice sorgente C, C++, C# o
-Java (dalla v1.21.0; Python dalla v1.22.0) che i programmi di
+Solo **Pimoroni Pico Plus 2 W**. Una libreria è codice sorgente C, C++, C#,
+Java (dalla v1.21.0) o Python (dalla v1.22.0) che i programmi di
 [Program](PROGRAM.md) usano con `#include <nome.h>`, `using Namespace;` o
-`import pacchetto.Classe;`.
+`import pacchetto.Classe;`, e gli script della modalità [Python](PYTHON.md)
+con `import nome`.
 Si installa da un **indice** su Internet (Wi-Fi + HTTPS), da una cartella
 copiata dal PC o con `tools/picocalc_link.py send-library`; ogni file è
 controllato con **SHA-256** e l'installazione è **atomica**. Progetto:
@@ -14,7 +15,7 @@ scelte: [reports/SVILUPPO_v1.20.0.md](reports/SVILUPPO_v1.20.0.md); Java:
 ## 1. Sulla microSD
 
 ```
-PICOCALC/LIB/<LING>/<nome>/library.json   una libreria installata (LING = C, CPP, CS, JAVA)
+PICOCALC/LIB/<LING>/<nome>/library.json   una libreria installata (LING = C, CPP, CS, JAVA, PY)
 PICOCALC/LIB/<LING>/<nome>/...            i suoi file (sorgenti, intestazioni)
 PICOCALC/LIB/IMPORT/                      repository copiato dal PC (index.json + cartelle) o ricevuto da Link
 PICOCALC/LIB/.cache/index.json            ultimo indice scaricato (usato senza rete)
@@ -49,7 +50,7 @@ programma nella cartella del programma.
 |---|---|
 | `name` | `a-z 0-9 _ -`, inizia con una lettera, al più 32 caratteri, uguale alla cartella |
 | `version` | semver `MAJOR.MINOR.PATCH` |
-| `language` | `c`, `cpp`, `cs`, `java` (v1.21.0; `py` nella v1.22.0) |
+| `language` | `c`, `cpp`, `cs`, `java` (v1.21.0), `py` (v1.22.0) |
 | `description`, `author`, `license` | testo (200, 80, 40 caratteri) |
 | `namespace` | C#: il nome di `using` (se manca, il nome della libreria); Java: il **pacchetto** delle classi (`picocalc.polinomi`), quello della riga `package` dei sorgenti e degli `import` dei programmi |
 | `minFirmware` | firmware minimo; più nuovo di quello installato → la libreria non si installa |
@@ -81,7 +82,9 @@ voci, manifest 16 KB, piano di 32 librerie.
 ## 4. Il menu LIB
 
 Program › pagina 3 › **LIB**. L'elenco mostra le librerie installate del
-linguaggio della cartella corrente (di tutti i linguaggi da `CODE`).
+linguaggio della cartella corrente (di tutti i linguaggi da `CODE`). Le
+librerie Python si installano da qui (da `CODE` o da `CODE/PY`) e la modalità
+Python le vede al RUN o all'apertura della SHELL seguente.
 
 | Tasto | Azione |
 |---|---|
@@ -140,13 +143,18 @@ Durante lo scaricamento e l'installazione la barra mostra l'avanzamento e
 | C++ | `frazioni`, `geometria2d`, `polinomi` | `#include <frazioni.hpp>` |
 | C# | `finanza`, `matrici`, `statistica` | `using PicoCalc.Matrici;` |
 | Java (v1.21.0) | `frazioni`, `polinomi` (dipende da `frazioni`), `statistica` | `import picocalc.polinomi.Polinomio;` |
+| Python (v1.22.0) | `frazioni` (classe `Frazione`: `+ - * / **`, confronti anche con i reali, `misto()`, `da_testo()`), `statistica` (`media`, `mediana`, `moda`, `varianza`, `deviazione`, `quartili`, `regressione_lineare`, `riassunto`) | `from frazioni import Frazione`, `import statistica` |
 
 Le prova `libraries_test`: ogni libreria si installa dal repository vero
 (impronte e dipendenze dell'indice), passa VERIFY e si usa da un programma
 con l'uscita di gcc, g++, Mono e javac/java; l'esempio
 [FigureLibreria.c](examples/program/c/FigureLibreria.c) usa
 `trasformazioni`, [Polinomi.java](examples/program/java/Polinomi.java) e
-[Statistiche.java](examples/program/java/Statistiche.java) le librerie Java. `lib_manager_test` prova semver, piani, cicli, firmware,
+[Statistiche.java](examples/program/java/Statistiche.java) le librerie Java,
+[Frazioni.py](examples/program/py/Frazioni.py) e
+[Statistiche.py](examples/program/py/Statistiche.py) quelle Python (uscite di
+CPython 3; `libraries_test` importa le librerie con il fornitore dei file della
+modalità Python). `lib_manager_test` prova semver, piani, cicli, firmware,
 giornale e interruzioni a ogni passo; `https_lib_test` un server HTTPS sul PC
 (successo, impronta sbagliata, connessione chiusa a metà, dipendenze mancanti,
 ciclo).
@@ -158,7 +166,11 @@ ciclo).
    `license`, `minFirmware`, `dependencies` (anche `{}`). In Java i sorgenti
    stanno nella cartella della versione con `package <namespace>;` in testa e
    le classi pubbliche nei file con il loro nome; `minFirmware` almeno
-   `1.21.0`.
+   `1.21.0`. In Python la cartella della versione è la radice di `import`
+   (`/lib/<nome>` in `sys.path`): il modulo principale si chiama come la
+   libreria (`frazioni.py`), i pacchetti sono sottocartelle con
+   `__init__.py`; i nomi dei file si scrivono con le maiuscole giuste (l'import
+   le distingue), i sorgenti sono UTF-8; `minFirmware` almeno `1.22.0`.
 2. `tools/libraries.py update libraries` calcola le impronte e l'indice.
 3. Una versione pubblicata non cambia più: per una correzione si crea una
    cartella con una versione nuova (`libraries.py check` segnala i file

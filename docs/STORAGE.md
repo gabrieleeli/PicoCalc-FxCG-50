@@ -303,7 +303,7 @@ come nei file, [FILE_FORMATS.md](FILE_FORMATS.md)):
 | `0x010D` | Link | ultimo pacchetto ricevuto e statistiche |
 | `0x0110` | Geometry | **v1.19.0: versione 2** (il primo byte; la 1 della v1.17.0 si migra): oggetti con definizioni e genitori, blocchi, animazioni, tracce, tabella, opzioni, vista, sfondo, contatori ([FILE_FORMATS.md](FILE_FORMATS.md#costruzioni-di-geometry-pcgeo-versione-2-v1190)) e il nome del file |
 | `0x0111` | Picture Plot | sfondo, finestra, punti, regressione, nome del file |
-| `0x0114` | Python | ultimo script, ultime 20 righe della SHELL |
+| `0x0114` | Python | **v1.22.0: versione 2** (il primo byte; la 1 della v1.17.0 si legge, la sua storia della SHELL si scarta): cartella aperta nell'elenco di `CODE/PY` (≤ 255 byte), ultimo script (≤ 255), migrazione di `PICOCALC/PY` già proposta (u8). Gli script non sono nel record: stanno sulla microSD in `PICOCALC/CODE/PY` |
 | `0x0101` | Statistics (v1.18.0) | StatGraph1–3 (tipo, liste, frequenza, marcatore, colore, Color Link, outlier, Pie, Bar, Start/Width), SET di CALC (1Var XList/Freq, 2Var Freq; 2Var XList/YList restano in `Settings`), SET UP (Stat Wind, Resid List, Q1Q3 Type), colori e formule delle 26 liste, risultati dell'ultimo calcolo (VARS › STAT); solo numeri finiti |
 | `0x0117` | Distribution (v1.18.0) | funzione scelta, parametri di ogni funzione usata, Tail, Data, liste, Save Res, ultimo risultato |
 
@@ -353,6 +353,13 @@ versione 3 della sezione `0x010A`: la isola («Data ERROR» di Program) e
 Program riparte dai valori iniziali (SET UP, recenti); i programmi restano
 sulla SD. Tornando alla v1.21.0 la sezione si rilegge.
 
+**v1.22.0, ritorno alla v1.21.0 sulla Plus.** La v1.21.0 non conosce la
+versione 2 della sezione `0x0114` (Python): la isola («Data ERROR» di Python)
+e Python riparte dai valori iniziali; gli script restano sulla SD in
+`PICOCALC/CODE/PY` (la v1.21.0 non li vede: la sua modalità Python usa ancora
+`PICOCALC/PY`, che la migrazione «originali tenuti» lascia al suo posto).
+Tornando alla v1.22.0 la cartella e l'ultimo script si rileggono.
+
 ## Programmi e librerie sulla microSD (v1.20.0)
 
 Solo **Pimoroni Pico Plus 2 W**. I programmi di Program sono **file sorgente
@@ -362,6 +369,7 @@ standard** sulla microSD, senza righe aggiunte; la flash tiene solo la sezione
 
 ```
 PICOCALC/CODE/C | CPP | CS | JAVA | PY   programmi per linguaggio; una cartella = un progetto
+                                         (PY: gli script della modalità Python, v1.22.0; le cartelle sono cartelle)
 PICOCALC/CODE/.passwords                 password: percorso -> SHA-256 di "picocalc-code:" + password
 PICOCALC/LIB/<LING>/<nome>/              librerie installate (library.json + file)
 PICOCALC/LIB/IMPORT/                     repository copiato dal PC o ricevuto da Link
@@ -391,7 +399,15 @@ PICOCALC/LIBDATA/<LING>/<nome>/          file scritti dalle librerie
   interna o SD; la prima riga `// pcprog: C|C++|C#` sceglie il linguaggio e
   sparisce) e gli script di `PICOCALC/PY` diventano sorgenti in
   `PICOCALC/CODE/<LING>`; un file già convertito uguale si salta, un nome già
-  usato da un altro file prende un suffisso (`HELLO_1.cpp`).
+  usato da un altro file prende un suffisso (`HELLO_1.cpp`). v1.22.0: la
+  modalità Python propone una volta la stessa migrazione solo per
+  `PICOCALC/PY`; un nome che non si riesce a controllare (errore di lettura
+  della SD) non si considera mai libero: NEW, COPY, MOVE e la migrazione non
+  scrivono sopra un file.
+- **Python** (v1.22.0): `import` cerca nella cartella dello script e nelle
+  librerie di `PICOCALC/LIB/PY/<nome>` con i nomi **con le maiuscole** come
+  CPython (FAT non le distingue); i sorgenti devono essere UTF-8; gli script
+  non scrivono file.
 - **Limiti**: editor 256 KB per intero, 4 MB a blocchi; interprete 256 KB
   per file e 1 MB per progetto (librerie comprese), 64 file per progetto;
   librerie 256 KB per file, 1 MB e 64 file per libreria.

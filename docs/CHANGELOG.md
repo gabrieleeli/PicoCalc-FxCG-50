@@ -1,5 +1,66 @@
 # Changelog
 
+## v1.22.0 — Python alla parità del capitolo 17
+
+Base: `main` = `c055018` (v1.21.0). Sulla **Pimoroni Pico Plus 2 W** la
+modalità **Python** arriva alla parità con il **capitolo 17** del manuale
+fx-CG50 e passa da Base ad **Available**, con gli script sulla microSD. Il
+**Raspberry Pi Pico 2 W resta congelato** alla v1.16.0 (immagine identica
+salvo la stringa della versione). Analisi:
+[reports/ANALISI_FONTI_v1.22.0.md](reports/ANALISI_FONTI_v1.22.0.md);
+rapporto: [reports/SVILUPPO_v1.22.0.md](reports/SVILUPPO_v1.22.0.md); guide:
+[PYTHON.md](PYTHON.md), [LIBRARIES.md](LIBRARIES.md); esempi:
+[examples/program/py](examples/program/py). **Nessuna prova su hardware
+fisico**: procedura [HARDWARE_TEST_v1.22.0.md](HARDWARE_TEST_v1.22.0.md)
+(HW-334…HW-353).
+
+### Nuovo (solo Pimoroni Pico Plus 2 W)
+- **Script sulla microSD** in `PICOCALC/CODE/PY` (l'archivio di Program) con
+  le cartelle: elenco con i byte, RUN, OPEN, NEW con le regole dei nomi del
+  manuale (1–8 lettere o cifre, niente cifra iniziale, parole riservate o
+  doppioni), SHELL, DELETE con conferma, SEARCH; file salvati con CR+LF come
+  la calcolatrice. Gli script della cartella `PICOCALC/PY` delle versioni
+  precedenti si convertono una volta, su richiesta.
+- **Editor** con le due pagine del manuale: FILE (SAVE, SAV·AS), RUN
+  («Salvare ed eseguire?»), SYMBOL, CHAR, A⇔a; COMMAND (if, if·else, if·elif,
+  for, for·range, while), OPERAT, JUMP (TOP, BOTTOM, LINE), SEARCH; rientro
+  automatico di due spazi dopo `:`, SHIFT+EXE senza rientro, evidenziazione.
+- **CATALOG** (SHIFT+4 o OPTN) con le categorie Built-in, math, random,
+  casioplot, turtle, matplotl, Symbol e la ricerca per prefisso.
+- **SHELL** con la storia di 200 righe (↑ ↓ evidenziano, EXE copia, ← →
+  scorrono), «SHELL Initialized», errori **in rosso** con il file e la riga;
+  dall'editor EXIT porta il cursore sulla riga dell'errore.
+- **MicroPython** a livello EXTRA_FEATURES: f-string, testo unicode, numeri
+  complessi, `collections`, **`random`**; `import` dalla **cartella dello
+  script** e dalle **librerie Python** di `PICOCALC/LIB/PY` (nell'indice
+  `frazioni` e `statistica`, 14 librerie in tutto), con le maiuscole come
+  CPython.
+- **casioplot** sulla tela di **384 × 192** punti (ridotta di 5/6 sullo
+  schermo senza perdere le linee sottili), tre dimensioni del testo, colori
+  controllati; **turtle** (geometria uguale a `turtle.TNavigator` di CPython)
+  e **matplotl** (`plot`, `scatter`, `bar`, `hist`, `boxplot`, `text`,
+  `arrow`, assi e tacche automatici, `import matplotlib.pyplot` come alias).
+- Sezione `0x0114` del record **versione 2** (cartella, ultimo script).
+
+### Corretto
+- Un sorgente Python non UTF-8 (per esempio scritto sul PC in Latin-1) creava
+  stringhe non valide che MicroPython leggeva oltre la fine: ora è un
+  `SyntaxError` con la riga, come in CPython (anche con `exec`, `eval` e
+  `compile`), trovato da `fuzz_python`.
+- L'archivio dei programmi non considera più libero un nome che non è
+  riuscito a controllare: un errore di lettura della SD non può più far
+  scrivere NEW, COPY, MOVE o la migrazione sopra un file esistente.
+
+### Interno
+- Controller d'interfaccia della Plus ancora a `-O2` portati a `-Os`
+  (−130 KB) prima di aggiungere Python; immagine della Plus DA-MISURARE.
+- `py::SdFiles` (`src/python_files.cpp`) fornisce i file per `import` alla
+  modalità e ai test; turtle e matplotl sono scritti in Python
+  (`src/python_modules`, `tools/python_modules.py`).
+- Test nuovi `python_test` (corpus contro CPython 3.13, tartaruga contro
+  CPython), `python_flow_test` (una voce del capitolo 17 per caso),
+  `python_modules_test`; `fuzz_python` importa dalla SD; schermate 245–255.
+
 ## v1.21.0 — Java in Program, capitolo 8 completo
 
 Base: `main` = `807e4dc` (v1.20.0). Sulla **Pimoroni Pico Plus 2 W**

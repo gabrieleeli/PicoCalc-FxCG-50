@@ -18,7 +18,7 @@ formati (progetti `.pcgraph`, immagini `.pcpict`, CSV) sono descritti in
 | eActivity | `PICOCALC/EACT` | `.pceact` | binario con intestazione | 1–8 caratteri `A–Z 0–9 { } ' ~` (manuale 10-5; le minuscole digitate diventano maiuscole) | 24 KB sul Pico 2 W, 256 KB sulla Plus | entrambe |
 | Program | `PICOCALC/PROG` | `.pcprog` (v1.17.0), `.cpp`, `.c`, `.cs` | testo UTF-8 | 1–8 caratteri `A–Z a–z 0–9 _ -` | 256 KB | Pico Plus 2 W; **dalla v1.20.0 solo letti per la migrazione**: i programmi sono sorgenti standard in `PICOCALC/CODE/<LING>` (`C`, `CPP`, `CS`; dalla v1.21.0 anche `JAVA` con i `.java`, pacchetti = sottocartelle; [STORAGE.md](STORAGE.md#programmi-e-librerie-sulla-microsd-v1200)) |
 | Spreadsheet | `PICOCALC/SHEET` | `.pcsheet` (v1.17.0; `.sheet` nella tabella della v1.16.0, mai scritto) | binario con intestazione | come Program | 1 MB | Pico Plus 2 W |
-| Python | `PICOCALC/PY` | `.py` | testo UTF-8 | come Program | 256 KB | Pico Plus 2 W |
+| Python | `PICOCALC/PY` (v1.17.0); **dalla v1.22.0 `PICOCALC/CODE/PY`** con le sottocartelle | `.py` | testo UTF-8, salvato con CR+LF come la fx-CG50 | nuovi: 1–8 lettere o cifre, non una cifra all'inizio né una parola riservata di Python (17-2); quelli copiati dal PC: come Program | 256 KB nell'editor (RUN fino a 1 MB) | Pico Plus 2 W; `PICOCALC/PY` solo letta per la migrazione |
 | Geometry | `PICOCALC/GEOM` | `.pcgeo` | binario con intestazione | come Program | 1 MB | Pico Plus 2 W |
 | Picture Plot | `PICOCALC/PPLOT` | `.pcplot` | binario con intestazione | come Program | 1 MB | Pico Plus 2 W |
 | Dyna Graph (v1.17.0) | `PICOCALC/DYNA` | `.pcdyna` | binario con intestazione | come Program | 64 KB | Pico Plus 2 W |
@@ -183,6 +183,11 @@ binaria, così si aprono e si modificano anche sul PC. Nei file `.pcprog`
 rimesso al salvataggio; una riga diversa resta nel testo e vale il C++); nei
 `.c`, `.cpp` e `.cs` il dialetto viene dall'estensione. Devono essere UTF-8 valido (niente forme troppo lunghe né surrogati) senza
 caratteri NUL; `\r\n` dei file scritti su Windows è accettato dall'editor.
+Gli script Python (v1.22.0) si salvano con **CR+LF** e il rientro di due spazi
+come sulla calcolatrice (17-27, 17-28); aprendoli, `\r\n` diventa `\n` e le
+tabulazioni due spazi. Un sorgente Python che non è UTF-8 valido (per esempio
+scritto in Latin-1) non si esegue: `SyntaxError: Non-UTF-8 code starting with
+'\xe0' on line N`, come in CPython.
 
 ## Ricerca
 

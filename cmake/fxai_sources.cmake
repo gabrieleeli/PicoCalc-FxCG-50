@@ -185,6 +185,7 @@ list(SORT _fxai_mp_py)
 set(FXAI_MICROPYTHON_C ${_fxai_mp_py}
   third_party/micropython/micropython_embed/shared/runtime/gchelper_generic.c
   third_party/micropython/usermod/picocalc/modcasioplot.c third_party/micropython/usermod/picocalc/modrandom.c
+  third_party/micropython/usermod/picocalc/pcevex.c
   third_party/micropython/usermod/picocalc/pyglue.c)
 fxai_feature(MODE PYTHON       BOARDS PICO_PLUS_2W SYMBOLS PythonApp pc_py_glue SOURCES src/python_port.cpp src/python_modules.cpp src/python_files.cpp src/apps/python_app.cpp ${FXAI_MICROPYTHON_C})
 if(FXAI_MODE_PYTHON)

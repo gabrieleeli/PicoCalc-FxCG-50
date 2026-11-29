@@ -36,6 +36,8 @@
 #define MICROPY_PY_TIME                         (0)
 #define MICROPY_PY_UCTYPES                      (0)
 #define MICROPY_PY_BUILTINS_EXECFILE            (0)
+#define MICROPY_PY_BUILTINS_EVAL_EXEC           (0)   // v1.22.0: eval/exec/compile della PicoCalc (pcevex.c):
+#define MICROPY_PY_BUILTINS_COMPILE             (0)   // quelli del nucleo con il controllo dell'UTF-8
 #define MICROPY_PY_SYS_ATEXIT                   (0)
 #define MICROPY_PY_SYS_EXC_INFO                 (0)
 #define MICROPY_PY_RANDOM                       (1)
@@ -69,9 +71,16 @@ unsigned int pc_py_random_seed(void);
 #define MICROPY_VM_HOOK_RETURN                  MICROPY_VM_HOOK_POLL
 
 // input(): riga digitata nella console della modalita' (modcasioplot.c).
+// v1.22.0: eval(), exec() e compile() con il sorgente UTF-8 controllato (pcevex.c).
 struct _mp_obj_fun_builtin_var_t;
 extern const struct _mp_obj_fun_builtin_var_t pc_input_obj;
-#define MICROPY_PORT_BUILTINS                   { MP_ROM_QSTR(MP_QSTR_input), MP_ROM_PTR(&pc_input_obj) },
+extern const struct _mp_obj_fun_builtin_var_t pc_eval_obj;
+extern const struct _mp_obj_fun_builtin_var_t pc_exec_obj;
+extern const struct _mp_obj_fun_builtin_var_t pc_compile_obj;
+#define MICROPY_PORT_BUILTINS                   { MP_ROM_QSTR(MP_QSTR_input), MP_ROM_PTR(&pc_input_obj) }, \
+                                                { MP_ROM_QSTR(MP_QSTR_eval), MP_ROM_PTR(&pc_eval_obj) }, \
+                                                { MP_ROM_QSTR(MP_QSTR_exec), MP_ROM_PTR(&pc_exec_obj) }, \
+                                                { MP_ROM_QSTR(MP_QSTR_compile), MP_ROM_PTR(&pc_compile_obj) },
 
 // I/O verso la console della modalita' Python (python_port.cpp).
 #define mp_hal_stdin_rx_chr                     pc_py_stdin_rx_chr

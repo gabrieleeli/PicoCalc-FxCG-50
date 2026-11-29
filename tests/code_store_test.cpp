@@ -12,6 +12,7 @@
 #include "test_util.hpp"
 #include "workspace.hpp"
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <memory>
 
@@ -242,6 +243,98 @@ public:
 private:
     RamFileSystem& u_;
 };
+// v1.22.0: una SD che sbaglia una lettura (stat) e poi scrive: il nome non si da' per libero,
+// quindi NEW, progetto, cartella, COPY, MOVE, RENAME e la migrazione non scrivono mai sopra un file
+class FlakyStatFs final : public files::FileSystem {
+public:
+    explicit FlakyStatFs(RamFileSystem& under) : u_(under) {}
+    const char* name() const noexcept override { return "FLAKY"; }
+    Status status() override { return u_.status(); }
+    Status list(const std::string& d, std::vector<files::Entry>& out) override { return u_.list(d, out); }
+    Status stat(const std::string& p, files::Entry& out) override {
+        if (!failing.empty() && lowerPath(p) == lowerPath(failing)) return Status::IoError;
+        return u_.stat(p, out);
+    }
+    Status openRead(const std::string& p, std::unique_ptr<files::Reader>& out) override { return u_.openRead(p, out); }
+    Status openWrite(const std::string& p, std::unique_ptr<files::Writer>& out) override { return u_.openWrite(p, out); }
+    Status remove(const std::string& p) override { return u_.remove(p); }
+    Status rename(const std::string& a, const std::string& b) override { return u_.rename(a, b); }
+    Status makeDirs(const std::string& p) override { return u_.makeDirs(p); }
+    Status freeSpace(std::uint64_t& b) override { return u_.freeSpace(b); }
+    std::string failing;                                  // il percorso la cui stat da' IoError
+private:
+    static std::string lowerPath(std::string s) { for (auto& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c))); return s; }
+    RamFileSystem& u_;
+};
+// v1.22.0 (capitolo 17-2): nomi degli script Python; migrazione della sola cartella PICOCALC/PY
+void testPythonNamesAndMigration() {
+    for (const char* ok : {"a", "abc123", "Prova", "x1", "ABCDEFGH", "print", "math"}) CHECK(code::pythonName(ok));
+    for (const char* bad : {"", "1abc", "while", "None", "True", "if", "lambda", "abcdefghi", "a_b", "a.b", "a b", "\xC3\xA0" "b"})
+        CHECK(!code::pythonName(bad));
+    RamFileSystem old;
+    auto put = [&old](const std::string& path, const std::string& text) {
+        (void)old.makeDirs(path.substr(0, path.rfind('/')));
+        (void)files::writeAtomic(old, path, reinterpret_cast<const std::uint8_t*>(text.data()), text.size());
+    };
+    put("PICOCALC/PROG/CIAO.pcprog", "// pcprog: C\nint main(void) { return 0; }\n");
+    CHECK(Store::hasLegacy(old) && !Store::hasLegacy(old, true));      // solo Program: niente per Python
+    put("PICOCALC/PY/conti.py", "print(1 + 1)\n");
+    put("PICOCALC/PY/NOTE.txt", "non uno script\n");
+    CHECK(Store::hasLegacy(old, true));
+    RamFileSystem sd;
+    Store st(&sd);
+    CHECK(st.ready() == Status::Ok);
+    const Store::Migration m = st.migrate(old, false, true);
+    CHECK(m.converted == 1 && m.failed == 0);
+    CHECK_EQ_STR(text(sd, "PICOCALC/CODE/PY/conti.py"), "print(1 + 1)\n");
+    CHECK(!st.exists("PICOCALC/CODE/C/CIAO.c"));                         // Program non si tocca
+    CHECK(old.exists("PICOCALC/PY/conti.py"));                           // originali tenuti
+    CHECK(st.migrate(old, false, true).skipped == 1);                    // di nuovo: gia' convertito
+}
+
+void testNoOverwriteOnReadError() {
+    RamFileSystem ram;
+    FlakyStatFs flaky(ram);
+    Store st(&flaky);
+    CHECK(st.ready() == Status::Ok);
+    const std::string mine = "// mio, da non perdere\n";
+    CHECK(st.writeText(Cpp + "/dati.cpp", mine) == Status::Ok);
+    CHECK(st.makeFolder(Cpp + "/Prog") == Status::Ok);
+    CHECK(st.writeText(Cpp + "/Prog/main.cpp", mine) == Status::Ok);
+    CHECK(st.makeFolder(Cpp + "/Altra") == Status::Ok);
+    CHECK(st.writeText(Cpp + "/Altra/dati.cpp", mine) == Status::Ok);
+    std::string path;
+    flaky.failing = Cpp + "/dati.cpp";
+    CHECK(st.newFile(Lang::Cpp, Cpp, "dati", path) == Status::IoError);
+    flaky.failing = Cpp + "/Prog";
+    CHECK(st.newProject(Lang::Cpp, Cpp, "Prog", path) == Status::IoError);
+    CHECK(st.makeFolder(Cpp + "/Prog") == Status::IoError);
+    flaky.failing = Cpp + "/Altra/dati.cpp";
+    CHECK(st.copy(Cpp + "/dati.cpp", Cpp + "/Altra") == Status::IoError);
+    CHECK(st.move(Cpp + "/dati.cpp", Cpp + "/Altra") == Status::IoError);
+    flaky.failing = Cpp + "/Prog/main.cpp";
+    CHECK(st.rename(Cpp + "/Prog/util.cpp", "main.cpp") != Status::Ok);
+    flaky.failing.clear();
+    CHECK_EQ_STR(text(ram, Cpp + "/dati.cpp"), mine);
+    CHECK_EQ_STR(text(ram, Cpp + "/Prog/main.cpp"), mine);
+    CHECK_EQ_STR(text(ram, Cpp + "/Altra/dati.cpp"), mine);
+    // migrazione: la destinazione che non si legge non si sovrascrive (il file conta come non riuscito)
+    RamFileSystem old;
+    (void)old.makeDirs("PICOCALC/PY");
+    const std::string py = "print('vecchio')\n";
+    (void)files::writeAtomic(old, "PICOCALC/PY/conti.py", reinterpret_cast<const std::uint8_t*>(py.data()), py.size());
+    CHECK(st.writeText("PICOCALC/CODE/PY/conti.py", mine) == Status::Ok);
+    flaky.failing = "PICOCALC/CODE/PY/conti.py";
+    const Store::Migration m = st.migrate(old, false, true);
+    CHECK(m.converted == 0 && m.failed == 1);
+    flaky.failing.clear();
+    CHECK_EQ_STR(text(ram, "PICOCALC/CODE/PY/conti.py"), mine);
+    // senza errori: la copia prende un nome nuovo, la migrazione anche (conti_1.py)
+    CHECK(st.copy(Cpp + "/dati.cpp", Cpp + "/Altra", &path) == Status::Ok && path == Cpp + "/Altra/dati_1.cpp");
+    const Store::Migration m2 = st.migrate(old, false, true);
+    CHECK(m2.converted == 1 && st.exists("PICOCALC/CODE/PY/conti_1.py"));
+}
+
 void testReadOnly() {
     RamFileSystem ram;
     Store rw(&ram);
@@ -620,6 +713,8 @@ int main() {
     testNewAndTemplates();
     testTemplates();
     testReadOnly();
+    testNoOverwriteOnReadError();
+    testPythonNamesAndMigration();
     testAtomicSave();
     testFileOperations();
     testSearch();

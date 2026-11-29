@@ -1,9 +1,13 @@
 # Documentazione
 
-## Documenti attuali (v1.21.0)
+## Documenti attuali (v1.22.0)
 
 | Documento | Contenuto |
 |---|---|
+| [reports/ANALISI_FONTI_v1.22.0.md](reports/ANALISI_FONTI_v1.22.0.md) | v1.22.0: tabella del capitolo 17 voce per voce (PY-01…PY-82), moduli math, random, casioplot, turtle e matplotl, import dalla cartella e da `LIB/PY`, budget della flash, differenze (DP) e domande con le risposte scelte prima del codice |
+| [reports/SVILUPPO_v1.22.0.md](reports/SVILUPPO_v1.22.0.md) | v1.22.0: decisioni (S1–S17, con QP25 sulle maiuscole negli import e QP26 sui sorgenti UTF-8), scostamenti dall'analisi, codice, differenze da CPython misurate (DP8–DP14), errori trovati (prove differenziali con CPython, fuzzer), test, firmware, cancello |
+| [PYTHON.md](PYTHON.md) · [LIBRARIES.md](LIBRARIES.md) · [examples/program](examples/program/README.md) | v1.22.0: guida di Python (elenco, editor, SHELL, CATALOG, moduli, import, casioplot, turtle, matplotl) e le librerie Python (`LIB/PY`) con gli esempi `Frazioni.py` e `Statistiche.py` |
+| [HARDWARE_TEST_v1.22.0.md](HARDWARE_TEST_v1.22.0.md) | collaudo della v1.22.0: aggiornamento della sezione `0x0114` e migrazione di `PICOCALC/PY`, elenco, editor, CATALOG, SHELL, errori, casioplot, turtle, matplotl, import e librerie via Wi-Fi, tempi, sorgenti non UTF-8, SD, corpus, ritorno alla v1.21.0, Pico 2 W invariato (HW-334…HW-353) |
 | [reports/ANALISI_FONTI_v1.21.0.md](reports/ANALISI_FONTI_v1.21.0.md) | v1.21.0: sottoinsieme di Java 17 costrutto per costrutto (LJ), libreria `java.*` metodo per metodo, comportamenti del JDK 21 misurati prima del codice, voci del capitolo 8 rimaste (PM, ED, DB, SD), budget della flash, differenze (DJ) e domande con le risposte scelte prima del codice |
 | [reports/SVILUPPO_v1.21.0.md](reports/SVILUPPO_v1.21.0.md) | v1.21.0: decisioni (S1–S24), scostamenti dall'analisi, codice, differenze inevitabili, errori trovati (corpus differenziale, tabelle del JDK, sanitizer), test, firmware e flash di Java, cancello |
 | [PROGRAM.md](PROGRAM.md) · [LIBRARIES.md](LIBRARIES.md) · [examples/program](examples/program/README.md) | v1.21.0: Java, modelli, RECENT, MATCH, MENU, CHAR, CALLS e le librerie Java (`LIB/JAVA`) con gli esempi `Polinomi.java` e `Statistiche.java` |
@@ -24,7 +28,7 @@
 | [reports/SVILUPPO_v1.17.0.md](reports/SVILUPPO_v1.17.0.md) | v1.17.0: fase 1 (inizializzazione di tutte le modalità, errori trovati), fase 2 (dieci modalità Base, cosa manca alla parità), differenze, test, fuzzing, simulatore, firmware e flash per modalità, cancello |
 | [HARDWARE_TEST_v1.17.0.md](HARDWARE_TEST_v1.17.0.md) | collaudo della v1.17.0: segni Base, ogni modalità sul dispositivo, Python (coroutine, MSPLIM, AC), Link sulla USB con il PC, record v11 → v12 e ritorno, solo SRAM, Pico 2 W invariato (HW-220…HW-245) |
 | [SPREADSHEET.md](SPREADSHEET.md) · [DYNA_GRAPH.md](DYNA_GRAPH.md) · [RECURSION.md](RECURSION.md) · [CONIC_GRAPHS.md](CONIC_GRAPHS.md) · [FINANCIAL.md](FINANCIAL.md) | guide delle modalità Base della v1.17.0 (Pimoroni Pico Plus 2 W): tasti, barre F1–F6, file, limiti, cosa manca alla parità |
-| [LINK.md](LINK.md) · [PICTURE_PLOT.md](PICTURE_PLOT.md) · [PYTHON.md](PYTHON.md) | guide delle altre modalità Base (Link con `tools/picocalc_link.py`, Picture Plot, Python con MicroPython) |
+| [LINK.md](LINK.md) · [PICTURE_PLOT.md](PICTURE_PLOT.md) · [PYTHON.md](PYTHON.md) | guide delle altre modalità Base (Link con `tools/picocalc_link.py`, Picture Plot) e di Python con MicroPython (alla parità dalla v1.22.0) |
 | [EACTIVITY.md](EACTIVITY.md) | guida di eActivity (v1.16.0): tasti della PicoCalc, elenco dei file, righe, barre, strisce, memorie e limiti per scheda |
 | [reports/ANALISI_FONTI_v1.16.0.md](reports/ANALISI_FONTI_v1.16.0.md) | M2: capitolo 10 del manuale, progetto (documento, strisce, espressioni nel testo, memorie per file), tabella di parità E01–E56 scritta prima del codice, differenze previste |
 | [reports/SVILUPPO_v1.16.0.md](reports/SVILUPPO_v1.16.0.md) | v1.16.0: eActivity, tabella di parità finale con le prove, differenze inevitabili, test, firmware e memoria, congelamento del Pico 2 W |

@@ -332,7 +332,7 @@ void Session::write(const char* s, std::size_t n) {
         const bool lead = (static_cast<unsigned char>(c) & 0xC0) != 0x80;
         if (c == '\n' || (lead && cols_ >= ConsoleColumns)) {
             lines_.emplace_back();
-            kinds_.push_back(errorOut_ ? 1 : 0);
+            kinds_.push_back(0);                     // il colore lo decide il primo carattere della riga
             cols_ = 0;
             if (lines_.size() > ConsoleLines) { lines_.erase(lines_.begin()); kinds_.erase(kinds_.begin()); }
             if (c == '\n') continue;

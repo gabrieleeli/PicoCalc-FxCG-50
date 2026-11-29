@@ -18,6 +18,7 @@ void pc_py_write(const char *s, size_t n);
 void pc_py_fatal(void);
 void pc_py_error_output(int on);                       /* v1.22.0: righe d'errore marcate */
 void pc_py_error_frame(const char *file, int line);    /* cornici dell'errore, dalla piu' interna */
+void pc_py_check_source(qstr source_name, const char *src, size_t len);   /* v1.22.0: UTF-8 (pcevex.c) */
 
 mp_uint_t pc_py_stdout_tx_strn(const char *str, size_t len) { pc_py_write(str, len); return len; }
 void mp_hal_stdout_tx_strn_cooked(const char *str, size_t len) { pc_py_write(str, len); }
@@ -48,6 +49,7 @@ int pc_py_glue_exec(const char *src, size_t len, int single, const char *name) {
     nlr_buf_t nlr;
     if (nlr_push(&nlr) == 0) {
         const qstr qname = name && name[0] ? qstr_from_str(name) : MP_QSTR__lt_stdin_gt_;
+        pc_py_check_source(qname, src, len);              /* come CPython: il sorgente e' UTF-8 */
         mp_lexer_t *lex = mp_lexer_new_from_str_len(qname, src, len, 0);
         qstr source_name = lex->source_name;
         if (!single) mp_store_global(MP_QSTR___file__, MP_OBJ_NEW_QSTR(source_name));
@@ -108,5 +110,6 @@ mp_lexer_t *mp_lexer_new_from_file(qstr filename) {
         m_del(char, buf, len ? len : 1);
         mp_raise_OSError(MP_EIO);
     }
+    pc_py_check_source(filename, buf, len);
     return mp_lexer_new_from_str_len(filename, buf, len, len ? len : 1);
 }

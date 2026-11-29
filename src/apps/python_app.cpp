@@ -701,7 +701,8 @@ bool modalKey(Context& ctx, V& v, const KeyEvent& evIn, const KeyEvent& ev) {
             const std::string rel = (base.empty() ? std::string() : base + "/") + name + ".py";
             // gia' usato, senza distinguere le maiuscole (17-2; FAT non le distingue)
             std::vector<code::Item> items;
-            (void)st.list(folderPath(base), items, code::SortBy::Name);
+            const files::Status ls = st.list(folderPath(base), items, code::SortBy::Name);
+            if (ls != files::Status::Ok) storeError(ctx, ls);   // senza l'elenco non si sa se il nome e' libero
             for (const auto& it : items)
                 if (lower(it.name) == lower(name + ".py")) throw MathError("Nome gia' usato: " + it.name);
             const files::Status ws = st.writeText(folderPath(rel), v.nameFor == NameFor::SaveAs ? toFile(v.editor.text()) : std::string());
