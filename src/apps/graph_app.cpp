@@ -246,7 +246,7 @@ void GraphApp::listKey(Context& ctx, const KeyEvent& ev) {
     case Key::End: row_ = n - 1; return;
     case Key::F1:
         // G+G: SELECT on a line with the S/E indicator only clears the indicator (manual 5-24).
-        if (ctx.ws.graph.dual.mode == DualScreen::GraphGraph && ctx.ws.graph.dual.side[static_cast<std::size_t>(line.fn)] != DualSide::Main) {
+        if (kParity && ctx.ws.graph.dual.mode == DualScreen::GraphGraph && ctx.ws.graph.dual.side[static_cast<std::size_t>(line.fn)] != DualSide::Main) {
             ctx.ws.graph.dual.side[static_cast<std::size_t>(line.fn)] = DualSide::Main;
             changed(ctx);
             return;
@@ -403,7 +403,7 @@ void GraphApp::windowKey(Context& ctx, const KeyEvent& ev) {
     case Key::F4: showMenu(Menu::VMem, "V-MEM", {"STORE", "RECALL"}); return;
     case Key::F5: showMenu(Menu::Square, "SQUARE", {"Y-BASE (X corretto)", "X-BASE (Y corretto)"}); return;
     case Key::F6:
-        if (ctx.ws.graph.dual.mode == DualScreen::GraphGraph) {
+        if (kParity && ctx.ws.graph.dual.mode == DualScreen::GraphGraph) {
             // G+G: F6 SOTTO / SOPRA switches between the two V-Windows (manual 5-23: RIGHT / LEFT).
             (void)current();
             windowSub_ = !windowSub_;
@@ -516,7 +516,7 @@ void GraphApp::openFormat(Context& ctx, int function, int sketchItem, int pasted
     std::uint8_t color = 0; LineStyle style = LineStyle::Normal;
     if (function >= 0) {
         // G+G: the properties of a function drawn only in the sub-screen cannot change (manual 5-24).
-        if (ctx.ws.graph.dual.mode == DualScreen::GraphGraph && ctx.ws.graph.dual.side[static_cast<std::size_t>(function)] == DualSide::Sub)
+        if (kParity && ctx.ws.graph.dual.mode == DualScreen::GraphGraph && ctx.ws.graph.dual.side[static_cast<std::size_t>(function)] == DualSide::Sub)
             throw MathError("Argument ERROR: grafico del sotto-schermo (S): proprieta' non modificabili");
         const auto& f = ctx.ws.functions[static_cast<std::size_t>(function)]; color = f.color; style = f.style;
     }
@@ -779,7 +779,7 @@ void GraphApp::menuChoice(Context& ctx, Menu menu, int c) {
     case Menu::Square: {
         (void)applyWindow(ctx);
         const ViewWindow cur = windowSub_ ? ctx.ws.graph.dual.sub : ctx.ws.view;
-        const int rows = ctx.ws.graph.dual.mode == DualScreen::Off ? graphgeo::Rows : graphgeo::SplitRows;   // the pane the window is for
+        const int rows = !kParity || ctx.ws.graph.dual.mode == DualScreen::Off ? graphgeo::Rows : graphgeo::SplitRows;   // the pane the window is for
         loadWindowForm(c == 0 ? graph::squareWindow(cur, rows) : graph::squareXBase(cur, rows));
         
         return;
@@ -1005,7 +1005,7 @@ void GraphApp::drawList(Context& ctx, gfx::Canvas& c) {
         }
         // G+G: where the function is drawn (manual 5-23): S = sub-screen only, E = both screens.
         const DualSide side = ctx.ws.graph.dual.side[static_cast<std::size_t>(line.fn)];
-        if (ctx.ws.graph.dual.mode == DualScreen::GraphGraph && side != DualSide::Main && f.defined() && line.sub == 0) {
+        if (kParity && ctx.ws.graph.dual.mode == DualScreen::GraphGraph && side != DualSide::Main && f.defined() && line.sub == 0) {
             c.rect(ui::ScreenW - 18, sy - 8, 13, 16, Accent, false);
             ui::textCenter(c, ui::ScreenW - 12, sy - 7, side == DualSide::Sub ? "S" : "E", Accent, font::Face::Small);
         }
@@ -1043,7 +1043,7 @@ void GraphApp::drawList(Context& ctx, gfx::Canvas& c) {
 }
 
 void GraphApp::drawWindow(Context& ctx, gfx::Canvas& c) {
-    const bool gg = ctx.ws.graph.dual.mode == DualScreen::GraphGraph;
+    const bool gg = kParity && ctx.ws.graph.dual.mode == DualScreen::GraphGraph;
     c.rect(0, ui::ContentTop, ui::ScreenW, 20, SelectSoft, true);
     ui::text(c, 6, ui::ContentTop + 2, !gg ? "View Window" : windowSub_ ? "View Window (sotto-schermo)" : "View Window (principale)", Ink);
     window_.draw(c, ui::ContentTop + 22, ui::ContentBottom - 2);

@@ -198,7 +198,7 @@ fxai_feature(SERVICE PHYSCONST BOARDS PICO_PLUS_2W SYMBOLS 2fx9physconst SOURCES
 # condiviso dei riquadri (src/apps/graph_view.cpp, codice spostato da graph_plot e
 # table_app) e' compilato su entrambe le schede; sul Pico 2 W congelato tutte le
 # funzioni nuove restano spente (features::kGraphParity) e si comporta come la v1.16.0.
-fxai_feature(SERVICE GRAPHPARITY BOARDS PICO_PLUS_2W SYMBOLS 8GraphApp8dualOnly 8GraphApp10zoomTarget SOURCES src/apps/graph_dual.cpp)
+fxai_feature(SERVICE GRAPHPARITY BOARDS PICO_PLUS_2W SYMBOLS 8GraphApp9storeGtoT 8GraphApp12tableKeyGtoT SOURCES src/apps/graph_dual.cpp)
 # Python: MicroPython v1.24.1 (porta embed, third_party/micropython) compilato in C
 # senza warning ne' sanitizer (codice di terzi, come FatFs e LittleFS).
 file(GLOB _fxai_mp_py RELATIVE ${FXAI_ROOT} ${FXAI_ROOT}/third_party/micropython/micropython_embed/py/*.c)
@@ -279,7 +279,11 @@ set(FXAI_PLUS_UI_SIZE_SOURCES
 set(FXAI_PLUS_COLD_SIZE_SOURCES
   ${FXAI_ROOT}/src/natural_editor.cpp ${FXAI_ROOT}/src/run_matrix.cpp ${FXAI_ROOT}/src/diagnostics.cpp
   ${FXAI_ROOT}/src/firmware.cpp ${FXAI_ROOT}/src/link_protocol.cpp ${FXAI_ROOT}/src/file_store.cpp
-  ${FXAI_ROOT}/src/platform/pico/fetch_pico.cpp ${FXAI_ROOT}/src/apps/widgets.cpp)
+  ${FXAI_ROOT}/src/platform/pico/fetch_pico.cpp ${FXAI_ROOT}/src/apps/widgets.cpp
+  # dopo Graph/Table (blocco c): esecuzione dei comandi grafici (un EXE alla volta) e il
+  # controller di Python, la "prima riserva" della v1.22.0; la riduzione della tela,
+  # il suo ciclo caldo, e' passata nel nucleo (py::drawReduced in python_port.cpp, -O2)
+  ${FXAI_ROOT}/src/graph_commands.cpp ${FXAI_ROOT}/src/apps/python_app.cpp)
 # Sorgenti compilati (relativi al repository), per architecture_test.
 set(FXAI_COMPILED_SOURCES)
 foreach(_s ${FXAI_CORE_SOURCES})

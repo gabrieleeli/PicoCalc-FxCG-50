@@ -21,6 +21,8 @@
 #include <string>
 #include <vector>
 
+namespace gfx { class Canvas; }
+
 namespace fx::py {
 
 constexpr std::size_t PsramHeapBytes = 512u * 1024u;
@@ -39,6 +41,13 @@ constexpr std::size_t ConsoleLines = 200;               // storia della SHELL (c
 constexpr std::size_t ConsoleColumns = 509;             // riga del risultato; oltre si va a capo
 constexpr std::size_t PromptColumns = 255;              // riga di comando della SHELL
 constexpr int CanvasW = 384, CanvasH = 192;             // area di casioplot (x 0-383, y 0-191)
+// v1.22.1: la tela ridotta di 5/6 sullo schermo (320 x 160) con la priorita'
+// all'inchiostro: di ogni gruppo di punti vince quello piu' lontano dal bianco,
+// cosi' le linee sottili restano; i punti bianchi non si disegnano. E' il ciclo
+// caldo del disegno di casioplot: sta nel nucleo (-O2) e non nel controller
+// python_app.cpp, compilato a -Os sulla Plus dalla v1.22.1.
+constexpr int ReducedW = 320, ReducedH = 160;
+void drawReduced(gfx::Canvas& c, const std::uint16_t* px, int ox, int oy);
 
 enum class TextSize : std::uint8_t { Small, Medium, Large };
 // Celle del testo di draw_string nella tela: Spleen 6x12, Unifont 8x16, Unifont ingrandito 12x24.

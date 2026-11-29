@@ -370,7 +370,7 @@ void TableApp::tableKey(Context& ctx, const KeyEvent& ev) {
         // GPH-CON / GPH-PLT: GRAPH draws the points of the table (manual 5-35).
         if (cols_.empty()) throw MathError("Math ERROR: nessuna funzione selezionata");
         t.draw = action == ActGphCon ? TableRange::Draw::Connect : TableRange::Draw::Plot;
-        t.shown = t.dual ? t.draw : TableRange::Draw::None;         // T+G: the graph stays above the table
+        t.shown = kParity && t.dual ? t.draw : TableRange::Draw::None;         // T+G: the graph stays above the table
         ctx.open(AppId::Graph);
         return;
     default: break;
@@ -557,14 +557,14 @@ void TableApp::drawTable(Context& ctx, gfx::Canvas& c) {
     const TableRange& t = ctx.ws.table;
     const int bottom = ui::ContentBottom;
     // v1.18.0, T+G (manual 5-36): graph in the main screen (above), table in the sub-screen.
-    const int top = t.dual ? graphgeo::SubTop : ui::ContentTop + 1;
+    const int top = kParity && t.dual ? graphgeo::SubTop : ui::ContentTop + 1;
     if (!ensure(ctx)) {
         ui::textCenter(c, ui::ScreenW / 2, 120, buildError_.c_str(), Error, font::Face::Small);
         shell_.fkeys.set(&kErrorMenu);
         shell_.fkeys.draw(c, false);
         return;
     }
-    if (t.dual) {
+    if (kParity && t.dual) {
         const graph::Viewport vp = graphview::viewport(ctx.ws.view, graphview::Pane::Main);
         if (t.shown != TableRange::Draw::None) {
             // The graph of the last GPH-CON / GPH-PLT stays drawn while the table is active (5-37).

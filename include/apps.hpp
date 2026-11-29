@@ -661,6 +661,9 @@ public:
     enum class Layout : std::uint8_t { Full, GraphGraph, GraphTable, TableGraph };
     Layout layout(Context& ctx) const;
     Layout builtLayout() const noexcept { return builtLayout_; }
+    // v1.22.1: sul Pico 2 W congelato la disposizione e' sempre lo schermo pieno, una
+    // costante per il compilatore (i rami del Dual Screen non entrano nell'immagine).
+    bool isLayout(Layout l) const noexcept { return features::kGraphParity ? builtLayout_ == l : l == Layout::Full; }
     const std::vector<graph::Curve>& subCurves() const noexcept { return subCurves_; }
     const std::vector<table::Column>& gtotTable() const noexcept { return gtotCols_; }
     bool tableActive() const noexcept { return tableActive_; }          // GtoT: the table pane has the keys

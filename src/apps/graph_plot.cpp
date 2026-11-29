@@ -141,6 +141,7 @@ std::uint64_t GraphApp::sourceFingerprint(Context& ctx) const {
 // relation list; the graphs of Run-Matrix's commands and PxlTest use the full
 // screen; TABLE's GPH-CON/GPH-PLT uses T+G when TABLE's Setup says so.
 GraphApp::Layout GraphApp::layout(Context& ctx) const {
+    if constexpr (!kParity) return Layout::Full;   // Pico 2 W congelato: sempre lo schermo pieno
     if (forceFull_ || ctx.ws.graph.commandScreen) return Layout::Full;
     if (tableDraw(ctx)) return ctx.ws.table.dual ? Layout::TableGraph : Layout::Full;
     switch (ctx.ws.graph.dual.mode) {
@@ -153,7 +154,7 @@ GraphApp::Layout GraphApp::layout(Context& ctx) const {
 // G+G: functions without indicator are drawn in the main screen, "S" only in
 // the sub-screen, "E" in both (manual 5-23). Pasted graphs and SKETCH graphs: main.
 bool GraphApp::onPane(const Context& ctx, const graph::Plot& p, bool sub) const {
-    if (builtLayout_ != Layout::GraphGraph) return !sub;
+    if (!isLayout(Layout::GraphGraph)) return !sub;
     if (p.function < 0 || p.function >= static_cast<int>(MaxGraphFunctions)) return !sub;
     const DualSide side = ctx.ws.graph.dual.side[static_cast<std::size_t>(p.function)];
     return sub ? side != DualSide::Main : side != DualSide::Sub;
@@ -326,7 +327,7 @@ int GraphApp::probePixel(Context& ctx, gfx::Canvas& c, int row, int column) {
 void GraphApp::drawLayers(Context& ctx, gfx::Canvas& c) {
     drawPaneLayers(ctx, c, false);
     if (mainPane_ == graphview::Pane::Full) return;
-    if (builtLayout_ == Layout::GraphGraph) drawPaneLayers(ctx, c, true);
+    if (isLayout(Layout::GraphGraph)) drawPaneLayers(ctx, c, true);
     graphview::drawSeparator(c);
 }
 void GraphApp::drawPaneLayers(Context& ctx, gfx::Canvas& c, bool sub, int parts) {
@@ -787,7 +788,7 @@ void GraphApp::drawPlot(Context& ctx, gfx::Canvas& c) {
         }
     }
 #if FXAI_SERVICE_GRAPHPARITY
-    if (builtLayout_ == Layout::GraphTable || builtLayout_ == Layout::TableGraph) drawTablePane(ctx, c);
+    if (isLayout(Layout::GraphTable) || isLayout(Layout::TableGraph)) drawTablePane(ctx, c);
 #endif
     drawOverlays(ctx, c);
     if (tableActive_) {
@@ -829,14 +830,14 @@ void GraphApp::plotKey(Context& ctx, const KeyEvent& ev) {
     }
     if (tableActive_) {
 #if FXAI_SERVICE_GRAPHPARITY
-        if (builtLayout_ == Layout::GraphTable) { tableKeyGtoT(ctx, ev); return; }
+        if (isLayout(Layout::GraphTable)) { tableKeyGtoT(ctx, ev); return; }
 #endif
         tableActive_ = false;
     }
     // TABLE's GPH-CON/GPH-PLT: G<->T, EXIT or AC go back to the table (manual 5-35);
     // with T+G the graph stays drawn above the active table (5-37).
     if (tableDraw(ctx) && mode_ == Mode::View && (ev.is(Key::Exit) || ev.is(Key::F6) || (kParity && ev.is(Key::AC)))) {
-        ctx.ws.table.shown = builtLayout_ == Layout::TableGraph ? ctx.ws.table.draw : TableRange::Draw::None;
+        ctx.ws.table.shown = isLayout(Layout::TableGraph) ? ctx.ws.table.draw : TableRange::Draw::None;
         ctx.ws.table.draw = TableRange::Draw::None;
         ctx.open(AppId::Table);
         return;
@@ -872,11 +873,11 @@ void GraphApp::plotKey(Context& ctx, const KeyEvent& ev) {
     case Key::F6: screen_ = Screen::List; return;               // G<->T: graph <-> relation list (manual 5-2)
     case Key::Optn:
         // v1.18.0: COPY/SWAP (G+G, 5-23), CHANGE (GtoT 5-55, T+G 5-37) first.
-        if (builtLayout_ == Layout::GraphGraph)
+        if (isLayout(Layout::GraphGraph))
             showMenu(Menu::DualOptn, "OPTN", {"COPY", "SWAP", "PICTURE \xE2\x96\xB6", "PAN", "FORMAT", "\xE2\x86\x92 TABLE", "FILE \xE2\x96\xB6"});
-        else if (builtLayout_ == Layout::GraphTable)
+        else if (isLayout(Layout::GraphTable))
             showMenu(Menu::DualOptn, "OPTN", {"CHANGE", "PICTURE \xE2\x96\xB6", "PAN", "FORMAT", "\xE2\x86\x92 TABLE", "FILE \xE2\x96\xB6"});
-        else if (builtLayout_ == Layout::TableGraph)
+        else if (isLayout(Layout::TableGraph))
             showMenu(Menu::DualOptn, "OPTN", {"CHANGE", "PICTURE \xE2\x96\xB6", "PAN", "FORMAT"});
         else
             showMenu(Menu::PlotOptn, "OPTN", {"PICTURE \xE2\x96\xB6", "PAN", "FadeI/O", "BGV-WIN \xE2\x96\xB6", "FORMAT", "\xE2\x86\x92 TABLE", "FILE \xE2\x96\xB6"});
@@ -1036,7 +1037,7 @@ void GraphApp::traceKey(Context& ctx, const KeyEvent& ev) {
             return;
         }
 #if FXAI_SERVICE_GRAPHPARITY
-        if (builtLayout_ == Layout::GraphTable) storeGtoT(ctx, p);    // Graph to Table (manual 5-55)
+        if (isLayout(Layout::GraphTable)) storeGtoT(ctx, p);    // Graph to Table (manual 5-55)
 #endif
         if (marks_.size() >= MaxMarks) marks_.erase(marks_.begin());
         const bool strict = isStrictInequality(p.type);
@@ -1689,7 +1690,7 @@ void GraphApp::plotMenu(Context& ctx, Menu menu, int c) {
             marks_.clear(); haveOriginal_ = false; zoomStack_.clear();
             changed(ctx);
         } else if (item == "CHANGE") {
-            if (builtLayout_ == Layout::TableGraph) {
+            if (isLayout(Layout::TableGraph)) {
                 // T+G: the table becomes active again, the graph stays drawn (manual 5-37).
                 ctx.ws.table.shown = ctx.ws.table.draw;
                 ctx.ws.table.draw = TableRange::Draw::None;
@@ -1699,7 +1700,7 @@ void GraphApp::plotMenu(Context& ctx, Menu menu, int c) {
             mode_ = Mode::View; action_ = Action::None;
             tableActive_ = true;                                   // GtoT (manual 5-55)
         } else if (item == "PAN") {
-            if (builtLayout_ == Layout::GraphGraph || builtLayout_ == Layout::GraphTable)
+            if (isLayout(Layout::GraphGraph) || isLayout(Layout::GraphTable))
                 throw MathError("Argument ERROR: PAN non disponibile con il Dual Screen G+G o GtoT");
             startPointer(Action::Pan);
         } else if (item == "FORMAT") {
@@ -1719,7 +1720,7 @@ void GraphApp::plotMenu(Context& ctx, Menu menu, int c) {
         return;
     case Menu::Picture:
         // A split screen cannot be saved as a picture (manual 5-21).
-        if ((c == 0 || c == 1) && builtLayout_ != Layout::Full)
+        if ((c == 0 || c == 1) && !isLayout(Layout::Full))
             throw MathError("Argument ERROR: uno schermo diviso non si salva in un'immagine (Dual Screen)");
         switch (c) {
         case 0: ask(Ask::PictStore, "STORE Pict (1-20):"); return;

@@ -429,6 +429,24 @@ bool decode(State& s, const std::uint8_t* data, std::size_t size) {
     s = std::move(t);
     return true;
 }
+void drawReduced(gfx::Canvas& c, const std::uint16_t* px, int ox, int oy) {
+    for (int dy = 0; dy < ReducedH; ++dy) {
+        const int sy0 = dy * CanvasH / ReducedH, sy1 = std::max(sy0 + 1, (dy + 1) * CanvasH / ReducedH);
+        for (int dx = 0; dx < ReducedW; ++dx) {
+            const int sx0 = dx * CanvasW / ReducedW, sx1 = std::max(sx0 + 1, (dx + 1) * CanvasW / ReducedW);
+            std::uint16_t best = 0xFFFF;
+            int bestInk = -1;
+            for (int sy = sy0; sy < sy1; ++sy)
+                for (int sx = sx0; sx < sx1; ++sx) {
+                    const std::uint16_t v = px[sy * CanvasW + sx];
+                    const int ink = 3 * 63 - (((v >> 11) & 31) * 2 + ((v >> 5) & 63) + (v & 31) * 2);
+                    if (ink > bestInk) { bestInk = ink; best = v; }
+                }
+            if (best != 0xFFFF) c.pixel(ox + dx, oy + dy, best);
+        }
+    }
+}
+
 } // namespace fx::py
 
 // ---------------------------------------------------------------- funzioni chiamate dal C
