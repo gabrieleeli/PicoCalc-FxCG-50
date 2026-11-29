@@ -70,11 +70,20 @@ Status recoverFile(FileSystem& fs, const std::string& base) {
 const char* statusMessage(Status s) noexcept {
     switch (s) {
     case Status::Ok: return "operazione completata";
+#if FXAI_BOARD_PICO_PLUS_2W
+    // v1.23.0: sulla Plus ogni file e' sulla microSD (la flash tiene solo il record).
+    case Status::NoCard: return "microSD assente: inserire la microSD";
+    case Status::NotFound: return "file non trovato";
+    case Status::Exists: return "nome gia' usato";
+    case Status::Full: return "microSD piena: liberare spazio";
+    case Status::IoError: return "errore di lettura/scrittura della microSD (scheda estratta o protetta in scrittura?)";
+#else
     case Status::NoCard: return "scheda microSD assente";
     case Status::NotFound: return "file non trovato";
     case Status::Exists: return "nome gia' usato";
     case Status::Full: return "spazio esaurito (microSD o flash interna)";
     case Status::IoError: return "errore di lettura/scrittura dell'archivio";
+#endif
     case Status::Corrupt: return "file danneggiato o non valido";
     case Status::InvalidName: return "nome non valido";
     case Status::TooLarge: return "file troppo grande";

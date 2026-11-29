@@ -57,10 +57,13 @@ elseif(_fxai_board_upper STREQUAL "PICO_PLUS_2W")
     set(FXAI_BOARD_DISPLAY_NAME "Pimoroni Pico Plus 2 W")
     set(FXAI_HAS_PSRAM 1)
     set(FXAI_FLASH_SIZE_BYTES 16777216)          # 16 MiB (pimoroni_pico_plus2_w_rp2350.h)
-    set(_fxai_default_fw_partition 4194304)       # 4 MiB firmware partition
+    # v1.23.0: the firmware partition runs up to the diagnostic sector, right
+    # before BTstack (computed below from the record store: 0xEFC000); the user
+    # files live on the microSD, the LittleFS of v1.9.0-v1.22.1 is gone.
+    set(_fxai_default_fw_partition 0)
     set(_fxai_record_size 1048576)                # 2 x 512 KiB
     set(_fxai_record_tail_guard 4096)             # last sector never written (RP2350-E10)
-    set(_fxai_fw_margin 419431)                   # v1.15.0: the image stays under 90 % of the partition
+    set(_fxai_fw_margin 0)                        # v1.23.0: 10 % of the new partition, computed below
 else()
     message(FATAL_ERROR "Unknown FXAI_BOARD='${FXAI_BOARD}'. Valid values: ${_fxai_known_boards}")
 endif()
@@ -106,37 +109,69 @@ endif()
 # Flash layout (computed from the board flash size, mirrored by board_config.hpp):
 #   [0, FW)               firmware image (size-checked after every build)
 #   [FW, FW+4K)           diagnostic sector (flash/PSRAM interaction test)
-#   [FW+4K, BT)           LittleFS internal file system
+#   [FW+4K, BT)           LittleFS internal file system (Pico 2 W only)
+#   Pico Plus 2 W (v1.23.0): [0, DIAG) firmware, [DIAG, BT) diagnostic sector,
+#                         no file system (user files on the microSD); the
+#                         LittleFS of v1.22.1 is still read at 0x401000.
 #   [BT, BT+8K)           BTstack storage (kept even with Bluetooth off, so
 #                         toggling FXAI_ENABLE_BT never moves the file system)
 #   [REC, REC+RECSIZE)    workspace record store (A/B slots)
 #   last 4 KiB            never written: the RP2350-E10 UF2 workaround overwrites
 #                         the last flash block (pico-sdk PR #2412). On the Pico 2 W
 #                         the record keeps the v1.8.0 location and saves are capped.
-set(FXAI_FIRMWARE_PARTITION_BYTES ${_fxai_default_fw_partition} CACHE STRING "Firmware partition size in bytes")
-math(EXPR _fxai_fw_rem "${FXAI_FIRMWARE_PARTITION_BYTES} % 4096")
-if(NOT _fxai_fw_rem EQUAL 0)
-    message(FATAL_ERROR "FXAI_FIRMWARE_PARTITION_BYTES must be a multiple of 4096")
-endif()
 set(FXAI_FLASH_RECORD_SIZE ${_fxai_record_size})
-# v1.15.0: bytes of the firmware partition that the image must leave free
-# (checked as an error after every build, cmake/check_firmware_size.cmake).
-set(FXAI_FIRMWARE_MARGIN_BYTES ${_fxai_fw_margin} CACHE STRING "Firmware partition bytes that must stay free")
 math(EXPR FXAI_FLASH_RECORD_OFFSET "${FXAI_FLASH_SIZE_BYTES} - ${_fxai_record_tail_guard} - ${FXAI_FLASH_RECORD_SIZE}")
 math(EXPR FXAI_FLASH_BT_OFFSET     "${FXAI_FLASH_RECORD_OFFSET} - 8192")
-math(EXPR FXAI_FLASH_DIAG_OFFSET   "${FXAI_FIRMWARE_PARTITION_BYTES}")
-math(EXPR FXAI_FLASH_FS_OFFSET     "${FXAI_FIRMWARE_PARTITION_BYTES} + 4096")
-math(EXPR FXAI_FLASH_FS_SIZE       "${FXAI_FLASH_BT_OFFSET} - ${FXAI_FLASH_FS_OFFSET}")
-if(FXAI_FLASH_FS_SIZE LESS 65536)
-    message(FATAL_ERROR "Flash layout leaves only ${FXAI_FLASH_FS_SIZE} bytes for LittleFS")
+if(FXAI_BOARD STREQUAL "PICO_PLUS_2W")
+    # v1.23.0 (Pimoroni Pico Plus 2 W): firmware [0, DIAG), diagnostic sector
+    # [DIAG, BT), BTstack, record store and last sector where they were. The
+    # partition is derived from the map (an old cache value of 4 MiB would
+    # describe the v1.22.1 layout): FORCE. Budget: 90 % of the partition.
+    math(EXPR FXAI_FLASH_DIAG_OFFSET "${FXAI_FLASH_BT_OFFSET} - 4096")
+    set(FXAI_FIRMWARE_PARTITION_BYTES ${FXAI_FLASH_DIAG_OFFSET} CACHE STRING "Firmware partition size in bytes" FORCE)
+    math(EXPR _fxai_fw_margin "(${FXAI_FIRMWARE_PARTITION_BYTES} + 9) / 10")
+    set(FXAI_FIRMWARE_MARGIN_BYTES ${_fxai_fw_margin} CACHE STRING "Firmware partition bytes that must stay free" FORCE)
+    # LittleFS of v1.9.0-v1.22.1 (old address and geometry): read only, to copy
+    # the user files to the microSD (src/flash_migration.cpp). While the
+    # migration exists the image must stay below it and below the v1.8.0
+    # workspace record (4 MiB - 128 KiB): cmake/check_firmware_size.cmake.
+    set(FXAI_LEGACY_FS_OFFSET 4198400)            # 0x401000
+    math(EXPR FXAI_LEGACY_FS_SIZE "${FXAI_FLASH_BT_OFFSET} - ${FXAI_LEGACY_FS_OFFSET}")   # 11 517 952 B
+    set(FXAI_LEGACY_V180_RECORD_OFFSET 4063232)   # 0x3E0000
+    set(FXAI_IMAGE_CEILINGS "${FXAI_LEGACY_V180_RECORD_OFFSET}:workspace record of v1.8.0 (import)|${FXAI_LEGACY_FS_OFFSET}:LittleFS of v1.22.1 (migration to the microSD)")
+    math(EXPR _fxai_fw_rem "${FXAI_FIRMWARE_PARTITION_BYTES} % 4096")
+    if(NOT _fxai_fw_rem EQUAL 0 OR FXAI_LEGACY_FS_SIZE LESS 65536)
+        message(FATAL_ERROR "Pico Plus 2 W flash layout: partition ${FXAI_FIRMWARE_PARTITION_BYTES} B is not made of sectors")
+    endif()
+else()
+    set(FXAI_FIRMWARE_PARTITION_BYTES ${_fxai_default_fw_partition} CACHE STRING "Firmware partition size in bytes")
+    math(EXPR _fxai_fw_rem "${FXAI_FIRMWARE_PARTITION_BYTES} % 4096")
+    if(NOT _fxai_fw_rem EQUAL 0)
+        message(FATAL_ERROR "FXAI_FIRMWARE_PARTITION_BYTES must be a multiple of 4096")
+    endif()
+    # v1.15.0: bytes of the firmware partition that the image must leave free
+    # (checked as an error after every build, cmake/check_firmware_size.cmake).
+    set(FXAI_FIRMWARE_MARGIN_BYTES ${_fxai_fw_margin} CACHE STRING "Firmware partition bytes that must stay free")
+    math(EXPR FXAI_FLASH_DIAG_OFFSET   "${FXAI_FIRMWARE_PARTITION_BYTES}")
+    math(EXPR FXAI_FLASH_FS_OFFSET     "${FXAI_FIRMWARE_PARTITION_BYTES} + 4096")
+    math(EXPR FXAI_FLASH_FS_SIZE       "${FXAI_FLASH_BT_OFFSET} - ${FXAI_FLASH_FS_OFFSET}")
+    set(FXAI_IMAGE_CEILINGS "")
+    if(FXAI_FLASH_FS_SIZE LESS 65536)
+        message(FATAL_ERROR "Flash layout leaves only ${FXAI_FLASH_FS_SIZE} bytes for LittleFS")
+    endif()
 endif()
 
 file(READ "${CMAKE_CURRENT_LIST_DIR}/../VERSION" FXAI_VERSION)
 string(STRIP "${FXAI_VERSION}" FXAI_VERSION)
 
+if(FXAI_BOARD STREQUAL "PICO_PLUS_2W")
+    set(_fxai_fs_text "user files on the microSD, old LittleFS ${FXAI_LEGACY_FS_SIZE} B @ ${FXAI_LEGACY_FS_OFFSET} read only")
+else()
+    set(_fxai_fs_text "LittleFS=${FXAI_FLASH_FS_SIZE} B @ ${FXAI_FLASH_FS_OFFSET}")
+endif()
 message(STATUS "PicoCalc FX AI ${FXAI_VERSION}: FXAI_BOARD=${FXAI_BOARD} -> PICO_BOARD=${PICO_BOARD}, "
                "PSRAM=${FXAI_HAS_PSRAM}, flash=${FXAI_FLASH_SIZE_BYTES} B, "
-               "firmware partition=${FXAI_FIRMWARE_PARTITION_BYTES} B, LittleFS=${FXAI_FLASH_FS_SIZE} B @ ${FXAI_FLASH_FS_OFFSET}, "
+               "firmware partition=${FXAI_FIRMWARE_PARTITION_BYTES} B, ${_fxai_fs_text}, "
                "record store=${FXAI_FLASH_RECORD_SIZE} B @ ${FXAI_FLASH_RECORD_OFFSET}")
 message(STATUS "Features: BT=${FXAI_ENABLE_BT} FB_IN_PSRAM=${FXAI_FRAMEBUFFER_IN_PSRAM} "
                "OPT=-${FXAI_OPT_LEVEL} LTO=${FXAI_ENABLE_LTO}")
@@ -155,6 +190,12 @@ function(fxai_apply_board_definitions target)
             list(APPEND _flag_defs ${flag}=0)
         endif()
     endforeach()
+    if(FXAI_BOARD STREQUAL "PICO2W")
+        set(_fs_defs FXAI_FLASH_FS_OFFSET=${FXAI_FLASH_FS_OFFSET} FXAI_FLASH_FS_SIZE=${FXAI_FLASH_FS_SIZE})
+    else()
+        # v1.23.0: no LittleFS partition on the Pico Plus 2 W, only the old one (read only).
+        set(_fs_defs FXAI_LEGACY_FS_OFFSET=${FXAI_LEGACY_FS_OFFSET} FXAI_LEGACY_FS_SIZE=${FXAI_LEGACY_FS_SIZE})
+    endif()
     target_compile_definitions(${target} PRIVATE
         ${_board_def}
         ${_flag_defs}
@@ -164,8 +205,7 @@ function(fxai_apply_board_definitions target)
         FXAI_FLASH_SIZE=${FXAI_FLASH_SIZE_BYTES}
         FXAI_FIRMWARE_PARTITION_BYTES=${FXAI_FIRMWARE_PARTITION_BYTES}
         FXAI_FLASH_DIAG_OFFSET=${FXAI_FLASH_DIAG_OFFSET}
-        FXAI_FLASH_FS_OFFSET=${FXAI_FLASH_FS_OFFSET}
-        FXAI_FLASH_FS_SIZE=${FXAI_FLASH_FS_SIZE}
+        ${_fs_defs}
         FXAI_FLASH_BT_OFFSET=${FXAI_FLASH_BT_OFFSET}
         FXAI_FLASH_RECORD_OFFSET=${FXAI_FLASH_RECORD_OFFSET}
         FXAI_FLASH_RECORD_SIZE=${FXAI_FLASH_RECORD_SIZE}

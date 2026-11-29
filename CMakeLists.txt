@@ -170,5 +170,6 @@ add_custom_command(TARGET ${FXAI_TARGET} POST_BUILD
     -DFXAI_MAP=$<TARGET_FILE:${FXAI_TARGET}>.map
     "-DFXAI_EXCLUDED_OBJECTS=${_fxai_excluded_objects}"
     "-DFXAI_EXCLUDED_SYMBOLS=${_fxai_excluded_symbols}"
+    "-DFXAI_CEILINGS=${FXAI_IMAGE_CEILINGS}"
     -P ${CMAKE_CURRENT_LIST_DIR}/cmake/check_firmware_size.cmake
   VERBATIM)

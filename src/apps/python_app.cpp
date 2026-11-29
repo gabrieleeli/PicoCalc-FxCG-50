@@ -652,9 +652,10 @@ void openGrid(V& v, const std::vector<std::string>& items, const char* title, bo
 
 void offerMigration(Context& ctx, V& v) {
     if (ctx.ws.python.migrationOffered) return;
-    files::FileSystem* flash = ctx.platform.internalFiles();
+    // v1.23.0: PICOCALC/PY si legge solo dalla microSD (gli script della flash interna
+    // ci arrivano con la migrazione dei file della flash, nello stesso percorso).
     files::FileSystem* card = sd(ctx);
-    const bool any = (flash && code::Store::hasLegacy(*flash, true)) || (card && card->status() == files::Status::Ok && code::Store::hasLegacy(*card, true));
+    const bool any = card && card->status() == files::Status::Ok && code::Store::hasLegacy(*card, true);
     if (!any) return;
     v.shell.confirm.open("Script .py della v1.17.0 in PICOCALC/PY: convertirli in CODE/PY? (originali tenuti)", ConfirmMigrate);
 }
@@ -662,7 +663,6 @@ void migrate(Context& ctx, V& v) {
     code::Store st(sd(ctx));
     if (st.ready() != files::Status::Ok) throw MathError(code::message(files::Status::NoCard));
     int converted = 0;
-    if (files::FileSystem* flash = ctx.platform.internalFiles()) converted += st.migrate(*flash, false, true).converted;
     if (files::FileSystem* card = sd(ctx)) converted += st.migrate(*card, false, true).converted;
     refresh(ctx, v);
     ctx.toast("Convertiti " + std::to_string(converted) + " script in CODE/PY");

@@ -1235,12 +1235,13 @@ void applySetupForm(Context& ctx, V& v) {
 }
 
 // ================================================================ migrazione
+// v1.23.0: i .pcprog di PICOCALC/PROG si leggono solo dalla microSD; quelli che
+// erano nella flash interna ci arrivano con la migrazione dei file della flash
+// (src/flash_migration.cpp), nello stesso percorso.
 void offerMigration(Context& ctx, V& v, bool manual) {
-    files::FileSystem* flash = ctx.platform.internalFiles();
     files::FileSystem* card = sd(ctx);
-    const bool fromFlash = flash && code::Store::hasLegacy(*flash);
     const bool fromCard = card && card->status() == files::Status::Ok && code::Store::hasLegacy(*card);
-    if (!fromFlash && !fromCard) {
+    if (!fromCard) {
         if (manual) ctx.toast("Nessun programma della v1.17.0 da convertire");
         ctx.ws.program.migrationAsked = true;
         ctx.markDirty();
@@ -1248,20 +1249,14 @@ void offerMigration(Context& ctx, V& v, bool manual) {
     }
     // EXIT: si richiede al prossimo ingresso; "Non chiedere piu'": MIGR (SET UP o pagina 3) resta disponibile
     std::vector<std::string> choices{"Converti in PICOCALC/CODE (originali tenuti)"};
-    if (fromFlash) choices.push_back("Converti ed elimina gli originali dalla flash");
     choices.push_back("Non chiedere piu' (MIGR per convertire dopo)");
     v.migrateChoices = static_cast<int>(choices.size());
     v.shell.showMenu("Programmi della v1.17.0 trovati", choices, MenuMigrate);
 }
-void migrate(Context& ctx, V& v, bool removeFlash) {
+void migrate(Context& ctx, V& v) {
     code::Store st = store(ctx);
     if (st.ready() != files::Status::Ok) throw MathError(code::message(files::Status::NoCard));
     int converted = 0, failed = 0;
-    if (files::FileSystem* flash = ctx.platform.internalFiles()) {
-        const auto r = st.migrate(*flash, removeFlash);
-        converted += r.converted;
-        failed += r.failed;
-    }
     if (files::FileSystem* card = sd(ctx)) {
         const auto r = st.migrate(*card, false);
         converted += r.converted;
@@ -1680,7 +1675,7 @@ void ProgramApp::key(Context& ctx, const KeyEvent& ev) {
             }
             if (tag == MenuMigrate) {
                 if (choice == v.migrateChoices - 1) { ctx.ws.program.migrationAsked = true; ctx.markDirty(); return; }
-                migrate(ctx, v, choice == 1 && v.migrateChoices == 3);
+                migrate(ctx, v);
                 return;
             }
             if (tag == MenuNewKind) {

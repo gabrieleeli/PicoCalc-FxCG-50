@@ -6,6 +6,8 @@
 #include "app_rig.hpp"
 #include "board_config.hpp"
 #include "diagnostics.hpp"
+#include "file_store.hpp"
+#include "flash_fs.hpp"
 #include "mem_pools.hpp"
 #include "storage.hpp"
 #include "system_info.hpp"
@@ -17,7 +19,7 @@ using namespace fx;
 using SA = app::SystemApp;
 
 namespace {
-struct Summary { int fails{}; bool mem{}, psr{}, alc{}, fls{}, lcd{}, sd{}, intl{}, gph{}; std::string failText; };
+struct Summary { int fails{}; bool mem{}, psr{}, alc{}, fls{}, lcd{}, sd{}, intl{}, gph{}, flsDeferred{}, intPending{}; std::string failText; };
 Summary diagnose(testrig::Rig& r) {
     Summary s;
     r.home(); r.type("g");
@@ -34,7 +36,14 @@ Summary diagnose(testrig::Rig& r) {
         s.fls = s.fls || (t.rfind("FLS ", 0) == 0 && t.find("verifica OK") != std::string::npos);
         s.lcd = s.lcd || t.rfind("LCD ", 0) == 0;
         s.sd = s.sd || (t.rfind("SD  ", 0) == 0 && t.find("dati identici") != std::string::npos);
+#if FXAI_BOARD_PICO_PLUS_2W
+        // v1.23.0: INT legge il LittleFS della v1.22.1 in sola lettura (nessuna scrittura nella flash)
+        s.intl = s.intl || (t.rfind("INT ", 0) == 0 && t.find("LittleFS v1.22.1") != std::string::npos);
+        s.flsDeferred = s.flsDeferred || t.rfind("FLS prova rimandata", 0) == 0;
+        s.intPending = s.intPending || (t.rfind("INT ", 0) == 0 && t.find("migrazione in sospeso") != std::string::npos);
+#else
         s.intl = s.intl || (t.rfind("INT ", 0) == 0 && t.find("dati identici") != std::string::npos);
+#endif
         s.gph = s.gph || (t.rfind("GPH ", 0) == 0 && t.find("radici") != std::string::npos);
     }
     r.key(pckey::Esc);
@@ -56,10 +65,34 @@ int main() {
     std::vector<files::Entry> list;
     if (board::host::ramCard().list("PICOCALC", list) == files::Status::Ok)
         for (const auto& e : list) CHECK(e.name != "DIAG");
+#if FXAI_BOARD_PICO_PLUS_2W
+    // v1.23.0: no internal file system for the user; INT only reads the old LittleFS
+    CHECK(r.platform.internalFiles() == nullptr);
+    {
+        // a LittleFS of v1.22.1 with a file: DIAG keeps the diagnostic sector (its
+        // last block) untouched and reports the pending migration, read only
+        auto& model = board::host::legacyFileFlashModel();
+        {
+            files::LittleFsFileSystem old(model);                             // as written by v1.22.1
+            CHECK(old.makeDirs("PICOCALC/GRAPH") == files::Status::Ok);
+            const std::uint8_t data[3] = {1, 2, 3};
+            CHECK(files::writeAtomic(old, "PICOCALC/GRAPH/OLD.pcgraph", data, 3) == files::Status::Ok);
+        }
+        // the last block of the old LittleFS is the new diagnostic sector
+        const std::vector<std::uint8_t> before = model.raw();
+        const Summary p = diagnose(r);
+        CHECK(p.flsDeferred && !p.fls && p.intPending);
+        CHECK(model.raw() == before);                                         // nothing written in the old area
+        CHECK(model.erase(0, model.size()));                                  // back to a module that never ran v1.22.1
+        const Summary q = diagnose(r);
+        CHECK(q.fls && !q.flsDeferred && q.intl && !q.intPending);
+    }
+#else
     files::FileSystem* internal = r.platform.internalFiles();
     CHECK(internal != nullptr);
     if (internal && internal->list("PICOCALC", list) == files::Status::Ok)
         for (const auto& e : list) CHECK(e.name != "DIAG");
+#endif
 
     // ---- flash chip line (MEM group and USB log): the module's chip, or a wrong UF2
     {
@@ -91,14 +124,25 @@ int main() {
     CHECK(!r.error());
     r.key(pckey::Esc);
 
-    // ---- "Archivio file": Right on the choice switches to the internal flash
     auto* sys = r.active<SA>();
     CHECK(sys != nullptr);
+#if FXAI_BOARD_PICO_PLUS_2W
+    // ---- v1.23.0: no "Archivio file" on the Plus: the ninth field is Wi-Fi SSID, F3 FLASH
+    for (int i = 0; i < 8; ++i) r.key(pckey::Down);
+    r.key(pckey::Right);
+    CHECK(r.ws().settings.fileStore == Settings::FileStore::MicroSd);
+    r.key(pckey::F3);
+    CHECK(sys && sys->flashView() && !r.error());
+    r.key(pckey::Esc);
+    CHECK(sys && !sys->flashView() && r.active<SA>() != nullptr);
+#else
+    // ---- "Archivio file": Right on the choice switches to the internal flash
     for (int i = 0; i < 8; ++i) r.key(pckey::Down);                       // Input/Output, Angolo .. Luce tastiera -> Archivio file
     r.key(pckey::Right);
     CHECK(r.ws().settings.fileStore == Settings::FileStore::Internal);
     r.key(pckey::Left);
     CHECK(r.ws().settings.fileStore == Settings::FileStore::MicroSd);
+#endif
 
     // ---- the allocator stress kernel on its own (host: single thread)
     const auto st = diag::allocatorStress(1234, 5000, 2048);

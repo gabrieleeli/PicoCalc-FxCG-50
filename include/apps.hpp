@@ -991,12 +991,19 @@ public:
     void key(Context& ctx, const KeyEvent& ev) override;
     void draw(Context& ctx, gfx::Canvas& c) override;
     const std::vector<std::pair<bool, std::string>>& diagnostics() const noexcept { return diagLines_; }
+#if FXAI_BOARD_PICO_PLUS_2W
+    bool tick(Context& ctx) override;                    // v1.23.0: copia dei file della flash (F3 FLASH)
+    bool flashView() const noexcept { return flash_; }
+#endif
 private:
     void apply(Context& ctx);
     void runDiagnostics(Context& ctx);
     Form form_;
     bool info_{false};
     bool confirmReset_{false};
+#if FXAI_BOARD_PICO_PLUS_2W
+    bool flash_{false}, flashFromBoot_{false};           // v1.23.0: schermata SYSTEM > FLASH
+#endif
     // DIAG: self-tests for the validation on the PicoCalc (diagnostics.hpp)
     bool diag_{false};
     int diagTop_{0};

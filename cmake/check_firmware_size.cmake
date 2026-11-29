@@ -5,6 +5,7 @@
 #   -DFXAI_MARGIN=<bytes of the partition that must stay free>          (v1.15.0)
 #   -DFXAI_MAP=<linker map>                                             (v1.15.0)
 #   -DFXAI_EXCLUDED_OBJECTS=<a.cpp.o|b.cpp.o>  -DFXAI_EXCLUDED_SYMBOLS=<Name|Name>
+#   -DFXAI_CEILINGS=<bytes:what|bytes:what>                             (v1.23.0)
 #
 # The .bin image is exactly what occupies flash from offset 0, so its size is
 # compared with the firmware partition that ends where the diagnostic sector
@@ -14,7 +15,14 @@
 #  * the image leaves less than FXAI_MARGIN bytes of the partition free
 #    (Pico 2 W: 32 KiB kept for future fixes; Pico Plus 2 W: 10 %);
 #  * the linker map of the image contains an object file or a symbol of a mode
-#    or a service that is excluded on this board (cmake/fxai_sources.cmake).
+#    or a service that is excluded on this board (cmake/fxai_sources.cmake);
+#  * v1.23.0 (Pico Plus 2 W): the image reaches an old data area that a
+#    migration still reads (FXAI_CEILINGS: the v1.8.0 workspace record at
+#    0x3E0000 and the LittleFS of v1.22.1 at 0x401000). A UF2 update only
+#    writes the sectors of the image, so the data above it survives the update
+#    as long as the image stays below. When the image has to grow past one of
+#    them, that migration must be removed (and the release notes must say that
+#    an update straight from the old version loses those data).
 
 if(NOT EXISTS "${FXAI_BIN}")
     message(FATAL_ERROR "Firmware image not found: ${FXAI_BIN}")
@@ -58,6 +66,22 @@ elseif(_size GREATER FXAI_LIMIT)
 elseif(_size GREATER _budget)
     message(FATAL_ERROR "[${FXAI_BOARD}] firmware (${_size} B) leaves less than ${FXAI_MARGIN} B of the "
                         "${FXAI_LIMIT} B partition free (budget ${_budget} B)")
+endif()
+if(DEFINED FXAI_CEILINGS AND NOT FXAI_CEILINGS STREQUAL "")
+    string(REPLACE "|" ";" _ceilings "${FXAI_CEILINGS}")
+    foreach(_c IN LISTS _ceilings)
+        string(FIND "${_c}" ":" _colon)
+        string(SUBSTRING "${_c}" 0 ${_colon} _bound)
+        math(EXPR _from "${_colon} + 1")
+        string(SUBSTRING "${_c}" ${_from} -1 _what)
+        if(_size GREATER _bound)
+            message(FATAL_ERROR "[${FXAI_BOARD}] firmware (${_size} B) reaches ${_bound} B: ${_what}. "
+                                "The UF2 update would overwrite those data: remove that migration first "
+                                "(docs/STORAGE.md, v1.23.0).")
+        endif()
+        math(EXPR _left "${_bound} - ${_size}")
+        message(STATUS "[${FXAI_BOARD}] image below ${_bound} B (${_what}): ${_left} B left")
+    endforeach()
 endif()
 
 # Excluded modes and services must not reach the image (v1.15.0).

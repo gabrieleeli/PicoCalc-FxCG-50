@@ -88,6 +88,7 @@ int buildFlag(const std::string& name) {
 #endif
         {"FXAI_SERVICE_UNITS", FXAI_SERVICE_UNITS}, {"FXAI_SERVICE_PHYSCONST", FXAI_SERVICE_PHYSCONST},
         {"FXAI_SERVICE_GRAPHPARITY", FXAI_SERVICE_GRAPHPARITY},
+        {"FXAI_SERVICE_FLASHMIG", FXAI_SERVICE_FLASHMIG},   // v1.23.0
     };
     for (const auto& f : flags) if (name == f.name) return f.value;
     return -1;
@@ -667,6 +668,69 @@ int main() {
         CHECK(validate(seg).empty());
         GeometryObject bad{GeometryObject::Kind::Circle, {0, 0, -1}};
         CHECK(!validate(bad).empty());
+    }
+    // ---------------------------------------------------------------- v1.23.0: che cosa va dove
+    {
+        std::set<std::string> compiled;
+        {
+            const std::string list = FXAI_COMPILED_SOURCES;
+            std::size_t p = 0;
+            while (p <= list.size()) {
+                const std::size_t e = list.find(',', p);
+                const std::string item = list.substr(p, e == std::string::npos ? std::string::npos : e - p);
+                if (!item.empty()) compiled.insert(item);
+                if (e == std::string::npos) break;
+                p = e + 1;
+            }
+        }
+        auto has = [](const std::string& code, const char* word) { return code.find(word) != std::string::npos; };
+        // (1) Lo stato di lavoro non tocca mai la SD: il record (codifica, slot A/B) e il
+        // salvataggio del Firmware non usano un file system.
+        const char* const kNoFiles[] = {"FileSystem", "writeAtomic", "readAll", "openRead", "openWrite", "fatfs", "sd_card", "files()",
+                                        "userFiles", "LittleFs", "legacy_fs", "flash_fs"};
+        for (const char* src : {"src/storage.cpp", "src/workspace.cpp", "src/workspace_sections.cpp"}) {
+            const std::string code = codeOnly(readFile(src));
+            CHECK(!code.empty());
+            for (const char* w : kNoFiles) ::testutil::report(!has(code, w), "record senza file system", src, 0, w);
+        }
+        {
+            const std::string fw = codeOnly(readFile("src/firmware.cpp"));
+            const std::size_t a = fw.find("bool Firmware::saveNow()"), b = fw.find("\n}", a);
+            CHECK(a != std::string::npos && b != std::string::npos);
+            const std::string body = a == std::string::npos ? std::string() : fw.substr(a, b - a);
+            for (const char* w : kNoFiles) ::testutil::report(!has(body, w), "autosalvataggio senza file system", "src/firmware.cpp", 0, w);
+            const std::size_t s0 = fw.find("bool Firmware::step()"), s1 = fw.find("\n}", s0);
+            const std::string step = s0 == std::string::npos ? std::string() : fw.substr(s0, s1 - s0);
+            CHECK(!step.empty() && !has(step, "FileSystem") && !has(step, "readAll") && !has(step, "openRead"));
+        }
+#if FXAI_BOARD_PICO_PLUS_2W
+        // (2) Sulla Plus nessun percorso dei file dell'utente porta a LittleFS: solo il
+        // lettore in sola lettura della migrazione include lfs.h; nessuno usa
+        // LittleFsFileSystem, internalFiles() o internalFileSystem() (i test sull'host
+        // scrivono le immagini della v1.22.1 con flash_fs.cpp, che non e' nel firmware).
+        for (const std::string& src : compiled) {
+            if (src.rfind("src/", 0) != 0) continue;
+            const std::string code = codeOnly(readFile(src));
+            const bool reader = src == "src/legacy_fs.cpp", oldFs = src == "src/flash_fs.cpp";
+            ::testutil::report(reader || oldFs || !has(code, "#include \"lfs.h\""), "solo il lettore della migrazione usa LittleFS", src.c_str(), 0, "lfs.h");
+            ::testutil::report(oldFs || !has(code, "LittleFsFileSystem"), "nessun LittleFsFileSystem sulla Plus", src.c_str(), 0, "LittleFsFileSystem");
+            ::testutil::report(!has(code, "internalFiles()") && !has(code, "internalFileSystem("), "nessun archivio interno sulla Plus", src.c_str(), 0, "internalFiles");
+        }
+        {
+            const std::string cmake = readFile("cmake/fxai_sources.cmake");
+            CHECK(has(cmake, "list(REMOVE_ITEM FXAI_CORE_SOURCES ${FXAI_ROOT}/src/flash_fs.cpp)") && has(cmake, "LFS_READONLY=1") &&
+                  has(cmake, "lfs_format lfs_file_write"));
+            const std::string widgets = codeOnly(readFile("src/apps/widgets.cpp"));
+            const std::size_t u = widgets.find("files::FileSystem* userFiles(Context& ctx)");
+            CHECK(u != std::string::npos && widgets.find("platform.files()", u) != std::string::npos &&
+                  widgets.find("internalFiles", u) == std::string::npos);
+            const std::string reader = codeOnly(readFile("src/legacy_fs.cpp"));
+            CHECK(!has(reader, "lfs_format") && !has(reader, "lfs_file_write") && !has(reader, "lfs_remove") && !has(reader, "lfs_mkdir") &&
+                  !has(reader, "LFS_O_WRONLY") && !has(reader, "LFS_O_CREAT"));
+            const std::string board = codeOnly(readFile("src/platform/pico/board_pico.cpp"));
+            CHECK(has(board, "static FlashRegion legacyFs(cfg::kLegacyFsOffset, cfg::kLegacyFsSize, false)"));   // sola lettura
+        }
+#endif
     }
     return testutil::finish("architecture_test");
 }

@@ -35,24 +35,39 @@ void checkV180(const Workspace& ws) {
 
 int main() {
     // ================================================================ flash layout
-    CHECK(cfg::kFirmwarePartitionBytes == (cfg::kIsPicoPlus2W ? 4u : 2u) * 1024u * 1024u);
     CHECK(cfg::kFlashDiagOffset == cfg::kFirmwarePartitionBytes);
+    CHECK(cfg::kFlashBtOffset + cfg::kFlashBtBytes == cfg::kFlashRecordOffset);
+    CHECK(cfg::kFlashRecordOffset % cfg::kFlashSectorBytes == 0);
+#if FXAI_BOARD_PICO_PLUS_2W
+    // v1.23.0: firmware [0, 0xEFC000), diagnostic sector right before BTstack;
+    // BTstack, record store and the last sector where they were in v1.22.1.
+    CHECK(cfg::kFlashSize == 16u * 1024u * 1024u && cfg::kHasPsram);
+    CHECK(cfg::kFirmwarePartitionBytes == 0xEFC000u && cfg::kFlashDiagOffset == 0xEFC000u);
+    CHECK(cfg::kFlashDiagOffset + cfg::kFlashSectorBytes == cfg::kFlashBtOffset && cfg::kFlashBtOffset == 0xEFD000u);
+    CHECK(cfg::kFlashRecordOffset == 0xEFF000u && cfg::kFlashRecordSize == 1024u * 1024u);
+    CHECK(cfg::kFlashRecordOffset + cfg::kFlashRecordSize == cfg::kFlashSize - cfg::kFlashTailGuardBytes);   // E10 guard
+    // the LittleFS of v1.9.0-v1.22.1: old address and geometry, inside the new partition
+    CHECK(cfg::kLegacyFsOffset == 0x401000u && cfg::kLegacyFsSize == 11517952u && cfg::kLegacyFsSize / 4096u == 2812u);
+    CHECK(cfg::kLegacyFsOffset + cfg::kLegacyFsSize == cfg::kFlashBtOffset);
+    CHECK(cfg::kLegacyFsSuperblockBytes == 8192u);
+    // its last block is the new diagnostic sector (DIAG writes it only after the migration)
+    CHECK(cfg::kFlashDiagOffset >= cfg::kLegacyFsOffset && cfg::kFlashDiagOffset + cfg::kFlashSectorBytes <= cfg::kLegacyFsOffset + cfg::kLegacyFsSize);
+    // image ceilings while the migrations exist (cmake/check_firmware_size.cmake)
+    CHECK(cfg::kLegacyRecordCeiling == 0x3E0000u && cfg::kLegacyRecordCeiling == cfg::kLegacyRecordOffset);
+    CHECK(cfg::kLegacyRecordOffset + cfg::kLegacyRecordSize <= cfg::kLegacyFsOffset);   // never written
+    // budget: 90 % of the new partition, the percentage is not lowered
+    CHECK(FXAI_FIRMWARE_PARTITION_BYTES == 15712256u);
+    CHECK(cfg::kPsramCsPin == 47 && cfg::kGpioCount == 48 && cfg::kAdcBasePin == 40);
+#else
+    CHECK(cfg::kFirmwarePartitionBytes == 2u * 1024u * 1024u);
     CHECK(cfg::kFlashFsOffset == cfg::kFlashDiagOffset + cfg::kFlashSectorBytes);
     CHECK(cfg::kFlashFsOffset + cfg::kFlashFsSize == cfg::kFlashBtOffset);
-    CHECK(cfg::kFlashBtOffset + cfg::kFlashBtBytes == cfg::kFlashRecordOffset);
-    CHECK(cfg::kFlashRecordOffset % cfg::kFlashSectorBytes == 0 && cfg::kFlashFsSize % cfg::kFlashSectorBytes == 0);
-    if (cfg::kIsPicoPlus2W) {
-        CHECK(cfg::kFlashSize == 16u * 1024u * 1024u && cfg::kHasPsram);
-        CHECK(cfg::kFlashRecordOffset + cfg::kFlashRecordSize == cfg::kFlashSize - cfg::kFlashTailGuardBytes);   // E10 guard
-        CHECK(cfg::kFlashFsSize > 10u * 1024u * 1024u);                                   // ~11 MB of LittleFS
-        CHECK(cfg::kLegacyRecordOffset + cfg::kLegacyRecordSize <= cfg::kFirmwarePartitionBytes);   // never written
-        CHECK(cfg::kPsramCsPin == 47 && cfg::kGpioCount == 48 && cfg::kAdcBasePin == 40);
-    } else {
-        CHECK(cfg::kFlashSize == 4u * 1024u * 1024u && !cfg::kHasPsram);
-        CHECK(cfg::kFlashRecordOffset == cfg::kFlashSize - 128u * 1024u);                 // v1.8.0 location
-        CHECK(cfg::kFlashFsSize > 1800u * 1024u);
-        CHECK(cfg::kPsramCsPin == -1 && cfg::kGpioCount == 30 && cfg::kAdcBasePin == 26);
-    }
+    CHECK(cfg::kFlashFsSize % cfg::kFlashSectorBytes == 0);
+    CHECK(cfg::kFlashSize == 4u * 1024u * 1024u && !cfg::kHasPsram);
+    CHECK(cfg::kFlashRecordOffset == cfg::kFlashSize - 128u * 1024u);                 // v1.8.0 location
+    CHECK(cfg::kFlashFsSize > 1800u * 1024u);
+    CHECK(cfg::kPsramCsPin == -1 && cfg::kGpioCount == 30 && cfg::kAdcBasePin == 26);
+#endif
     // ================================================================ flash chip check (wrong UF2)
     CHECK(cfg::flashBytesFromJedec(0xEF, 0x16) == 4u * 1024u * 1024u);     // W25Q32 (Pico 2 W)
     CHECK(cfg::flashBytesFromJedec(0xEF, 0x18) == 16u * 1024u * 1024u);    // W25Q128 class (Pico Plus 2 W)
@@ -62,15 +77,18 @@ int main() {
     CHECK(cfg::usableFlashBytes(0) == cfg::kFlashSize);                    // unknown chip: layout of the build
     CHECK(cfg::usableFlashBytes(64u * 1024u * 1024u) == cfg::kFlashSize);  // larger chip: layout of the build
     CHECK(cfg::usableFlashBytes(cfg::kFlashSize) == cfg::kFlashSize);
-    if (cfg::kIsPicoPlus2W) {
+#if FXAI_BOARD_PICO_PLUS_2W
+    {
         // The Plus image on a 4 MB chip: every storage region lies beyond it and
-        // is disabled; only the (read-only) v1.8.0 location stays inside.
+        // is disabled (v1.23.0: also the old LittleFS and its superblock, never
+        // read nor erased there); only the (read-only) v1.8.0 location stays inside.
         const std::size_t limit = cfg::usableFlashBytes(4u * 1024u * 1024u);
         CHECK(limit == 4u * 1024u * 1024u);
-        CHECK(cfg::kFlashDiagOffset + cfg::kFlashSectorBytes > limit && cfg::kFlashFsOffset + cfg::kFlashFsSize > limit &&
-              cfg::kFlashRecordOffset + cfg::kFlashRecordSize > limit);
+        CHECK(cfg::kFlashDiagOffset + cfg::kFlashSectorBytes > limit && cfg::kFlashRecordOffset + cfg::kFlashRecordSize > limit);
+        CHECK(cfg::kLegacyFsOffset + cfg::kLegacyFsSize > limit && cfg::kLegacyFsOffset + cfg::kLegacyFsSuperblockBytes > limit);
         CHECK(cfg::kLegacyRecordOffset + cfg::kLegacyRecordSize <= limit);
     }
+#endif
     {
         const auto chip = board::flashChip();                              // simulated module: its own chip
         CHECK(chip.bytes == cfg::kFlashSize && chip.manufacturer == 0xEF);
@@ -121,14 +139,15 @@ int main() {
         CHECK(deserializeWorkspace(kV180Record, sizeof kV180Record, ws));
         checkV180(ws);
         // saved again in the current format (7 since v1.11.0) and read back with the new fields
-        ws.settings.fileStore = Settings::FileStore::Internal;
+        ws.settings.fileStore = Settings::FileStore::Internal;   // v1.23.0: on the Plus read back as microSD
         ws.graph3d.set.fns[2].kind = g3d::Kind::Z; ws.graph3d.set.fns[2].expr[0] = "x*y"; ws.graph3d.set.fns[2].selected = true;
         ws.graph3d.set.window.theta = 100;
         const auto blob = serializeWorkspace(ws);
         CHECK(blob[4] == workspaceRecordVersion() && blob[5] == 0);
         Workspace back;
         CHECK(deserializeWorkspace(blob.data(), blob.size(), back));
-        CHECK(back.settings.fileStore == Settings::FileStore::Internal && back.graph3d.set.fns[2].expr[0] == "x*y" &&
+        CHECK(back.settings.fileStore == (cfg::kIsPicoPlus2W ? Settings::FileStore::MicroSd : Settings::FileStore::Internal) &&
+              back.graph3d.set.fns[2].expr[0] == "x*y" &&
               back.graph3d.set.window.theta == 100);
         CHECK(back.lists[0] == ws.lists[0] && back.history.size() == 1);
         // corrupt 3D data is rejected like any other field

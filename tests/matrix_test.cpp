@@ -3,6 +3,7 @@
 // posizione degli errori, memorie Mat/Vct/List del workspace, nucleo di
 // Run-Matrix (memorizzazione, risultati, cronologia) e formato del record v6
 // con la lettura dei record delle versioni precedenti.
+#include "board_config.hpp"
 #include "run_matrix.hpp"
 #include "test_util.hpp"
 #include "workspace.hpp"
@@ -367,7 +368,9 @@ int main() {
     {
         Workspace w;
         CHECK(deserializeWorkspace(kV190Record, sizeof kV190Record, w));      // v1.9.0, formato 5
-        CHECK(w.settings.angle == AngleMode::Degrees && w.settings.mixedFractions && w.settings.fileStore == Settings::FileStore::Internal);
+        // v1.23.0: sulla Plus il byte dell'archivio si legge ma i file sono sempre sulla microSD
+        CHECK(w.settings.angle == AngleMode::Degrees && w.settings.mixedFractions &&
+              w.settings.fileStore == (board::config::kIsPicoPlus2W ? Settings::FileStore::MicroSd : Settings::FileStore::Internal));
         CHECK(w.settings.inputMode == Settings::InputMode::Math);              // valore predefinito
         CHECK(w.history.size() == 3 && w.memory.recall('B') == 7 && w.lists[0].size() == 3 && w.lists[1].size() == 3);
         CHECK(w.functions[0].expr == "(x)^(2)-1" && w.graph3d.set.fns[1].kind == g3d::Kind::Z && w.graph3d.set.fns[1].expr[0] == "x*y" && w.chat.size() == 1);

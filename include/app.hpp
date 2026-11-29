@@ -6,11 +6,13 @@
 #include "ui_kit.hpp"
 #include "workspace.hpp"
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 
 namespace storage { class FlashDevice; }
 namespace fx {
+namespace fmig { class Migration; }
 namespace net { class ChatTransport; }
 namespace files { class FileSystem; }
 namespace link { class Port; }
@@ -34,13 +36,20 @@ public:
     // Hardware services for SYSTEM > INFO / DIAG (defaults: not available).
     virtual sysinfo::Hardware hardware() { return {}; }
     virtual storage::FlashDevice* diagnosticFlash() { return nullptr; }   // 4 KB scratch sector
-    virtual files::FileSystem* internalFiles() { return nullptr; }       // LittleFS on the internal flash
+    // LittleFS on the internal flash (v1.23.0: Pico 2 W only; nullptr on the Pico Plus 2 W).
+    virtual files::FileSystem* internalFiles() { return nullptr; }
     virtual std::uint32_t benchmarkPresent() { return 0; }               // full LCD frame, us
 #if FXAI_BOARD_PICO_PLUS_2W
     // v1.17.0 (Link): la USB seriale (nullptr se non c'e').
     virtual link::Port* serialPort() { return nullptr; }
     // v1.20.0 (LIB): download HTTPS delle librerie (nullptr se non c'e').
     virtual net::Fetcher* fetcher() { return nullptr; }
+    // v1.23.0: il LittleFS della v1.9.0-v1.22.1 (0x401000, sola lettura: solo per
+    // copiarne i file sulla microSD) e i suoi primi due settori (il superblocco,
+    // cancellati quando la copia e' finita). nullptr se la regione non c'e'
+    // (UF2 su un chip piu' piccolo, test).
+    virtual storage::FlashDevice* legacyFileFlash() { return nullptr; }
+    virtual storage::FlashDevice* legacySuperblockFlash() { return nullptr; }
 #endif
 };
 
@@ -98,6 +107,20 @@ public:
     void endStrip() noexcept { strip_ = StripSession{}; }
     void clearStripSwitch() noexcept { strip_.switchRequested = false; }
 
+#if FXAI_BOARD_PICO_PLUS_2W
+    // v1.23.0: migrazione dei file della flash interna (creata dal Firmware;
+    // nullptr nei test che non la usano) e salvataggio immediato del record
+    // (Firmware::saveNow), usato quando la migrazione e' finita.
+    fmig::Migration* migration{nullptr};
+    std::function<bool()> saveRecord;
+    // Cartella dei conflitti della migrazione vista come PICOCALC ("PICOCALC/FLASHOLD";
+    // "" = nessuna). Vale solo mentre eActivity o una sua striscia sono attive.
+    void setFileRoot(const std::string& root);
+    const std::string& fileRoot() const noexcept { return fileRoot_; }
+    bool fileRootActive() const noexcept;
+    files::FileSystem* rootedFiles(files::FileSystem& sd);
+#endif
+
 private:
     friend class AppManager;
     AppManager& manager_;
@@ -107,6 +130,11 @@ private:
     StripSession strip_{};
     std::string toast_;
     std::uint32_t toastUntil_{};
+#if FXAI_BOARD_PICO_PLUS_2W
+    std::string fileRoot_;
+    std::shared_ptr<files::FileSystem> rooted_;     // shared_ptr: files::FileSystem is incomplete here
+    files::FileSystem* rootedBase_{nullptr};
+#endif
 };
 
 // v1.16.0: schermate d'ingresso delle strisce di eActivity (Context::strip().entry),

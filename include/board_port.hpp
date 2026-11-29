@@ -38,7 +38,9 @@ storage::FlashDevice& storageFlash();
 // Pico Plus 2 W: record store of a v1.8.0 (pico2_w) firmware that ran on the
 // same module, read once to migrate the workspace; nullptr elsewhere.
 storage::FlashDevice* legacyStorageFlash();
+#if !FXAI_BOARD_PICO_PLUS_2W
 storage::FlashDevice* internalFlash();
+#endif
 storage::FlashDevice* diagnosticFlash();
 struct FramebufferInfo { std::uint16_t* pixels; std::size_t bytes; bool inPsram; bool requestedPsram; };
 FramebufferInfo framebufferInfo() noexcept;
@@ -54,8 +56,11 @@ FlashChip flashChip() noexcept;
 fx::net::ChatTransport* chatTransport();   // nullptr when Wi-Fi is not available
 // User files: microSD (FatFs) on the PicoCalc, RAM card on the host.
 fx::files::FileSystem* fileSystem();
+#if !FXAI_BOARD_PICO_PLUS_2W
 // LittleFS on the internal flash partition (both ports; nullptr if unusable).
+// v1.23.0: Raspberry Pi Pico 2 W only.
 fx::files::FileSystem* internalFileSystem();
+#endif
 const char* name();
 #if FXAI_BOARD_PICO_PLUS_2W
 // v1.17.0 (Link, solo Plus): la USB seriale come canale di Link (USB CDC sul
@@ -63,6 +68,12 @@ const char* name();
 fx::link::Port* serialPort();
 // v1.20.0 (LIB, solo Plus): download HTTPS delle librerie (nullptr se non c'e').
 fx::net::Fetcher* fetcher();
+// v1.23.0 (solo Plus): LittleFS della v1.9.0-v1.22.1 a 0x401000 con la vecchia
+// geometria, di sola lettura (nessuna scrittura possibile), e i suoi primi due
+// settori (superblocco), che si cancellano solo quando ogni file e' verificato
+// sulla microSD. nullptr se la regione non sta sopra l'immagine o nel chip.
+storage::FlashDevice* legacyFileFlash();
+storage::FlashDevice* legacySuperblockFlash();
 #endif
 // Statistics for the System app (bytes sent to the LCD by the last present()).
 std::size_t lastFlushBytes();

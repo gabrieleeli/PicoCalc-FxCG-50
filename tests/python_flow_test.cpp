@@ -62,8 +62,9 @@ int ink(testrig::Rig& r) {
 int main() {
     if (board::config::kHasPsram) mem::testing::simulatePsram(board::config::kPsramExpectedBytes);   // heap di 512 KB come sulla Plus
     auto r = std::make_unique<testrig::Rig>();
-    // ---- PY-09: script della v1.17.0 in PICOCALC/PY (flash): la migrazione si propone una volta
-    files::FileSystem* flash = board::internalFileSystem();
+    // ---- PY-09: script della v1.17.0 in PICOCALC/PY: la migrazione si propone una volta
+    // (v1.23.0: dalla microSD; quelli della flash interna ci arrivano con la migrazione dei file)
+    files::FileSystem* flash = &card();
     put(*flash, "PICOCALC/PY/vecchio.py", "print('v1.17')\n");
     r->type("l");
     CHECK(r->fw.apps().activeId() == AppId::Python && screen<PythonApp>(*r) == "list");

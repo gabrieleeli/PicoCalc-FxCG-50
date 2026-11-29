@@ -30,11 +30,15 @@ public:
         return h;
     }
     storage::FlashDevice* diagnosticFlash() override { return board::diagnosticFlash(); }
+#if !FXAI_BOARD_PICO_PLUS_2W
     files::FileSystem* internalFiles() override { return board::internalFileSystem(); }
+#endif
     std::uint32_t benchmarkPresent() override { return board::benchmarkFullPresent(); }
 #if FXAI_BOARD_PICO_PLUS_2W
     link::Port* serialPort() override { return board::serialPort(); }
     net::Fetcher* fetcher() override { return board::fetcher(); }
+    storage::FlashDevice* legacyFileFlash() override { return board::legacyFileFlash(); }
+    storage::FlashDevice* legacySuperblockFlash() override { return board::legacySuperblockFlash(); }
 #endif
 };
 } // namespace fx

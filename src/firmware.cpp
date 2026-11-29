@@ -2,6 +2,9 @@
 #include "apps.hpp"
 #include "expression.hpp"
 #include "features.hpp"
+#if FXAI_SERVICE_FLASHMIG
+#include "flash_migration.hpp"
+#endif
 #include <cstdio>
 #include <new>
 
@@ -159,8 +162,58 @@ void Firmware::boot() {
         manager_.context().markDirty();
     }
 #endif
+#if FXAI_SERVICE_FLASHMIG
+    // v1.23.0: i file della flash interna (LittleFS della v1.22.1) vanno sulla
+    // microSD. La flash vecchia si legge soltanto; senza SD resta tutto com'e'.
+    // Senza memoria per leggerla la flash vecchia resta com'e' (si riprova al riavvio).
+    try {
+        migration_ = std::make_shared<fmig::Migration>(platform_.legacyFileFlash(), platform_.legacySuperblockFlash());
+        manager_.context().migration = migration_.get();
+        manager_.context().saveRecord = [this]() { return saveNow(); };
+        (void)migration_->probe();
+        const std::string note = fmig::bootNotice(*migration_, platform_.files());
+        if (!note.empty() && !storageLocked_) manager_.showError(note);
+        pollMigration(true);
+    } catch (const std::bad_alloc&) {
+        manager_.context().migration = nullptr;
+        migration_.reset();
+    }
+#endif
     redraw_ = true;
 }
+#if FXAI_BOARD_PICO_PLUS_2W
+// v1.23.0: la copia parte (o riprende) da sola quando la microSD c'e' e si e' nel
+// menu principale: ogni 2 s, solo con la migrazione in sospeso, legge solo il
+// card detect (FatFsFileSystem::status() con la scheda gia' montata). Una
+// flash senza file (solo cartelle) si sistema senza schermata.
+void Firmware::pollMigration(bool boot) {
+#if FXAI_SERVICE_FLASHMIG
+    fmig::Migration* m = migration_.get();
+    if (!m || m->state() != fmig::State::Pending || m->running() || storageLocked_) return;
+    if (manager_.activeId() != app::AppId::MainMenu || manager_.errorShown()) return;
+    const std::uint32_t now = platform_.millis();
+    if (!boot && now - lastSdPoll_ < 2000) return;
+    lastSdPoll_ = now;
+    files::FileSystem* sd = platform_.files();
+    const files::Status st = sd ? sd->status() : files::Status::NoCard;
+    if (st != files::Status::Ok) { if (st == files::Status::NoCard) m->autoArmed = true; return; }
+    if (!m->autoArmed) return;
+    if (m->files().empty() && m->problems().empty()) {
+        if (m->start(*sd, ws_, [this]() { return saveNow(); }) == files::Status::Ok) {
+            step::Budget unlimited;
+            while (!m->step(unlimited)) {}
+        }
+        if (m->outcome() != fmig::Outcome::Done) m->autoArmed = false;
+        return;
+    }
+    m->requestView();
+    manager_.open(app::AppId::System);
+    redraw_ = true;
+#else
+    (void)boot;
+#endif
+}
+#endif
 void Firmware::notice(const std::string& message) { notice(message.c_str()); }
 void Firmware::notice(const char* message) {
     manager_.showError(message);
@@ -183,6 +236,9 @@ bool Firmware::saveNow() {
 }
 bool Firmware::step() {
     if (manager_.tick()) redraw_ = true;
+#if FXAI_BOARD_PICO_PLUS_2W
+    try { pollMigration(false); } catch (const std::bad_alloc&) {}   // nessuna eccezione fuori dal ciclo principale
+#endif
     auto& ctx = manager_.context();
     // Leaving an app or a quiet period after changes triggers an autosave.
     const bool appChanged = manager_.activeId() != lastApp_;
