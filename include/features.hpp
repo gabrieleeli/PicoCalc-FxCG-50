@@ -25,6 +25,8 @@ inline constexpr bool kDistribution = FXAI_MODE_DISTRIBUTION != 0;
 inline constexpr bool kStatFull = FXAI_SERVICE_STATFULL != 0;
 // v1.22.1 (solo Plus): CONVERSION completo con l'unica tabella delle unita' (units.hpp).
 inline constexpr bool kUnits = FXAI_SERVICE_UNITS != 0;
+// v1.22.1 (solo Plus): catalogo unico delle costanti (physical_constants.hpp).
+inline constexpr bool kPhysConst = FXAI_SERVICE_PHYSCONST != 0;
 inline constexpr bool kTypedFiles = FXAI_SERVICE_TYPEDFILES != 0;
 inline constexpr bool kModeShell = FXAI_SERVICE_MODESHELL != 0;
 inline constexpr bool kTextEdit = FXAI_SERVICE_TEXTEDIT != 0;

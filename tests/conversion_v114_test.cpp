@@ -1,7 +1,7 @@
 // CONVERSION completo (v1.22.1, solo Pimoroni Pico Plus 2 W; dal branch della v1.14.0).
 //  - tabella unica (units.hpp): integrita', fattori esatti, prefissi SI e IEC;
 //  - per ogni categoria: un valore di riferimento da fonte ufficiale (NIST SP 811,
-//    BIPM SI 2019, CODATA 2018), il round trip A->B->A entro 1E-12 relativo,
+//    BIPM SI 2019, CODATA 2022 dal catalogo delle costanti), il round trip A->B->A entro 1E-12 relativo,
 //    l'errore per categorie incompatibili e, per le non lineari, i casi limite;
 //  - Run-Matrix OPTN › CONVERT identico alla v1.13.1 (106 unita', ordine, risultati);
 //  - conversioni di formato (unit_formats.hpp) con input non validi;
@@ -14,6 +14,7 @@
 #include "expression.hpp"
 #include "run_matrix.hpp"
 #include "test_util.hpp"
+#include "physical_constants.hpp"
 #include "unit_formats.hpp"
 #include "units.hpp"
 #include "workspace.hpp"
@@ -149,8 +150,10 @@ std::string conversionDoc() {
       << u::prefixCount() << " prefissi, " << unitfmt::converterCount() << " conversioni di formato e le valute.\n\n"
       << "Modello: lineare `s = v × fattore`; affine `s = (v + offset) × fattore`; inverso `s = fattore / v`;\n"
       << "funzione `s = f(v)` con inversa. `s` e' il valore nell'unita' di riferimento della categoria (SI o coerente).\n"
-      << "Costanti: SI 2019 esatte (c, h, e, k, N_A), NIST SP 811 (2008) per le unita' anglosassoni, **CODATA 2018** per le\n"
-      << "costanti misurate (la stessa base della fx-CG50 per u), IAU 2012/2015 per le grandezze astronomiche.\n"
+      << "Costanti: SI 2019 esatte (c, h, e, k, N_A), NIST SP 811 (2008) per le unita' anglosassoni, **CODATA 2022** per le\n"
+      << "costanti misurate, lette dall'unica tabella delle costanti (`src/physical_constants.cpp`, la stessa di OPTN › CONST),\n"
+      << "tranne l'unita' `[u]` del menu CONVERT, che resta il valore della fx-CG50 (CODATA 2018); IAU 2012/2015 per le\n"
+      << "grandezze astronomiche.\n"
       << "Colonna *Esatto*: testo razionale usato per i risultati esatti (`pi` = π), `decimale` se il fattore scritto e' esatto.\n\n"
       << "## Fonti\n\n| # | Fonte |\n|---|---|\n";
     for (std::size_t s = 0; s < u::sourceCount(); ++s) o << "| " << s << " | " << u::sourceName(static_cast<unsigned>(s)) << " |\n";
@@ -337,7 +340,7 @@ int main() {
         CHECK_REL(conv("Lunghezza", 96, "px", "in"), 1, 1e-15);
         { u::Params p; p.dpi = 300; CHECK_REL(conv("Lunghezza", 300, "px", "in", p), 1, 1e-15); }
         CHECK_REL(conv("Lunghezza", 1, "Mpc", "l.y."), 3.2615637771674336e6, 1e-12);
-        CHECK_REL(conv("Lunghezza", 1, "a0", "\xC3\x85"), 0.529177210903, 1e-12);
+        CHECK_REL(conv("Lunghezza", 1, "a0", "\xC3\x85"), 0.529177210544, 1e-12);                 // CODATA 2022 (catalogo)
         CHECK_REL(conv("Lunghezza", 1, "m.p.", "km"), 1.48, 1e-15);
         // Area
         CHECK(conv("Area", 1, "acre", "m\xC2\xB2") == 4046.8564224);
@@ -378,11 +381,13 @@ int main() {
         // Accelerazione
         CHECK(conv("Accelerazione", 1, "g0", "m/s\xC2\xB2") == 9.80665);
         CHECK_REL(conv("Accelerazione", 1, "Gal", "m/s\xC2\xB2"), 0.01, 1e-15);
-        // Massa (NIST, CODATA 2018)
+        // Massa (NIST; m_e, m_p CODATA 2022 dal catalogo; [u] della fx-CG50, CODATA 2018)
         CHECK(conv("Massa", 1, "lb", "kg") == 0.45359237);
         CHECK_REL(conv("Massa", 1, "oz t", "g"), 31.1034768, 1e-15);
         CHECK_REL(conv("Massa", 1, "gr", "mg"), 64.79891, 1e-15);
-        CHECK_REL(conv("Massa", 1, "m_p", "u"), 1.007276466621, 1e-12);            // CODATA 2018
+        CHECK_REL(conv("Massa", 1, "m_p", "u"), physconst::value::mp / 1.66053906660e-27, 1e-15);   // m_p CODATA 2022 / u della fx-CG50
+        CHECK_REL(conv("Massa", 1, "m_p", "u"), 1.0072764665789, 2e-9);           // m_p/u CODATA 2022: lo scarto e' quello di [u] (CODATA 2018)
+        CHECK(conv("Massa", 1, "m_e", "kg") == physconst::value::me);               // un solo numero per la costante
         CHECK_REL(conv("Massa", 1, "stone", "lb"), 14, 1e-15);
         // Forza
         CHECK(conv("Forza", 1, "lbf", "N") == 4.4482216152605);
@@ -394,7 +399,7 @@ int main() {
         CHECK_REL(conv("Pressione", 1, "at", "kgf/cm\xC2\xB2"), 1, 1e-15);
         CHECK_REL(conv("Pressione", 1, "cmHg", "Pa"), 1333.22387415, 1e-15);
         // Energia
-        CHECK_REL(conv("Energia", 1, "Eh", "eV"), 27.211386245988, 1e-12);              // CODATA 2018
+        CHECK_REL(conv("Energia", 1, "Eh", "eV"), 27.211386245981, 1e-13);              // CODATA 2022 (catalogo)
         CHECK_REL(conv("Energia", 1, "kWh", "MJ"), 3.6, 1e-15);
         CHECK_REL(conv("Energia", 1, "Btu(th)", "J"), 1054.3502644888889, 1e-15);
         CHECK_REL(conv("Energia", 1, "tep", "GJ"), 41.868, 1e-15);
@@ -515,7 +520,7 @@ int main() {
         CHECK(errorOf([] { conv("Magnitudo sismica", 0, "J", "Mw"); }) == "Math ERROR");
         CHECK_REL(conv("Magnitudo stellare", 5, "mag", "F/F0"), 0.01, 1e-14);
         CHECK_REL(conv("Magnitudo stellare", -5, "mag", "F/F0"), 100, 1e-14);
-        // Derivate (c, h, e, k_B, N_A esatte; CODATA 2018)
+        // Derivate (c, h, e, k_B, N_A esatte; [u] della fx-CG50, CODATA 2018)
         CHECK_REL(conv("Fotone: \xCE\xBB \xE2\x86\x94 \xCE\xBD \xE2\x86\x94 E \xE2\x86\x94 \xCF\x83", 500, "nm", "THz"), 599.584916, 1e-15);
         CHECK_REL(conv("Fotone: \xCE\xBB \xE2\x86\x94 \xCE\xBD \xE2\x86\x94 E \xE2\x86\x94 \xCF\x83", 1, "eV", "nm"), 1239.8419843320026, 1e-14);
         CHECK_REL(conv("Fotone: \xCE\xBB \xE2\x86\x94 \xCE\xBD \xE2\x86\x94 E \xE2\x86\x94 \xCF\x83", 1, "cm\xE2\x81\xBB\xC2\xB9", "GHz"), 29.9792458, 1e-15);

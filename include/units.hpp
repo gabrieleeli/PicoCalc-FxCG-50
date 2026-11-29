@@ -1,5 +1,6 @@
 #pragma once
-// Unita' di misura (v1.14.0): l'unica fonte dati delle conversioni numeriche.
+// Unita' di misura (v1.22.1, solo Pimoroni Pico Plus 2 W; dal branch della v1.14.0):
+// l'unica fonte dati delle conversioni numeriche.
 //
 // Una sola tabella in flash (const, nessuna copia in RAM) usata da:
 //  - CONVERSION (tutte le categorie, tutte le unita', prefissi SI/IEC);
@@ -13,9 +14,10 @@
 //  - Inverse  s = factor / v                    (L/100 km, min/km, lunghezza d'onda)
 //  - Function s = f(v), v = f⁻¹(s)              (dB, pH, AWG, magnitudo...)
 // Le costanti sono quelle esatte del SI 2019 (BIPM) e di NIST SP 811 (2008);
-// le costanti fisiche misurate sono CODATA 2018 (le stesse della fx-CG50 per
-// l'unita' di massa atomica). Ogni fattore non esatto ha la fonte in units.cpp
-// e in docs/CONVERSION.md (generato dal test conversion_v114_test).
+// le costanti fisiche misurate vengono dall'unica tabella delle costanti
+// (physical_constants.hpp, CODATA 2022); il fattore dell'unita' [u] del menu
+// CONVERT resta quello della fx-CG50 (CODATA 2018). Ogni fattore non esatto ha
+// la fonte in units.cpp e in docs/CONVERSION.md (generato dal test conversion_v114_test).
 #include "exact.hpp"
 #include <cstddef>
 #include <cstdint>

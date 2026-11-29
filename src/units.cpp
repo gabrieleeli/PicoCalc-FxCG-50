@@ -5,13 +5,15 @@
 //    c, h, e, k, N_A; NIST SP 811 (2008) App. B e NIST HB 44 per le unita'
 //    anglosassoni (yard 1959: 0,9144 m; libbra 0,45359237 kg; gallone US
 //    231 in³; gallone UK 4,54609 L; Btu IT 1055,05585262 J; caloria IT 4,1868 J);
-//  - misurate: CODATA 2018 (NIST, maggio 2019), come la fx-CG50 per u;
+//  - misurate: CODATA 2022 dall'unica tabella delle costanti (physical_constants.hpp,
+//    v1.22.1); l'unita' [u] del menu CONVERT resta il valore della fx-CG50 (CODATA 2018);
 //  - astronomiche: IAU 2012 B2 (unita' astronomica), IAU 2015 B2/B3 (parsec,
 //    valori nominali di Terra e Sole).
 // Le unita' fx-CG50 (le prime di ogni categoria LENGTH...POWER, flag FX) hanno
 // esattamente i fattori della v1.13.1: Run-Matrix resta identico.
 #include "units.hpp"
 #include "expression.hpp"
+#include "physical_constants.hpp"
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -22,22 +24,27 @@ namespace fx::units {
 namespace {
 constexpr double kPi = 3.14159265358979323846;
 // SI 2019, esatte.
-constexpr double kC = 299792458.0;            // velocita' della luce, m/s
-constexpr double kH = 6.62607015e-34;         // costante di Planck, J·s
-constexpr double kE = 1.602176634e-19;        // carica elementare, C
-constexpr double kK = 1.380649e-23;           // costante di Boltzmann, J/K
-constexpr double kNA = 6.02214076e23;         // costante di Avogadro, 1/mol
-constexpr double kG0 = 9.80665;               // gravita' standard (CGPM 1901), m/s²
-// CODATA 2018.
+// v1.22.1: le costanti fisiche vengono dall'unica tabella del catalogo
+// (physical_constants.hpp, CODATA 2022 e SI 2019): le unita' atomiche e di
+// Planck di CONVERSION usano gli stessi numeri di OPTN › CONST e del parser.
+constexpr double kC = physconst::value::c;    // velocita' della luce, m/s
+constexpr double kH = physconst::value::h;    // costante di Planck, J·s
+constexpr double kE = physconst::value::qe;   // carica elementare, C
+constexpr double kK = physconst::value::kB;   // costante di Boltzmann, J/K
+constexpr double kNA = physconst::value::NA;  // costante di Avogadro, 1/mol
+constexpr double kG0 = physconst::value::g0;  // gravita' standard (CGPM 1901), m/s²
+// Fattore dell'unita' [u] del menu CONVERT della fx-CG50 (CODATA 2018, come la
+// calcolatrice): un fattore di conversione, non la costante u di CONST (CODATA
+// 2022), cosi' OPTN › CONVERT resta identico bit per bit alla v1.13.1.
 constexpr double kU = 1.66053906660e-27;      // unita' di massa atomica, kg (come la fx-CG50)
-constexpr double kMe = 9.1093837015e-31;      // massa dell'elettrone, kg
-constexpr double kMp = 1.67262192369e-27;     // massa del protone, kg
-constexpr double kA0 = 5.29177210903e-11;     // raggio di Bohr, m
-constexpr double kLP = 1.616255e-35;          // lunghezza di Planck, m
-constexpr double kTP = 5.391247e-44;          // tempo di Planck, s
-constexpr double kMP = 2.176434e-8;           // massa di Planck, kg
-constexpr double kEh = 4.3597447222071e-18;   // energia di Hartree, J
-constexpr double kRy = 2.1798723611035e-18;   // energia di Rydberg h·c·R∞, J
+constexpr double kMe = physconst::value::me;  // massa dell'elettrone, kg
+constexpr double kMp = physconst::value::mp;  // massa del protone, kg
+constexpr double kA0 = physconst::value::a0;  // raggio di Bohr, m
+constexpr double kLP = physconst::value::planckLength;   // lunghezza di Planck, m
+constexpr double kTP = physconst::value::planckTime;     // tempo di Planck, s
+constexpr double kMP = physconst::value::planckMass;     // massa di Planck, kg
+constexpr double kEh = physconst::value::Eh;  // energia di Hartree, J
+constexpr double kRy = kH * kC * physconst::value::rinf;   // energia di Rydberg h·c·R∞, J
 // Anglosassoni (esatte, NIST SP 811 B.8).
 constexpr double kLb = 0.45359237, kLbf = 4.4482216152605, kIn = 0.0254, kFt = 0.3048;
 constexpr double kIn2 = 6.4516e-4, kFt2 = 0.09290304, kIn3 = 1.6387064e-5, kFt3 = 0.028316846592;
@@ -136,7 +143,7 @@ const Category kCategories[CAT_COUNT] = {
 const char* const kFxNames[] = {"LENGTH", "AREA", "VOLUME", "TIME", "TMPR", "VELOCITY", "MASS", "FORCE", "PRESSURE", "ENERGY", "POWER", nullptr};
 
 // Fonti dei fattori (Unit::source()).
-enum Src : std::uint8_t { DEF = 0, FXV = 1, NIST = 2, CODATA = 3, IAU = 4, ASTRO = 5, ISA = 6, HIST = 7, APPROXF = 8, CONV = 9 };
+enum Src : std::uint8_t { DEF = 0, FXV = 1, NIST = 2, CODATA = 3, IAU = 4, ASTRO = 5, ISA = 6, HIST = 7, APPROXF = 8, CONV = 9, CODATA22 = 10 };
 const char* const kSources[] = {
     "esatto per definizione (SI 2019, NIST SP 811 App. B)",
     "valore della fx-CG50 (invariato)",
@@ -148,6 +155,7 @@ const char* const kSources[] = {
     "valore storico convenzionale (approssimato)",
     "formula o tabella convenzionale approssimata",
     "convenzione internazionale (esatta per accordo)",
+    "CODATA 2022 (catalogo delle costanti, physical_constants.cpp)",
 };
 
 // Offset delle unita' affini: s = (v + offset) × factor.
@@ -199,7 +207,7 @@ const Unit kUnits[] = {
     E(1e-15, "fm", "femtometro", LEN, FX),
     E(1e-12, "pm", "picometro", LEN, 0),
     E(1e-10, "\xC3\x85", "angstrom", LEN, FX),
-    M(kA0, "a0", "raggio di Bohr", LEN, 0, CODATA),
+    M(kA0, "a0", "raggio di Bohr", LEN, 0, CODATA22),
     E(1e-9, "nm", "nanometro", LEN, 0),
     E(1e-6, MU "m", "micrometro", LEN, FX),
     E(1e-3, "mm", "millimetro", LEN, FX),
@@ -239,7 +247,7 @@ const Unit kUnits[] = {
     X(0.0254 / 6, "pica", "pica (12 pt)", "0.0254/6", LEN, 0),
     X(0.0254 / 1440, "twip", "twip (1/20 pt)", "0.0254/1440", LEN, 0),
     {0.0254, "px", "pixel (1 in / DPI)", nullptr, LEN, PRM, ks(LI, DEF), 0},
-    M(kLP, "l_P", "lunghezza di Planck", LEN, 0, CODATA),
+    M(kLP, "l_P", "lunghezza di Planck", LEN, 0, CODATA22),
     M(0.296, "pes", "piede romano", LEN, HIS | APX, HIST),
     M(1.48, "passus", "passo romano (5 piedi)", LEN, HIS | APX, HIST),
     M(1480, "m.p.", "miglio romano (mille passus)", LEN, HIS | APX, HIST),
@@ -312,7 +320,7 @@ const Unit kUnits[] = {
     E(1.5e-5, "tbsp(m)", "cucchiaio metrico", VOL, 0),
     E(2.5e-4, "cup(m)", "tazza metrica", VOL, 0),
     // ------------------------------------------------------------ TIME (fx: ns µs ms s min h day week yr s-yr t-yr)
-    M(kTP, "t_P", "tempo di Planck", TIME, 0, CODATA),
+    M(kTP, "t_P", "tempo di Planck", TIME, 0, CODATA22),
     E(1e-15, "fs", "femtosecondo", TIME, 0),
     E(1e-12, "ps", "picosecondo", TIME, 0),
     E(1e-9, "ns", "nanosecondo", TIME, FX),
@@ -366,10 +374,10 @@ const Unit kUnits[] = {
     I(1609.344 / 60, "min/mile", "ritmo (minuti al miglio)", VEL, 0, DEF),
     I(1000, "s/km", "secondi al km", VEL, 0, DEF),
     // ------------------------------------------------------------ MASS (fx: u mg g kg mton oz lb slug ton(short) ton(long))
-    M(kMe, "m_e", "massa dell'elettrone", MASS, 0, CODATA),
+    M(kMe, "m_e", "massa dell'elettrone", MASS, 0, CODATA22),
     M(kU, "u", "unita' di massa atomica", MASS, FX, CODATA),
     M(kU, "Da", "dalton (= u)", MASS, 0, CODATA),
-    M(kMp, "m_p", "massa del protone", MASS, 0, CODATA),
+    M(kMp, "m_p", "massa del protone", MASS, 0, CODATA22),
     E(1e-12, "ng", "nanogrammo", MASS, 0),
     E(1e-9, MU "g", "microgrammo", MASS, 0),
     E(1e-6, "mg", "milligrammo", MASS, FX),
@@ -390,9 +398,9 @@ const Unit kUnits[] = {
     M(14.593902937206, "slug", "slug", MASS, FX, FXV),                        // NIST: 1,459 390 E+01
     E(907.18474, "ton(short)", "tonnellata corta", MASS, FX),
     E(1016.0469088, "ton(long)", "tonnellata lunga", MASS, FX),
-    M(kMP, "m_P", "massa di Planck", MASS, 0, CODATA),
-    M(5.9722e24, "M_T", "massa della Terra", MASS, 0, IAU),                  // IAU 2015 GM_E / G (CODATA 2018)
-    M(1.98847e30, "M_S", "massa del Sole", MASS, 0, IAU),                    // IAU 2015 GM_S / G (CODATA 2018)
+    M(kMP, "m_P", "massa di Planck", MASS, 0, CODATA22),
+    M(physconst::value::GMEarth / physconst::value::G, "M_T", "massa della Terra", MASS, 0, IAU),   // IAU 2015 GM_E / G (CODATA 2022)
+    M(physconst::value::GMSun / physconst::value::G, "M_S", "massa del Sole", MASS, 0, IAU),       // IAU 2015 GM_S / G (CODATA 2022)
     // ------------------------------------------------------------ FORCE (fx: N lbf tonf dyne kgf)
     E(1e-6, MU "N", "micronewton", FORCE, 0),
     E(1e-3, "mN", "millinewton", FORCE, 0),
@@ -434,8 +442,8 @@ const Unit kUnits[] = {
     E(1e5, "bar", "bar", PRES, FX),
     E(98066.5, "kgf/cm" SQ, "chilogrammo-forza al cm\xC2\xB2", PRES, FX),
     // ------------------------------------------------------------ ENERGY (fx: eV J calth cal15 calIT kcalth kcal15 kcalIT l-atm kW•h ft•lbf Btu erg kgf•m)
-    M(kRy, "Ry", "rydberg", ENER, 0, CODATA),
-    M(kEh, "Eh", "hartree", ENER, 0, CODATA),
+    M(kRy, "Ry", "rydberg", ENER, 0, CODATA22),
+    M(kEh, "Eh", "hartree", ENER, 0, CODATA22),
     E(1.602176634e-19, "eV", "elettronvolt", ENER, FX | PSI),
     E(1.602176634e-16, "keV", "chiloelettronvolt", ENER, 0),
     E(1.602176634e-13, "MeV", "megaelettronvolt", ENER, 0),

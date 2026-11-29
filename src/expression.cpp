@@ -8,6 +8,9 @@
 #include "calc_library.hpp"
 #include "limits.hpp"
 #include "math_engine.hpp"
+#if FXAI_SERVICE_PHYSCONST
+#include "physical_constants.hpp"
+#endif
 #if FXAI_BOARD_PICO_PLUS_2W
 #include "stat_engine.hpp"
 #endif
@@ -99,6 +102,14 @@ int functionMemoryIndex(const std::string& f){
     for(std::size_t i=2;i<f.size();++i){if(f[i]<'0'||f[i]>'9')return 0;v=v*10+(f[i]-'0');}
     return v>=1&&v<=20&&f[2]!='0'?v:0;
 }
+#if FXAI_SERVICE_PHYSCONST
+// v1.22.1 (Plus): costanti con nome (pi, phi, physc, physme, na...) da una sola
+// tabella, physical_constants.cpp. La "e" di Nepero, di una lettera, e' a parte
+// (evalToken): "E" e' la variabile, le lettere singole non sono mai nomi della tabella.
+const physconst::ConstDef* namedConstant(const std::string& lowerName){
+    return lowerName.size()>1?physconst::findConstant(lowerName):nullptr;
+}
+#else
 struct ConstInfo { const char* name; double value; };
 const ConstInfo kConstants[] = {
     {"pi",kPi},{"tau",2*kPi},{"phi",1.6180339887498948482},{"goldenratio",1.6180339887498948482},
@@ -109,6 +120,7 @@ const ConstInfo kConstants[] = {
     {"kb",1.380649e-23},{"elementarycharge",1.602176634e-19},{"qe",1.602176634e-19},
     {"standardgravity",9.80665},{"g0",9.80665},
 };
+#endif
 // Names resolved at evaluation time (not constants): memory values and bindings.
 constexpr const char* kSpecialNames[] = {"ans","preans","theta","r_var"};
 // Variables owned by other applications (VARS menu), resolved through EvalContext::names.
@@ -204,7 +216,11 @@ bool stringName(const std::string& n){
 }
 bool isConstantName(const std::string& lowerName){
     if(explicitVariable(lowerName)||specialCollection(lowerName)||stringName(lowerName))return true;
+#if FXAI_SERVICE_PHYSCONST
+    if(namedConstant(lowerName))return true;
+#else
     for(const auto& c:kConstants)if(lowerName==c.name)return true;
+#endif
     for(const char* s:kSpecialNames)if(lowerName==s)return true;
     return isSystemName(lowerName);
 }
@@ -1736,10 +1752,18 @@ template<typename T> FXAI_NOINLINE T evalToken(const ast::Node& n,Env& env){
         }
         double bound=0;
         if(lookupBinding(env,n.text,bound))return fromReal<T>(bound);
+#if FXAI_SERVICE_PHYSCONST
+        if(n.text=="e")return fromReal<T>(physconst::findConstant("e")->value);
+#else
         if(n.text=="e")return fromReal<T>(std::exp(1.0));
+#endif
         if(n.text=="i"){if constexpr(std::is_same_v<T,double>)throw NonRealError("Non-Real ERROR: i richiede il modo complesso");else return Complex(0,1);}
         const std::string low=lower(n.text);
+#if FXAI_SERVICE_PHYSCONST
+        if(const auto* k=namedConstant(low))return fromReal<T>(k->value);
+#else
         for(const auto& k:kConstants)if(low==k.name)return fromReal<T>(k.value);
+#endif
         const CalculatorMemory* mem=env.ctx.memory;
         if(low=="ans"||low=="preans"){
             if(!mem)throw MathError("Math ERROR: Ans non disponibile");
@@ -3755,5 +3779,13 @@ const char* equationMatrixName(int index) noexcept{
     return index>=0&&index<4?names[index]:"";
 }
 bool isReservedWord(const std::string& lowerName){return isFunctionName(lowerName)||isConstantName(lowerName)||operatorWord(lowerName)!=0;}
+#if FXAI_SERVICE_PHYSCONST
+bool isNonConstantName(const std::string& lowerName){
+    if(isFunctionName(lowerName)||operatorWord(lowerName)||explicitVariable(lowerName)||specialCollection(lowerName)||
+       stringName(lowerName)||isSystemName(lowerName)||isListName(lowerName)||referenceName(lowerName))return true;
+    for(const char* s:kSpecialNames)if(lowerName==s)return true;
+    return false;
+}
+#endif
 void seedRandom(std::uint32_t seed) noexcept{g_rng=seed?seed:0x9E3779B9u;}
 } // namespace fx

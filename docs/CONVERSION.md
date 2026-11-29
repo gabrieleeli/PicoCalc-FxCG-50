@@ -8,8 +8,10 @@ CONVERSION e Run-Matrix (OPTN › CONVERT e la sintassi `valore[unita']▶[unita
 
 Modello: lineare `s = v × fattore`; affine `s = (v + offset) × fattore`; inverso `s = fattore / v`;
 funzione `s = f(v)` con inversa. `s` e' il valore nell'unita' di riferimento della categoria (SI o coerente).
-Costanti: SI 2019 esatte (c, h, e, k, N_A), NIST SP 811 (2008) per le unita' anglosassoni, **CODATA 2018** per le
-costanti misurate (la stessa base della fx-CG50 per u), IAU 2012/2015 per le grandezze astronomiche.
+Costanti: SI 2019 esatte (c, h, e, k, N_A), NIST SP 811 (2008) per le unita' anglosassoni, **CODATA 2022** per le
+costanti misurate, lette dall'unica tabella delle costanti (`src/physical_constants.cpp`, la stessa di OPTN › CONST),
+tranne l'unita' `[u]` del menu CONVERT, che resta il valore della fx-CG50 (CODATA 2018); IAU 2012/2015 per le
+grandezze astronomiche.
 Colonna *Esatto*: testo razionale usato per i risultati esatti (`pi` = π), `decimale` se il fattore scritto e' esatto.
 
 ## Fonti
@@ -26,6 +28,7 @@ Colonna *Esatto*: testo razionale usato per i risultati esatti (`pi` = π), `dec
 | 7 | valore storico convenzionale (approssimato) |
 | 8 | formula o tabella convenzionale approssimata |
 | 9 | convenzione internazionale (esatta per accordo) |
+| 10 | CODATA 2022 (catalogo delle costanti, physical_constants.cpp) |
 
 ## Prefissi
 
@@ -78,7 +81,7 @@ Riferimento: `m`, 47 unita'. px: punti per pollice impostabili (PARAM).
 | `fm` | femtometro | v × 1e-15 | decimale | 0 | fx-CG50 |
 | `pm` | picometro | v × 1e-12 | decimale | 0 |  |
 | `Å` | angstrom | v × 1e-10 | decimale | 0 | fx-CG50 |
-| `a0` | raggio di Bohr | v × 5.29177210903e-11 | — | 3 |  |
+| `a0` | raggio di Bohr | v × 5.29177210544e-11 | — | 10 |  |
 | `nm` | nanometro | v × 1e-09 | decimale | 0 |  |
 | `µm` | micrometro | v × 1e-06 | decimale | 0 | fx-CG50 |
 | `mm` | millimetro | v × 0.001 | decimale | 0 | fx-CG50 |
@@ -118,7 +121,7 @@ Riferimento: `m`, 47 unita'. px: punti per pollice impostabili (PARAM).
 | `pica` | pica (12 pt) | v × 0.004233333333333333 | 0.0254/6 | 0 |  |
 | `twip` | twip (1/20 pt) | v × 1.763888888888889e-05 | 0.0254/1440 | 0 |  |
 | `px` | pixel (1 in / DPI) | v × 0.0254 / DPI | — | 0 |  |
-| `l_P` | lunghezza di Planck | v × 1.616255e-35 | — | 3 |  |
+| `l_P` | lunghezza di Planck | v × 1.616255e-35 | — | 10 |  |
 | `pes` | piede romano | v × 0.296 | — | 7 | approssimata, storica |
 | `passus` | passo romano (5 piedi) | v × 1.48 | — | 7 | approssimata, storica |
 | `m.p.` | miglio romano (mille passus) | v × 1.48e+03 | — | 7 | approssimata, storica |
@@ -209,7 +212,7 @@ Riferimento: `s`, 25 unita'. anno gregoriano 365,2425 d; mese medio 30,436875 d.
 
 | Simbolo | Nome | Conversione in s | Esatto | Fonte | Note |
 |---|---|---|---|---|---|
-| `t_P` | tempo di Planck | v × 5.391247e-44 | — | 3 |  |
+| `t_P` | tempo di Planck | v × 5.391247e-44 | — | 10 |  |
 | `fs` | femtosecondo | v × 1e-15 | decimale | 0 |  |
 | `ps` | picosecondo | v × 1e-12 | decimale | 0 |  |
 | `ns` | nanosecondo | v × 1e-09 | decimale | 0 | fx-CG50 |
@@ -241,10 +244,10 @@ Riferimento: `kg`, 27 unita'.
 
 | Simbolo | Nome | Conversione in kg | Esatto | Fonte | Note |
 |---|---|---|---|---|---|
-| `m_e` | massa dell'elettrone | v × 9.1093837015e-31 | — | 3 |  |
+| `m_e` | massa dell'elettrone | v × 9.1093837139e-31 | — | 10 |  |
 | `u` | unita' di massa atomica | v × 1.6605390666e-27 | — | 3 | fx-CG50 |
 | `Da` | dalton (= u) | v × 1.6605390666e-27 | — | 3 |  |
-| `m_p` | massa del protone | v × 1.67262192369e-27 | — | 3 |  |
+| `m_p` | massa del protone | v × 1.67262192595e-27 | — | 10 |  |
 | `ng` | nanogrammo | v × 1e-12 | decimale | 0 |  |
 | `µg` | microgrammo | v × 1e-09 | decimale | 0 |  |
 | `mg` | milligrammo | v × 1e-06 | decimale | 0 | fx-CG50 |
@@ -265,9 +268,9 @@ Riferimento: `kg`, 27 unita'.
 | `slug` | slug | v × 14.593902937206 | — | 1 | fx-CG50 |
 | `ton(short)` | tonnellata corta | v × 907.18474 | decimale | 0 | fx-CG50 |
 | `ton(long)` | tonnellata lunga | v × 1016.0469088 | decimale | 0 | fx-CG50 |
-| `m_P` | massa di Planck | v × 2.176434e-08 | — | 3 |  |
-| `M_T` | massa della Terra | v × 5.9722e+24 | — | 4 |  |
-| `M_S` | massa del Sole | v × 1.98847e+30 | — | 4 |  |
+| `m_P` | massa di Planck | v × 2.176434e-08 | — | 10 |  |
+| `M_T` | massa della Terra | v × 5.972167867791379e+24 | — | 4 |  |
+| `M_S` | massa del Sole | v × 1.988409870698051e+30 | — | 4 |  |
 
 ### Angolo piano
 
@@ -403,8 +406,8 @@ Riferimento: `J`, 35 unita'. E = mc²: vedi Massa ↔ energia.
 
 | Simbolo | Nome | Conversione in J | Esatto | Fonte | Note |
 |---|---|---|---|---|---|
-| `Ry` | rydberg | v × 2.1798723611035e-18 | — | 3 |  |
-| `Eh` | hartree | v × 4.3597447222071e-18 | — | 3 |  |
+| `Ry` | rydberg | v × 2.1798723611029888e-18 | — | 10 |  |
+| `Eh` | hartree | v × 4.359744722206e-18 | — | 10 |  |
 | `eV` | elettronvolt | v × 1.602176634e-19 | decimale | 0 | fx-CG50, SI |
 | `keV` | chiloelettronvolt | v × 1.602176634e-16 | decimale | 0 |  |
 | `MeV` | megaelettronvolt | v × 1.602176634e-13 | decimale | 0 |  |

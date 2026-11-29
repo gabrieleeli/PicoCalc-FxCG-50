@@ -1,10 +1,21 @@
 #pragma once
+#if FXAI_SERVICE_PHYSCONST
+#include "physical_constants.hpp"
+#endif
 #include <cstddef>
 #include <cstdint>
 
 namespace fx::help {
 struct Entry { const char* symbol; const char* meaning; const char* example; };
+#if FXAI_SERVICE_PHYSCONST
+// v1.22.1 (Plus): una pagina e' una tabella di voci fisse oppure (constGroup >= 0)
+// un gruppo della tabella delle costanti (physical_constants.hpp): simbolo =
+// glifo, significato = nome italiano, riquadro = nome del parser, valore,
+// incertezza ed esempio del gruppo. Le pagine delle costanti non copiano dati.
+struct Page { const char* title; const Entry* entries; std::uint8_t count; std::int8_t constGroup = -1; };
+#else
 struct Page { const char* title; const Entry* entries; std::uint8_t count; };
+#endif
 
 inline constexpr Entry arithmetic[] = {
  {"+  -", "Somma e differenza", "8 + 3 = 11"},
@@ -38,6 +49,7 @@ inline constexpr Entry greek_upper[] = {
  {"Ρ Σ Τ Υ", "Rho, sigma, tau, upsilon", "Sigma maiuscola indica una somma"},
  {"Φ Χ Ψ Ω", "Phi, chi, psi, omega", "Omega può indicare una frequenza"},
 };
+#if !FXAI_SERVICE_PHYSCONST
 inline constexpr Entry constants[] = {
  {"pi", "Rapporto circonferenza/diametro", "pi ~= 3.14159265"},
  {"e", "Base dei logaritmi naturali", "e ~= 2.71828183"},
@@ -46,6 +58,7 @@ inline constexpr Entry constants[] = {
  {"sqrt2", "Radice di due", "sqrt2 ~= 1.41421356"},
  {"eulerGamma", "Costante di Eulero-Mascheroni", "eulerGamma ~= 0.57721"},
 };
+#endif
 inline constexpr Entry functions[] = {
  {"sin  cos  tan", "Funzioni trigonometriche", "sin(30) in modalita DEG"},
  {"asin  acos  atan", "Trigonometriche inverse", "asin(0.5)"},
@@ -144,7 +157,14 @@ inline constexpr Entry run_matrix_v17[] = {
 };
 inline constexpr Page pages[] = {
  {"ARITMETICA", arithmetic, 6}, {"POTENZE E RADICI", powers_roots, 6},
+#if FXAI_SERVICE_PHYSCONST
+ {"LETTERE GRECHE", greek, 6},
+ // Costanti (v1.22.1, Plus): titolo e voci dalla tabella unica, un gruppo per pagina.
+ {nullptr, nullptr, 0, 0}, {nullptr, nullptr, 0, 1}, {nullptr, nullptr, 0, 2}, {nullptr, nullptr, 0, 3},
+ {nullptr, nullptr, 0, 4}, {nullptr, nullptr, 0, 5}, {nullptr, nullptr, 0, 6},
+#else
  {"LETTERE GRECHE", greek, 6}, {"COSTANTI MATEMATICHE", constants, 6},
+#endif
  {"FUNZIONI", functions, 6}, {"CALCOLO", calculus, 6},
  {"INSIEMI E LOGICA", sets_logic, 6}, {"STATISTICA", statistics, 6},
  {"GRAFICI", graphing, 6}, {"COMPLESSI / MATRICI", complex_matrix, 6},
@@ -154,4 +174,22 @@ inline constexpr Page pages[] = {
  {"CONFRONTI E FRAZIONI", run_matrix_v17, 6},
 };
 inline constexpr std::size_t PageCount = sizeof(pages) / sizeof(pages[0]);
+#if FXAI_SERVICE_PHYSCONST
+// Voci visibili insieme sullo schermo di SYMBOLS (le altre scorrono).
+inline constexpr unsigned VisibleRows = 6;
+
+inline bool isConstantPage(const Page& p) noexcept { return p.constGroup >= 0; }
+inline const char* pageTitle(const Page& p) noexcept {
+    return isConstantPage(p) ? physconst::constGroups()[static_cast<std::size_t>(p.constGroup)].title : p.title;
+}
+inline std::size_t entryCount(const Page& p) noexcept {
+    return isConstantPage(p) ? physconst::constantsOf(static_cast<std::size_t>(p.constGroup)).size() : p.count;
+}
+inline const char* entrySymbol(const Page& p, std::size_t i) noexcept {
+    return isConstantPage(p) ? physconst::constantsOf(static_cast<std::size_t>(p.constGroup))[i].glyph : p.entries[i].symbol;
+}
+inline const char* entryMeaning(const Page& p, std::size_t i) noexcept {
+    return isConstantPage(p) ? physconst::constantsOf(static_cast<std::size_t>(p.constGroup))[i].nameIT : p.entries[i].meaning;
+}
+#endif
 } // namespace fx::help

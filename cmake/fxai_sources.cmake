@@ -185,6 +185,12 @@ fxai_feature(MODE DISTRIBUTION BOARDS PICO_PLUS_2W SYMBOLS DistributionApp SOURC
 # modalita' della v1.16.0 (calc_library.cpp, conversion_app.cpp).
 fxai_feature(SERVICE UNITS     BOARDS PICO_PLUS_2W SYMBOLS 2fx5units 2fx7unitfmt
   SOURCES src/units.cpp src/unit_formats.cpp src/apps/conversion_plus_app.cpp)
+# v1.22.1: catalogo delle costanti (dal branch della v1.14.0 mai unito): l'unica
+# tabella physical_constants.cpp (CODATA 2022, SI 2019, IAU) letta dal parser,
+# dall'editor e dalla cronologia (glifi), da OPTN › CONST di Run-Matrix (due
+# livelli), dalle pagine COSTANTI di SYMBOLS e dalle unita' atomiche di units.cpp;
+# solo sulla Plus (il Pico 2 W congelato tiene le 22 costanti della v1.16.0).
+fxai_feature(SERVICE PHYSCONST BOARDS PICO_PLUS_2W SYMBOLS 2fx9physconst SOURCES src/physical_constants.cpp)
 # Python: MicroPython v1.24.1 (porta embed, third_party/micropython) compilato in C
 # senza warning ne' sanitizer (codice di terzi, come FatFs e LittleFS).
 file(GLOB _fxai_mp_py RELATIVE ${FXAI_ROOT} ${FXAI_ROOT}/third_party/micropython/micropython_embed/py/*.c)
@@ -252,7 +258,8 @@ set(FXAI_PLUS_UI_SIZE_SOURCES
   ${FXAI_ROOT}/src/apps/dyna_app.cpp ${FXAI_ROOT}/src/apps/recursion_app.cpp ${FXAI_ROOT}/src/apps/spreadsheet_app.cpp
   ${FXAI_ROOT}/src/apps/conic_app.cpp ${FXAI_ROOT}/src/apps/symbols_app.cpp ${FXAI_ROOT}/src/geometry_file.cpp
   # v1.22.1: tabelle e convertitori di CONVERSION e il suo controller (un tasto alla volta)
-  ${FXAI_ROOT}/src/units.cpp ${FXAI_ROOT}/src/unit_formats.cpp ${FXAI_ROOT}/src/apps/conversion_plus_app.cpp)
+  ${FXAI_ROOT}/src/units.cpp ${FXAI_ROOT}/src/unit_formats.cpp ${FXAI_ROOT}/src/apps/conversion_plus_app.cpp
+  ${FXAI_ROOT}/src/physical_constants.cpp)
 # v1.22.1: sulla Plus anche il codice freddo fuori dai motori di calcolo e di disegno
 # (un tasto, un salvataggio o un trasferimento alla volta): editor naturale,
 # cronologia e ricalcolo di Run-Matrix (il valutatore resta a -O2), diagnostica,

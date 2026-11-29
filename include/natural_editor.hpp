@@ -176,6 +176,9 @@ private:
     void overwriteAtCursor();       // sovrascrittura in Line: toglie il token sotto il cursore
     NodePtrAlias takeArgument();    // SHIFT+INS: il valore a destra del cursore (Row) o nullptr
     void mergeWord();
+#if FXAI_SERVICE_PHYSCONST
+    void mergeDigitConstant();   // g0, physa0... scritti a mano: un token (v1.22.1, Plus)
+#endif
     void pushUndo();
     void checkLimits();   // rolls back the edit recorded by the last pushUndo() and throws
 };

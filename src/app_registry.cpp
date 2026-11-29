@@ -261,7 +261,11 @@ constexpr AppInfo kApps[AppCount] = {
 #endif
 };
 
+#if FXAI_SERVICE_PHYSCONST
+const char* const kHExpression[] = {"expression.hpp", "expression_ast.hpp", "value.hpp", "calc_library.hpp", "physical_constants.hpp", nullptr};
+#else
 const char* const kHExpression[] = {"expression.hpp", "expression_ast.hpp", "value.hpp", "calc_library.hpp", nullptr};
+#endif
 const char* const kHExact[] = {"exact.hpp", nullptr};
 const char* const kHEditor[] = {"natural_editor.hpp", "line_editor.hpp", nullptr};
 const char* const kHRender[] = {"math_renderer.hpp", nullptr};
@@ -281,7 +285,11 @@ const char* const kHUnits[] = {"units.hpp", "unit_formats.hpp", "point_a.hpp", n
 #else
 const char* const kHUnits[] = {"point_a.hpp", nullptr};
 #endif
+#if FXAI_SERVICE_PHYSCONST
+const char* const kHHelp[] = {"cheatsheet.hpp", "physical_constants.hpp", nullptr};   // v1.22.1: pagine COSTANTI
+#else
 const char* const kHHelp[] = {"cheatsheet.hpp", nullptr};
+#endif
 const char* const kHRunCore[] = {"run_matrix.hpp", nullptr};
 const char* const kHModels[] = {"app_models.hpp", nullptr};
 const char* const kHGraphCore[] = {"graph_model.hpp", "graph_engine.hpp", "graph_solve.hpp", "table_model.hpp", "limits.hpp", nullptr};
