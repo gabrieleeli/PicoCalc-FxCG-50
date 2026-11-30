@@ -323,6 +323,19 @@ void EActivityApp::resume(Context& ctx) {
 }
 
 bool EActivityApp::tick(Context& ctx) {
+#if FXAI_BOARD_PICO_PLUS_2W
+    // v1.23.0: il documento il cui salvataggio non e' riuscito (microSD estratta)
+    // si salva appena la scheda torna; le modifiche restano in memoria finche' no.
+    if (pendingSave_ && open_ && modified_ && !runner_.running() && screen_ == Screen::Doc && ctx.now() - lastSaveTry_ >= 1000) {
+        lastSaveTry_ = ctx.now();
+        files::FileSystem* fs = userFiles(ctx);
+        if (fs && fs->status() == files::Status::Ok) {
+            try { saveDocument(ctx, fileName_); ctx.toast("Salvato " + files::stem(fileName_) + " (microSD inserita)"); }
+            catch (const MathError&) { pendingSave_ = false; }
+            return true;
+        }
+    }
+#endif
     if (!runner_.running()) return false;
     const step::Clock clock = [&ctx] { return ctx.now(); };
     try {
@@ -469,7 +482,19 @@ void EActivityApp::saveDocument(Context& ctx, const std::string& file) {
     leaveLine(ctx);
     eact::Document& d = frames_.front().doc;
     d.memories = encodeParts(ctx.ws, memoryParts());
+#if FXAI_BOARD_PICO_PLUS_2W
+    try { writeDocument(ctx, file, d); }
+    catch (const MathError&) {
+        // v1.23.0: senza SD (o estratta) il documento resta aperto con le modifiche
+        files::FileSystem* fs = userFiles(ctx);
+        const files::Status st = fs ? fs->status() : files::Status::NoCard;
+        if (st != files::Status::Ok) { pendingSave_ = true; lastSaveTry_ = ctx.now(); }
+        throw;
+    }
+    pendingSave_ = false;
+#else
     writeDocument(ctx, file, d);
+#endif
     fileName_ = file;
 #if FXAI_SERVICE_FLASHMIG
     if (ctx.fileRoot().empty())

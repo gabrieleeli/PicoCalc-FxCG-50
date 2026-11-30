@@ -453,6 +453,10 @@ struct ProgramApp::View {
     std::unique_ptr<ConsoleHost> host;
     std::unique_ptr<code::ProjectSources> sources;
     std::unique_ptr<prog::Machine> machine;
+    // v1.23.0 (E1): un salvataggio non riuscito per la microSD si riprova da solo
+    // quando la scheda torna (tick, ogni secondo); il testo resta nell'editor.
+    bool pendingSave{false};
+    std::uint32_t lastSaveTry{0};
     step::Runner runner;
     LineEditor input{200};
     bool finished{false};
@@ -676,8 +680,13 @@ void saveFile(Context& ctx, V& v) {
         rs = st.spliceBlock(v.file, v.blockOffset, v.blockLength, t);
         if (rs == files::Status::Ok) { v.fileSize = v.fileSize - v.blockLength + t.size(); v.blockLength = t.size(); }
     } else rs = st.writeText(v.file, v.editor.text());
-    if (rs != files::Status::Ok) storeError(ctx, rs, "non salvato");   // il file sulla SD resta quello di prima (scrittura atomica)
+    if (rs != files::Status::Ok) {
+        // v1.23.0 (E1): il testo resta nell'editor e si salva quando la microSD torna
+        if (rs == files::Status::NoCard || rs == files::Status::IoError) v.pendingSave = true;
+        storeError(ctx, rs, "non salvato");      // il file sulla SD resta quello di prima (scrittura atomica)
+    }
     v.modified = false;
+    v.pendingSave = false;
 }
 void openEditor(Context& ctx, V& v, const std::string& path, int line = 0, int column = 0) {
     code::Store st = store(ctx);
@@ -1271,6 +1280,15 @@ void migrate(Context& ctx, V& v) {
 
 // ================================================================ App
 void ProgramApp::enter(Context& ctx) {
+    if (kept_ && v_) {
+        // v1.23.0 (E1): si torna all'editor con le modifiche che non si erano potute salvare
+        kept_ = false;
+        v_->pendingSave = !v_->unnamed;
+        v_->lastSaveTry = 0;
+        ctx.toast(v_->unnamed ? std::string("File senza nome: le modifiche sono ancora qui")
+                              : "Modifiche di " + baseName(v_->file) + " non salvate (microSD): si salvano quando la scheda torna", 3000);
+        return;
+    }
     v_ = std::make_unique<View>();
     View& v = *v_;
     v.dir = ctx.ws.program.folder;
@@ -1281,6 +1299,15 @@ void ProgramApp::enter(Context& ctx) {
 void ProgramApp::leave(Context& ctx) {
     if (v_ && v_->screen == Edit && v_->modified && !v_->unnamed) {
         try { saveFile(ctx, *v_); } catch (...) {}       // EXIT/MENU dall'editor: il programma resta salvato
+    }
+    // v1.23.0 (E1): se non si e' potuto salvare (microSD estratta, piena, protetta) o
+    // il file non ha nome, il testo non si butta: l'editor resta in memoria (senza
+    // l'esecuzione) e si riapre al ritorno; si scarta solo con il No della conferma.
+    if (v_ && v_->screen == Edit && v_->modified) {
+        if (v_->installer) v_->installer->cancel();
+        v_->machine.reset(); v_->sources.reset(); v_->host.reset();
+        kept_ = true;
+        return;
     }
     if (v_ && v_->screen == Edit) rememberPos(ctx, *v_);   // PM-13 (il file senza nome non si ricorda)
     if (v_ && v_->installer) v_->installer->cancel();
@@ -1322,6 +1349,16 @@ bool ProgramApp::tick(Context& ctx) {
     if (!v_) return false;
     View& v = *v_;
     bool changed = false;
+    // v1.23.0 (E1): il salvataggio rimasto in sospeso riparte quando la microSD c'e'
+    if (v.pendingSave && v.screen == Edit && v.modified && !v.unnamed && ctx.now() - v.lastSaveTry >= 1000) {
+        v.lastSaveTry = ctx.now();
+        files::FileSystem* card = sd(ctx);
+        if (card && card->status() == files::Status::Ok) {
+            try { saveFile(ctx, v); ctx.toast("Salvato " + baseName(v.file) + " (microSD inserita)"); }
+            catch (const MathError&) { v.pendingSave = false; }   // errore vero (piena, protetta): SAVE di nuovo
+            changed = true;
+        }
+    }
     // download dell'indice
     if (v.fetchingIndex) {
         net::Fetcher* f = ctx.platform.fetcher();

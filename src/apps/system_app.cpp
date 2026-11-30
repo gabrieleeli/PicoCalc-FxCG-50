@@ -267,7 +267,7 @@ void SystemApp::draw(Context& ctx, gfx::Canvas& c) {
         const int b = ctx.platform.batteryPercent();
         line("Batteria", b < 0 ? std::string("n/d (USB)") : std::to_string(b) + "%" + (ctx.platform.charging() ? " in carica" : ""));
 #if FXAI_BOARD_PICO_PLUS_2W
-        line("File", "microSD (flash: solo il workspace)");   // v1.23.0
+        line("File", "microSD");                             // v1.23.0: la flash tiene solo il workspace
 #endif
         line("Wi-Fi", ctx.platform.chat() ? ctx.platform.chat()->wifiStatus() : "non disponibile");
         y += 6;

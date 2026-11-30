@@ -31,8 +31,9 @@ std::string kb(std::uint64_t bytes) { return std::to_string((bytes + 1023) / 102
 // E5 (v1.23.0): molti file della PicoCalc (.pcpict, .pcgraph...) finiscono con il
 // loro CRC-32; il CRC-32 di un messaggio seguito dal suo CRC e' sempre la
 // costante 0x2144DF1C, quindi due immagini diverse della stessa lunghezza hanno
-// lo stesso CRC. "Uguale" si decide confrontando i byte; il CRC che controlla
-// la copia (e l'elenco del record) parte da un seme, che rompe quella proprieta'.
+// lo stesso CRC, e lo stesso vale con qualunque seme (il CRC e' affine: lo stato
+// finale dipende solo dalla lunghezza). "Uguale" e la verifica della copia si
+// decidono confrontando i byte; il CRC con il seme serve solo all'elenco del record.
 std::uint32_t seed() { return storage::crc32("PicoCalc v1.23.0 flash->SD", 26); }
 } // namespace
 
@@ -490,9 +491,15 @@ bool Migration::stepWrite(step::Budget& b) {
                 if (c != files::Status::Ok) { failSd(c, "scrittura di " + j.dst); return false; }
                 // La flash deve dare gli stessi byte del confronto.
                 if (j.crc != f.crc || j.size != f.size) { unreadable(); return true; }
+                // Verifica: il .tmp riletto dalla SD contro il file riletto dalla flash, byte per
+                // byte (E5: il CRC-32 non distingue due file della stessa lunghezza che finiscono
+                // con il loro CRC, anche con un seme: e' affine e lo stato finale dipende solo
+                // dalla lunghezza). Il CRC resta per l'elenco del record.
                 const files::Status o = sd_->openRead(j.tmp, j.reader);
                 if (o != files::Status::Ok) { failSd(o, "verifica di " + j.dst); return false; }
-                j.crc = seed(); j.size = 0;
+                if (fs_->openRead(f.source, j.other) != files::Status::Ok) { unreadable(); return true; }
+                j.peer.resize(buffer_.size());
+                j.size = 0;
                 j.stage = 3;
                 break;
             }
@@ -502,14 +509,21 @@ bool Migration::stepWrite(step::Budget& b) {
             j.size += got;
             break;
         }
-        case 3: {   // rilettura del .tmp con il CRC
+        case 3: {   // rilettura del .tmp e della flash, confronto dei byte
             if (!b.consume()) return true;
-            std::size_t got = 0;
-            const files::Status r = j.reader->read(buffer_.data(), buffer_.size(), got);
+            std::size_t got = 0, want = 0;
+            const files::Status r = readFull(*j.reader, buffer_.data(), buffer_.size(), got);
             if (r != files::Status::Ok) { failSd(r, "verifica di " + j.dst); return false; }
-            if (got) { j.crc = storage::crc32(buffer_.data(), got, j.crc); j.size += got; break; }
-            j.reader.reset();
-            if (j.crc != f.crc || j.size != f.size) { failSd(files::Status::IoError, "verifica del CRC di " + j.dst); return false; }
+            const files::Status s = readFull(*j.other, j.peer.data(), j.peer.size(), want);
+            if (s != files::Status::Ok) { unreadable(); return true; }
+            if (got != want || std::memcmp(buffer_.data(), j.peer.data(), got) != 0) {
+                failSd(files::Status::IoError, "verifica di " + j.dst + ": byte diversi");
+                return false;
+            }
+            j.size += got;
+            if (got) break;
+            j.reader.reset(); j.other.reset();
+            if (j.size != f.size) { failSd(files::Status::IoError, "verifica di " + j.dst); return false; }
             const files::Status n = sd_->rename(j.tmp, j.dst);
             if (n != files::Status::Ok) { failSd(n, "rinomina di " + j.dst); return false; }
             if (toSnapshot) f.snapshotDone = true;
@@ -722,8 +736,8 @@ std::string bootNotice(const Migration& m, files::FileSystem* sd) {
     if (m.state() != State::Pending || m.files().empty()) return {};
     const bool card = sd && sd->status() == files::Status::Ok;
     if (card) return {};
-    return "Storage ERROR: inserire la microSD: " + std::to_string(m.files().size()) +
-           " file della flash interna (v1.22.1) da copiare; restano intatti nella flash (elenco in SYSTEM > FLASH)";
+    return "Storage ERROR: inserire la microSD per copiare " + std::to_string(m.files().size()) +
+           " file della flash interna (restano intatti)";
 }
 
 } // namespace fx::fmig

@@ -11,6 +11,12 @@
 //                    simulated microSD (e.g. "sdcopy libraries PICOCALC/LIB/IMPORT")
 //   sd <off|on|ro>   v1.21.0: card removed, inserted again, or write-protected (reads work,
 //                    every write fails like FR_WRITE_PROTECTED)
+//   flashcopy <src> <dst>  v1.23.0 (Pico Plus 2 W): copy a file or folder of the repository
+//                    into the internal flash of v1.22.1 (the old LittleFS at 0x401000,
+//                    written with the v1.22.1 file system), e.g. to show the migration
+//   flashdir <path>  v1.23.0: an (empty) folder in that old LittleFS
+//   reboot           v1.23.0: power cycle: a new Firmware boots from the same flash and card
+//   slow <n>         v1.23.0: the next command runs only n main-loop steps (a long job half done)
 // The microSD card is a 16 MB RAM card; with PICOCALC_SD_IMAGE=<file> it is a
 // FAT/exFAT disk image instead (for example a copy of a real card), used
 // through the same FatFs code as the firmware.
@@ -21,9 +27,12 @@
 #include "fatfs_store.hpp"
 #include "file_disk.hpp"
 #include "firmware.hpp"
+#include "flash_fs.hpp"
+#include "storage.hpp"
 #include "keyboard_input.hpp"
 #include "mem_pools.hpp"
 #include <cstdio>
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -86,15 +95,16 @@ int main(int argc, char** argv) {
         board::host::setFileSystem(&imageFs);
     }
     fx::BoardPlatform platform;
-    fx::Firmware fw(platform, board::storageFlash());
-    fw.boot();
+    auto fwp = std::make_unique<fx::Firmware>(platform, board::storageFlash());
+    fwp->boot();
     // Like the firmware main loop: keys, then frames while the active mode
     // still has work (e.g. GRAPH draws its curves incrementally).
+    int pumpLimit = 2000;
     auto pump = [&]() {
         std::uint16_t raw;
-        while (board::pollKey(raw)) fw.rawKey(raw);
+        while (board::pollKey(raw)) fwp->rawKey(raw);
         board::host::advance(20);
-        for (int i = 0; i < 2000 && fw.step(); ++i) { fw.draw(board::graphics()); board::present(); board::host::advance(2); }
+        for (int i = 0; i < pumpLimit && fwp->step(); ++i) { fwp->draw(board::graphics()); board::present(); board::host::advance(2); }
     };
     pump();
     std::string line;
@@ -102,6 +112,7 @@ int main(int argc, char** argv) {
     while (std::getline(*in, line)) {
         ++lineNo;
         if (line.empty() || line[0] == '#') continue;
+        const bool slowed = pumpLimit != 2000;
         std::istringstream ss(line);
         std::string cmd; ss >> cmd;
         std::string arg; std::getline(ss, arg); if (!arg.empty() && arg[0] == ' ') arg.erase(0, 1);
@@ -141,6 +152,38 @@ int main(int argc, char** argv) {
             else { std::fprintf(stderr, "line %d: %s not found\n", lineNo, from.string().c_str()); return 1; }
             pump();
         }
+#if FXAI_BOARD_PICO_PLUS_2W
+        else if (cmd == "flashcopy" || cmd == "flashdir") {
+            // the LittleFS of v1.22.1 in the old flash area (the same file system code)
+            fx::files::LittleFsFileSystem old(board::host::legacyFileFlashModel());
+            if (cmd == "flashdir") { (void)old.makeDirs(arg); continue; }
+            std::istringstream as(arg);
+            std::string src, dst;
+            as >> src >> dst;
+            namespace fsys = std::filesystem;
+            const fsys::path root = argv[2] == std::string("-") ? fsys::current_path() : fsys::absolute(argv[2]).parent_path().parent_path().parent_path();
+            auto copyFile = [&](const fsys::path& from, const std::string& to) {
+                std::ifstream f(from, std::ios::binary);
+                const std::string data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+                const std::size_t slash = to.rfind('/');
+                if (slash != std::string::npos) (void)old.makeDirs(to.substr(0, slash));
+                (void)fx::files::writeAtomic(old, to, reinterpret_cast<const std::uint8_t*>(data.data()), data.size());
+            };
+            const fsys::path from = root / src;
+            if (fsys::is_directory(from)) {
+                for (const auto& e : fsys::recursive_directory_iterator(from))
+                    if (e.is_regular_file()) copyFile(e.path(), dst + "/" + fsys::relative(e.path(), from).generic_string());
+            } else if (fsys::is_regular_file(from)) copyFile(from, dst);
+            else { std::fprintf(stderr, "line %d: %s not found\n", lineNo, from.string().c_str()); return 1; }
+        }
+#endif
+        else if (cmd == "slow") { pumpLimit = std::max(1, std::atoi(arg.c_str())); continue; }
+        else if (cmd == "reboot") {
+            fwp.reset();                                        // power off: RAM lost, flash and card kept
+            fwp = std::make_unique<fx::Firmware>(platform, board::storageFlash());
+            fwp->boot();
+            pump();
+        }
         else if (cmd == "sd") {
             // the RAM card (the image card has no presence switch: only "ro" applies to it)
             static fx::files::FileSystem* base = board::fileSystem();
@@ -152,10 +195,11 @@ int main(int argc, char** argv) {
             pump();
         }
         else if (cmd == "shot") {
-            fw.draw(board::graphics()); board::present();
+            fwp->draw(board::graphics()); board::present();
             if (!board::host::savePng(out + "/" + arg)) { std::fprintf(stderr, "cannot write %s\n", arg.c_str()); return 1; }
             std::printf("shot %s\n", arg.c_str());
         } else { std::fprintf(stderr, "line %d: unknown command %s\n", lineNo, cmd.c_str()); return 1; }
+        if (slowed && cmd != "shot") pumpLimit = 2000;         // "slow" vale per un comando
     }
     return 0;
 }

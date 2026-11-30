@@ -50,7 +50,6 @@ bool viewTick(Context& ctx) {
         // Un errore (SD piena, protetta, Break...) non fa ripartire la copia da sola:
         // si riprova con F1, o togliendo e reinserendo la scheda.
         if (m->outcome() != Outcome::Done && m->outcome() != Outcome::NoCard) m->autoArmed = false;
-        if (m->outcome() == Outcome::Done) ctx.toast("File della flash copiati sulla microSD", 2500);
     }
     return ran;
 }
@@ -84,7 +83,12 @@ bool viewKey(Context& ctx, const KeyEvent& ev) {
     case Key::F2: if (m->state() == State::Pending) { m->ui.list = true; m->ui.top = 0; } return true;
     case Key::F3: if (canConclude(*m)) m->ui.confirm = true; return true;
     case Key::Exit:
-        if (m->state() == State::Pending) m->autoArmed = false;   // "piu' tardi": niente avvio automatico finche' la SD non cambia
+        // "piu' tardi" con la SD inserita: niente avvio automatico finche' la scheda non
+        // viene tolta e reinserita. Senza SD resta armato: la copia parte quando arriva.
+        if (m->state() == State::Pending) {
+            files::FileSystem* sd = ctx.platform.files();
+            if (sd && sd->status() == files::Status::Ok) m->autoArmed = false;
+        }
         return false;
     default: return true;
     }
@@ -153,6 +157,13 @@ void viewDraw(Context& ctx, gfx::Canvas& c) {
         para(std::to_string(m->files().size()) + " file e " + std::to_string(m->folders().size()) + " cartelle della v1.22.1 (" +
                  kb(m->bytes()) + ") da copiare sulla microSD nello stesso percorso. Nella flash restano intatti (sola lettura).", Ink);
         if (!m->problems().empty()) para(std::to_string(m->problems().size()) + " voci illeggibili (F2 FILE).", Warn);
+        if (!m->ui.runner.running() && m->outcome() == Outcome::None) {
+            files::FileSystem* sd = ctx.platform.files();
+            const files::Status st = sd ? sd->status() : files::Status::NoCard;
+            para(st == files::Status::Ok ? std::string("microSD pronta: F1 COPIA.")
+                                         : std::string(files::statusMessage(st)) + ". La copia parte quando la scheda c'e'.",
+                 st == files::Status::Ok ? Ok : Warn);
+        }
         break;
     case State::Unreadable:
         para("Il LittleFS della v1.22.1 nella flash non si monta: nulla e' stato formattato o cancellato. F3 CONCLUDI libera l'area "
@@ -170,7 +181,7 @@ void viewDraw(Context& ctx, gfx::Canvas& c) {
         const std::string& cur = m->current();
         ui::textFit(c, 6, y, cur.size() > 9 && cur.compare(0, 9, "PICOCALC/") == 0 ? cur.substr(9) : cur, 300, Muted, font::Face::Small);
         y += 18;
-        para("Copia in corso: ogni file si rilegge con il CRC prima di prendere il suo nome. AC: Break (riprende dopo).", Muted);
+        para("Copia in corso: ogni file si rilegge e si confronta byte per byte prima di prendere il suo nome. AC: Break (riprende dopo).", Muted);
     } else if (m->outcome() != Outcome::None && !m->message().empty()) {
         para(m->message(), m->outcome() == Outcome::Done ? Ok : m->outcome() == Outcome::Break ? Warn : Error);
     } else if (m->outcome() == Outcome::Done && m->state() == State::Absent) {
@@ -180,8 +191,9 @@ void viewDraw(Context& ctx, gfx::Canvas& c) {
         ui::errorBox(c, "CONCLUDI", m->state() == State::Unreadable
                                         ? "Liberare l'area del LittleFS illeggibile? I suoi dati si perdono. EXE = conferma, EXIT = annulla"
                                         : "Concludere senza i file illeggibili? Restano nella flash e si perdono quando l'area si libera. EXE = conferma");
-    const char* k[6] = {m->state() == State::Pending ? (m->outcome() == Outcome::None ? "COPIA" : "RIPRENDI") : nullptr,
-                        m->state() == State::Pending ? "FILE" : nullptr, canConclude(*m) ? "CONCLUDI" : nullptr, nullptr, nullptr, nullptr};
+    const bool idle = !m->ui.runner.running();
+    const char* k[6] = {idle && m->state() == State::Pending ? (m->outcome() == Outcome::None ? "COPIA" : "RIPRENDI") : nullptr,
+                        idle && m->state() == State::Pending ? "FILE" : nullptr, idle && canConclude(*m) ? "CONCLUDI" : nullptr, nullptr, nullptr, nullptr};
     ui::softKeys(c, k);
 }
 

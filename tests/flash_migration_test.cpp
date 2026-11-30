@@ -572,6 +572,57 @@ int main() {
         CHECK(deserializeWorkspace(bad.data(), bad.size(), iso) && !iso.archive.migrated);   // sezione isolata
         CHECK(std::find(iso.damagedSections.begin(), iso.damagedSections.end(), 0x0001) != iso.damagedSections.end());
     }
+    // ================================================================ 12. E5: la verifica della copia confronta i byte
+    {
+        // Una SD che rilegge il .tmp con un'altra immagine della stessa lunghezza (stesso
+        // CRC-32, anche con un seme): la verifica deve fallire e il file non prende il nome.
+        class Lying final : public files::FileSystem {
+        public:
+            Lying(files::FileSystem& u, Bytes other) : u_(u), other_(std::move(other)) {}
+            const char* name() const noexcept override { return u_.name(); }
+            Status status() override { return u_.status(); }
+            Status list(const std::string& d, std::vector<files::Entry>& o) override { return u_.list(d, o); }
+            Status stat(const std::string& p, files::Entry& o) override { return u_.stat(p, o); }
+            Status openRead(const std::string& p, std::unique_ptr<files::Reader>& o) override {
+                if (!files::hasExtension(p, ".tmp")) return u_.openRead(p, o);
+                class R final : public files::Reader {
+                public:
+                    explicit R(Bytes b) : b_(std::move(b)) {}
+                    Status read(void* d, std::size_t n, std::size_t& got) override {
+                        got = std::min(n, b_.size() - pos_);
+                        std::memcpy(d, b_.data() + pos_, got);
+                        pos_ += got;
+                        return Status::Ok;
+                    }
+                private:
+                    Bytes b_;
+                    std::size_t pos_{0};
+                };
+                o = std::make_unique<R>(other_);
+                return Status::Ok;
+            }
+            Status openWrite(const std::string& p, std::unique_ptr<files::Writer>& o) override { return u_.openWrite(p, o); }
+            Status remove(const std::string& p) override { return u_.remove(p); }
+            Status rename(const std::string& a, const std::string& b) override { return u_.rename(a, b); }
+            Status makeDirs(const std::string& p) override { return u_.makeDirs(p); }
+            Status freeSpace(std::uint64_t& b) override { return u_.freeSpace(b); }
+        private:
+            files::FileSystem& u_;
+            Bytes other_;
+        };
+        OldFlash o;
+        o.add("PICOCALC/PICT/IMG.pcpict", pictFile(0x001F));
+        const Bytes red = pictFile(0xF800);
+        CHECK(red.size() == o.files["PICOCALC/PICT/IMG.pcpict"].size());
+        files::RamFileSystem sd(16u << 20);
+        Lying lying(sd, red);
+        Run r(o, lying);
+        CHECK(r.probe() == State::Pending && r.go() == Outcome::IoError);
+        CHECK(r.m->message().find("byte diversi") != std::string::npos);
+        CHECK(!exists(sd, "PICOCALC/PICT/IMG.pcpict") && leftovers(sd) == 0 && !r.ws.archive.migrated && !blank(o.flash, 0, 8192));
+        Run ok(o, sd);
+        CHECK(ok.probe() == State::Pending && ok.go() == Outcome::Done && readAll(sd, "PICOCALC/PICT/IMG.pcpict") == o.files["PICOCALC/PICT/IMG.pcpict"]);
+    }
     // ================================================================ 11. dal firmware: avvio, eActivity nella cartella dei conflitti
     {
         board::init();
