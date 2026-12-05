@@ -1,7 +1,52 @@
-# Build status — v1.23.0 (tutti i file dell'utente sulla microSD, partizione del firmware allargata sulla Plus; Raspberry Pi Pico 2 W congelato)
+# Build status — v1.24.0 (Recursion alla parità e migrazioni della flash interna tolte sulla Plus; Raspberry Pi Pico 2 W congelato)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.23.0" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.24.0" descrivono le build delle versioni precedenti.
+
+## v1.24.0 — branch `ccr-5c1a4710-kf17x9`
+
+Build pulite con `scripts/build.sh --clean --board <scheda>` (Release, `-O2`
+con gli stessi elenchi `-Os` della v1.23.0; sulla Plus `old_flash.cpp` e
+`rooted_fs.cpp` in `FXAI_PLUS_COLD_SIZE_SOURCES` al posto delle tre sorgenti
+della migrazione), Pico SDK 2.2.0, `gcc-arm-none-eabi` 13.2.1. Novità solo
+sulla Plus ([reports/SVILUPPO_v1.24.0.md](reports/SVILUPPO_v1.24.0.md)):
+Recursion alla parità (Available), migrazioni della flash interna tolte,
+LittleFS fuori dal firmware, controllo in sola lettura della flash delle
+versioni ≤ v1.22.1. **Nessun soffitto**: l'unico limite dell'immagine è il
+budget del 90 % della partizione. **Nessuna prova su hardware.**
+
+> **Raspberry Pi Pico 2 W congelato**: 1 957 784 byte; con `VERSION` ancora
+> 1.23.0 l'immagine è **identica byte per byte** (stesso SHA-256) alla build di
+> riferimento della v1.23.0 (`1b280ee`); mappa del linker con 230 oggetti e
+> simboli esclusi (231 nella v1.23.0: le tre sorgenti del servizio `FLASHMIG` e
+> il suo simbolo al posto delle due di `OLDFLASH` e del suo), nessuno
+> nell'immagine, e i **6 119 simboli di `arm-none-eabi-nm` agli stessi
+> indirizzi** della v1.23.0. 55/55 test; le 273 schermate degli script della
+> v1.22.1 identiche pixel per pixel.
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (7 555 072 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 916 288 byte) |
+| Partizione | 0x000000–0xEFBFFF (15 712 256 B), settore diagnostico 0xEFC000, BTstack 0xEFD000, record 0xEFF000 (invariati) | 2 MB, invariata |
+| Immagine flash | **3 777 160 byte** (`__flash_binary_end` = `0x1039A288`) = 24 % della partizione; budget 90 % = 14 141 030 B: restano **10 363 870 B**; **nessun soffitto** (dalla v1.23.0 la riserva del 10 % è 1 571 226 B); righe informative: il controllo in sola lettura del record della v1.8.0 resta attivo per altri 286 072 B (0x3E0000), quello del superblocco del LittleFS per altri 421 240 B (0x401000); +2 752 byte sulla v1.23.0 (3 774 408 B: tolti il lettore LittleFS, la migrazione e la schermata FLASH; aggiunti Recursion completa e il controllo) | **1 957 784 byte** (`0x101DDF98`), come la v1.23.0 |
+| Mappa del linker | `lfs_`, `LittleFsFileSystem`, `LegacyFs`, `2fx4fmig` e gli oggetti `lfs.c.o`, `lfs_util.c.o`, `flash_fs.cpp.o`, `legacy_fs.cpp.o`, `flash_migration.cpp.o`, `flash_migration_view.cpp.o` vietati (10 voci): nessuno nell'immagine | 230 esclusi, nessuno nell'immagine |
+| RAM statica | `__end__` = `0x2004CDF0` (+148 byte sulla v1.23.0) | invariata (`0x2004A8CC`) |
+| Heap SRAM | 176 656 byte (−148) | 186 164 byte |
+| Frame di stack | massimo invariato `libs::FolderSource::poll` 2 080 B (`SystemApp::enter` 1 904 B, +16); in Recursion al massimo 968 B (`RecursionApp::key`; `rec::table` 768 B, `rec::judge` 736 B) | invariati |
+| Warning | **nessuno** del compilatore | nessuno |
+| SHA-256 dell'UF2 locale | dopo `VERSION` 1.24.0 (fase 5) | dopo `VERSION` 1.24.0 (fase 5) |
+
+### Test
+
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | **87/87**: 82 suite C++ con **40 984** controlli (nuove: `old_flash_test` 77, `recursion_test` 143, `recursion_flow_test` 106; tolte con il codice: `flash_migration_test`, `flash_migration_v1221_test`, `legacy_readonly_test`; `architecture_test` 3 822), `mem_pools_smoke`, `python_modules_test`, `sd_interop_test`, `link_tool_test`, `libraries_index_test`, **`recursion_reference_py`** (riferimento Python indipendente di Recursion) | **55/55**: 54 suite con **16 990** controlli (`architecture_test` 2 672) e `mem_pools_smoke` |
+| AddressSanitizer + UBSan bloccante (`--sanitize`) | **87/87** sul codice finale (UBSan bloccante; nessun rapporto dei sanitizer nel log) | **55/55** sul codice finale |
+| ThreadSanitizer (`--tsan`) | superato (`mem_pools_tsan`) | superato |
+| Relay AI (Python, `unittest`) | 15/15 | — |
+| Fuzzing (≥ 300 s per harness nuovo o toccato) | sul codice finale: **`fuzz_recursion`** 160 390 esecuzioni (311 s), **`fuzz_oldflash`** 337 297 (302 s), `fuzz_modes` 919 157 (306 s), `fuzz_workspace` 1 453 688 (304 s), `fuzz_typedfile` 86 902 952 (305 s), `fuzz_expr` 548 796 (309 s), `fuzz_ui` 16 233 (321 s), `fuzz_eactivity` 3 809 (312 s) e con i soli documenti 4 470 536 (303 s). **Nessun crash, timeout o artefatto**; il primo giro di `fuzz_recursion` aveva trovato E9 (un errore dell'harness, non del firmware) | — |
+| Compatibilità | la flash **reale** della v1.22.1 non migrata dà l'avviso e resta identica byte per byte; quella lasciata dalla v1.23.0 (superblocco cancellato, sezione `0x0001`) non lo dà e la sezione resta (`old_flash_test`); `.pcrecur` v1 e sezione `0x0107` v1 della v1.17.0–v1.23.0 si leggono, la v2 si conserva tornando alla v1.23.0 (`recursion_test`) | record della v1.23.0 come prima |
+| Simulatore (`tools/sim_compare.py`) | **301 identici** a `docs/screenshots`: 274 identici alla v1.23.0, 22 nuovi (296 l'avviso, 297–317 Recursion), 5 rifatti per un cambiamento voluto (128 e 133–135: Recursion Available e alla parità; 295: «Dati salvati» del record senza la sezione della copia); tolti 284–287, 289 e 290 (la copia della v1.23.0) | 273 identici alla v1.23.0 (gli script della v1.22.1 con i simulatori compilati dai due codici) |
 
 ## v1.23.0 — branch `claude/zen-albattani-zmbih1`
 
