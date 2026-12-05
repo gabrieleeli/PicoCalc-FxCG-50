@@ -31,6 +31,8 @@ inline constexpr bool kPhysConst = FXAI_SERVICE_PHYSCONST != 0;
 inline constexpr bool kGraphParity = FXAI_SERVICE_GRAPHPARITY != 0;
 // v1.23.0 (solo Plus): copia dei file della flash interna (LittleFS della v1.22.1) sulla microSD.
 inline constexpr bool kFlashMig = FXAI_SERVICE_FLASHMIG != 0;
+// v1.24.0 (solo Plus): controllo in sola lettura della flash delle versioni <= v1.22.1.
+inline constexpr bool kOldFlash = FXAI_SERVICE_OLDFLASH != 0;
 inline constexpr bool kTypedFiles = FXAI_SERVICE_TYPEDFILES != 0;
 inline constexpr bool kModeShell = FXAI_SERVICE_MODESHELL != 0;
 inline constexpr bool kTextEdit = FXAI_SERVICE_TEXTEDIT != 0;

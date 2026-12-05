@@ -64,5 +64,8 @@ private:
     std::shared_ptr<fmig::Migration> migration_;     // shared_ptr: il tipo e' incompleto qui
     std::uint32_t lastSdPoll_{};
 #endif
+#if FXAI_SERVICE_OLDFLASH
+    bool recordFound_{false};                        // v1.24.0: il record nuovo c'era all'avvio
+#endif
 };
 } // namespace fx

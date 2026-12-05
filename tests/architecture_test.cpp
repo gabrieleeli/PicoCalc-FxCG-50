@@ -89,6 +89,7 @@ int buildFlag(const std::string& name) {
         {"FXAI_SERVICE_UNITS", FXAI_SERVICE_UNITS}, {"FXAI_SERVICE_PHYSCONST", FXAI_SERVICE_PHYSCONST},
         {"FXAI_SERVICE_GRAPHPARITY", FXAI_SERVICE_GRAPHPARITY},
         {"FXAI_SERVICE_FLASHMIG", FXAI_SERVICE_FLASHMIG},   // v1.23.0
+        {"FXAI_SERVICE_OLDFLASH", FXAI_SERVICE_OLDFLASH},   // v1.24.0
     };
     for (const auto& f : flags) if (name == f.name) return f.value;
     return -1;

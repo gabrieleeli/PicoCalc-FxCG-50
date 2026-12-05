@@ -29,4 +29,9 @@ void setFetcher(fx::net::Fetcher* fetcher);                  // v1.20.0 tests: d
 storage::RamFlash& legacyFileFlashModel();
 void setLegacyFileFlash(storage::FlashDevice* device, storage::FlashDevice* superblock);
 void resetLegacyFileFlash();
+// v1.24.0: la finestra di sola lettura del superblocco vista dal controllo di
+// old_flash.hpp (nullptr: regione assente, come con l'immagine sopra 0x401000);
+// resetOldFlashSuperblock() torna ai primi 8 KiB di legacyFileFlashModel().
+void setOldFlashSuperblock(storage::FlashDevice* device);
+void resetOldFlashSuperblock();
 } // namespace board::host

@@ -347,6 +347,7 @@ FlashRegion* recordFlash = nullptr;
 // v1.23.0: LittleFS of v1.9.0-v1.22.1 (read only) and its superblock pair.
 FlashRegion* legacyFsFlash = nullptr;
 FlashRegion* legacySbFlash = nullptr;
+FlashRegion* oldSbFlash = nullptr;      // v1.24.0: stesso superblocco, sola lettura
 #else
 FlashRegion* fsFlash = nullptr;
 #endif
@@ -388,6 +389,8 @@ void init() {
     static FlashRegion legacySb(cfg::kLegacyFsOffset, cfg::kLegacyFsSuperblockBytes, true);
     if (legacyFs.size()) legacyFsFlash = &legacyFs;
     if (legacySb.size()) legacySbFlash = &legacySb;
+    static FlashRegion oldSb(cfg::kLegacyFsOffset, cfg::kLegacyFsSuperblockBytes, false);
+    if (oldSb.size()) oldSbFlash = &oldSb;
     static FlashRegion diag(cfg::kFlashDiagOffset, cfg::kFlashSectorBytes, true);
     recordFlash = &record; diagFlash = &diag;
 #else
@@ -433,6 +436,7 @@ storage::FlashDevice* legacyStorageFlash() { return legacyFlash; }
 #if FXAI_BOARD_PICO_PLUS_2W
 storage::FlashDevice* legacyFileFlash() { return legacyFsFlash; }
 storage::FlashDevice* legacySuperblockFlash() { return legacySbFlash; }
+storage::FlashDevice* oldFlashSuperblock() { return oldSbFlash; }
 #else
 storage::FlashDevice* internalFlash() { return fsFlash; }
 fx::files::FileSystem* internalFileSystem() {

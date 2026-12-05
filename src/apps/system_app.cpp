@@ -11,6 +11,9 @@
 #if FXAI_SERVICE_FLASHMIG
 #include "flash_migration.hpp"
 #endif
+#if FXAI_SERVICE_OLDFLASH
+#include "old_flash.hpp"
+#endif
 #include <algorithm>
 #include <cstdio>
 
@@ -88,6 +91,12 @@ void SystemApp::enter(Context& ctx) {
         choice("Sub Name", {"On", "Off"}, s.subName ? 0 : 1),
     };
     form_.selected = 0; info_ = false; confirmReset_ = false;
+#if FXAI_SERVICE_OLDFLASH
+    // v1.24.0: all'avvio, con i file di una versione <= v1.22.1 ancora nella flash
+    // interna, SYSTEM si apre sull'avviso (EXIT porta al menu principale).
+    notice_.clear();
+    if (!ctx.oldFlashNotice.empty()) { notice_ = std::move(ctx.oldFlashNotice); ctx.oldFlashNotice.clear(); }
+#endif
 #if FXAI_SERVICE_FLASHMIG
     // v1.23.0: la migrazione dei file della flash chiede la sua schermata (avvio,
     // microSD inserita nel menu principale): EXIT torna al menu principale.
@@ -139,6 +148,12 @@ void SystemApp::key(Context& ctx, const KeyEvent& ev) {
         confirmReset_ = false; return;
     }
     if (info_) { if (ev.is(Key::Exit) || ev.is(Key::F1)) info_ = false; return; }
+#if FXAI_SERVICE_OLDFLASH
+    if (!notice_.empty()) {
+        if (ev.is(Key::Exit) || ev.is(Key::Exe) || ev.is(Key::AC)) { notice_.clear(); ctx.home(); }
+        return;
+    }
+#endif
 #if FXAI_SERVICE_FLASHMIG
     if (flash_) {
         if (!fmig::viewKey(ctx, ev)) {                      // EXIT: la schermata si chiude
@@ -206,6 +221,14 @@ void SystemApp::runDiagnostics(Context& ctx) {
 #if !FXAI_BOARD_PICO_PLUS_2W
     run("INT ", diag::testStorage(ctx.platform.internalFiles(), clock));
 #endif
+#if FXAI_SERVICE_OLDFLASH
+    {
+        // v1.24.0: la flash delle versioni <= v1.22.1, riletta ora (sola lettura).
+        oldflash::Report r = ctx.oldFlash;
+        r.superblock = oldflash::probeSuperblock(ctx.platform.oldFlashSuperblock());
+        diagLines_.emplace_back(!r.warn(), "INT " + oldflash::diagLine(r));
+    }
+#endif
     run("GPH ", diag::testGraph(ctx.ws, clock));
     diagLines_.emplace_back(true, std::string("RAM SRAM libera dopo i test: ") + std::to_string(ctx.platform.freeHeap() / 1024) + " KB");
     std::printf("[DIAG] end\n");
@@ -224,6 +247,29 @@ bool SystemApp::tick(Context& ctx) {
 void SystemApp::draw(Context& ctx, gfx::Canvas& c) {
 #if FXAI_SERVICE_FLASHMIG
     if (flash_) { fmig::viewDraw(ctx, c); return; }
+#endif
+#if FXAI_SERVICE_OLDFLASH
+    if (!notice_.empty()) {
+        // v1.24.0: avviso della flash vecchia, a schermo intero.
+        ui::clear(c);
+        ctx.drawStatus(c, "SYSTEM / FLASH INTERNA");
+        int y = ui::ContentTop + 14;
+        ui::textCenter(c, ui::ScreenW / 2, y, "ATTENZIONE", Error);
+        y += 28;
+        std::string lines[6];
+        const std::size_t n = ui::wrapText(notice_, 34, lines, 6);
+        for (std::size_t i = 0; i < n; ++i) { ui::text(c, 10, y, lines[i].c_str(), Ink); y += 20; }
+        y += 10;
+        const char* more[] = {"Questa versione non legge piu' la flash interna:",
+                              "non scrive e non cancella nulla. I file restano",
+                              "intatti finche' la v1.23.0 non li copia.",
+                              "Da â¤ v1.22.1 si passa prima dalla v1.23.0."};
+        for (const char* l : more) { ui::text(c, 10, y, l, Muted, font::Face::Small); y += 14; }
+        ui::text(c, 10, ui::ContentBottom - 18, "EXIT: menu principale", Accent, font::Face::Small);
+        const char* k[6] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+        ui::softKeys(c, k);
+        return;
+    }
 #endif
     ui::clear(c);
     ctx.drawStatus(c, "SYSTEM / SET UP");

@@ -90,6 +90,26 @@ storage::FlashDevice* legacySbDevice() {
 storage::FlashDevice* legacyFsOverride = nullptr;
 storage::FlashDevice* legacySbOverride = nullptr;
 bool legacyOverridden = false;
+// v1.24.0: i primi 8 KiB dell'area vecchia in sola lettura (controllo di old_flash.hpp).
+class ReadOnlyWindow final : public storage::FlashDevice {
+public:
+    ReadOnlyWindow(storage::FlashDevice& base, std::size_t size) : base_(base), size_(size) {}
+    std::size_t size() const override { return size_; }
+    std::size_t eraseSize() const override { return base_.eraseSize(); }
+    std::size_t programSize() const override { return base_.programSize(); }
+    bool read(std::size_t off, void* dst, std::size_t len) override { return off + len <= size_ && off + len >= off && base_.read(off, dst, len); }
+    bool erase(std::size_t, std::size_t) override { return false; }
+    bool program(std::size_t, const void*, std::size_t) override { return false; }
+private:
+    storage::FlashDevice& base_;
+    std::size_t size_;
+};
+storage::FlashDevice* oldSbDevice() {
+    static ReadOnlyWindow window(legacyArea(), board::config::kLegacyFsSuperblockBytes);
+    return &window;
+}
+storage::FlashDevice* oldSbOverride = nullptr;
+bool oldSbOverridden = false;
 #endif
 storage::RamFlash diagFlash(board::config::kFlashSectorBytes);
 storage::FlashDevice* legacyFlash = nullptr;
@@ -165,6 +185,7 @@ fx::link::Port* serialPort() { return serial; }
 fx::net::Fetcher* fetcher() { return fetch; }
 storage::FlashDevice* legacyFileFlash() { return legacyOverridden ? legacyFsOverride : legacyFsDevice(); }
 storage::FlashDevice* legacySuperblockFlash() { return legacyOverridden ? legacySbOverride : legacySbDevice(); }
+storage::FlashDevice* oldFlashSuperblock() { return oldSbOverridden ? oldSbOverride : oldSbDevice(); }
 #endif
 const char* name() { return "host"; }
 std::size_t lastFlushBytes() { return lastBytes; }
@@ -185,6 +206,8 @@ void setLegacyFileFlash(storage::FlashDevice* device, storage::FlashDevice* supe
     legacyOverridden = true; legacyFsOverride = device; legacySbOverride = superblock;
 }
 void resetLegacyFileFlash() { legacyOverridden = false; legacyFsOverride = legacySbOverride = nullptr; }
+void setOldFlashSuperblock(storage::FlashDevice* device) { oldSbOverridden = true; oldSbOverride = device; }
+void resetOldFlashSuperblock() { oldSbOverridden = false; oldSbOverride = nullptr; }
 #endif
 fx::files::FileSystem& ramCard() { return card; }
 bool savePng(const std::string& path, int scale) {

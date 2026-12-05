@@ -5,6 +5,9 @@
 #include "keyboard_input.hpp"
 #include "ui_kit.hpp"
 #include "workspace.hpp"
+#if FXAI_BOARD_PICO_PLUS_2W
+#include "old_flash.hpp"
+#endif
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -50,6 +53,10 @@ public:
     // (UF2 su un chip piu' piccolo, test).
     virtual storage::FlashDevice* legacyFileFlash() { return nullptr; }
     virtual storage::FlashDevice* legacySuperblockFlash() { return nullptr; }
+    // v1.24.0: i due blocchi del superblocco del LittleFS vecchio (8 KiB a
+    // 0x401000) in SOLA LETTURA, per il controllo di old_flash.hpp; nullptr se
+    // l'immagine copre la regione o il chip e' piu' piccolo.
+    virtual storage::FlashDevice* oldFlashSuperblock() { return nullptr; }
 #endif
 };
 
@@ -119,6 +126,11 @@ public:
     const std::string& fileRoot() const noexcept { return fileRoot_; }
     bool fileRootActive() const noexcept;
     files::FileSystem* rootedFiles(files::FileSystem& sd);
+    // v1.24.0: esito del controllo in sola lettura della flash delle versioni
+    // <= v1.22.1 fatto all'avvio (riga INT di DIAG) e testo dell'avviso che
+    // SYSTEM mostra a schermo intero ("" = nessuno; SYSTEM lo prende e lo svuota).
+    oldflash::Report oldFlash;
+    std::string oldFlashNotice;
 #endif
 
 private:

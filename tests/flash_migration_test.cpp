@@ -623,6 +623,7 @@ int main() {
         Run ok(o, sd);
         CHECK(ok.probe() == State::Pending && ok.go() == Outcome::Done && readAll(sd, "PICOCALC/PICT/IMG.pcpict") == o.files["PICOCALC/PICT/IMG.pcpict"]);
     }
+#if !FXAI_SERVICE_OLDFLASH   // v1.24.0: all'avvio vale l'avviso in sola lettura (old_flash_test); file tolto nella fase 2
     // ================================================================ 11. dal firmware: avvio, eActivity nella cartella dei conflitti
     {
         board::init();
@@ -705,6 +706,7 @@ int main() {
         }
         CHECK(model.erase(0, model.size()));
     }
+#endif
     // ================================================================ 13. E10: un file e una cartella con lo stesso nome
     {
         // writeAtomic non mette mai un file al posto di una cartella (prima la spostava,

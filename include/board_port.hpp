@@ -74,6 +74,9 @@ fx::net::Fetcher* fetcher();
 // sulla microSD. nullptr se la regione non sta sopra l'immagine o nel chip.
 storage::FlashDevice* legacyFileFlash();
 storage::FlashDevice* legacySuperblockFlash();
+// v1.24.0 (solo Plus): il superblocco del LittleFS vecchio (8 KiB a 0x401000) in
+// sola lettura; nullptr se l'immagine copre la regione o il chip e' piu' piccolo.
+storage::FlashDevice* oldFlashSuperblock();
 #endif
 // Statistics for the System app (bytes sent to the LCD by the last present()).
 std::size_t lastFlushBytes();

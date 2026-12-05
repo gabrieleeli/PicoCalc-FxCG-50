@@ -205,6 +205,11 @@ fxai_feature(SERVICE GRAPHPARITY BOARDS PICO_PLUS_2W SYMBOLS 8GraphApp9storeGtoT
 # conflitti, schermata SYSTEM > FLASH). Sul Pico 2 W congelato resta tutto come prima.
 fxai_feature(SERVICE FLASHMIG  BOARDS PICO_PLUS_2W SYMBOLS 2fx4fmig
   SOURCES src/legacy_fs.cpp src/flash_migration.cpp src/apps/flash_migration_view.cpp)
+# v1.24.0: controllo in sola lettura della flash delle versioni <= v1.22.1 per chi salta
+# la v1.23.0 (superblocco del LittleFS a 0x401000, record della v1.8.0 a 0x3E0000):
+# avvisa e non scrive nulla. Solo sulla Plus.
+fxai_feature(SERVICE OLDFLASH  BOARDS PICO_PLUS_2W SYMBOLS 2fx8oldflash
+  SOURCES src/old_flash.cpp)
 # Python: MicroPython v1.24.1 (porta embed, third_party/micropython) compilato in C
 # senza warning ne' sanitizer (codice di terzi, come FatFs e LittleFS).
 file(GLOB _fxai_mp_py RELATIVE ${FXAI_ROOT} ${FXAI_ROOT}/third_party/micropython/micropython_embed/py/*.c)
@@ -305,7 +310,9 @@ set(FXAI_PLUS_COLD_SIZE_SOURCES
   # il suo ciclo caldo, e' passata nel nucleo (py::drawReduced in python_port.cpp, -O2)
   ${FXAI_ROOT}/src/graph_commands.cpp ${FXAI_ROOT}/src/apps/python_app.cpp
   # v1.23.0: lettore del LittleFS vecchio, migrazione e la sua schermata (una volta per avvio)
-  ${FXAI_ROOT}/src/legacy_fs.cpp ${FXAI_ROOT}/src/flash_migration.cpp ${FXAI_ROOT}/src/apps/flash_migration_view.cpp)
+  ${FXAI_ROOT}/src/legacy_fs.cpp ${FXAI_ROOT}/src/flash_migration.cpp ${FXAI_ROOT}/src/apps/flash_migration_view.cpp
+  # v1.24.0: controllo della flash vecchia (una volta per avvio)
+  ${FXAI_ROOT}/src/old_flash.cpp)
 # Sorgenti compilati (relativi al repository), per architecture_test.
 set(FXAI_COMPILED_SOURCES)
 foreach(_s ${FXAI_CORE_SOURCES})

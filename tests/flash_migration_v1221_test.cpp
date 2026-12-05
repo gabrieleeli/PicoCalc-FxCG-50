@@ -155,6 +155,7 @@ int main() {
         CHECK(progmode::decodeProgram(std::string(pr.begin(), pr.end()), prog::Dialect::Cpp, dl) == "int main(void) { return 0; }\n" && dl == prog::Dialect::C);
     }
 
+#if !FXAI_SERVICE_OLDFLASH   // v1.24.0: all'avvio vale l'avviso in sola lettura (old_flash_test); file tolto nella fase 2
     // ================================================================ dal firmware: aggiornamento con la SD inserita
     {
         board::init();
@@ -194,5 +195,6 @@ int main() {
         CHECK(lfs.mount() == fmig::LegacyFs::Mount::Blank);
         CHECK(board::host::legacyFileFlashModel().erase(0, cfg::kLegacyFsSize));
     }
+#endif
     return testutil::finish("flash_migration_v1221_test");
 }

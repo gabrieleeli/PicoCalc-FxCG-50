@@ -5,6 +5,9 @@
 #if FXAI_SERVICE_FLASHMIG
 #include "flash_migration.hpp"
 #endif
+#if FXAI_SERVICE_OLDFLASH
+#include "old_flash.hpp"
+#endif
 #include <cstdio>
 #include <new>
 
@@ -129,6 +132,9 @@ void Firmware::boot() {
     try {
         std::vector<std::uint8_t> blob;
         if (store_.load(blob)) {
+#if FXAI_SERVICE_OLDFLASH
+            recordFound_ = true;
+#endif
             loaded_ = deserializeWorkspace(blob.data(), blob.size(), ws_);
         } else if (legacy_) {
             // No record yet: import the workspace of the older firmware (its store
@@ -161,6 +167,18 @@ void Firmware::boot() {
         manager_.showError(m);
         manager_.context().markDirty();
     }
+#endif
+#if FXAI_SERVICE_OLDFLASH
+    // v1.24.0: chi arriva da una versione <= v1.22.1 senza passare dalla v1.23.0 ha
+    // ancora i file nella flash interna: si guardano in sola lettura (superblocco del
+    // LittleFS a 0x401000, record della v1.8.0 a 0x3E0000) e lo si dice a schermo
+    // intero. Nessuna scrittura; senza memoria per controllare si parte e basta.
+    try {
+        app::Context& ctx = manager_.context();
+        ctx.oldFlash = oldflash::check(platform_.oldFlashSuperblock(), legacy_, recordFound_ || migrated_, ws_);
+        ctx.oldFlashNotice = oldflash::noticeText(ctx.oldFlash);
+        if (!ctx.oldFlashNotice.empty() && !storageLocked_) manager_.open(app::AppId::System);
+    } catch (const std::bad_alloc&) {}
 #endif
 #if FXAI_SERVICE_FLASHMIG
     // v1.23.0: i file della flash interna (LittleFS della v1.22.1) vanno sulla
