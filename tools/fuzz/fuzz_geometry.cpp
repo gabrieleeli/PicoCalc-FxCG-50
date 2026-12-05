@@ -75,8 +75,17 @@ void command(State& s, Bytes& b, std::vector<std::uint8_t>& undo) {
     case 5: { const Id a = b.pick(s), c = b.pick(s); if (b.u8() & 1) addSemicircle(s, a, c); else addArc3(s, a, c, b.pick(s)); break; }
     case 6: { std::vector<Id> v; const int k = 2 + b.u8() % 6; for (int j = 0; j < k; ++j) v.push_back(b.pick(s)); addPolygon(s, v, b.u8() & 1); break; }
     case 7: { const Spec sp = static_cast<Spec>(b.u8() % 5); addSpec(s, sp, Box{b.coord(), b.coord(), b.coord(), b.coord()}, Box{-6, -5, 6, 5}, 3 + b.u8() % 10); break; }
-    case 8: addFunction(s, kFunctions[b.u8() % 8]); break;
-    case 9: { const Construct c = static_cast<Construct>(b.u8() % 8); construct(s, c, b.sel(s), b.coord(), b.coord()); break; }
+    case 8: {
+        // v1.25.0: anche Draw > Analytic (equazioni, punto-pendenza, tre punti)
+        static const char* const kEquations[] = {"2x+3y=6", "y=2x-1", "x=3", "x^2+y^2=4", "(x-1)^2+(y+2)^2=9", "x^2+y=1", "2x+*y", "x^2+y^2+4=0"};
+        const std::uint8_t w = b.u8();
+        if (w % 4 == 0) addFunction(s, kFunctions[b.u8() % 8]);
+        else if (w % 4 == 1) { const char* e = kEquations[b.u8() % 8]; if (b.u8() & 1) addLineEquation(s, e); else addCircleEquation(s, e); }
+        else if (w % 4 == 2) addLineSlope(s, b.pick(s), b.coord(), b.u8() % 5 == 0);
+        else { const double xy[6] = {b.coord(), b.coord(), b.coord(), b.coord(), b.coord(), b.coord()}; addCircle3(s, xy); }
+        break;
+    }
+    case 9: { const Construct c = static_cast<Construct>(b.u8() % 26); construct(s, c, b.sel(s), b.coord(), b.coord(), b.coord()); break; }
     case 10: { const TType t = static_cast<TType>(b.u8() % 6); const auto sel = b.sel(s); transform(s, t, sel, b.pick(s), b.coord() * 10, b.coord() / 4); break; }
     case 11: remove(s, {b.pick(s)}); break;
     case 12: { const Id p = b.pick(s); dragPoint(s, p, b.coord(), b.coord()); solved = true; break; }
@@ -93,7 +102,7 @@ void command(State& s, Bytes& b, std::vector<std::uint8_t>& undo) {
     }
     case 16: if (!s.locks.empty()) unlock(s, s.locks[b.u8() % s.locks.size()].m); break;
     case 17: clearConstraints(s); break;
-    case 18: { const Id p = b.pick(s), c = b.pick(s); addAnimation(s, p, c, b.u8() & 1); break; }
+    case 18: { const Id p = b.pick(s), c = b.u8() % 4 == 0 ? p : b.pick(s); addAnimation(s, p, c, b.u8() & 1); break; }
     case 19: {
         if (s.animations.empty()) break;
         setAnimation(s, b.u8() % s.animations.size(), 2 + b.u8() % 20, b.coord() / 16, b.coord() / 16, b.u8() % 3);

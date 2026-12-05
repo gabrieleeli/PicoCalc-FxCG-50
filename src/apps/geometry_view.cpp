@@ -155,7 +155,9 @@ struct Painter {
 std::string pointName(const geo::State& s, geo::Id id) { const geo::Object* o = geo::find(s, id); return o ? o->label : std::string(); }
 std::string objectName(const geo::State& s, const geo::Object& o) {
     std::string n = geo::kindName(o.kind);
-    if (!o.label.empty()) return n + " " + o.label;
+    const char* def = geo::defName(o.def);            // v1.25.0: costruzioni analitiche
+    if (!o.label.empty()) return n + " " + o.label + (*def ? std::string(" (") + def + ")" : std::string());
+    if (*def) return def;
     if (o.def == geo::Def::TwoPoints || o.def == geo::Def::CircleCP || o.def == geo::Def::Semicircle) return n + " " + pointName(s, o.parents[0]) + pointName(s, o.parents[1]);
     if (o.kind == geo::Kind::Polygon) { std::string v; for (geo::Id p : o.parents) v += pointName(s, p); return n + " " + v; }
     if (o.kind == geo::Kind::Function) return n + " y=" + o.text;
@@ -191,6 +193,7 @@ std::string toolPrompt(const View& v) {
     case Tool::Pan: return "PAN: frecce, EXIT finisce";
     case Tool::Scroll: return "SCROLL: frecce, EXIT finisce";
     case Tool::Move: return "MOVE: frecce, EXE posa, AC annulla";
+    case Tool::SlopePoint: return "Line Point-Slope: punto (EXE)";
     default: return {};
     }
 }
@@ -501,7 +504,8 @@ void drawAnimations(Context& ctx, View& v, gfx::Canvas& c) {
         const geo::Object* p = geo::find(s, a.point);
         const geo::Object* path = geo::find(s, a.path);
         char b[96];
-        std::snprintf(b, sizeof b, "%s > %s", p ? p->label.c_str() : "?", path ? objectName(s, *path).c_str() : "?");
+        if (a.point == a.path) std::snprintf(b, sizeof b, "k > %s", path ? objectName(s, *path).c_str() : "?");   // v1.25.0: k del fascio
+        else std::snprintf(b, sizeof b, "%s > %s", p ? p->label.c_str() : "?", path ? objectName(s, *path).c_str() : "?");
         char d[80];
         std::snprintf(d, sizeof d, "Steps %d  t0 %s  t1 %s  Times %d", a.steps, formNumber(a.t0).c_str(), formNumber(a.t1).c_str(), a.times);
         const int y = ui::ContentTop + 26 + static_cast<int>(i) * 30;

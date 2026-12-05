@@ -27,6 +27,11 @@ const char* const kProps[] = {"to the front", "to the back", "All TEXT", "Fade I
 const char* const kDraw[] = {"Point", "Line Segment", "Infinite Line", "Ray", "Vector", "Circle", "Arc", "SemiCirc (Diam)", "3-Point Arc"};
 const char* const kDrawSpec[] = {"Triangle", "Isosc Triangle", "Rectangle", "Square", "Polygon", "Regular n-gon", "Function f(x)"};
 const char* const kConstruct[] = {"Perp Bisector", "Perpendicular", "Midpoint", "Intersection", "Angle Bisector", "Parallel", "Tangent", "Attached Angle"};
+// v1.25.0: geometria analitica del piano (ANALISI_FONTI_v1.25.0 §9)
+const char* const kDrawAnalytic[] = {"Point (x,y)", "Line Equation", "Line Point-Slope", "Circle Equation", "Circle 3 Points"};
+const char* const kTriangle[] = {"Centroid", "Circumcenter", "Circumcircle", "Incenter", "Incircle", "Orthocenter", "Altitude", "Median", "Euler Line"};
+const char* const kConstrAnalytic[] = {"Nine-Point Circ", "Perp Foot", "Ratio Point", "Tangents", "Radical Axis", "Common Tangent", "Line Pencil",
+                                       "Parallel Pencil", "Circle Pencil"};
 const char* const kTransform[] = {"Reflection", "Translation", "Trans(Sel Vec)", "Rotation", "Dilation", "Symmetry"};
 const char* const kAnimate[] = {"Add Animation", "Replace Animation", "Trace", "Edit Animation", "Go (once)", "Go (repeat)", "Add Table", "Display Table"};
 const char* const kStore[] = {"LIST", "STAT"};
@@ -36,14 +41,15 @@ const char* const kFormats[] = {"Fix0", "Fix1", "Fix2", "Fix3", "Fix4", "Fix5", 
 template <std::size_t N> constexpr int count(const char* const (&)[N]) { return static_cast<int>(N); }
 const Tab kTFile[] = {{"File", kFile, count(kFile)}, {"View", kView, count(kView)}};
 const Tab kTEdit[] = {{"Edit", kEdit, count(kEdit)}, {"Option", kOption, count(kOption)}, {"Properties", kProps, count(kProps)}};
-const Tab kTDraw[] = {{"Draw", kDraw, count(kDraw)}, {"Draw Spec", kDrawSpec, count(kDrawSpec)}};
-const Tab kTConstruct[] = {{"Construct", kConstruct, count(kConstruct)}};
+const Tab kTDraw[] = {{"Draw", kDraw, count(kDraw)}, {"Draw Spec", kDrawSpec, count(kDrawSpec)}, {"Analytic", kDrawAnalytic, count(kDrawAnalytic)}};
+const Tab kTConstruct[] = {{"Construct", kConstruct, count(kConstruct)}, {"Triangle", kTriangle, count(kTriangle)},
+                           {"Analytic", kConstrAnalytic, count(kConstrAnalytic)}};
 const Tab kTTransform[] = {{"Transform", kTransform, count(kTransform)}};
 const Tab kTAnimate[] = {{"Animate", kAnimate, count(kAnimate)}};
 const Tab kTFormats[] = {{"Number Format", kFormats, count(kFormats)}};
 const Tab kTStore[] = {{"STORE", kStore, count(kStore)}};
 const Tab kTDelete[] = {{"DELETE", kDelete, count(kDelete)}};
-const MenuDef kMenus[] = {{kTFile, 2}, {kTEdit, 3}, {kTDraw, 2}, {kTConstruct, 1}, {kTTransform, 1}, {kTAnimate, 1}, {kTFormats, 1}, {nullptr, 0}, {kTStore, 1}, {kTDelete, 1}};
+const MenuDef kMenus[] = {{kTFile, 2}, {kTEdit, 3}, {kTDraw, 3}, {kTConstruct, 3}, {kTTransform, 1}, {kTAnimate, 1}, {kTFormats, 1}, {nullptr, 0}, {kTStore, 1}, {kTDelete, 1}};
 
 // Barra F1-F6 della schermata principale, della casella di misura e delle schermate.
 const FKeyPage kMainPage{{{"File", 0}, {"Edit", 1}, {"Draw", 2}, {"Constr", 3}, {"Transf", 4}, {"Anim", 5}}};
@@ -51,7 +57,9 @@ const FKeyMenu kMainBar{&kMainPage, 1, nullptr};
 const FKeyPage kBoxPage{{{"TYPE", 10}, {"LOCK", 11}, {"PASTE", 12}, {"TABLE", 13}, {"LABEL", 14}, {"CLOSE", 15}}};
 const FKeyMenu kBoxBar{&kBoxPage, 1, nullptr};
 
-enum Ask : int { AskNone = 0, AskNgon, AskFunction, AskTransX, AskTransY, AskAngle, AskFactor, AskValue, AskFade, AskStorePict, AskRecallPict, AskList };
+enum Ask : int { AskNone = 0, AskNgon, AskFunction, AskTransX, AskTransY, AskAngle, AskFactor, AskValue, AskFade, AskStorePict, AskRecallPict, AskList,
+                 // v1.25.0: Draw > Analytic e Construct con un numero
+                 AskPointXY, AskLineEq, AskSlope, AskCircleEq, AskCircle3, AskConstructK };
 enum Confirm : int { ConfirmNone = 0, ConfirmNew, ConfirmOpen, ConfirmClearAll, ConfirmDeleteFile, ConfirmDelAnimations, ConfirmDelTable };
 
 geo::State& st(Context& ctx) { return ctx.ws.geometry; }
@@ -334,6 +342,29 @@ void constructChosen(Context& ctx, View& v, geo::Construct c) {
         startTool(ctx, v, Tool::AnglePosition);
         return;
     }
+    if (c == geo::Construct::RatioPoint || c == geo::Construct::PencilProper || c == geo::Construct::PencilImproper || c == geo::Construct::PencilCircles) {
+        // v1.25.0: la selezione si controlla prima di chiedere k
+        int pts = 0, lines = 0, segs = 0, circles = 0;
+        for (geo::Id id : v.sel)
+            if (const geo::Object* o = geo::find(s, id)) {
+                pts += o->kind == geo::Kind::Point;
+                lines += geo::isLineLike(o->kind);
+                segs += o->kind == geo::Kind::Segment || o->kind == geo::Kind::Vector;
+                circles += o->kind == geo::Kind::Circle;
+            }
+        const std::size_t n = v.sel.size();
+        switch (c) {
+        case geo::Construct::RatioPoint:
+            if (!((n == 2 && pts == 2) || (n == 1 && segs == 1))) throw MathError("Argument ERROR: selezionare un segmento oppure due punti");
+            break;
+        case geo::Construct::PencilProper: if (n != 1 || pts != 1) throw MathError("Argument ERROR: selezionare il centro del fascio"); break;
+        case geo::Construct::PencilImproper: if (n != 1 || lines != 1) throw MathError("Argument ERROR: selezionare la retta base"); break;
+        default: if (n != 2 || circles != 2) throw MathError("Argument ERROR: selezionare due circonferenze"); break;
+        }
+        v.pending = c;
+        v.shell.ask.open(c == geo::Construct::RatioPoint ? "k (AP/PB):" : "k:", AskConstructK);
+        return;
+    }
     before(ctx, v);
     const auto made = geo::construct(s, c, v.sel, v.px, v.py);
     v.sel.clear();
@@ -341,6 +372,37 @@ void constructChosen(Context& ctx, View& v, geo::Construct c) {
     (void)made;
 }
 void drawChosen(Context& ctx, View& v, int tab, int item) {
+    if (tab == 2) {                                   // v1.25.0: Draw > Analytic
+        geo::State& s = st(ctx);
+        endTool(ctx, v, true);
+        switch (item) {
+        case 0: v.shell.ask.open("x,y", AskPointXY); return;
+        case 1: v.shell.ask.open("Retta:", AskLineEq); return;
+        case 2:
+            // il punto e' quello selezionato, altrimenti si sceglie con EXE
+            if (v.sel.size() == 1 && geo::find(s, v.sel[0]) && geo::find(s, v.sel[0])->kind == geo::Kind::Point) {
+                v.picks.assign(1, v.sel[0]);
+                v.shell.ask.open("m (V = verticale):", AskSlope);
+                return;
+            }
+            startTool(ctx, v, Tool::SlopePoint);
+            return;
+        case 3: v.shell.ask.open("Circonferenza:", AskCircleEq); return;
+        default: {
+            int pts = 0;
+            for (geo::Id id : v.sel) if (const geo::Object* o = geo::find(s, id)) pts += o->kind == geo::Kind::Point;
+            if (v.sel.size() == 3 && pts == 3) {
+                before(ctx, v);
+                geo::addCircle3(s, v.sel[0], v.sel[1], v.sel[2]);
+                v.sel.clear();
+                changed(ctx, v);
+                return;
+            }
+            v.shell.ask.open("x1,y1,x2,y2,x3,y3", AskCircle3);
+            return;
+        }
+        }
+    }
     if (tab == 0) {
         static const geo::Kind kinds[] = {geo::Kind::Segment, geo::Kind::Line, geo::Kind::Ray, geo::Kind::Vector};
         switch (item) {
@@ -373,6 +435,13 @@ void animateChosen(Context& ctx, View& v, int item) {
     geo::State& s = st(ctx);
     switch (item) {
     case 0: case 1: {
+        // v1.25.0 (GA-34): il solo oggetto di un fascio selezionato anima k
+        if (v.sel.size() == 1 && geo::find(s, v.sel[0]) && geo::isPencil(geo::find(s, v.sel[0])->def)) {
+            geo::addAnimation(s, v.sel[0], v.sel[0], item == 1);
+            ctx.markDirty();
+            ctx.toast("Animazione di k (da -3 a 3)");
+            return;
+        }
         const auto pts = selectedOf(ctx, v, isPointK), cur = selectedOf(ctx, v, isCurveK);
         if (pts.size() != 1 || cur.size() != 1) throw MathError("Argument ERROR: selezionare un punto e il percorso");
         geo::addAnimation(s, pts[0], cur[0], item == 1);
@@ -541,7 +610,12 @@ void menuAction(Context& ctx, View& v, int menu, int tab, int item) {
         else propertiesChosen(ctx, v, item);
         return;
     case MenuDraw: drawChosen(ctx, v, tab, item); return;
-    case MenuConstruct: constructChosen(ctx, v, static_cast<geo::Construct>(item)); return;
+    case MenuConstruct: {
+        // schede: Construct (0-7), Triangle (Centroid...), Analytic (NinePoint...)
+        const int base = tab == 0 ? 0 : tab == 1 ? static_cast<int>(geo::Construct::Centroid) : static_cast<int>(geo::Construct::NinePoint);
+        constructChosen(ctx, v, static_cast<geo::Construct>(base + item));
+        return;
+    }
     case MenuTransform: transformChosen(ctx, v, static_cast<geo::TType>(item)); return;
     case MenuAnimate: animateChosen(ctx, v, item); return;
     case MenuNumberFormat: {
@@ -610,6 +684,58 @@ void answer(Context& ctx, View& v, int tag) {
         return;
     }
     case AskFunction: before(ctx, v); geo::addFunction(s, text); changed(ctx, v); return;
+    // ---- v1.25.0: Draw > Analytic e Construct con k
+    case AskPointXY: {
+        const auto nums = numbers(ctx, text);
+        if (nums.size() != 2) throw MathError("Syntax ERROR: scrivere x,y");
+        before(ctx, v);
+        geo::addPoint(s, nums[0], nums[1]);
+        changed(ctx, v);
+        return;
+    }
+    case AskLineEq: case AskCircleEq: {
+        const geo::State keep = s;                 // l'analisi non crea nulla se fallisce
+        before(ctx, v);
+        try {
+            if (tag == AskLineEq) geo::addLineEquation(s, text); else geo::addCircleEquation(s, text);
+        } catch (...) {
+            s = keep;
+            throw;
+        }
+        changed(ctx, v);
+        return;
+    }
+    case AskSlope: {
+        if (v.picks.empty()) return;
+        std::string t;
+        for (char ch : text) if (ch != ' ') t += ch;
+        const bool vertical = t == "V" || t == "v";
+        const double m = vertical ? 0.0 : evalNumber(ctx, text);
+        if (v.created.empty()) before(ctx, v);
+        try { geo::addLineSlope(s, v.picks[0], m, vertical); }
+        catch (...) { endTool(ctx, v, true); throw; }
+        v.created.clear();
+        endTool(ctx, v, false);
+        v.sel.clear();
+        changed(ctx, v);
+        return;
+    }
+    case AskCircle3: {
+        const auto nums = numbers(ctx, text);
+        if (nums.size() != 6) throw MathError("Syntax ERROR: scrivere x1,y1,x2,y2,x3,y3");
+        before(ctx, v);
+        geo::addCircle3(s, nums.data());
+        changed(ctx, v);
+        return;
+    }
+    case AskConstructK: {
+        const double k = evalNumber(ctx, text);
+        before(ctx, v);
+        geo::construct(s, v.pending, v.sel, v.px, v.py, k);
+        v.sel.clear();
+        changed(ctx, v);
+        return;
+    }
     case AskTransX: v.tp0 = evalNumber(ctx, text); v.shell.ask.open("Translation Y:", AskTransY); return;
     case AskTransY: {
         v.tp1 = evalNumber(ctx, text);
@@ -931,6 +1057,14 @@ void toolExe(Context& ctx, View& v) {
         endTool(ctx, v, false);
         v.sel.clear();
         changed(ctx, v);
+        return;
+    }
+    case Tool::SlopePoint: {                         // v1.25.0: punto della retta punto-pendenza
+        before(ctx, v);
+        geo::Id p = geo::hitTest(s, v.px, v.py, pixelTolerance(ctx), true);
+        if (p == geo::NoId) { p = geo::addPoint(s, v.px, v.py); v.created.push_back(p); changed(ctx, v); }
+        v.picks.assign(1, p);
+        v.shell.ask.open("m (V = verticale):", AskSlope);
         return;
     }
     case Tool::Center: {
@@ -1286,6 +1420,7 @@ std::string GeometryApp::screenName() const {
     case Tool::Move: return "move";
     case Tool::PlaceText: return "place-text";
     case Tool::PlaceExpression: return "place-expression";
+    case Tool::SlopePoint: return "slope-point";
     default: return "main";
     }
 }

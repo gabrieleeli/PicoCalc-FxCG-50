@@ -3,9 +3,14 @@
 // colonna «at») con l'id nel nome. Fase 2: nucleo di calcolo fx::geo::ana
 // (formule del §4 su esempi da scuola con i valori noti, casi degeneri del §6,
 // analizzatore delle equazioni del §5, proprieta' P1–P6 con seme fisso).
+// Fase 4: definizioni nuove nel grafo (legate, ricalcolo incrementale =
+// completo, indefinito e ritorno), Construct e Draw > Analytic, Undo con
+// l'istantanea, Delete a cascata, Transform, animazione di k, .pcgeo v2/v3, limiti.
 #include "expression.hpp"
+#include "geometry.hpp"
 #include "geometry_analytic.hpp"
 #include "math_engine.hpp"
+#include "step_task.hpp"
 #include "test_util.hpp"
 #include <algorithm>
 #include <cmath>
@@ -457,12 +462,296 @@ void properties() {
     T("GA-29 tangenti comuni tangenti a entrambe e nel numero giusto", p7);
     T("GA-32 membri del fascio per i punti base; k per un punto del membro", p8);
 }
+// ---------------------------------------------------------------- fase 4: grafo
+namespace geo = fx::geo;
+using geo::Id;
+using geo::State;
+Pt ptOf(const State& s, Id id) { const geo::Object* o = geo::find(s, id); return o && o->g.ok ? Pt{o->g.a[0], o->g.a[1]} : Pt{NAN, NAN}; }
+bool lineOf(const State& s, Id id, Line& l) {
+    const geo::Object* o = geo::find(s, id);
+    return o && o->g.ok && ana::lineThrough(Pt{o->g.a[0], o->g.a[1]}, Pt{o->g.a[2], o->g.a[3]}, l);
+}
+bool circleOf(const State& s, Id id, Circle& c) {
+    const geo::Object* o = geo::find(s, id);
+    if (!o || !o->g.ok || o->kind != geo::Kind::Circle) return false;
+    c = {o->g.a[0], o->g.a[1], o->g.a[2]};
+    return true;
+}
+// Ricalcolo incrementale (gia' fatto) uguale a quello completo.
+bool sameAsFull(const State& s) {
+    State full = s;
+    geo::recompute(full);
+    for (std::size_t i = 0; i < s.objects.size(); ++i) {
+        const auto& a = s.objects[i].g;
+        const auto& b = full.objects[i].g;
+        if (a.ok != b.ok) return false;
+        if (a.ok) for (int k = 0; k < 6; ++k) if (!(a.a[k] == b.a[k])) return false;
+    }
+    return true;
+}
+bool roundTrip(const State& s) {
+    std::vector<std::uint8_t> b;
+    geo::encode(s, b);
+    State back;
+    if (!geo::decode(back, b.data(), b.size()) || !(back == s)) return false;
+    const auto f = geo::encodeFile(s);
+    State fs;
+    fs.file = s.file;
+    return geo::decodeFile(f.data(), f.size(), fs) && fs == s;
+}
+bool unchangedOnError(State& s, const std::function<void()>& f) {
+    const State before = s;
+    if (errorOf(f) == 'N') return false;
+    return s == before;
+}
+
+void triangleConstructs() {
+    State s;
+    const Id a = geo::addPoint(s, 0, 0), b = geo::addPoint(s, 4, 0), c = geo::addPoint(s, 0, 3);
+    const Id g = geo::construct(s, geo::Construct::Centroid, {a, b, c})[0];
+    const Id o = geo::construct(s, geo::Construct::Circumcenter, {a, b, c})[0];
+    const Id i = geo::construct(s, geo::Construct::Incenter, {a, b, c})[0];
+    const Id h = geo::construct(s, geo::Construct::Orthocenter, {a, b, c})[0];
+    const Id cc = geo::construct(s, geo::Construct::Circumcircle, {a, b, c})[0];
+    const Id ic = geo::construct(s, geo::Construct::Incircle, {a, b, c})[0];
+    const Id np = geo::construct(s, geo::Construct::NinePoint, {a, b, c})[0];
+    const Id eu = geo::construct(s, geo::Construct::EulerLine, {a, b, c})[0];
+    T("GA-01 baricentro legato (4/3, 1), etichetta di punto", near(ptOf(s, g), Pt{4.0 / 3, 1}) && geo::find(s, g)->def == geo::Def::Centroid && geo::find(s, g)->label == "D");
+    T("GA-02 circocentro (2, 1.5)", near(ptOf(s, o), Pt{2, 1.5}));
+    T("GA-04 incentro (1, 1)", near(ptOf(s, i), Pt{1, 1}));
+    T("GA-06 ortocentro (0, 0)", near(ptOf(s, h), Pt{0, 0}));
+    Circle k;
+    T("GA-03 circoscritta (2, 1.5), 2.5", circleOf(s, cc, k) && sameCircle(k, 2, 1.5, 2.5));
+    T("GA-05 inscritta (1, 1), 1", circleOf(s, ic, k) && sameCircle(k, 1, 1, 1));
+    T("GA-14 nove punti (1, 0.75), 1.25", circleOf(s, np, k) && sameCircle(k, 1, 0.75, 1.25));
+    Line l;
+    T("GA-13 retta di Eulero 3x − 4y = 0", lineOf(s, eu, l) && sameLine(l, 3, -4, 0, 1e-9));
+    T("GA-13 la retta di Eulero e' una retta", geo::find(s, eu)->kind == geo::Kind::Line);
+    // legati: si sposta B, tutto segue (ricalcolo incrementale = completo)
+    T("GA-01 spostamento di B", geo::dragPoint(s, b, 6, 0));
+    T("GA-01 il baricentro segue (2, 1)", near(ptOf(s, g), Pt{2, 1}) && sameAsFull(s));
+    T("GA-03 la circoscritta segue (3, 1.5)", circleOf(s, cc, k) && near(k.x, 3) && near(k.y, 1.5));
+    // degenere: indefiniti, poi tornano (§6)
+    T("GA-01 C sull'asse x: triangolo degenere", geo::dragPoint(s, c, 3, 0));
+    T("GA-01 tutto indefinito", !geo::defined(s, g) && !geo::defined(s, o) && !geo::defined(s, i) && !geo::defined(s, h) && !geo::defined(s, cc)
+      && !geo::defined(s, ic) && !geo::defined(s, np) && !geo::defined(s, eu) && sameAsFull(s));
+    T("GA-01 C torna su", geo::dragPoint(s, c, 0, 3));
+    T("GA-01 tutto torna definito", geo::defined(s, g) && geo::defined(s, o) && geo::defined(s, cc) && geo::defined(s, eu) && near(ptOf(s, g), Pt{2, 1}));
+    // un triangolo (poligono di tre vertici) come selezione
+    State t;
+    const Id p1 = geo::addPoint(t, 0, 0), p2 = geo::addPoint(t, 4, 0), p3 = geo::addPoint(t, 0, 3);
+    const Id tri = geo::addPolygon(t, {p1, p2, p3}, true);
+    const Id gt = geo::construct(t, geo::Construct::Centroid, {tri})[0];
+    T("GA-01 dal triangolo (poligono)", near(ptOf(t, gt), Pt{4.0 / 3, 1}) && geo::find(t, gt)->parents == std::vector<Id>({p1, p2, p3}));
+    T("GA-01 un quadrilatero non e' un triangolo", errorOf([&] { geo::construct(t, geo::Construct::Centroid, {p1, p2}); }) == 'M');
+    // errori alla creazione: nulla cambia
+    State d;
+    const Id d1 = geo::addPoint(d, 0, 0), d2 = geo::addPoint(d, 1, 1), d3 = geo::addPoint(d, 2, 2);
+    T("GA-01 triangolo degenere alla creazione: Math ERROR, nulla cambia", unchangedOnError(d, [&] { geo::construct(d, geo::Construct::Circumcircle, {d1, d2, d3}); }));
+    State e;
+    const Id e1 = geo::addPoint(e, 0, 0), e2 = geo::addPoint(e, 2, 0), e3 = geo::addPoint(e, 1, std::sqrt(3.0));
+    std::string what;
+    T("GA-13 Eulero di un equilatero: Math ERROR", errorOf([&] { geo::construct(e, geo::Construct::EulerLine, {e1, e2, e3}); }, &what) == 'M' && starts(what, "Math ERROR"));
+    T("GA-13 nulla e' stato creato", e.objects.size() == 3);
+    T("GA-01 punti coincidenti: Math ERROR", errorOf([&] { geo::construct(e, geo::Construct::Centroid, {e1, e1, e2}); }) == 'M');
+    // altezza e mediana
+    State m;
+    const Id ma = geo::addPoint(m, 0, 0), mb = geo::addPoint(m, 4, 0), mc = geo::addPoint(m, 1, 3);
+    const Id ab = geo::addLine(m, geo::Kind::Segment, ma, mb);
+    const auto alt = geo::construct(m, geo::Construct::Altitude, {mc, ab});
+    T("GA-07 altezza da C: piede (1, 0) e segmento C-piede", alt.size() == 2 && near(ptOf(m, alt[0]), Pt{1, 0}) && geo::find(m, alt[1])->kind == geo::Kind::Segment
+      && geo::find(m, alt[1])->parents == std::vector<Id>({mc, alt[0]}));
+    const auto alt3 = geo::construct(m, geo::Construct::Altitude, {mc, ma, mb});
+    T("GA-07 altezza da tre punti (il vertice per primo)", near(ptOf(m, alt3[0]), Pt{1, 0}));
+    const auto med = geo::construct(m, geo::Construct::Median, {mc, ab});
+    T("GA-08 mediana da C: punto medio (2, 0)", med.size() == 2 && near(ptOf(m, med[0]), Pt{2, 0}));
+    const Id mtri = geo::addPolygon(m, {ma, mb, mc}, true);
+    const auto med2 = geo::construct(m, geo::Construct::Median, {mtri, ma});
+    T("GA-08 mediana dal triangolo e un vertice: punto medio di BC (2.5, 1.5)", near(ptOf(m, med2[0]), Pt{2.5, 1.5}));
+    T("GA-07 vertice sul lato: Math ERROR", errorOf([&] { geo::construct(m, geo::Construct::Altitude, {ma, mb, geo::addPoint(m, 2, 0)}); }) == 'M');
+    T("GA-07 il piede segue il vertice", geo::dragPoint(m, mc, 3, 2) && near(ptOf(m, alt[0]), Pt{3, 0}) && sameAsFull(m));
+}
+
+void analyticConstructs() {
+    State s;
+    const Id a = geo::addPoint(s, 0, 0), b = geo::addPoint(s, 2, 2), p = geo::addPoint(s, 2, 0);
+    const Id ab = geo::addLine(s, geo::Kind::Line, a, b);
+    const Id f = geo::construct(s, geo::Construct::Foot, {ab, p})[0];
+    T("GA-09 piede di (2, 0) sulla retta y = x: (1, 1)", near(ptOf(s, f), Pt{1, 1}) && geo::find(s, f)->def == geo::Def::Foot);
+    const Id f3 = geo::construct(s, geo::Construct::Foot, {p, a, b})[0];
+    T("GA-09 piede da tre punti {P, A, B}", near(ptOf(s, f3), Pt{1, 1}));
+    T("GA-09 il piede segue la retta", geo::dragPoint(s, b, 2, 0) && near(ptOf(s, f), Pt{2, 0}) && sameAsFull(s));
+    State r;
+    const Id ra = geo::addPoint(r, 0, 0), rb = geo::addPoint(r, 6, 3);
+    const Id seg = geo::addLine(r, geo::Kind::Segment, ra, rb);
+    const Id rp = geo::construct(r, geo::Construct::RatioPoint, {seg}, 0, 0, 2)[0];
+    T("GA-10 punto nel rapporto k = 2 sul segmento: (4, 2)", near(ptOf(r, rp), Pt{4, 2}) && geo::find(r, rp)->vars == std::vector<double>({2}));
+    const Id rp2 = geo::construct(r, geo::Construct::RatioPoint, {ra, rb}, 0, 0, -2)[0];
+    T("GA-10 k = −2 da due punti: (12, 6)", near(ptOf(r, rp2), Pt{12, 6}));
+    T("GA-10 k = −1: Math ERROR, nulla cambia", unchangedOnError(r, [&] { geo::construct(r, geo::Construct::RatioPoint, {seg}, 0, 0, -1); }));
+    // tangenti da un punto
+    State t;
+    const Id o = geo::addPoint(t, 0, 0), q = geo::addPoint(t, 3, 0);
+    const Id circ = geo::addCircle(t, o, q);
+    const Id pp = geo::addPoint(t, 5, 0);
+    const auto tg = geo::construct(t, geo::Construct::TangentsFrom, {circ, pp});
+    T("GA-23 due punti di tangenza e due tangenti", tg.size() == 4 && geo::find(t, tg[0])->kind == geo::Kind::Point && geo::find(t, tg[2])->kind == geo::Kind::Line);
+    T("GA-23 T1 (1.8, 2.4), T2 (1.8, −2.4)", near(ptOf(t, tg[0]), Pt{1.8, 2.4}) && near(ptOf(t, tg[1]), Pt{1.8, -2.4}));
+    Line l;
+    T("GA-23 la tangente passa per P e T1", lineOf(t, tg[2], l) && onLine(Pt{5, 0}, l) && onLine(Pt{1.8, 2.4}, l));
+    T("GA-23 P interno: tutto indefinito", geo::dragPoint(t, pp, 1, 0) && !geo::defined(t, tg[0]) && !geo::defined(t, tg[1]) && !geo::defined(t, tg[2]) && !geo::defined(t, tg[3]));
+    T("GA-23 P sulla circonferenza: una tangente", geo::dragPoint(t, pp, 0, 3) && geo::defined(t, tg[2]) && !geo::defined(t, tg[3]) && sameAsFull(t));
+    T("GA-23 P di nuovo esterno: due tangenti", geo::dragPoint(t, pp, 0, 5) && geo::defined(t, tg[2]) && geo::defined(t, tg[3]));
+    const Id inner = geo::addPoint(t, 1, 1);
+    T("GA-23 punto interno alla creazione: Math ERROR, nulla cambia", unchangedOnError(t, [&] { geo::construct(t, geo::Construct::TangentsFrom, {circ, inner}); }));
+    // due circonferenze
+    State c;
+    const Id c1 = geo::addCircleEquation(c, "x^2+y^2=25");
+    const Id c2 = geo::addCircleEquation(c, "(x-8)^2+y^2=25");
+    const Id rad = geo::construct(c, geo::Construct::RadicalAxis, {c1, c2})[0];
+    T("GA-27 asse radicale x = 4", lineOf(c, rad, l) && sameLine(l, 1, 0, -4, 1e-9));
+    const auto ct = geo::construct(c, geo::Construct::CommonTangents, {c1, c2});
+    Circle k1, k2;
+    circleOf(c, c1, k1);
+    circleOf(c, c2, k2);
+    bool tangentAll = ct.size() == 4 && geo::defined(c, ct[0]) && geo::defined(c, ct[1]) && !geo::defined(c, ct[2]) && !geo::defined(c, ct[3]);
+    for (int w = 0; w < 2; ++w)
+        tangentAll = tangentAll && lineOf(c, ct[static_cast<std::size_t>(w)], l) && near(ana::pointLineDistance({0, 0}, l), 5, 1e-9) && near(ana::pointLineDistance({8, 0}, l), 5, 1e-9);
+    T("GA-29 secanti: due tangenti esterne definite, interne indefinite", tangentAll);
+    const Id c3 = geo::addCircleEquation(c, "x^2+y^2=4");
+    T("GA-27 concentriche: Math ERROR, nulla cambia", unchangedOnError(c, [&] { geo::construct(c, geo::Construct::RadicalAxis, {c1, c3}); }));
+    T("GA-29 una dentro l'altra: Math ERROR", unchangedOnError(c, [&] { geo::construct(c, geo::Construct::CommonTangents, {c1, c3}); }));
+    T("GA-29 selezione sbagliata: Argument ERROR", errorOf([&] { geo::construct(c, geo::Construct::CommonTangents, {c1}); }) == 'M');
+}
+
+void drawAnalytic() {
+    State s;
+    const Id l = geo::addLineEquation(s, "2x+3y=6");
+    Line ln;
+    T("GA-17 retta da equazione, legata ai coefficienti", lineOf(s, l, ln) && sameLine(ln, 2, 3, -6, 1e-9) && geo::find(s, l)->def == geo::Def::LineEq
+      && geo::find(s, l)->vars == std::vector<double>({2, 3, -6}));
+    const auto* o = geo::find(s, l);
+    T("GA-17 direzione verso le x crescenti (D15)", o->g.a[2] > o->g.a[0]);
+    const Id vtc = geo::addLineEquation(s, "x=3");
+    o = geo::find(s, vtc);
+    T("GA-17 verticale verso le y crescenti", o->g.a[3] > o->g.a[1] && near(o->g.a[0], 3));
+    T("GA-21 Syntax ERROR: nulla si crea", unchangedOnError(s, [&] { geo::addLineEquation(s, "2x+*3y=1"); }));
+    T("GA-21 una circonferenza come retta: Math ERROR, nulla si crea", unchangedOnError(s, [&] { geo::addLineEquation(s, "x^2+y^2=1"); }));
+    T("GA-21 equazione vuota: Syntax ERROR", errorOf([&] { geo::addLineEquation(s, "  "); }) == 'M');
+    const Id c = geo::addCircleEquation(s, "x^2+y^2-4x+2y-4=0");
+    Circle k;
+    T("GA-18 circonferenza da equazione (2, −1), 3", circleOf(s, c, k) && sameCircle(k, 2, -1, 3) && geo::find(s, c)->vars == std::vector<double>({2, -1, 3}));
+    T("GA-18 retta come circonferenza: Math ERROR", unchangedOnError(s, [&] { geo::addCircleEquation(s, "2x+3y=6"); }));
+    const Id p = geo::addPoint(s, 1, 2);
+    const Id ps = geo::addLineSlope(s, p, 3, false);
+    T("GA-16 retta per (1, 2) con m = 3", lineOf(s, ps, ln) && sameLine(ln, 3, -1, -1, 1e-9));
+    T("GA-16 legata al punto", geo::dragPoint(s, p, 0, 0) && lineOf(s, ps, ln) && sameLine(ln, 3, -1, 0, 1e-9) && sameAsFull(s));
+    const Id pv = geo::addLineSlope(s, p, 0, true);
+    T("GA-16 verticale per il punto", lineOf(s, pv, ln) && ana::vertical(ln) && geo::find(s, pv)->flag == 1);
+    T("GA-16 senza punto: Argument ERROR", errorOf([&] { geo::addLineSlope(s, l, 1, false); }) == 'M');
+    const Id a = geo::addPoint(s, 1, 0), b = geo::addPoint(s, 0, 1), cc = geo::addPoint(s, -1, 0);
+    const Id c3 = geo::addCircle3(s, a, b, cc);
+    T("GA-19 circonferenza per tre punti selezionati", circleOf(s, c3, k) && sameCircle(k, 0, 0, 1));
+    const double xy[6] = {0, 0, 4, 0, 0, 3};
+    const std::size_t before = s.objects.size();
+    const Id c4 = geo::addCircle3(s, xy);
+    T("GA-19 circonferenza da coordinate: tre punti liberi e la circonferenza", circleOf(s, c4, k) && sameCircle(k, 2, 1.5, 2.5) && s.objects.size() == before + 4);
+    const double al[6] = {0, 0, 1, 1, 2, 2};
+    T("GA-19 punti allineati: Math ERROR, nessun punto resta", unchangedOnError(s, [&] { geo::addCircle3(s, al); }));
+    // spostamento di rette e circonferenze da equazione
+    T("GA-17 traslazione della retta: c' = c − a dx − b dy", geo::translate(s, {l}, 1, 1) && geo::find(s, l)->vars == std::vector<double>({2, 3, -11}));
+    T("GA-18 traslazione della circonferenza", geo::translate(s, {c}, -2, 1) && geo::find(s, c)->vars == std::vector<double>({0, 0, 3}) && sameAsFull(s));
+}
+
+void pencilsAndAnimation() {
+    State s;
+    const Id p0 = geo::addPoint(s, 1, 2);
+    const Id pl = geo::construct(s, geo::Construct::PencilProper, {p0}, 0, 0, 3)[0];
+    Line l;
+    T("GA-30 fascio proprio k = 3: y − 2 = 3(x − 1)", lineOf(s, pl, l) && sameLine(l, 3, -1, -1, 1e-9) && geo::isPencil(geo::find(s, pl)->def));
+    const Id base = geo::addLineEquation(s, "y=2x+1");
+    const Id pi = geo::construct(s, geo::Construct::PencilImproper, {base}, 0, 0, -3)[0];
+    T("GA-31 fascio improprio k = −3: y = 2x − 3", lineOf(s, pi, l) && sameLine(l, 2, -1, -3, 1e-9));
+    const Id c1 = geo::addCircleEquation(s, "x^2+y^2=25"), c2 = geo::addCircleEquation(s, "(x-8)^2+y^2=25");
+    const Id pc = geo::construct(s, geo::Construct::PencilCircles, {c1, c2}, 0, 0, 1)[0];
+    Circle k;
+    T("GA-32 fascio di circonferenze k = 1: (4, 0), 3", circleOf(s, pc, k) && sameCircle(k, 4, 0, 3, 1e-9));
+    T("GA-32 k = −1: Math ERROR, nulla cambia", unchangedOnError(s, [&] { geo::construct(s, geo::Construct::PencilCircles, {c1, c2}, 0, 0, -1); }));
+    T("GA-30 il fascio segue il centro", geo::dragPoint(s, p0, 0, 0) && lineOf(s, pl, l) && sameLine(l, 3, -1, 0, 1e-9) && sameAsFull(s));
+    // GA-34 animazione di k
+    geo::addAnimation(s, pl, pl, true);
+    T("GA-34 animazione di k: t0 = −3, t1 = 3", s.animations.size() == 1 && s.animations[0].point == pl && s.animations[0].path == pl && s.animations[0].t0 == -3 && s.animations[0].t1 == 3);
+    geo::setAnimation(s, 0, 5, -2, 2, 1);
+    T("GA-34 Edit Animation: k oltre ±10 accettato", errorOf([&] { geo::setAnimation(s, 0, 5, -20, 20, 1); }) == 'N');
+    geo::setAnimation(s, 0, 5, -2, 2, 1);
+    const State before = s;
+    {
+        geo::AnimationTask task(s, false, false);
+        fx::step::Budget one(1, 0, nullptr);
+        task.step(one);
+        T("GA-34 primo fotogramma: k = −2", geo::find(s, pl)->vars[0] == -2 && lineOf(s, pl, l) && sameLine(l, -2, -1, 0, 1e-9));
+        fx::step::Budget all;
+        T("GA-34 fine dell'animazione", task.step(all));
+    }
+    T("GA-34 alla fine k torna com'era", s == before && geo::find(s, pl)->vars[0] == 3);
+    geo::addAnimation(s, pc, pc, false);
+    T("GA-34 anche il fascio di circonferenze", s.animations.size() == 2);
+    T("GA-34 un punto non e' un fascio: resta la regola di prima", errorOf([&] { geo::addAnimation(s, p0, p0, false); }) == 'M');
+    T("GA-34 andata e ritorno nel file (v3)", roundTrip(s));
+}
+
+void editsAndFiles() {
+    State s;
+    const Id a = geo::addPoint(s, 0, 0), b = geo::addPoint(s, 4, 0), c = geo::addPoint(s, 0, 3);
+    std::vector<std::uint8_t> v2;
+    geo::encode(s, v2);
+    T("GA-83 senza oggetti nuovi si scrive la versione 2 (D9)", v2[0] == 2 && geo::requiredVersion(s) == 2 && geo::encodeFile(s)[0] == 2);
+    const Id g = geo::construct(s, geo::Construct::Centroid, {a, b, c})[0];
+    const Id cc = geo::construct(s, geo::Construct::Circumcircle, {a, b, c})[0];
+    const Id le = geo::addLineEquation(s, "y=x+1");
+    std::vector<std::uint8_t> v3;
+    geo::encode(s, v3);
+    T("GA-83 con oggetti nuovi la versione 3", v3[0] == 3 && geo::encodeFile(s)[0] == 3);
+    T("GA-83 andata e ritorno (sezione 0x0110 e .pcgeo)", roundTrip(s));
+    auto bad = v3;
+    bad[0] = 2;
+    State t;
+    T("GA-83 una versione 2 con valori della 3 e' rifiutata", !geo::decode(t, bad.data(), bad.size()) && t.objects.empty());
+    bool cuts = true;
+    for (std::size_t cut = 0; cut < v3.size(); cut += 7) { State x; cuts = cuts && !geo::decode(x, v3.data(), cut); }
+    T("GA-83 v3 troncata rifiutata", cuts);
+    // Undo: l'istantanea della sezione rimette tutto
+    State undo;
+    T("GA-82 Undo con l'istantanea", geo::decode(undo, v2.data(), v2.size()) && undo.objects.size() == 3);
+    // Delete a cascata
+    State d = s;
+    const std::size_t removed = geo::remove(d, {a});
+    T("GA-82 Delete di A: baricentro e circoscritta se ne vanno", removed == 3 && !geo::find(d, g) && !geo::find(d, cc) && geo::find(d, le));
+    // Transform: immagini legate
+    State tr = s;
+    const auto img = geo::transform(tr, geo::TType::Translation, {g, cc, le}, geo::NoId, 1, 2);
+    bool images = img.size() == 3;
+    for (Id id : img) images = images && geo::defined(tr, id);
+    T("GA-82 Transform: baricentro, circoscritta e retta traslati", images && near(ptOf(tr, img[0]), Pt{4.0 / 3 + 1, 3}));
+    Circle k;
+    T("GA-82 immagine della circoscritta legata", circleOf(tr, img[1], k) && sameCircle(k, 3, 3.5, 2.5, 1e-9) && geo::dragPoint(tr, b, 6, 0) && circleOf(tr, img[1], k) && near(k.x, 4) && sameAsFull(tr));
+    // limiti invariati
+    State full;
+    while (full.objects.size() + 2 < geo::maxObjects()) geo::addPoint(full, static_cast<double>(full.objects.size() % 50), static_cast<double>(full.objects.size() / 50));
+    const Id fc1 = geo::addCircleEquation(full, "x^2+y^2=1");
+    const Id fc2 = geo::addCircleEquation(full, "(x-5)^2+y^2=1");
+    std::string what;
+    T("GA-84 limite degli oggetti: Memory ERROR, nulla cambia", unchangedOnError(full, [&] { geo::construct(full, geo::Construct::CommonTangents, {fc1, fc2}); })
+      && errorOf([&] { geo::construct(full, geo::Construct::CommonTangents, {fc1, fc2}); }, &what) == 'M' && starts(what, "Memory ERROR"));
+}
 } // namespace
 
 int main() {
     const std::pair<const char*, void (*)()> groups[] = {{"pointsAndLines", pointsAndLines}, {"triangles", triangles}, {"circles", circles},
                                                          {"pencils", pencils}, {"rationals", rationals}, {"analyzer", analyzer},
-                                                         {"properties", properties}};
+                                                         {"properties", properties}, {"triangleConstructs", triangleConstructs},
+                                                         {"analyticConstructs", analyticConstructs}, {"drawAnalytic", drawAnalytic},
+                                                         {"pencilsAndAnimation", pencilsAndAnimation}, {"editsAndFiles", editsAndFiles}};
     for (const auto& g : groups) {
         try { g.second(); } catch (const std::exception& e) { ::testutil::report(false, g.first, __FILE__, __LINE__, std::string("eccezione: ") + e.what()); }
     }

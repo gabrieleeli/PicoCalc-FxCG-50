@@ -3,6 +3,7 @@
 // operazione ha la garanzia forte: con un errore lo stato resta quello di prima.
 #include "geometry.hpp"
 #include "expression.hpp"
+#include "geometry_analytic.hpp"
 #include "geometry_internal.hpp"
 #include <algorithm>
 #include <cctype>
@@ -301,8 +302,80 @@ Id addExpression(State& s, double x, double y, const std::string& formula) {
     return id;
 }
 
+// ---- Draw > Analytic (v1.25.0) ---------------------------------------------------------
+namespace {
+Id addAnalytic(State& s, Kind kind, Def def, std::vector<Id> parents, std::vector<double> vars, std::uint8_t flag, const char* undefined) {
+    Txn t(s);
+    Object o;
+    o.kind = kind;
+    o.def = def;
+    o.parents = std::move(parents);
+    o.vars = std::move(vars);
+    o.flag = flag;
+    o.figure = newFigure(s, o.parents);
+    const Id id = append(s, std::move(o));
+    if (!defined(s, id)) fail(undefined);
+    t.commit();
+    return id;
+}
+void checkEquation(const std::string& equation) {
+    if (equation.find_first_not_of(' ') == std::string::npos) fail("Syntax ERROR: equazione vuota");
+}
+} // namespace
+Id addLineEquation(State& s, const std::string& equation) {
+    checkEquation(equation);
+    const ana::Line l = ana::lineEquation(equation);        // Syntax ERROR / Math ERROR: nulla si crea
+    return addAnalytic(s, Kind::Line, Def::LineEq, {}, {l.a, l.b, l.c}, 0, "Math ERROR: retta indefinita");
+}
+Id addCircleEquation(State& s, const std::string& equation) {
+    checkEquation(equation);
+    const ana::Circle c = ana::circleEquation(equation);
+    return addAnalytic(s, Kind::Circle, Def::CircleEq, {}, {c.x, c.y, c.r}, 0, "Math ERROR: circonferenza indefinita");
+}
+Id addLineSlope(State& s, Id p, double m, bool vertical) {
+    if (!isPoint(s, p)) fail("Argument ERROR: selezionare un punto");
+    if (!std::isfinite(m) || std::abs(m) >= 1e150) fail("Math ERROR: pendenza");
+    if (!defined(s, p)) fail("Math ERROR: punto indefinito");
+    return addAnalytic(s, Kind::Line, Def::PointSlope, {p}, {vertical ? 0.0 : m}, vertical ? 1 : 0, "Math ERROR: retta indefinita");
+}
+Id addCircle3(State& s, Id a, Id b, Id c) {
+    if (!isPoint(s, a) || !isPoint(s, b) || !isPoint(s, c)) fail("Argument ERROR: tre punti");
+    requireDistinct(s, a, b); requireDistinct(s, b, c); requireDistinct(s, a, c);
+    return addAnalytic(s, Kind::Circle, Def::Circumcircle, {a, b, c}, {}, 0, "Math ERROR: punti allineati");
+}
+Id addCircle3(State& s, const double xy[6]) {
+    for (int i = 0; i < 6; ++i) if (!std::isfinite(xy[i]) || std::abs(xy[i]) >= 1e150) fail("Math ERROR: coordinate");
+    checkRoom(s, 4);
+    Txn t(s);
+    const Id a = addLabeledPoint(s, point(Def::Free, {}, {xy[0], xy[1]}), 0);
+    const Id b = addLabeledPoint(s, point(Def::Free, {}, {xy[2], xy[3]}), 0);
+    const Id c = addLabeledPoint(s, point(Def::Free, {}, {xy[4], xy[5]}), 0);
+    const Id id = addCircle3(s, a, b, c);
+    t.commit();
+    return id;
+}
+
 // ---- Construct ------------------------------------------------------------------------
-std::vector<Id> construct(State& s, Construct c, const std::vector<Id>& sel, double x, double y) {
+namespace {
+// Vertici di un triangolo: tre punti (nell'ordine di selezione) o un poligono di tre vertici.
+bool triangleOf(const State& s, const std::vector<Id>& sel, Id v[3]) {
+    if (sel.size() == 3 && isPoint(s, sel[0]) && isPoint(s, sel[1]) && isPoint(s, sel[2])) { v[0] = sel[0]; v[1] = sel[1]; v[2] = sel[2]; return true; }
+    if (sel.size() == 1) {
+        const Object& o = obj(s, sel[0]);
+        if (o.kind == Kind::Polygon && o.parents.size() == 3) { v[0] = o.parents[0]; v[1] = o.parents[1]; v[2] = o.parents[2]; return true; }
+    }
+    return false;
+}
+ana::Pt anaPoint(const State& s, Id id) {
+    const Shape* g = shapeOf(s, id);
+    if (!g) fail("Math ERROR: punto indefinito");
+    return {g->a[0], g->a[1]};
+}
+void requireTriangle(const State& s, Id a, Id b, Id c) {
+    if (!ana::triangle(anaPoint(s, a), anaPoint(s, b), anaPoint(s, c))) fail("Math ERROR: triangolo degenere");
+}
+} // namespace
+std::vector<Id> construct(State& s, Construct c, const std::vector<Id>& sel, double x, double y, double k) {
     for (Id id : sel) (void)obj(s, id);
     auto count = [&](bool (*pred)(Kind)) { std::size_t n = 0; for (Id id : sel) n += pred(kindOf(s, id)); return n; };
     auto pick = [&](bool (*pred)(Kind), std::size_t k = 0) { for (Id id : sel) if (pred(kindOf(s, id)) && k-- == 0) return id; return NoId; };
@@ -380,6 +453,141 @@ std::vector<Id> construct(State& s, Construct c, const std::vector<Id>& sel, dou
         m.label = mtypeName(MType::Angle);
         m.seq = s.nextSeq++;
         out.push_back(append(s, std::move(m)));
+        break;
+    }
+    // ---- v1.25.0: scheda Triangle ----
+    case Construct::Centroid: case Construct::Circumcenter: case Construct::Incenter: case Construct::Orthocenter:
+    case Construct::Circumcircle: case Construct::Incircle: case Construct::NinePoint: case Construct::EulerLine: {
+        Id v[3];
+        if (!triangleOf(s, sel, v)) fail("Argument ERROR: selezionare tre punti o un triangolo");
+        requireDistinct(s, v[0], v[1]); requireDistinct(s, v[1], v[2]); requireDistinct(s, v[0], v[2]);
+        requireTriangle(s, v[0], v[1], v[2]);
+        const std::vector<Id> pv{v[0], v[1], v[2]};
+        switch (c) {
+        case Construct::Centroid: out.push_back(addLabeledPoint(s, point(Def::Centroid, pv, {}), 0)); break;
+        case Construct::Circumcenter: out.push_back(addLabeledPoint(s, point(Def::Circumcenter, pv, {}), 0)); break;
+        case Construct::Incenter: out.push_back(addLabeledPoint(s, point(Def::Incenter, pv, {}), 0)); break;
+        case Construct::Orthocenter: out.push_back(addLabeledPoint(s, point(Def::Orthocenter, pv, {}), 0)); break;
+        case Construct::Circumcircle: out.push_back(addShape(s, Kind::Circle, Def::Circumcircle, pv, 0, 0)); break;
+        case Construct::Incircle: out.push_back(addShape(s, Kind::Circle, Def::Incircle, pv, 0, 0)); break;
+        case Construct::NinePoint: out.push_back(addShape(s, Kind::Circle, Def::NinePoint, pv, 0, 0)); break;
+        default: out.push_back(addShape(s, Kind::Line, Def::EulerLine, pv, 0, 0)); break;
+        }
+        if (!defined(s, out.back())) fail(c == Construct::EulerLine ? "Math ERROR: retta di Eulero indefinita (triangolo equilatero)" : "Math ERROR: triangolo degenere");
+        break;
+    }
+    case Construct::Altitude: case Construct::Median: {
+        // il vertice P e il lato opposto: {P, lato}, {P, B, C} o {triangolo, P}
+        Id p = NoId, side = NoId, b = NoId, cc = NoId;
+        if (sel.size() == 2 && count(isPt) == 1 && count(isLn) == 1) { p = pick(isPt); side = pick(isLn); }
+        else if (sel.size() == 3 && count(isPt) == 3) { p = sel[0]; b = sel[1]; cc = sel[2]; }
+        else if (sel.size() == 2 && count(isPt) == 1 && kindOf(s, sel[0] == pick(isPt) ? sel[1] : sel[0]) == Kind::Polygon) {
+            p = pick(isPt);
+            const Object& poly = obj(s, sel[0] == p ? sel[1] : sel[0]);
+            if (poly.parents.size() != 3) fail("Argument ERROR: il poligono deve essere un triangolo");
+            for (Id q : poly.parents) if (q != p) (b == NoId ? b : cc) = q;
+            if (cc == NoId || std::find(poly.parents.begin(), poly.parents.end(), p) == poly.parents.end()) fail("Argument ERROR: selezionare un vertice del triangolo");
+        } else fail("Argument ERROR: selezionare il vertice e il lato opposto, o tre punti (il vertice per primo)");
+        if (side != NoId) {
+            const Object& so = obj(s, side);
+            if (so.def != Def::TwoPoints && c == Construct::Median) fail("Argument ERROR: il lato deve essere un segmento");
+            const Shape* g = shapeOf(s, side);
+            if (!g) fail("Math ERROR: lato indefinito");
+            if (!ana::triangle(anaPoint(s, p), {g->a[0], g->a[1]}, {g->a[2], g->a[3]})) fail("Math ERROR: triangolo degenere");
+        } else {
+            requireDistinct(s, b, cc);
+            requireTriangle(s, p, b, cc);
+        }
+        Id q;
+        if (c == Construct::Altitude) {
+            q = addLabeledPoint(s, side != NoId ? point(Def::Foot, {side, p}, {}) : point(Def::Foot, {p, b, cc}, {}), 0);
+        } else {
+            if (side != NoId && !isSeg(kindOf(s, side))) fail("Argument ERROR: il lato deve essere un segmento");
+            q = addLabeledPoint(s, side != NoId ? point(Def::Midpoint, {side}, {}) : point(Def::Midpoint, {std::min(b, cc), std::max(b, cc)}, {}), 0);
+        }
+        out.push_back(q);
+        out.push_back(addShape(s, Kind::Segment, Def::TwoPoints, {p, q}, 0, 0));
+        if (!defined(s, q) || !defined(s, out.back())) fail("Math ERROR: triangolo degenere");
+        break;
+    }
+    // ---- v1.25.0: scheda Analytic ----
+    case Construct::Foot: {
+        Object f;
+        if (sel.size() == 2 && count(isPt) == 1 && count(isLn) == 1) f = point(Def::Foot, {pick(isLn), pick(isPt)}, {});
+        else if (sel.size() == 3 && count(isPt) == 3) { requireDistinct(s, sel[1], sel[2]); f = point(Def::Foot, {sel[0], sel[1], sel[2]}, {}); }
+        else fail("Argument ERROR: selezionare una linea e un punto");
+        out.push_back(addLabeledPoint(s, std::move(f), 0));
+        if (!defined(s, out.back())) fail("Math ERROR: piede indefinito");
+        break;
+    }
+    case Construct::RatioPoint: {
+        std::vector<Id> parents;
+        if (sel.size() == 1 && count(isSeg) == 1) parents = {sel[0]};
+        else if (sel.size() == 2 && count(isPt) == 2) { requireDistinct(s, sel[0], sel[1]); parents = {sel[0], sel[1]}; }
+        else fail("Argument ERROR: selezionare un segmento oppure due punti");
+        if (!std::isfinite(k) || std::abs(k) >= 1e150) fail("Math ERROR: valore di k");
+        if (std::abs(1 + k) <= ana::EpsDegenerate) fail("Math ERROR: k = -1 (nessun punto)");
+        out.push_back(addLabeledPoint(s, point(Def::RatioPoint, parents, {k}), 0));
+        if (!defined(s, out.back())) fail("Math ERROR: punto indefinito");
+        break;
+    }
+    case Construct::TangentsFrom: {
+        auto isCirc = [](Kind kk) { return kk == Kind::Circle; };
+        if (sel.size() != 2 || count(isCirc) != 1 || count(isPt) != 1) fail("Argument ERROR: selezionare una circonferenza e un punto");
+        const Id ci = pick(isCirc), p = pick(isPt);
+        bool any = false;
+        for (std::uint8_t br = 0; br < 2; ++br) {
+            Object tp = point(Def::TangentPoint, {ci, p}, {});
+            tp.flag = br;
+            out.push_back(addLabeledPoint(s, std::move(tp), 0));
+        }
+        for (std::uint8_t br = 0; br < 2; ++br) {
+            out.push_back(addShape(s, Kind::Line, Def::TangentFrom, {ci, p}, br, 0));
+            any = any || defined(s, out.back());
+        }
+        if (!any) fail("Math ERROR: il punto e' interno alla circonferenza");
+        break;
+    }
+    case Construct::RadicalAxis: case Construct::CommonTangents: case Construct::PencilCircles: {
+        auto isCirc = [](Kind kk) { return kk == Kind::Circle; };
+        if (sel.size() != 2 || count(isCirc) != 2) fail("Argument ERROR: selezionare due circonferenze");
+        if (c == Construct::RadicalAxis) {
+            out.push_back(addShape(s, Kind::Line, Def::RadicalAxis, {sel[0], sel[1]}, 0, 0));
+            if (!defined(s, out.back())) fail("Math ERROR: circonferenze concentriche");
+        } else if (c == Construct::CommonTangents) {
+            bool any = false;
+            for (std::uint8_t w = 0; w < 4; ++w) {
+                out.push_back(addShape(s, Kind::Line, Def::CommonTangent, {sel[0], sel[1]}, w, 0));
+                any = any || defined(s, out.back());
+            }
+            if (!any) fail("Math ERROR: nessuna tangente comune");
+        } else {
+            if (!std::isfinite(k) || std::abs(k) >= 1e150) fail("Math ERROR: valore di k");
+            Object o;
+            o.kind = Kind::Circle;
+            o.def = Def::PencilCircle;
+            o.parents = {sel[0], sel[1]};
+            o.vars = {k};
+            out.push_back(append(s, std::move(o)));
+            if (!defined(s, out.back())) fail(std::abs(1 + k) <= ana::EpsDegenerate ? "Math ERROR: k = -1 (asse radicale)" : "Math ERROR: membro del fascio indefinito");
+        }
+        break;
+    }
+    case Construct::PencilProper: case Construct::PencilImproper: {
+        if (!std::isfinite(k) || std::abs(k) >= 1e150) fail("Math ERROR: valore di k");
+        Object o;
+        o.kind = Kind::Line;
+        o.vars = {k};
+        if (c == Construct::PencilProper) {
+            if (sel.size() != 1 || count(isPt) != 1) fail("Argument ERROR: selezionare il centro del fascio");
+            o.def = Def::PencilLine;
+        } else {
+            if (sel.size() != 1 || count(isLn) != 1) fail("Argument ERROR: selezionare la retta base");
+            o.def = Def::PencilParallel;
+        }
+        o.parents = {sel[0]};
+        out.push_back(append(s, std::move(o)));
+        if (!defined(s, out.back())) fail("Math ERROR: retta del fascio indefinita");
         break;
     }
     }
@@ -578,6 +786,15 @@ bool coordinateLocked(const State& s, Id p) {
     for (const auto& l : s.locks) if (l.m.type == MType::Coordinates && l.m.ops.size() == 1 && l.m.ops[0] == p) return true;
     return false;
 }
+// v1.25.0: rette e circonferenze analitiche selezionate si spostano con i loro genitori
+bool followsParents(Def d) {
+    switch (d) {
+    case Def::EulerLine: case Def::RadicalAxis: case Def::CommonTangent: case Def::TangentFrom: case Def::PointSlope:
+    case Def::PencilLine: case Def::PencilParallel: case Def::Circumcircle: case Def::Incircle: case Def::NinePoint: case Def::PencilCircle:
+        return true;
+    default: return false;
+    }
+}
 bool freePoint(const State& s, Id p) { const Object* o = find(s, p); return o && o->kind == Kind::Point && o->def == Def::Free && !coordinateLocked(s, p); }
 std::vector<std::vector<double>> snapshotVars(const State& s) {
     std::vector<std::vector<double>> v;
@@ -678,7 +895,7 @@ std::vector<Id> freePoints(const State& s, const std::vector<Id>& sel) {
             if (o.def == Def::Free) { if (!coordinateLocked(s, id)) out.push_back(id); }
             else if (o.def == Def::RectVertex || o.def == Def::SquareVertex || o.def == Def::IsoApex || o.def == Def::NgonVertex || o.def == Def::ArcEnd)
                 for (Id p : o.parents) stack.push_back(p);
-        } else if (pointBased(o.def)) {
+        } else if (pointBased(o.def) || followsParents(o.def)) {
             for (Id p : o.parents) stack.push_back(p);
         }
     }
@@ -700,6 +917,9 @@ bool translate(State& s, const std::vector<Id>& sel, double dx, double dy) {
     for (Id id : sel) {
         Object* o = find(s, id);
         if (o && (o->kind == Kind::Text || o->kind == Kind::Measure || o->kind == Kind::Expression)) { o->vars[0] += dx; o->vars[1] += dy; moved.push_back(id); }
+        // v1.25.0: retta e circonferenza da equazione (c' = c - a dx - b dy; centro + (dx, dy))
+        else if (o && o->def == Def::LineEq) { o->vars[2] -= o->vars[0] * dx + o->vars[1] * dy; moved.push_back(id); }
+        else if (o && o->def == Def::CircleEq) { o->vars[0] += dx; o->vars[1] += dy; moved.push_back(id); }
     }
     if (moved.empty()) return false;
     for (Id id : moved) {

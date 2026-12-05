@@ -769,7 +769,7 @@ void persistence() {
     for (std::size_t cut = 0; cut < b.size(); cut += 5) { State t; cuts = cuts && !decode(t, b.data(), cut); }
     T("P01 dati troncati rifiutati", cuts);
     auto bad = b;
-    bad[0] = 3;
+    bad[0] = FormatVersion + 1;          // v1.25.0: la 3 esiste, la piu' nuova e' la 4
     State t;
     T("P01 versione piu' nuova rifiutata", !decode(t, bad.data(), bad.size()));
     // un genitore con id maggiore (grafo non topologico) e' rifiutato

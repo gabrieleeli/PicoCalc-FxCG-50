@@ -64,9 +64,21 @@ enum class Def : std::uint8_t {
     TextAt, MeasureAt, ExpressionAt,
     // trasformazioni
     Reflect, Translate, TranslateVec, Rotate, Dilate, Symmetry,
+    // v1.25.0: geometria analitica del piano (ANALISI_FONTI_v1.25.0 §7.1), valori 32-51.
+    // Punti: tre vertici (Centroid...Orthocenter); Foot {linea, punto} o {P, A, B};
+    // RatioPoint {A, B} o {segmento} con vars {k}; TangentPoint {circonferenza, punto}, flag ramo.
+    Centroid, Circumcenter, Incenter, Orthocenter, Foot, RatioPoint, TangentPoint,
+    // Rette: EulerLine {3 punti}; RadicalAxis e CommonTangent {2 circonferenze} (flag 0-1
+    // esterne, 2-3 interne); TangentFrom {circonferenza, punto} (flag ramo); PointSlope {punto}
+    // vars {m} (flag 1 verticale); LineEq vars {a, b, c}; PencilLine {punto} e PencilParallel {linea} vars {k}.
+    EulerLine, RadicalAxis, CommonTangent, TangentFrom, PointSlope, LineEq, PencilLine, PencilParallel,
+    // Circonferenze: tre vertici; CircleEq vars {xc, yc, r}; PencilCircle {2 circonferenze} vars {k}.
+    Circumcircle, Incircle, NinePoint, CircleEq, PencilCircle,
     Count
 };
 const char* kindName(Kind k) noexcept;             // "Punto", "Segmento"...
+const char* defName(Def d) noexcept;               // v1.25.0: nome della costruzione analitica ("" per le altre)
+bool isPencil(Def d) noexcept;                     // PencilLine, PencilParallel, PencilCircle (k animabile)
 
 // Colori della tavolozza del progetto (0 nero, 1 blu, 2 rosso, 3 magenta, 4 verde, 5 ciano, 6 giallo).
 constexpr std::uint8_t ColorCount = 7, NoArea = 0xFF;
@@ -97,11 +109,13 @@ struct Object {
     Kind kind{Kind::Point};
     Def def{Def::Free};
     std::uint8_t flag{0};      // ramo (Intersection, AngleBisector), verso (archi: 1 orario), n (NgonVertex),
-                               // tipo di misura (MeasureAt), tipo di linea (ImageCurve: Kind della linea)
+                               // tipo di misura (MeasureAt), tipo di linea (ImageCurve: Kind della linea),
+                               // ramo (TangentPoint, TangentFrom, CommonTangent), verticale (PointSlope)
     std::uint8_t flag2{0};     // k (NgonVertex), vertice (RectVertex/SquareVertex), segno d'angolo (MeasureAt)
     std::vector<Id> parents;
     std::vector<double> vars;  // scalari liberi (Free x,y; On t; RectVertex w; IsoApex h; ArcEnd phi;
-                               // Translate dx,dy; Rotate angolo in radianti; Dilate k; testi: posizione)
+                               // Translate dx,dy; Rotate angolo in radianti; Dilate k; testi: posizione;
+                               // v1.25.0: RatioPoint k, PointSlope m, LineEq a,b,c, CircleEq xc,yc,r, fasci k)
     std::string label;         // etichetta (A, B...; nome della misura incollata)
     std::string text;          // Text, f(x), Expression
     Style style;
@@ -239,13 +253,30 @@ Id addFunction(State& s, const std::string& expression);
 Id addText(State& s, double x, double y, const std::string& text);
 Id addMeasureText(State& s, const MSpec& m, double x, double y);   // Paste (M20) e Attached Angle (C08)
 Id addExpression(State& s, double x, double y, const std::string& formula);  // O03
+// ---- Draw > Analytic (v1.25.0, GA-16...GA-21) -------------------------------------------
+// Equazioni lette con l'analizzatore unico (geometry_analytic.hpp): Syntax ERROR del
+// motore o Math ERROR, e nulla si crea.
+Id addLineEquation(State& s, const std::string& equation);         // Def::LineEq
+Id addCircleEquation(State& s, const std::string& equation);       // Def::CircleEq
+Id addLineSlope(State& s, Id point, double m, bool vertical);      // Def::PointSlope
+Id addCircle3(State& s, Id a, Id b, Id c);                         // Def::Circumcircle per tre punti
+Id addCircle3(State& s, const double xy[6]);                       // crea i tre punti liberi e la circonferenza
 bool evalFunction(const State& s, const Object& f, double x, double& y);
 void setFunction(State& s, Id f, const std::string& expression);
 
 // ---- Construct (14-22...14-26) ---------------------------------------------------------
-enum class Construct : std::uint8_t { PerpBisector, Perpendicular, Midpoint, Intersection, AngleBisector, Parallel, Tangent, AttachedAngle };
+enum class Construct : std::uint8_t {
+    PerpBisector, Perpendicular, Midpoint, Intersection, AngleBisector, Parallel, Tangent, AttachedAngle,
+    // v1.25.0: scheda Triangle (tre punti, o un triangolo; Altitude e Median: il vertice e il lato
+    // opposto, tre punti con il vertice per primo, o il triangolo e un suo vertice)
+    Centroid, Circumcenter, Circumcircle, Incenter, Incircle, Orthocenter, Altitude, Median, EulerLine,
+    // v1.25.0: scheda Analytic (k: rapporto AP/PB, parametro dei fasci)
+    NinePoint, Foot, RatioPoint, TangentsFrom, RadicalAxis, CommonTangents, PencilProper, PencilImproper, PencilCircles
+};
 // Selezione nell'ordine in cui e' stata fatta; (x, y) e' il puntatore (Tangent, Attached Angle).
-std::vector<Id> construct(State& s, Construct c, const std::vector<Id>& selection, double x = 0, double y = 0);
+// Una costruzione nuova con il risultato indefinito alla creazione e' un Math ERROR (nulla si
+// crea); Tangents e Common Tangents nascono se almeno una retta e' definita (D4).
+std::vector<Id> construct(State& s, Construct c, const std::vector<Id>& selection, double x = 0, double y = 0, double k = 1);
 
 // ---- Transform (14-26...14-29) ---------------------------------------------------------
 enum class TType : std::uint8_t { Reflection, Translation, TransVec, Rotation, Dilation, Symmetry };
@@ -321,6 +352,7 @@ private:
 bool solve(State& s, const std::vector<Id>& pinned);                   // senza budget
 
 // ---- animazioni -------------------------------------------------------------------
+// v1.25.0 (GA-34): point == path == un oggetto di un fascio anima il suo k (t0 = -3, t1 = 3).
 void addAnimation(State& s, Id point, Id path, bool replace);         // A01, A02
 void setTrace(State& s, const std::vector<Id>& points);               // A03
 bool pathPoint(const State& s, const Animation& a, double t, double& x, double& y);
@@ -362,10 +394,13 @@ bool fit(State& s, int w, int h);                // Zoom to Fit (V06): false se 
 void setWindow(View& v, int w, double xmin, double xmax, double ymid);   // V-Window (V09)
 
 // ---- stato, sezione 0x0110 e file .pcgeo -------------------------------------------------
-constexpr std::uint8_t FormatVersion = 2;
+// v1.25.0: versione 3 (definizioni 32-51, misure 19-40 con 1-4 operandi, animazioni di k).
+// Si scrive la versione minima che rappresenta lo stato (D9): 2 senza nulla di nuovo.
+constexpr std::uint8_t FormatVersion = 3;
+std::uint8_t requiredVersion(const State& s) noexcept;
 void reset(State& s);
 void encode(const State& s, std::vector<std::uint8_t>& out);
-bool decode(State& s, const std::uint8_t* data, std::size_t size);       // v1 (migrata) e v2
+bool decode(State& s, const std::uint8_t* data, std::size_t size);       // v1 (migrata), v2 e v3
 std::vector<std::uint8_t> encodeFile(const State& s);
-bool decodeFile(const std::uint8_t* data, std::size_t size, State& out); // v1 (migrata) e v2; out.file resta
+bool decodeFile(const std::uint8_t* data, std::size_t size, State& out); // v1 (migrata), v2 e v3; out.file resta
 } // namespace fx::geo

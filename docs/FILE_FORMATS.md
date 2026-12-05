@@ -118,7 +118,7 @@ modalità è la stessa codifica che il record v12 usa per `0x0100 + AppId`
 | `.pcrecur` (`PCRC`) | `blob` sezione di Recursion (`u8` versione 1, `u8` tipo an+1/an+2, `str` formula an+2, `u8` Σan), `str` formula an+1 (la variabile di modo della v1.13.0) e `f64` Start, End, a0, a1 |
 | `.pcconic` (`PCCN`) | la sezione di Conic Graphs: `u8` versione 1, `u8` modello (0–5), `f64` A, B, H, K, R |
 | `.pcfin` (`PCFN`) | `blob` sezione di Financial (`u8` versione 1, `u8` BGN/END, `f64` n, I%, PV di SMPL, I% di CASH, PM1, PM2, n e I% di CNVT, `f64` sei campi delle date, `u16` flussi di cassa ≤ 999 e `f64` per flusso) e `f64` n, I%, PV, PMT, FV, P/Y, C/Y (le variabili di VARS › TVM) |
-| `.pcgeo` (`PCGO`) | **v1.19.0: `u8` versione 2** (sotto). La **versione 1** della v1.17.0 si legge ancora e si migra: `u16` oggetti (≤ 500), per ognuno `u8` tipo (0 punto, 1 segmento, 2 retta, 3 circonferenza, 4 poligono), `u8` punti, `f64` x, y per punto; poi `f64` centro x, centro y e scala della vista; ogni coordinata diventa un punto libero e le figure restano legate ai loro punti |
+| `.pcgeo` (`PCGO`) | **v1.19.0: `u8` versione 2** (sotto); **v1.25.0: versione 3** solo se la costruzione usa la geometria analitica (sotto). La **versione 1** della v1.17.0 si legge ancora e si migra: `u16` oggetti (≤ 500), per ognuno `u8` tipo (0 punto, 1 segmento, 2 retta, 3 circonferenza, 4 poligono), `u8` punti, `f64` x, y per punto; poi `f64` centro x, centro y e scala della vista; ogni coordinata diventa un punto libero e le figure restano legate ai loro punti |
 | `.pcplot` (`PCPP`) | `u8` versione 1, `str` file dello sfondo (`.pcpict` di `PICOCALC/PICT`), `f64` Xmin, Xmax, Ymin, Ymax, `u8` regressione + 1 (0 = nessuna, 1–9), `u16` punti (≤ 999), `f64` x, y per punto |
 | `.pclink` (`PCLK`) | un **pacchetto** di Link (sotto) |
 
@@ -145,6 +145,24 @@ La lettura ha la **garanzia forte**: valori finiti, id crescenti, genitori
 esistenti con id minore e del tipo giusto per la definizione, limiti rispettati;
 altrimenti il file è rifiutato («Data ERROR») e lo stato non cambia. La
 geometria si ricalcola dopo la lettura (non è salvata).
+
+### Versione 3 (v1.25.0, geometria analitica del piano)
+
+Stessa codifica della versione 2 con tre differenze (ANALISI_FONTI_v1.25.0 §7):
+
+| Campo | Versione 3 |
+|---|---|
+| definizione | anche 32 baricentro, 33 circocentro, 34 incentro, 35 ortocentro (genitori: tre punti), 36 piede della perpendicolare (linea e punto, oppure P, A, B), 37 punto nel rapporto k (due punti o un segmento/vettore; scalare k = AP/PB, ≠ −1), 38 punto di tangenza (circonferenza, punto; flag ramo 0/1), 39 retta di Eulero (tre punti), 40 asse radicale e 41 tangente comune (due circonferenze; flag 0–1 esterne, 2–3 interne), 42 tangente da un punto (circonferenza, punto; flag ramo), 43 retta punto-pendenza (punto; scalare m, flag 1 verticale), 44 retta da equazione (scalari a, b, c di ax + by + c = 0), 45 fascio proprio (punto; scalare k), 46 fascio improprio (linea; scalare k), 47 circonferenza circoscritta, 48 inscritta, 49 dei nove punti (tre punti), 50 circonferenza da equazione (scalari centro x, y e raggio), 51 fascio di circonferenze (due circonferenze; scalare k) |
+| misure (blocchi, colonne, misure incollate) | tipi fino a 40 e da 1 a **4** operandi |
+| animazioni | `punto` = `percorso` = un oggetto di un fascio (45, 46, 51): si anima il suo k da t0 a t1 (al più ±10⁶) |
+
+**Si scrive la versione minima** che rappresenta la costruzione: la 2 se non
+c'è nulla di nuovo (il file resta leggibile dalla v1.19.0–v1.24.0), la 3
+altrimenti. Si leggono le versioni 1 (migrata), 2 e 3; una versione 2 che
+contiene valori della 3 è rifiutata. La sezione `0x0110` del record segue la
+stessa regola: tornando a un firmware v1.19.0–v1.24.0 una sezione v3 è
+isolata come le altre sezioni più nuove (salvare prima la costruzione in un
+file `.pcgeo`).
 
 ### Pacchetti di Link (`.pclink`)
 
