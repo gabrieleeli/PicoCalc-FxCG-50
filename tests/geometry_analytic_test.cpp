@@ -1,0 +1,470 @@
+// v1.25.0 (solo Pimoroni Pico Plus 2 W): geometria analitica del piano.
+// Un caso per voce della tabella di docs/reports/ANALISI_FONTI_v1.25.0.md (§3,
+// colonna «at») con l'id nel nome. Fase 2: nucleo di calcolo fx::geo::ana
+// (formule del §4 su esempi da scuola con i valori noti, casi degeneri del §6,
+// analizzatore delle equazioni del §5, proprieta' P1–P6 con seme fisso).
+#include "expression.hpp"
+#include "geometry_analytic.hpp"
+#include "math_engine.hpp"
+#include "test_util.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <functional>
+#include <string>
+
+using namespace fx;
+namespace ana = fx::geo::ana;
+using ana::Circle;
+using ana::Line;
+using ana::Pt;
+
+namespace {
+#define T(id, cond) ::testutil::report(static_cast<bool>(cond), id, __FILE__, __LINE__, #cond)
+#define TN(id, a, b, tol) do { const double va_ = (a), vb_ = (b); \
+    ::testutil::report(std::abs(va_ - vb_) <= (tol) * std::max(1.0, std::abs(vb_)), id, __FILE__, __LINE__, \
+    std::string(#a " ~ " #b " (") + std::to_string(va_) + " vs " + std::to_string(vb_) + ")"); } while (0)
+constexpr double Eps = 1e-12;
+bool near(double a, double b, double tol = Eps) { return std::abs(a - b) <= tol * std::max(1.0, std::abs(b)); }
+bool near(Pt a, Pt b, double tol = Eps) { return near(a.x, b.x, tol) && near(a.y, b.y, tol); }
+// Stessa retta: coefficienti proporzionali a (a, b, c).
+bool sameLine(const Line& l, double a, double b, double c, double tol = 1e-12) {
+    const double n1 = std::max({std::abs(l.a), std::abs(l.b), std::abs(l.c)}), n2 = std::max({std::abs(a), std::abs(b), std::abs(c)});
+    // si confronta con il segno del coefficiente piu' grande
+    double s1 = 1, s2 = 1;
+    if (std::abs(l.a) == n1) s1 = l.a < 0 ? -1 : 1; else if (std::abs(l.b) == n1) s1 = l.b < 0 ? -1 : 1; else s1 = l.c < 0 ? -1 : 1;
+    if (std::abs(a) == n2) s2 = a < 0 ? -1 : 1; else if (std::abs(b) == n2) s2 = b < 0 ? -1 : 1; else s2 = c < 0 ? -1 : 1;
+    const double k1 = s1 / n1, k2 = s2 / n2;
+    return std::abs(l.a * k1 - a * k2) <= tol && std::abs(l.b * k1 - b * k2) <= tol && std::abs(l.c * k1 - c * k2) <= tol;
+}
+bool onLine(Pt p, const Line& l, double tol = 1e-9) { return ana::pointLineDistance(p, l) <= tol * std::max(1.0, std::max(std::abs(p.x), std::abs(p.y))); }
+bool sameCircle(const Circle& c, double x, double y, double r, double tol = 1e-12) { return near(c.x, x, tol) && near(c.y, y, tol) && near(c.r, r, tol); }
+// Tipo dell'eccezione: 'S' SyntaxError, 'M' MathError, 'E' altra, 'N' nessuna; what = messaggio.
+char errorOf(const std::function<void()>& f, std::string* what = nullptr) {
+    try { f(); } catch (const SyntaxError& e) { if (what) *what = e.what(); return 'S'; }
+    catch (const MathError& e) { if (what) *what = e.what(); return 'M'; }
+    catch (const std::exception& e) { if (what) *what = e.what(); return 'E'; }
+    return 'N';
+}
+bool starts(const std::string& s, const char* prefix) { return s.rfind(prefix, 0) == 0; }
+struct Rng { std::uint64_t x{88172645463325252ull}; double next() { x ^= x << 13; x ^= x >> 7; x ^= x << 17; return static_cast<double>(x >> 11) / 9007199254740992.0; } double in(double a, double b) { return a + (b - a) * next(); } };
+
+// ---------------------------------------------------------------- punti e rette
+void pointsAndLines() {
+    const Pt a{1, 2}, b{4, 6};
+    T("GA-44 distanza AB = 5", near(ana::distance(a, b), 5));
+    T("GA-43 punto medio (2.5, 4)", near(ana::midpoint(a, b), Pt{2.5, 4}));
+    double m = 0;
+    T("GA-45 pendenza 4/3", ana::slope(a, b, m) && near(m, 4.0 / 3));
+    T("GA-45 pendenza di una verticale: indefinita", !ana::slope(Pt{2, 1}, Pt{2, 5}, m));
+    T("GA-45 pendenza di due punti coincidenti: indefinita", !ana::slope(a, a, m));
+    Line l;
+    T("GA-46 retta per due punti 4x − 3y + 2 = 0", ana::lineThrough(a, b, l) && sameLine(l, 4, -3, 2));
+    T("GA-46 la retta passa per A e B", onLine(a, l) && onLine(b, l));
+    double q = 0;
+    bool vert = true;
+    T("GA-46 forma esplicita y = 4/3 x + 2/3", ana::explicitForm(l, m, q, vert) && !vert && near(m, 4.0 / 3) && near(q, 2.0 / 3));
+    T("GA-46 retta per due punti coincidenti: indefinita", !ana::lineThrough(a, Pt{1, 2 + 1e-14}, l));
+    Line v;
+    T("GA-46 verticale x = 2", ana::lineThrough(Pt{2, 1}, Pt{2, 5}, v) && ana::vertical(v) && ana::explicitForm(v, m, q, vert) && vert && near(q, 2));
+    T("GA-46 verticale: nessuna pendenza", !ana::slope(v, m));
+    std::int64_t k[3] = {};
+    const double c3[3] = {l.a, l.b, l.c};
+    T("GA-47 implicita intera 4x − 3y + 2 = 0", ana::integerCoefficients(c3, 3, k) && k[0] == 4 && k[1] == -3 && k[2] == 2);
+    const double cv[3] = {v.a, v.b, v.c};
+    T("GA-47 implicita intera della verticale x − 2 = 0", ana::integerCoefficients(cv, 3, k) && k[0] == 1 && k[1] == 0 && k[2] == -2);
+    {
+        Line h;
+        T("GA-47 retta per (0, 2) e (3, 0): 2x + 3y − 6 = 0", ana::lineThrough(Pt{0, 2}, Pt{3, 0}, h));
+        const double ch[3] = {h.a, h.b, h.c};
+        T("GA-47 primo coefficiente positivo", ana::integerCoefficients(ch, 3, k) && k[0] == 2 && k[1] == 3 && k[2] == -6);
+    }
+    Line bis;
+    T("GA-48 asse di AB: 6x + 8y − 47 = 0", ana::bisector(a, b, bis) && sameLine(bis, 6, 8, -47));
+    T("GA-48 l'asse passa per il punto medio", onLine(ana::midpoint(a, b), bis));
+    T("GA-48 asse di due punti coincidenti: indefinito", !ana::bisector(a, a, bis));
+    const Line r{3, 4, -12};
+    T("GA-38 distanza punto–retta |3+4−12|/5 = 1", near(ana::pointLineDistance(Pt{1, 1}, r), 1));
+    T("GA-38 punto sulla retta: distanza 0", near(ana::pointLineDistance(Pt{4, 0}, r), 0));
+    double d = 0;
+    T("GA-39 distanza tra parallele 3x+4y−12 = 0 e 6x+8y+1 = 0: 2.5", ana::parallelDistance(r, Line{6, 8, 1}, d) && near(d, 2.5));
+    T("GA-39 rette non parallele: distanza indefinita", !ana::parallelDistance(r, Line{4, -3, 0}, d));
+    T("GA-40 parallele y = 2x + 1, y = 2x − 3", ana::position(Line{2, -1, 1}, Line{2, -1, -3}, 1) == ana::LinePos::Parallel);
+    T("GA-40 coincidenti 2x − y + 1, 4x − 2y + 2", ana::position(Line{2, -1, 1}, Line{4, -2, 2}, 1) == ana::LinePos::Coincident);
+    T("GA-40 perpendicolari y = 2x, y = −x/2", ana::position(Line{2, -1, 0}, Line{-0.5, -1, 0}, 1) == ana::LinePos::Perpendicular);
+    T("GA-40 incidenti y = x, y = 2x", ana::position(Line{1, -1, 0}, Line{2, -1, 0}, 1) == ana::LinePos::Incident);
+    Pt x;
+    T("GA-41 intersezione di 2x + y = 5 e x − y = 1: (2, 1)", ana::intersect(Line{2, 1, -5}, Line{1, -1, -1}, x) && near(x, Pt{2, 1}));
+    T("GA-41 parallele: nessuna intersezione", !ana::intersect(Line{2, -1, 1}, Line{2, -1, -3}, x));
+    T("GA-09 piede di (3, 4) sull'asse x: (3, 0)", near(ana::foot(Pt{3, 4}, Line{0, 1, 0}), Pt{3, 0}));
+    T("GA-09 piede di (2, 0) su AB, A(0,0) B(2,2): (1, 1)", ana::foot(Pt{2, 0}, Pt{0, 0}, Pt{2, 2}, x) && near(x, Pt{1, 1}));
+    T("GA-09 piede su A = B: indefinito", !ana::foot(Pt{2, 0}, Pt{1, 1}, Pt{1, 1}, x));
+    T("GA-10 rapporto k = 2: (4, 2)", ana::ratioPoint(Pt{0, 0}, Pt{6, 3}, 2, x) && near(x, Pt{4, 2}));
+    T("GA-10 rapporto k = 1: punto medio", ana::ratioPoint(Pt{0, 0}, Pt{6, 3}, 1, x) && near(x, Pt{3, 1.5}));
+    T("GA-10 rapporto k = −2: divisione esterna (12, 6)", ana::ratioPoint(Pt{0, 0}, Pt{6, 3}, -2, x) && near(x, Pt{12, 6}));
+    T("GA-10 rapporto k = 0: A", ana::ratioPoint(Pt{1, 1}, Pt{6, 3}, 0, x) && near(x, Pt{1, 1}));
+    T("GA-10 rapporto k = −1: indefinito", !ana::ratioPoint(Pt{0, 0}, Pt{6, 3}, -1, x));
+    T("GA-10 rapporto k = −1 + 1e−13: indefinito (§6)", !ana::ratioPoint(Pt{0, 0}, Pt{6, 3}, -1 + 1e-13, x));
+    {
+        double mm = 0;
+        const Line ps = ana::pointSlope(Pt{1, 2}, 3, false);
+        T("GA-16 retta per (1, 2) con pendenza 3: y = 3x − 1", sameLine(ps, 3, -1, -1) && ana::slope(ps, mm) && near(mm, 3));
+        const Line pv = ana::pointSlope(Pt{1, 2}, 0, true);
+        T("GA-16 retta verticale per (1, 2): x = 1", ana::vertical(pv) && sameLine(pv, 1, 0, -1));
+    }
+    {   // D15: direzione con le x crescenti (le y crescenti se verticale), qualunque sia la scrittura
+        const Pt d1 = ana::direction(Line{2, -1, 1}), d2 = ana::direction(Line{-2, 1, -1});
+        T("GA-17 direzione orientata come le x crescenti", d1.x > 0 && near(d1, d2));
+        const Pt d3 = ana::direction(Line{-1, 0, 3});
+        T("GA-17 verticale: direzione come le y crescenti", near(d3, Pt{0, 1}));
+        Pt p0, p1;
+        ana::twoPoints(Line{3, 4, -12}, p0, p1);
+        T("GA-17 due punti della retta: piede dall'origine e piede + direzione", near(p0, Pt{1.44, 1.92}) && onLine(p1, Line{3, 4, -12}) && near(ana::distance(p0, p1), 1));
+    }
+}
+
+// ---------------------------------------------------------------- triangoli
+void triangles() {
+    const Pt a{0, 0}, b{4, 0}, c{0, 3};
+    Pt p;
+    double r = 0;
+    T("GA-49 area del triangolo 3-4-5: 6", near(ana::triangleArea(a, b, c), 6));
+    T("GA-49 determinante con segno (antiorario > 0)", near(ana::det(a, b, c), 12) && near(ana::det(a, c, b), -12));
+    T("GA-50 perimetro 12", near(ana::trianglePerimeter(a, b, c), 12));
+    T("GA-01 baricentro (4/3, 1)", ana::centroid(a, b, c, p) && near(p, Pt{4.0 / 3, 1}));
+    T("GA-02 circocentro (2, 1.5): punto medio dell'ipotenusa", ana::circumcenter(a, b, c, p) && near(p, Pt{2, 1.5}));
+    T("GA-52 raggio circoscritto 2.5", ana::circumradius(a, b, c, r) && near(r, 2.5));
+    T("GA-04 incentro (1, 1)", ana::incenter(a, b, c, p) && near(p, Pt{1, 1}));
+    T("GA-52 raggio inscritto 1", ana::inradius(a, b, c, r) && near(r, 1));
+    T("GA-06 ortocentro nel vertice dell'angolo retto", ana::orthocenter(a, b, c, p) && near(p, Pt{0, 0}));
+    Circle cc;
+    T("GA-03 circonferenza circoscritta (2, 1.5), 2.5", ana::circumcircle(a, b, c, cc) && sameCircle(cc, 2, 1.5, 2.5));
+    T("GA-05 circonferenza inscritta (1, 1), 1", ana::incircle(a, b, c, cc) && sameCircle(cc, 1, 1, 1));
+    Line l;
+    T("GA-13 retta di Eulero 3x − 4y = 0", ana::eulerLine(a, b, c, l) && sameLine(l, 3, -4, 0));
+    T("GA-14 nove punti: centro (1, 0.75), raggio 1.25", ana::ninePoint(a, b, c, cc) && sameCircle(cc, 1, 0.75, 1.25));
+    T("GA-07 altezza da C: la retta x = 0", ana::altitude(c, a, b, l) && sameLine(l, 1, 0, 0));
+    T("GA-08 mediana da A: per (2, 1.5)", ana::median(a, b, c, l) && onLine(Pt{2, 1.5}, l) && onLine(a, l));
+    ana::TriangleKind k{};
+    T("GA-53 3-4-5: scaleno rettangolo", ana::classify(a, b, c, k) && k.sides == ana::Sides::Scalene && k.angles == ana::Angles::Right);
+    const Pt e1{0, 0}, e2{2, 0}, e3{1, std::sqrt(3.0)};
+    T("GA-53 equilatero acutangolo", ana::classify(e1, e2, e3, k) && k.sides == ana::Sides::Equilateral && k.angles == ana::Angles::Acute);
+    T("GA-13 retta di Eulero di un equilatero: indefinita", !ana::eulerLine(e1, e2, e3, l));
+    {
+        Pt g, o, i, h;
+        T("GA-51 equilatero: i quattro punti notevoli coincidono",
+          ana::centroid(e1, e2, e3, g) && ana::circumcenter(e1, e2, e3, o) && ana::incenter(e1, e2, e3, i) && ana::orthocenter(e1, e2, e3, h)
+          && near(g, o, 1e-12) && near(g, i, 1e-12) && near(g, h, 1e-12));
+    }
+    T("GA-53 isoscele ottusangolo (0,0) (4,0) (2,1)", ana::classify(Pt{0, 0}, Pt{4, 0}, Pt{2, 1}, k) && k.sides == ana::Sides::Isosceles && k.angles == ana::Angles::Obtuse);
+    T("GA-53 isoscele rettangolo", ana::classify(Pt{0, 0}, Pt{1, 0}, Pt{0, 1}, k) && k.sides == ana::Sides::Isosceles && k.angles == ana::Angles::Right);
+    T("GA-53 scaleno acutangolo", ana::classify(Pt{0, 0}, Pt{6, 0}, Pt{2, 4}, k) && k.sides == ana::Sides::Scalene && k.angles == ana::Angles::Acute);
+    T("GA-53 nomi", std::string(ana::sidesName(ana::Sides::Isosceles)) == "isoscele" && std::string(ana::anglesName(ana::Angles::Obtuse)) == "ottusangolo");
+    // §6: triangolo degenere -> tutti i punti notevoli indefiniti (D3)
+    const Pt d1{0, 0}, d2{1, 1}, d3{2, 2};
+    T("GA-01 baricentro di un triangolo degenere: indefinito (D3)", !ana::centroid(d1, d2, d3, p));
+    T("GA-02 circocentro degenere: indefinito", !ana::circumcenter(d1, d2, d3, p));
+    T("GA-04 incentro degenere: indefinito", !ana::incenter(d1, d2, d3, p));
+    T("GA-06 ortocentro degenere: indefinito", !ana::orthocenter(d1, d2, d3, p));
+    T("GA-52 raggi di un triangolo degenere: indefiniti", !ana::circumradius(d1, d2, d3, r) && !ana::inradius(d1, d2, d3, r));
+    T("GA-03 circonferenze di un triangolo degenere: indefinite", !ana::circumcircle(d1, d2, d3, cc) && !ana::incircle(d1, d2, d3, cc) && !ana::ninePoint(d1, d2, d3, cc));
+    T("GA-53 tipo di un triangolo degenere: indefinito", !ana::classify(d1, d2, d3, k));
+    T("GA-01 due vertici coincidenti: indefinito", !ana::centroid(d1, d1, d3, p));
+    T("GA-49 area di un triangolo degenere: 0", near(ana::triangleArea(d1, d2, d3), 0));
+    T("GA-01 quasi degenere (|det| appena sopra la soglia) e' definito", ana::centroid(Pt{0, 0}, Pt{1, 0}, Pt{0.5, 1e-9}, p));
+    T("GA-54 allineati (0,0) (1,1) (2,2): Sì", ana::collinear(d1, d2, d3));
+    T("GA-54 allineati con due punti coincidenti: Sì", ana::collinear(Pt{0, 0}, Pt{0, 0}, Pt{5, 7}));
+    T("GA-54 non allineati: No", !ana::collinear(a, b, c));
+    T("GA-54 entro la tolleranza 1e−9: Sì", ana::collinear(Pt{0, 0}, Pt{1, 0}, Pt{2, 1e-10}));
+    const Pt q4[4] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+    T("GA-55 quattro punti di x² + y² = 1: conciclici", ana::concyclic(q4));
+    const Pt n4[4] = {{1, 0}, {0, 1}, {-1, 0}, {0, -2}};
+    T("GA-55 il quarto fuori: No", !ana::concyclic(n4));
+    const Pt l4[4] = {{0, 0}, {1, 1}, {2, 2}, {3, 3}};
+    T("GA-55 quattro punti allineati: No", !ana::concyclic(l4));
+    const Pt m4[4] = {{0, 0}, {1, 1}, {2, 2}, {0, 1}};
+    T("GA-55 tre allineati e un quarto: No", !ana::concyclic(m4));
+    const Pt sq[4] = {{0, 0}, {2, 0}, {2, 2}, {0, 2}};
+    T("GA-56 area di Gauss del quadrato: 4", near(ana::polygonArea(sq, 4), 4));
+    const Pt cw[4] = {{0, 2}, {2, 2}, {2, 0}, {0, 0}};
+    T("GA-56 orario: area con segno −4", near(ana::polygonArea(cw, 4), -4));
+    const Pt l5[5] = {{0, 0}, {4, 0}, {4, 3}, {2, 5}, {0, 3}};
+    T("GA-56 pentagono a L: 12 + 4 = 16", near(ana::polygonArea(l5, 5), 16));
+}
+
+// ---------------------------------------------------------------- circonferenze
+void circles() {
+    const Circle c{2, -1, 3};
+    const ana::CircleGen g = ana::general(c);
+    T("GA-59 forma generale x² + y² − 4x + 2y − 4 = 0", near(g.alpha, -4) && near(g.beta, 2) && near(g.gamma, -4));
+    Circle back;
+    T("GA-59 dalla forma generale torna (2, −1), 3", ana::fromGeneral(g, back) && sameCircle(back, 2, -1, 3));
+    T("GA-18 x² + y² + 4 = 0: non e' una circonferenza", !ana::fromGeneral({0, 0, 4}, back));
+    T("GA-18 x² + y² = 0: degenere", !ana::fromGeneral({0, 0, 0}, back));
+    T("GA-61 potenza di (5, 3): 25 − 9 = 16", near(ana::power(Pt{5, 3}, c), 16));
+    T("GA-61 potenza di un punto interno < 0", ana::power(Pt{2, 0}, c) < 0);
+    T("GA-60 (2, 2) sulla circonferenza", ana::position(Pt{2, 2}, c) == ana::PointPos::On);
+    T("GA-60 (2, 0) interno", ana::position(Pt{2, 0}, c) == ana::PointPos::Inside);
+    T("GA-60 (5, 3) esterno", ana::position(Pt{5, 3}, c) == ana::PointPos::Outside);
+    T("GA-60 entro 1e−9: sulla circonferenza", ana::position(Pt{2, 2 + 1e-10}, c) == ana::PointPos::On);
+    const Circle o{0, 0, 5};
+    Pt x[2];
+    T("GA-62 y = x + 1 secante", ana::position(Line{1, -1, 1}, o) == ana::LineCirclePos::Secant);
+    T("GA-63 intersezioni (−4, −3) e (3, 4) nel verso delle x", ana::intersect(Line{1, -1, 1}, o, x) == 2 && near(x[0], Pt{-4, -3}) && near(x[1], Pt{3, 4}));
+    T("GA-62 y = 5 tangente", ana::position(Line{0, 1, -5}, o) == ana::LineCirclePos::Tangent);
+    T("GA-63 tangente: un punto (0, 5)", ana::intersect(Line{0, 1, -5}, o, x) == 1 && near(x[0], Pt{0, 5}));
+    T("GA-62 y = 6 esterna", ana::position(Line{0, 1, -6}, o) == ana::LineCirclePos::External && ana::intersect(Line{0, 1, -6}, o, x) == 0);
+    // GA-25 posizioni di due circonferenze
+    using CP = ana::CirclesPos;
+    T("GA-25 tangenti esterne", ana::position(o, Circle{10, 0, 5}) == CP::TangentExternal);
+    T("GA-25 esterne", ana::position(o, Circle{12, 0, 5}) == CP::External);
+    T("GA-25 secanti", ana::position(o, Circle{8, 0, 5}) == CP::Secant);
+    T("GA-25 tangenti interne", ana::position(o, Circle{3, 0, 2}) == CP::TangentInternal);
+    T("GA-25 interne", ana::position(o, Circle{1, 0, 2}) == CP::Internal);
+    T("GA-25 concentriche", ana::position(o, Circle{0, 0, 3}) == CP::Concentric);
+    T("GA-25 coincidenti", ana::position(o, Circle{0, 0, 5}) == CP::Coincident);
+    T("GA-26 distanza dei centri", near(ana::distance(Pt{o.x, o.y}, Pt{8, 6}), 10));
+    T("GA-28 intersezioni di due secanti (4, −3), (4, 3)", ana::intersect(o, Circle{8, 0, 5}, x) == 2 && near(x[0], Pt{4, -3}) && near(x[1], Pt{4, 3}));
+    T("GA-28 tangenti esterne: un punto (5, 0)", ana::intersect(o, Circle{10, 0, 5}, x) == 1 && near(x[0], Pt{5, 0}));
+    T("GA-28 tangenti interne: un punto (5, 0)", ana::intersect(o, Circle{3, 0, 2}, x) == 1 && near(x[0], Pt{5, 0}));
+    T("GA-28 esterne, interne, concentriche: nessun punto", ana::intersect(o, Circle{12, 0, 5}, x) == 0 && ana::intersect(o, Circle{1, 0, 2}, x) == 0 && ana::intersect(o, Circle{0, 0, 3}, x) == 0);
+    Line l;
+    T("GA-27 asse radicale x = 4", ana::radicalAxis(o, Circle{8, 0, 5}, l) && sameLine(l, 1, 0, -4));
+    T("GA-27 l'asse radicale passa per le intersezioni", onLine(Pt{4, 3}, l) && onLine(Pt{4, -3}, l));
+    T("GA-27 asse radicale di circonferenze esterne: esiste", ana::radicalAxis(o, Circle{12, 0, 5}, l) && near(ana::power(ana::foot(Pt{0, 0}, l), o), ana::power(ana::foot(Pt{0, 0}, l), Circle{12, 0, 5}), 1e-9));
+    T("GA-27 concentriche: indefinito", !ana::radicalAxis(o, Circle{0, 0, 3}, l));
+    // GA-23 tangenti da un punto
+    const Circle t3{0, 0, 3};
+    Pt t;
+    T("GA-23 da (5, 0): due tangenti", ana::tangentCount(Pt{5, 0}, t3) == 2);
+    T("GA-23 punto di tangenza del ramo 0: (1.8, 2.4)", ana::tangentPoint(Pt{5, 0}, t3, 0, t) && near(t, Pt{1.8, 2.4}));
+    T("GA-23 punto di tangenza del ramo 1: (1.8, −2.4)", ana::tangentPoint(Pt{5, 0}, t3, 1, t) && near(t, Pt{1.8, -2.4}));
+    T("GA-23 tangente 1.8x + 2.4y − 9 = 0", ana::tangentFrom(Pt{5, 0}, t3, 0, l) && sameLine(l, 1.8, 2.4, -9) && onLine(Pt{5, 0}, l));
+    T("GA-23 punto sulla circonferenza: una tangente x = 3", ana::tangentCount(Pt{3, 0}, t3) == 1 && ana::tangentFrom(Pt{3, 0}, t3, 0, l) && sameLine(l, 1, 0, -3));
+    T("GA-23 punto sulla circonferenza: il ramo 1 e' indefinito", !ana::tangentFrom(Pt{3, 0}, t3, 1, l));
+    T("GA-23 punto interno: tangenti indefinite", ana::tangentCount(Pt{1, 0}, t3) == 0 && !ana::tangentFrom(Pt{1, 0}, t3, 0, l) && !ana::tangentPoint(Pt{1, 0}, t3, 1, t));
+    // GA-29 tangenti comuni
+    const Circle u1{0, 0, 1}, u2{4, 0, 1};
+    T("GA-29 esterne: quattro tangenti", ana::commonTangentCount(u1, u2) == 4);
+    T("GA-29 esterne: y = −1 e y = 1", ana::commonTangent(u1, u2, 0, l) && sameLine(l, 0, 1, 1) && ana::commonTangent(u1, u2, 1, l) && sameLine(l, 0, 1, -1));
+    T("GA-29 interne: per (2, 0)", ana::commonTangent(u1, u2, 2, l) && onLine(Pt{2, 0}, l) && ana::commonTangent(u1, u2, 3, l) && onLine(Pt{2, 0}, l));
+    T("GA-29 interne: distanza dai centri = raggi", near(ana::pointLineDistance(Pt{0, 0}, l), 1) && near(ana::pointLineDistance(Pt{4, 0}, l), 1));
+    const Circle w2{2, 0, 1};
+    T("GA-29 tangenti esterne: tre tangenti, l'interna e' x = 1", ana::commonTangentCount(u1, w2) == 3 && ana::commonTangent(u1, w2, 2, l) && sameLine(l, 1, 0, -1));
+    T("GA-29 tangenti esterne: la seconda interna e' indefinita", !ana::commonTangent(u1, w2, 3, l));
+    const Circle big{0, 0, 2}, in{1, 0, 1};
+    T("GA-29 tangenti interne: una sola tangente x = 2", ana::commonTangentCount(big, in) == 1 && ana::commonTangent(big, in, 0, l) && sameLine(l, 1, 0, -2) && !ana::commonTangent(big, in, 1, l));
+    T("GA-29 tangenti interne: nessuna tangente interna", !ana::commonTangent(big, in, 2, l) && !ana::commonTangent(big, in, 3, l));
+    T("GA-29 secanti: solo le due esterne", ana::commonTangentCount(o, Circle{8, 0, 5}) == 2 && ana::commonTangent(o, Circle{8, 0, 5}, 0, l) && !ana::commonTangent(o, Circle{8, 0, 5}, 2, l));
+    T("GA-29 una dentro l'altra: nessuna", ana::commonTangentCount(o, Circle{1, 0, 2}) == 0 && !ana::commonTangent(o, Circle{1, 0, 2}, 0, l));
+    T("GA-29 concentriche: nessuna", !ana::commonTangent(o, Circle{0, 0, 3}, 0, l));
+    T("GA-29 coincidenti: infinite (−1), nessuna retta", ana::commonTangentCount(o, o) == -1 && !ana::commonTangent(o, o, 0, l));
+}
+
+// ---------------------------------------------------------------- fasci
+void pencils() {
+    const Line l = ana::pencilLine(Pt{1, 2}, 3);
+    T("GA-30 fascio proprio k = 3: y − 2 = 3(x − 1)", sameLine(l, 3, -1, -1) && onLine(Pt{1, 2}, l) && onLine(Pt{2, 5}, l));
+    double k = 0;
+    T("GA-37 k del membro per (2, 5): 3", ana::pencilLineK(Pt{1, 2}, Pt{2, 5}, k) && near(k, 3));
+    T("GA-37 punto sulla verticale per il centro: nessun k", !ana::pencilLineK(Pt{1, 2}, Pt{1, 7}, k));
+    T("GA-37 il centro stesso: nessun k", !ana::pencilLineK(Pt{1, 2}, Pt{1, 2}, k));
+    const Line base{2, -1, 1};       // y = 2x + 1
+    T("GA-31 fascio improprio k = −3: y = 2x − 3", sameLine(ana::pencilParallel(base, -3), 2, -1, -3));
+    T("GA-31 k non dipende dalla scrittura della base", sameLine(ana::pencilParallel(Line{-4, 2, -2}, -3), 2, -1, -3));
+    T("GA-37 improprio: k per (1, 4) = 2", ana::pencilParallelK(base, Pt{1, 4}, k) && near(k, 2));
+    const Line vb{1, 0, -1};         // x = 1
+    T("GA-31 base verticale: x = k", sameLine(ana::pencilParallel(vb, 5), 1, 0, -5));
+    T("GA-37 base verticale: k = x del punto", ana::pencilParallelK(vb, Pt{7, 3}, k) && near(k, 7));
+    const Circle c1{0, 0, 5}, c2{8, 0, 5};
+    Circle m;
+    T("GA-32 fascio di circonferenze k = 1: (4, 0), 3", ana::pencilCircle(c1, c2, 1, m) && sameCircle(m, 4, 0, 3));
+    T("GA-32 il membro passa per i punti base", near(ana::power(Pt{4, 3}, m), 0, 1e-12) && near(ana::power(Pt{4, -3}, m), 0, 1e-12));
+    T("GA-32 k = 0: la prima generatrice", ana::pencilCircle(c1, c2, 0, m) && sameCircle(m, 0, 0, 5));
+    T("GA-32 k = −1: asse radicale, indefinito", !ana::pencilCircle(c1, c2, -1, m));
+    T("GA-32 membro immaginario (r² < 0): indefinito", !ana::pencilCircle(Circle{0, 0, 1}, Circle{10, 0, 1}, 1, m));
+    T("GA-37 circonferenze: k per (1, 0) = 1", ana::pencilCircleK(c1, c2, Pt{1, 0}, k) && near(k, 1));
+    T("GA-37 punto sull'asse radicale: nessun membro", !ana::pencilCircleK(c1, c2, Pt{4, 7}, k));
+    T("GA-37 punto sulla seconda generatrice: nessun k finito", !ana::pencilCircleK(c1, c2, Pt{13, 0}, k));
+}
+
+// ---------------------------------------------------------------- razionali
+void rationals() {
+    std::int64_t p = 0, q = 0;
+    T("GA-47 0.75 = 3/4", ana::rational(0.75, p, q) && p == 3 && q == 4);
+    T("GA-47 1/3", ana::rational(1.0 / 3, p, q) && p == 1 && q == 3);
+    T("GA-47 −2.5 = −5/2", ana::rational(-2.5, p, q) && p == -5 && q == 2);
+    T("GA-47 0 = 0/1", ana::rational(0, p, q) && p == 0 && q == 1);
+    T("GA-47 7 = 7/1", ana::rational(7, p, q) && p == 7 && q == 1);
+    T("GA-47 1/9999", ana::rational(1.0 / 9999, p, q) && p == 1 && q == 9999);
+    T("GA-47 1/10001: denominatore oltre 10 000", !ana::rational(1.0 / 10001, p, q));
+    T("GA-47 π non e' razionale", !ana::rational(3.14159265358979323846, p, q));
+    T("GA-47 √2 non e' razionale", !ana::rational(std::sqrt(2.0), p, q));
+    T("GA-47 1e13: fuori intervallo", !ana::rational(1e13, p, q));
+    T("GA-47 NaN", !ana::rational(std::nan(""), p, q));
+    std::int64_t k[3] = {};
+    const double h[3] = {0.5, -1.5, 2};
+    T("GA-47 (1/2, −3/2, 2) -> (1, −3, 4)", ana::integerCoefficients(h, 3, k) && k[0] == 1 && k[1] == -3 && k[2] == 4);
+    const double n[3] = {-2, -4, 6};
+    T("GA-47 (−2, −4, 6) -> (1, 2, −3)", ana::integerCoefficients(n, 3, k) && k[0] == 1 && k[1] == 2 && k[2] == -3);
+    const double z[3] = {0, -3, 6};
+    T("GA-47 (0, −3, 6) -> (0, 1, −2)", ana::integerCoefficients(z, 3, k) && k[0] == 0 && k[1] == 1 && k[2] == -2);
+    const double r2[3] = {std::sqrt(2.0), 1, 0};
+    T("GA-47 un dato irrazionale: nessuna forma intera", !ana::integerCoefficients(r2, 3, k));
+    const double zero[3] = {0, 0, 0};
+    T("GA-47 tutti nulli: nessuna forma intera", !ana::integerCoefficients(zero, 3, k));
+}
+
+// ---------------------------------------------------------------- analizzatore
+void analyzer() {
+    std::string what;
+    Line l;
+    T("GA-21 2x+3y=6", errorOf([&] { l = ana::lineEquation("2x+3y=6"); }) == 'N' && sameLine(l, 2, 3, -6));
+    T("GA-17 y=2x-1 (esplicita)", errorOf([&] { l = ana::lineEquation("y=2x-1"); }) == 'N' && sameLine(l, 2, -1, -1));
+    T("GA-17 x=3 (verticale)", errorOf([&] { l = ana::lineEquation("x=3"); }) == 'N' && ana::vertical(l) && sameLine(l, 1, 0, -3));
+    T("GA-17 y = −x/2 + 1 con il meno tipografico", errorOf([&] { l = ana::lineEquation("y = \xE2\x88\x92x/2 + 1"); }) == 'N' && sameLine(l, 1, 2, -2));
+    T("GA-17 2(x−1)+3(y+2)=0 (parentesi e moltiplicazione implicita)", errorOf([&] { l = ana::lineEquation("2(x-1)+3(y+2)=0"); }) == 'N' && sameLine(l, 2, 3, 4));
+    T("GA-17 senza '=': «… = 0»", errorOf([&] { l = ana::lineEquation("3x - 4y + 2"); }) == 'N' && sameLine(l, 3, -4, 2));
+    T("GA-17 coefficienti decimali e frazioni", errorOf([&] { l = ana::lineEquation("0.5x+y/4=1/3"); }) == 'N' && sameLine(l, 6, 3, -4));
+    T("GA-17 X e Y maiuscole", errorOf([&] { l = ana::lineEquation("Y=2X+1"); }) == 'N' && sameLine(l, 2, -1, 1));
+    T("GA-17 y = 5 (orizzontale)", errorOf([&] { l = ana::lineEquation("y=5"); }) == 'N' && sameLine(l, 0, 1, -5));
+    Circle c;
+    T("GA-18 (x−1)²+(y+2)²=9", errorOf([&] { c = ana::circleEquation("(x-1)\xC2\xB2+(y+2)\xC2\xB2=9"); }) == 'N' && sameCircle(c, 1, -2, 3));
+    T("GA-18 x^2+y^2-4x+2y-4=0", errorOf([&] { c = ana::circleEquation("x^2+y^2-4x+2y-4=0"); }) == 'N' && sameCircle(c, 2, -1, 3));
+    T("GA-18 2x²+2y²−8=0 (coefficiente comune)", errorOf([&] { c = ana::circleEquation("2x\xC2\xB2+2y\xC2\xB2-8=0"); }) == 'N' && sameCircle(c, 0, 0, 2));
+    T("GA-18 X²+Y²=4", errorOf([&] { c = ana::circleEquation("X^2+Y^2=4"); }) == 'N' && sameCircle(c, 0, 0, 2));
+    T("GA-18 x² + y² = 2x (membri scambiati)", errorOf([&] { c = ana::circleEquation("x^2+y^2=2x"); }) == 'N' && sameCircle(c, 1, 0, 1));
+    T("GA-18 centro lontano (1000, −2000), r = 5", errorOf([&] { c = ana::circleEquation("(x-1000)^2+(y+2000)^2=25"); }) == 'N' && sameCircle(c, 1000, -2000, 5, 1e-9));
+    // errori: nulla si crea e il messaggio e' quello del motore
+    T("GA-21 due '=': Syntax ERROR", errorOf([] { ana::lineEquation("2x+3y=6=1"); }, &what) == 'S' && starts(what, "Syntax ERROR"));
+    T("GA-21 sintassi del motore: Syntax ERROR", errorOf([] { ana::lineEquation("2x+*3y=1"); }, &what) == 'S' && starts(what, "Syntax ERROR"));
+    T("GA-21 membro vuoto: Syntax ERROR", errorOf([] { ana::lineEquation("=3"); }, &what) == 'S' && starts(what, "Syntax ERROR"));
+    T("GA-21 parentesi chiusa in piu': Syntax ERROR", errorOf([] { ana::circleEquation("(x-1)^2)+y^2=4"); }, &what) == 'S' && starts(what, "Syntax ERROR"));
+    T("GA-21 parentesi aperta: chiusa in fondo come sulla fx-CG50", errorOf([] { ana::circleEquation("(x-1)^2+(y-2)^2=(2"); }) == 'N');
+    T("GA-21 una conica come retta: Math ERROR non è una retta", errorOf([] { ana::lineEquation("x^2+y=1"); }, &what) == 'M' && what == "Math ERROR: non \xC3\xA8 una retta");
+    T("GA-21 0x + 0y = 5: Math ERROR", errorOf([] { ana::lineEquation("0x+0y=5"); }, &what) == 'M' && starts(what, "Math ERROR"));
+    T("GA-21 retta come circonferenza: Math ERROR", errorOf([] { ana::circleEquation("2x+3y=6"); }, &what) == 'M' && what == "Math ERROR: non \xC3\xA8 una circonferenza");
+    T("GA-21 ellisse: non è una circonferenza", errorOf([] { ana::circleEquation("x^2+2y^2=1"); }, &what) == 'M' && what == "Math ERROR: non \xC3\xA8 una circonferenza");
+    T("GA-21 termine xy: non è una circonferenza", errorOf([] { ana::circleEquation("x^2+y^2+xy=1"); }, &what) == 'M');
+    T("GA-21 x²+y²+4=0: non è una circonferenza", errorOf([] { ana::circleEquation("x^2+y^2+4=0"); }, &what) == 'M' && what == "Math ERROR: non \xC3\xA8 una circonferenza");
+    T("GA-21 x²+y²=0: circonferenza degenere", errorOf([] { ana::circleEquation("x^2+y^2=0"); }, &what) == 'M' && what == "Math ERROR: circonferenza degenere");
+    T("GA-21 cubica: equazione non riconosciuta", errorOf([] { ana::lineEquation("x^3+y=1"); }, &what) == 'M' && what == "Math ERROR: equazione non riconosciuta");
+    T("GA-21 x³ scritto con l'apice", errorOf([] { ana::lineEquation("x\xC2\xB3+y=1"); }, &what) == 'M' && what == "Math ERROR: equazione non riconosciuta");
+    T("GA-21 sin(x)+y=0: non riconosciuta", errorOf([] { ana::lineEquation("sin(x)+y=0"); }, &what) == 'M');
+    T("GA-21 1/x = y: Math ERROR (divisione per zero)", errorOf([] { ana::lineEquation("1/x=y"); }, &what) == 'M');
+    T("GA-21 √x = y: Math ERROR (non reale)", errorOf([] { ana::lineEquation("\xE2\x88\x9Ax=y"); }, &what) == 'M');
+    T("GA-21 1 = 1: Math ERROR", errorOf([] { ana::lineEquation("1=1"); }, &what) == 'M');
+    T("GA-21 oltre 128 caratteri: Argument ERROR", errorOf([] { ana::lineEquation(std::string(120, ' ') + "2x+3y=6+0"); }, &what) != 'N' && starts(what, "Argument ERROR"));
+    {   // la quadrica intera (fase 3: coniche)
+        ana::Quadric q;
+        T("GA-21 quadrica 3x² − 2xy + y² + x − 4 = 0", errorOf([&] { q = ana::analyze("3x^2-2xy+y^2+x=4"); }) == 'N'
+          && near(q.A, 3) && near(q.B, -2) && near(q.C, 1) && near(q.D, 1) && near(q.E, 0) && near(q.F, -4));
+    }
+    {   // l'angolo della calcolatrice non cambia e la valutazione e' in radianti
+        const auto old = angleMode();
+        setAngleMode(AngleMode::Degrees);
+        T("GA-21 il modo Deg non tocca l'analizzatore", errorOf([&] { l = ana::lineEquation("y=x+cos(0)"); }) == 'N' && sameLine(l, 1, -1, 1) && angleMode() == AngleMode::Degrees);
+        setAngleMode(old);
+    }
+    {   // andata e ritorno: rette casuali scritte come testo
+        Rng rng;
+        bool ok = true;
+        for (int i = 0; i < 40; ++i) {
+            const double a = std::round(rng.in(-9, 9)), b = std::round(rng.in(-9, 9)) + (i % 2 ? 0.5 : 0), c0 = std::round(rng.in(-20, 20));
+            if (a == 0 && b == 0) continue;
+            const std::string text = std::to_string(a) + "x+(" + std::to_string(b) + ")y+(" + std::to_string(c0) + ")=0";
+            Line r;
+            ok = ok && errorOf([&] { r = ana::lineEquation(text); }) == 'N' && sameLine(r, a, b, c0, 1e-9);
+        }
+        T("GA-21 40 rette casuali riconosciute", ok);
+    }
+}
+
+// ---------------------------------------------------------------- proprieta' (§10, seme fisso)
+void properties() {
+    Rng rng;
+    int tested = 0;
+    bool p1 = true, p2 = true, p3 = true, p4 = true, p9 = true;
+    for (int i = 0; i < 200; ++i) {
+        const Pt a{rng.in(-8, 8), rng.in(-8, 8)}, b{rng.in(-8, 8), rng.in(-8, 8)}, c{rng.in(-8, 8), rng.in(-8, 8)};
+        if (std::abs(ana::det(a, b, c)) < 1) continue;
+        ++tested;
+        Pt g, o, in, h;
+        double R = 0, r = 0;
+        if (!ana::centroid(a, b, c, g) || !ana::circumcenter(a, b, c, o) || !ana::incenter(a, b, c, in) || !ana::orthocenter(a, b, c, h)
+            || !ana::circumradius(a, b, c, R) || !ana::inradius(a, b, c, r)) { p1 = false; continue; }
+        Line ma, mb;
+        p1 = p1 && ana::median(a, b, c, ma) && ana::median(b, c, a, mb) && onLine(g, ma) && onLine(g, mb);
+        p2 = p2 && near(ana::distance(o, a), R, 1e-9) && near(ana::distance(o, b), R, 1e-9) && near(ana::distance(o, c), R, 1e-9);
+        Line ab, bc, ca;
+        p3 = p3 && ana::lineThrough(a, b, ab) && ana::lineThrough(b, c, bc) && ana::lineThrough(c, a, ca)
+             && near(ana::pointLineDistance(in, ab), r, 1e-9) && near(ana::pointLineDistance(in, bc), r, 1e-9) && near(ana::pointLineDistance(in, ca), r, 1e-9);
+        p4 = p4 && ana::collinear(g, o, h) && near(ana::distance(h, g), 2 * ana::distance(g, o), 1e-9);
+        Circle n;
+        Pt f;
+        p9 = p9 && ana::ninePoint(a, b, c, n) && near(ana::distance({n.x, n.y}, ana::midpoint(a, b)), n.r, 1e-9)
+             && ana::foot(a, b, c, f) && near(ana::distance({n.x, n.y}, f), n.r, 1e-9);
+    }
+    T("P1 baricentro sulle mediane", p1 && tested > 100);
+    T("P2 circocentro equidistante dai vertici", p2);
+    T("P3 incentro equidistante dai lati", p3);
+    T("P4 G, O, H allineati con HG = 2·GO", p4);
+    T("GA-14 nove punti: per i punti medi e i piedi delle altezze", p9);
+    bool p5 = true, p6 = true, p7 = true, p8 = true;
+    for (int i = 0; i < 200; ++i) {
+        const Circle c{rng.in(-5, 5), rng.in(-5, 5), rng.in(0.5, 4)};
+        const Pt p{rng.in(-12, 12), rng.in(-12, 12)};
+        if (ana::position(p, c) == ana::PointPos::Outside) {
+            for (int br = 0; br < 2; ++br) {
+                Pt t;
+                Line l;
+                p5 = p5 && ana::tangentPoint(p, c, br, t) && ana::tangentFrom(p, c, br, l) && onLine(p, l) && onLine(t, l)
+                     && near(ana::distance(t, {c.x, c.y}), c.r, 1e-9) && near(ana::pointLineDistance({c.x, c.y}, l), c.r, 1e-9)
+                     && std::abs((t.x - c.x) * ana::direction(l).x + (t.y - c.y) * ana::direction(l).y) <= 1e-9 * c.r;
+            }
+        }
+        // P6 potenza = prodotto (con segno) dei segmenti di una secante per P
+        const double th = rng.in(0, 3.14159);
+        Line s;
+        Pt x[2];
+        if (ana::lineThrough(p, Pt{p.x + std::cos(th), p.y + std::sin(th)}, s) && ana::intersect(s, c, x) == 2) {
+            const double prod = (x[0].x - p.x) * (x[1].x - p.x) + (x[0].y - p.y) * (x[1].y - p.y);
+            p6 = p6 && near(prod, ana::power(p, c), 1e-9);
+        }
+        // tangenti comuni: distanze dai centri uguali ai raggi
+        const Circle c2{rng.in(-5, 5), rng.in(-5, 5), rng.in(0.5, 4)};
+        for (int w = 0; w < 4; ++w) {
+            Line l;
+            if (ana::commonTangent(c, c2, w, l))
+                p7 = p7 && near(ana::pointLineDistance({c.x, c.y}, l), c.r, 1e-9) && near(ana::pointLineDistance({c2.x, c2.y}, l), c2.r, 1e-9);
+        }
+        int defined = 0;
+        for (int w = 0; w < 4; ++w) { Line l; defined += ana::commonTangent(c, c2, w, l) ? 1 : 0; }
+        p7 = p7 && defined == std::max(0, ana::commonTangentCount(c, c2));
+        // fascio di circonferenze: ogni membro passa per i punti base
+        Pt base[2];
+        if (ana::intersect(c, c2, base) == 2) {
+            const double k = rng.in(-4, 4);
+            Circle m;
+            if (ana::pencilCircle(c, c2, k, m))
+                p8 = p8 && near(ana::power(base[0], m), 0, 1e-8) && near(ana::power(base[1], m), 0, 1e-8);
+            double kk = 0;
+            p8 = p8 && (!ana::pencilCircle(c, c2, k, m) || (ana::pencilCircleK(c, c2, Pt{m.x + m.r, m.y}, kk) && near(kk, k, 1e-7)));
+        }
+    }
+    T("P5 tangente perpendicolare al raggio nel punto di tangenza", p5);
+    T("P6 potenza = prodotto dei segmenti di una secante", p6);
+    T("GA-29 tangenti comuni tangenti a entrambe e nel numero giusto", p7);
+    T("GA-32 membri del fascio per i punti base; k per un punto del membro", p8);
+}
+} // namespace
+
+int main() {
+    const std::pair<const char*, void (*)()> groups[] = {{"pointsAndLines", pointsAndLines}, {"triangles", triangles}, {"circles", circles},
+                                                         {"pencils", pencils}, {"rationals", rationals}, {"analyzer", analyzer},
+                                                         {"properties", properties}};
+    for (const auto& g : groups) {
+        try { g.second(); } catch (const std::exception& e) { ::testutil::report(false, g.first, __FILE__, __LINE__, std::string("eccezione: ") + e.what()); }
+    }
+    return testutil::finish("geometry_analytic_test");
+}
