@@ -44,6 +44,14 @@ file, completa o annulla l'operazione interrotta:
   `.tmp` è eliminato;
 - `.bak` rimasto: eliminato se il file principale esiste, altrimenti ripristinato.
 
+v1.23.0 (errore E10, solo Pimoroni Pico Plus 2 W): se `NOME.ext` è una
+**cartella** `writeAtomic` si ferma prima del passo 1 con `Exists` («nome
+gia' usato»): il passo 3 avrebbe spostato la cartella, con il suo contenuto,
+in `NOME.ext.bak`. Allo stesso modo il passo 0 e `files::recover` trattano
+come salvataggi interrotti solo i **file** `.tmp`/`.bak`, mai le cartelle con
+quei nomi (sulla microSD le può creare il PC). Il Pico 2 W, congelato, resta
+come la v1.22.1.
+
 Prima di salvare un progetto si controlla lo spazio libero
 (`FileSystem::freeSpace`); una scrittura parziale (`Status::Full`) non tocca il
 file esistente. Test: `graph_file_test` (fault injection su `RamFileSystem`),

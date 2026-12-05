@@ -705,5 +705,67 @@ int main() {
         }
         CHECK(model.erase(0, model.size()));
     }
+    // ================================================================ 13. E10: un file e una cartella con lo stesso nome
+    {
+        // writeAtomic non mette mai un file al posto di una cartella (prima la spostava,
+        // con tutto il contenuto, in <nome>.bak); sulla SD le cartelle le crea anche il PC
+        files::RamFileSystem sd(16u << 20);
+        put(sd, "PICOCALC/GRAPH/SINE.pcgraph/K.txt", bytes("del PC"));
+        const Bytes g = bytes("graph");
+        CHECK(files::writeAtomic(sd, "PICOCALC/GRAPH/SINE.pcgraph", g.data(), g.size()) == Status::Exists);
+        CHECK(isDir(sd, "PICOCALC/GRAPH/SINE.pcgraph") && readAll(sd, "PICOCALC/GRAPH/SINE.pcgraph/K.txt") == bytes("del PC"));
+        CHECK(!exists(sd, "PICOCALC/GRAPH/SINE.pcgraph.bak") && !exists(sd, "PICOCALC/GRAPH/SINE.pcgraph.tmp"));
+        // cartelle con il nome di un .tmp o di un .bak: recover() e writeAtomic non le toccano
+        CHECK(sd.makeDirs("PICOCALC/CSV/L.csv.tmp") == Status::Ok && sd.makeDirs("PICOCALC/CSV/L.csv.bak") == Status::Ok);
+        CHECK(files::writeAtomic(sd, "PICOCALC/CSV/L.csv", g.data(), g.size()) != Status::Ok);
+        CHECK(files::recover(sd, "PICOCALC/CSV") == Status::Ok);
+        CHECK(isDir(sd, "PICOCALC/CSV/L.csv.tmp") && isDir(sd, "PICOCALC/CSV/L.csv.bak") && !exists(sd, "PICOCALC/CSV/L.csv"));
+        put(sd, "PICOCALC/CSV/M.csv", bytes("1\r\n"));
+        CHECK(sd.makeDirs("PICOCALC/CSV/M.csv.bak") == Status::Ok);                 // vuota: non si cancella
+        CHECK(files::writeAtomic(sd, "PICOCALC/CSV/M.csv", g.data(), g.size()) != Status::Ok);
+        CHECK(isDir(sd, "PICOCALC/CSV/M.csv.bak") && readAll(sd, "PICOCALC/CSV/M.csv") == bytes("1\r\n") && leftovers(sd) == 0);
+
+        auto oldFlash = [](OldFlash& o) {
+            o.add("PICOCALC/GRAPH/SINE.pcgraph", bytes("graph sine\n"));
+            o.add("PICOCALC/CSV/L.csv", bytes("1\r\n"));
+            // lo stato che la v1.22.1 poteva lasciare salvando il file B nel posto della
+            // cartella B: la cartella spostata in B.bak (non vuota, non tolta) e il file B
+            o.add("PICOCALC/EACT/B.bak/C/N.pceact", eactDoc("IMG.pcpict"));
+            o.add("PICOCALC/EACT/B", bytes("file B"));
+        };
+        // migrazione: una cartella della SD al posto di un file della flash e' un conflitto
+        {
+            OldFlash o;
+            oldFlash(o);
+            files::RamFileSystem sd2(16u << 20);
+            put(sd2, "PICOCALC/GRAPH/SINE.pcgraph/K.txt", bytes("del PC"));
+            Run r(o, sd2);
+            CHECK(r.probe() == State::Pending && r.go() == Outcome::Done);
+            CHECK(readAll(sd2, "PICOCALC/GRAPH/SINE.pcgraph/K.txt") == bytes("del PC"));
+            CHECK(r.ws.archive.conflicts == 1 && r.ws.archive.snapshot == "FLASHOLD");
+            for (const auto& [path, data] : o.files)
+                ::testutil::report(readAll(sd2, fmig::snapshotPath("FLASHOLD", path)) == data, "copia completa (E10)", __FILE__, __LINE__, path);
+            // la cartella B.bak della v1.22.1 si copia com'e', con il suo contenuto
+            CHECK(readAll(sd2, "PICOCALC/EACT/B.bak/C/N.pceact") == o.files["PICOCALC/EACT/B.bak/C/N.pceact"]);
+            CHECK(readAll(sd2, "PICOCALC/EACT/B") == bytes("file B") && leftovers(sd2) == 0);
+        }
+        // una cartella della SD con il nome del .tmp di un file: la copia si ferma, la cartella resta
+        {
+            OldFlash o;
+            oldFlash(o);
+            files::RamFileSystem sd3(16u << 20);
+            put(sd3, "PICOCALC/CSV/L.csv.tmp/K.txt", bytes("x"));
+            Run r(o, sd3);
+            CHECK(r.probe() == State::Pending && r.go() == Outcome::IoError);
+            CHECK(r.m->message().find("cartella PICOCALC/CSV/L.csv.tmp") != std::string::npos);
+            CHECK(readAll(sd3, "PICOCALC/CSV/L.csv.tmp/K.txt") == bytes("x") && !exists(sd3, "PICOCALC/CSV/L.csv"));
+            CHECK(!r.ws.archive.migrated && r.saves == 0 && !blank(o.flash, 0, 8192));   // la flash intatta
+            // spostata la cartella sul PC, la copia riprende e finisce
+            CHECK(sd3.remove("PICOCALC/CSV/L.csv.tmp/K.txt") == Status::Ok && sd3.remove("PICOCALC/CSV/L.csv.tmp") == Status::Ok);
+            Run again(o, sd3);
+            CHECK(again.probe() == State::Pending && again.go() == Outcome::Done);
+            CHECK(readAll(sd3, "PICOCALC/CSV/L.csv") == bytes("1\r\n") && leftovers(sd3) == 0);
+        }
+    }
     return testutil::finish("flash_migration_test");
 }

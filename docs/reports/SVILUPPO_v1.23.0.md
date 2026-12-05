@@ -39,7 +39,7 @@ salvo la versione e la data. **Nessuna prova su hardware**: procedura
 
 ## 3. Decisioni
 
-Le decisioni D1–D17 sono nell'analisi (§8), D18–D22 nell'aggiornamento
+Le decisioni D1–D17 sono nell'analisi (§8), D18–D23 nell'aggiornamento
 (§11). In sintesi:
 
 | # | Decisione |
@@ -65,6 +65,7 @@ Le decisioni D1–D17 sono nell'analisi (§8), D18–D22 nell'aggiornamento
 | D20 | EXIT dalla schermata FLASH disarma l'avvio automatico solo con la SD inserita |
 | D21 | fixture con SHA-256 |
 | D22 | simulatore: `flashcopy`, `flashdir`, `reboot`, `slow` |
+| D23 | un file non prende mai il posto di una cartella (E10): sulla Plus `writeAtomic` lo rifiuta; la migrazione tratta una cartella della SD con il nome di un file come un conflitto e si ferma (senza toccarla) davanti a una cartella con il nome del `.tmp` |
 
 ## 4. Errori trovati
 
@@ -79,6 +80,7 @@ Le decisioni D1–D17 sono nell'analisi (§8), D18–D22 nell'aggiornamento
 | E7 | `oom_test` dopo la fase 1 | il modello da 11 MB della flash vecchia sull'host veniva allocato all'avvio e `std::bad_alloc` usciva da `Firmware::boot` | modello creato solo quando un test scrive la flash vecchia (prima l'area legge 0xFF); creazione della migrazione protetta da `try` | `oom_test` |
 | E8 | `run_matrix_v111_test`, script `run_matrix_v111.txt` | la navigazione di SYSTEM contava i campi: senza «Archivio file» arrivava al campo sbagliato | test con il numero di campi per scheda; script indipendente dalla scheda (6 volte su, il modulo è circolare): schermata 60 identica | `run_matrix_v111_test`, simulatore |
 | E9 | `architecture_test` | un `#elif` di `system_app.cpp` teneva visibile `internalFiles()` per l'analisi dei rami (gli `#elif` contano come entrambi i rami) | due `#if` separati | `architecture_test` |
+| E10 | `files::writeAtomic` (dalla v1.13.1), trovato da `fuzz_migration` (7 casi in 300 s) | salvare un file nel percorso di una **cartella** con lo stesso nome spostava la cartella, con tutto il contenuto, in `<nome>.bak` (rinomina della «versione vecchia»), poi il `.bak` non vuoto restava; una cartella vuota chiamata `<file>.bak` veniva cancellata. Sulla Plus ora succede davvero: la SD la scrive anche il PC (una cartella `SINE.pcgraph` creata a mano). La migrazione toglieva anche un `.tmp` che sulla SD era una cartella | sulla Plus `writeAtomic` rifiuta il percorso di una cartella («nome gia' usato») e `recover()` considera solo i **file** `.tmp`/`.bak`; la migrazione non tocca mai una cartella: una cartella al posto di un file è un conflitto (copia in `FLASHOLD`), una cartella al posto del `.tmp` ferma la copia con il messaggio «sulla microSD c'e' la cartella …: spostarla o rinominarla sul PC». Il Pico 2 W (congelato) resta come la v1.22.1: i suoi file sono nel LittleFS interno, dove il PC non arriva | `flash_migration_test` §13 (anche la cartella `B.bak` che la v1.22.1 poteva lasciare nella flash si copia com'è); i 7 ingressi in `tests/fixtures/fuzz/fuzz_migration_same_name_*.bin` (nel corpus di `run_fuzz.sh`); l'harness genera solo alberi possibili |
 
 ## 5. Migrazione: verifiche
 
@@ -86,7 +88,7 @@ Le decisioni D1–D17 sono nell'analisi (§8), D18–D22 nell'aggiornamento
 |---|---|
 | copia completa, cartelle vuote, `EACT` a tre livelli, rapporto, superblocco cancellato solo dopo il record, flash altrimenti intatta | `flash_migration_test` §1, `flash_migration_v1221_test` |
 | ripetuta: niente doppioni | §2, `fuzz_migration` (seconda migrazione senza cambiamenti) |
-| conflitti, copia completa in `FLASHOLD`, `FLASHOL1`, cartella che sulla SD è un file | §3, §4 |
+| conflitti, copia completa in `FLASHOLD`, `FLASHOL1`, cartella che sulla SD è un file, file che sulla SD è una cartella, cartella con il nome del `.tmp` (E10) | §3, §4, §13 |
 | corrente tolta a ogni operazione della SD (fino a 400) e dopo n byte (75 tagli) | §5 |
 | record non salvato, superblocco non cancellato | §6 |
 | SD assente, piena (prima e a metà), protetta, estratta a metà; immagine da 1 MB | §7 |
@@ -129,11 +131,11 @@ warning del compilatore.
 
 | | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
 |---|---|---|
-| Immagine | **3 774 076 B** (`__flash_binary_end` = `0x1039967C`), +15 480 B sulla v1.22.1 (lettore, migrazione, schermata, voce `[FLASHOLD]`, E1); 24 % della partizione nuova da 15 712 256 B, budget 14 141 030 B; sotto i soffitti: 289 156 B al record della v1.8.0 (0x3E0000), 424 324 B al LittleFS della v1.22.1 (0x401000) | **1 957 784 B**, come la v1.22.1: **10 byte diversi**, le cifre della versione in quattro stringhe («1.22.1» → «1.23.0») e il giorno della data di compilazione |
-| Mappa del linker | 5 simboli vietati (`lfs_format`, `lfs_file_write`, `lfs_remove`, `lfs_mkdir`, `LittleFsFileSystem`), nessuno nell'immagine | 231 oggetti e simboli esclusi (anche `2fx4fmig`), nessuno nell'immagine; **1 970 simboli con gli stessi indirizzi della v1.22.1** |
+| Immagine | **3 774 076 B** (`__flash_binary_end` = `0x1039967C`), +15 480 B sulla v1.22.1 (lettore, migrazione, schermata, voce `[FLASHOLD]`, E1); 24 % della partizione nuova da 15 712 256 B, budget 14 141 030 B; sotto i soffitti: 289 156 B al record della v1.8.0 (0x3E0000), 424 324 B al LittleFS della v1.22.1 (0x401000) | **1 957 784 B**, come la v1.22.1: **13 byte diversi**, le 8 cifre della versione in quattro stringhe («1.22.1» → «1.23.0») e 5 caratteri della data di compilazione («Nov 29» → «Dec  5»); con `VERSION` 1.22.1 l'immagine era identica byte per byte (stesso SHA-256) |
+| Mappa del linker | 5 simboli vietati (`lfs_format`, `lfs_file_write`, `lfs_remove`, `lfs_mkdir`, `LittleFsFileSystem`), nessuno nell'immagine | 231 oggetti e simboli esclusi (anche `2fx4fmig`), nessuno nell'immagine; **1 970 simboli con gli stessi indirizzi della v1.22.1** (e i 6 119 di `arm-none-eabi-nm`) |
 | RAM statica | `__end__` = `0x2004CD5C` (+136 B: `Context` e `Firmware` della Plus); heap SRAM 176 804 B | invariata (`0x2004A8CC`) |
 | Frame di stack | massimo invariato `libs::FolderSource::poll` 2 080 B; `SystemApp::enter` 1 888 B | invariati |
-| UF2 | 7 548 928 B, SHA-256 `8ff2628398846e46409eee2daa15ff3804b5daf5e483c4e877543b7d7fbfa94b` | 3 916 288 B, SHA-256 `3a83b06fe44743b3b5ca5bdacb45f1c83db8901b6efde0e5a89caa9987c0d298` |
+| UF2 | 7 548 928 B, SHA-256 `8ff2628398846e46409eee2daa15ff3804b5daf5e483c4e877543b7d7fbfa94b` | 3 916 288 B, SHA-256 `8c4ee7db9f3f81ecaa58f0ad7c77cf08cddb90d4ee8e7a15d207b44eab5b3965` |
 
 ## 9. Cancello
 

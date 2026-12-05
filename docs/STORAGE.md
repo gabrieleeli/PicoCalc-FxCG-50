@@ -150,7 +150,11 @@ non tocca il LittleFS della v1.22.1 a 0x401000. Al primo avvio:
    `X` vale come `X` (il `.tmp` era verificato), `X.bak` senza `X` vale come
    `X`, `X.tmp` da solo si ignora, i `.tmp`/`.bak` non si copiano;
 3. il **confronto** con la SD è **byte per byte**: assente → si copia; uguale
-   → si salta; diverso → **conflitto**, il file della SD non si tocca.
+   → si salta; diverso → **conflitto**, il file della SD non si tocca. Una
+   **cartella** della SD con il nome di un file della flash è un conflitto;
+   una cartella con il nome del suo `.tmp` ferma la copia con il messaggio
+   «sulla microSD c'e' la cartella …: spostarla o rinominarla sul PC» (le
+   cartelle dell'utente non si toccano mai, errore E10).
    (Il CRC-32 non basta: i file che finiscono con il loro CRC-32, come i
    `.pcpict`, hanno tutti il CRC 0x2144DF1C, e con un seme il CRC dipende solo
    dalla lunghezza; errore E5 di [SVILUPPO_v1.23.0](reports/SVILUPPO_v1.23.0.md));
@@ -684,6 +688,10 @@ Operazioni di più alto livello (`file_store.cpp`): `readAll` con limite di
 dimensione, `writeAtomic` (scrittura su `.tmp`, verifica del CRC, `.bak`,
 rinomina) e `recover` per completare o annullare un salvataggio interrotto
 (dettagli in [PCGRAPH_FORMAT.md](PCGRAPH_FORMAT.md#scrittura-atomica-e-recupero)).
+v1.23.0 (E10, solo Plus): `writeAtomic` non scrive mai al posto di una
+**cartella** con lo stesso nome (`Exists`, «nome gia' usato»; prima la
+spostava in `<nome>.bak` con tutto il contenuto) e `recover` considera solo i
+**file** `.tmp`/`.bak`: sulla microSD le cartelle le crea anche il PC.
 
 ### FatFs
 
@@ -799,7 +807,7 @@ l'area della flash della v1.22.1.
 | `sd_fatfs_test` | protocollo SD con schede simulate SDHC, SDv2 e SDv1 (CSD v1/v2, token, busy), formattazione FAT, nomi lunghi, salvataggio atomico, estrazione e reinserimento, scheda assente; scheda non formattata, scheda spenta e riaccesa tra due operazioni, errori di lettura permanenti e transitori, scritture rifiutate; dimensioni 0…300 000 byte ai bordi di settore e cluster, cartelle annidate, 150 file in una cartella, rinomina di sole maiuscole, nomi non validi, scheda piena con il file precedente intatto (302 controlli) |
 | `graph_app_test` | progetti dal file manager: NEW, OPEN, SAVE, SAVE AS, RENAME, DELETE, scheda assente, scheda piena, ciclo completo 12.4 su `RamFileSystem` e sull'intera pila GraphApp → FatFs → protocollo SD → scheda simulata (con riavvio del firmware e scheda spenta/riaccesa), scheda non formattata, SYSTEM > DIAG |
 | `sd_interop_test` | il codice del firmware scrive immagini FAT16, FAT32 ed exFAT create da `mkfs.fat`/`mkfs.exfat`; `fsck.fat`/`fsck.exfat` le trovano pulite; `mtools` rilegge i file byte per byte e scrive file (anche con nomi lunghi) che il firmware legge (41 controlli; saltato se gli strumenti non sono installati) |
-| `flash_migration_test` (v1.23.0, Plus) | migrazione sul modello NOR: copia completa con le cartelle, ripetuta senza doppioni, conflitti e `FLASHOLD`/`FLASHOL1`, cartella che sulla SD è un file, corrente tolta a ogni operazione e dopo n byte, record e superblocco interrotti, SD assente/piena/protetta/estratta, immagine da 1 MB, LittleFS vuoto, mai formattato, corrotto, `.tmp`/`.bak`, riferimenti del record, sezione `0x0001`, verifica che rifiuta un `.tmp` diverso con lo stesso CRC (E5), eActivity nella cartella dei conflitti con la sua immagine |
+| `flash_migration_test` (v1.23.0, Plus) | migrazione sul modello NOR: copia completa con le cartelle, ripetuta senza doppioni, conflitti e `FLASHOLD`/`FLASHOL1`, cartella che sulla SD è un file, file che sulla SD è una cartella e cartella con il nome del `.tmp` (E10), corrente tolta a ogni operazione e dopo n byte, record e superblocco interrotti, SD assente/piena/protetta/estratta, immagine da 1 MB, LittleFS vuoto, mai formattato, corrotto, `.tmp`/`.bak`, riferimenti del record, sezione `0x0001`, verifica che rifiuta un `.tmp` diverso con lo stesso CRC (E5), eActivity nella cartella dei conflitti con la sua immagine |
 | `flash_migration_v1221_test` (v1.23.0, Plus) | la flash **reale** della v1.22.1 (fixture `littlefs_v1_22_1_plus.inc`) e il suo record: copia identica (SHA-256), i formati si riaprono, primo avvio dal firmware simulato |
 | `legacy_readonly_test` (v1.23.0, Plus) | il lettore compilato con `LFS_READONLY` come nel firmware legge la stessa fixture senza scrivere |
 | `storage_split_test` (v1.23.0, Plus) | 0 operazioni sulla SD per autosalvataggio, apertura delle modalità e cronologia; salvataggio e riapertura di ogni tipo dalla SD; SD assente, piena, protetta; file aperto con la SD estratta (E1) |

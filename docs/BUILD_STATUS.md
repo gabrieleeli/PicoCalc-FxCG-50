@@ -15,11 +15,11 @@ file dell'utente solo sulla microSD, partizione del firmware fino a
 la copia dei file della v1.22.1. **Nessuna prova su hardware.**
 
 > **Raspberry Pi Pico 2 W congelato**: 1 957 784 byte, **identico alla
-> v1.22.1** salvo la versione e la data: 10 byte diversi (le cifre di
-> «1.22.1» → «1.23.0» in quattro stringhe e il giorno della data di
-> compilazione); mappa del linker con 231 oggetti e simboli esclusi (anche
+> v1.22.1** salvo la versione e la data: 13 byte diversi (le 8 cifre di
+> «1.22.1» → «1.23.0» in quattro stringhe e 5 caratteri della data di
+> compilazione, «Nov 29» → «Dec  5»); mappa del linker con 231 oggetti e simboli esclusi (anche
 > `2fx4fmig` della migrazione), nessuno nell'immagine, e i **1 970 simboli agli
-> stessi indirizzi** della v1.22.1; con `VERSION` ancora 1.22.1 l'immagine era
+> stessi indirizzi** della v1.22.1 (anche i 6 119 di `arm-none-eabi-nm`); con `VERSION` ancora 1.22.1 l'immagine era
 > identica byte per byte (stesso SHA-256) alla build di riferimento della
 > v1.22.1 (`0c84348`). 55/55 test; le 273 schermate degli script della v1.22.1
 > identiche pixel per pixel.
@@ -34,13 +34,13 @@ la copia dei file della v1.22.1. **Nessuna prova su hardware.**
 | Heap SRAM | 176 804 byte (−136) | 186 164 byte |
 | Frame di stack | massimo invariato `libs::FolderSource::poll` 2 080 B | invariati (`SystemApp::enter` 1 968 B) |
 | Warning | **nessuno** del compilatore | nessuno |
-| SHA-256 dell'UF2 locale | `8ff2628398846e46409eee2daa15ff3804b5daf5e483c4e877543b7d7fbfa94b` | `3a83b06fe44743b3b5ca5bdacb45f1c83db8901b6efde0e5a89caa9987c0d298` |
+| SHA-256 dell'UF2 locale | `8ff2628398846e46409eee2daa15ff3804b5daf5e483c4e877543b7d7fbfa94b` | `8c4ee7db9f3f81ecaa58f0ad7c77cf08cddb90d4ee8e7a15d207b44eab5b3965` |
 
 ### Test
 
 | Suite | Pico Plus 2 W | Pico 2 W |
 |---|---|---|
-| CTest (`tests/run_host_tests.sh`) | **86/86**: 82 suite C++ con **50 475** controlli (nuove: `flash_migration_test` 9 846, `flash_migration_v1221_test` 99, `legacy_readonly_test` 23, `storage_split_test` 130; `architecture_test` 3 667), `mem_pools_smoke`, `python_modules_test`, `sd_interop_test`, `link_tool_test`, `libraries_index_test` | **55/55**: 54 suite con **16 998** controlli (`architecture_test` 2 680), `mem_pools_smoke` |
+| CTest (`tests/run_host_tests.sh`) | **86/86**: 82 suite C++ con **50 525** controlli (nuove: `flash_migration_test` 9 896, `flash_migration_v1221_test` 99, `legacy_readonly_test` 23, `storage_split_test` 130; `architecture_test` 3 667), `mem_pools_smoke`, `python_modules_test`, `sd_interop_test`, `link_tool_test`, `libraries_index_test` | **55/55**: 54 suite con **16 998** controlli (`architecture_test` 2 680), `mem_pools_smoke` |
 | AddressSanitizer + UBSan bloccante (`--sanitize`) | 86/86 sul codice finale | MISURA_ASAN_P2W |
 | ThreadSanitizer (`--tsan`) | superato | MISURA_TSAN_P2W |
 | Relay AI (Python, `unittest`) | 15/15 | — |

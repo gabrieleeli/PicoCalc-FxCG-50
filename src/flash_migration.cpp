@@ -282,7 +282,7 @@ void Migration::failSd(files::Status st, const std::string& what) {
     closeJob();
     if (!tmp.empty() && sd_ && sd_->status() == files::Status::Ok) {
         files::Entry e;
-        if (sd_->stat(tmp, e) == files::Status::Ok) (void)sd_->remove(tmp);
+        if (sd_->stat(tmp, e) == files::Status::Ok && !e.directory) (void)sd_->remove(tmp);
     }
     switch (st) {
     case files::Status::NoCard:
@@ -325,7 +325,7 @@ void Migration::cancelled() {
     closeJob();
     if (!tmp.empty() && sd_ && sd_->status() == files::Status::Ok) {
         files::Entry e;
-        if (sd_->stat(tmp, e) == files::Status::Ok) (void)sd_->remove(tmp);
+        if (sd_->stat(tmp, e) == files::Status::Ok && !e.directory) (void)sd_->remove(tmp);
     }
     finish(Outcome::Break, "Break: copia interrotta; i file restano nella flash e la copia riprende");
 }
@@ -452,7 +452,7 @@ bool Migration::stepWrite(step::Budget& b) {
         const std::string tmp = j.tmp;
         closeJob();
         files::Entry e;
-        if (sd_->stat(tmp, e) == files::Status::Ok) (void)sd_->remove(tmp);
+        if (sd_->stat(tmp, e) == files::Status::Ok && !e.directory) (void)sd_->remove(tmp);
         f.action = OldFile::Action::Unreadable;
         next();
     };
@@ -462,6 +462,10 @@ bool Migration::stepWrite(step::Budget& b) {
             if (!b.consume()) return true;
             files::Entry e;
             files::Status s = sd_->stat(j.tmp, e);
+            if (s == files::Status::Ok && e.directory) {   // E10: una cartella dell'utente non si tocca
+                finish(Outcome::IoError, "sulla microSD c'e' la cartella " + j.tmp + ": spostarla o rinominarla sul PC; i file restano nella flash");
+                return false;
+            }
             if (s == files::Status::Ok) { s = sd_->remove(j.tmp); if (s != files::Status::Ok) { failSd(s, j.tmp); return false; } }
             else if (s != files::Status::NotFound) { failSd(s, j.tmp); return false; }
             s = sd_->stat(j.dst, e);

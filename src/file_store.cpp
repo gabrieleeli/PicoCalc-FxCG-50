@@ -53,16 +53,25 @@ bool exists(FileSystem& fs, const std::string& path) { Entry e; return fs.stat(p
 // un .tmp diventa il file solo se il file vecchio era gia' stato spostato nel
 // .bak (writeAtomic lo sposta solo dopo aver verificato il .tmp); un .bak
 // rimasto si toglie se il file c'e', altrimenti torna al suo posto.
+#if FXAI_BOARD_PICO_PLUS_2W
+// v1.23.0 (E10): sulla microSD il PC puo' creare una cartella con il nome di un
+// file (o di un suo .tmp/.bak). Una cartella non e' mai un salvataggio da
+// completare: senza questo controllo writeAtomic la spostava in <nome>.bak con
+// tutto il suo contenuto. Il Pico 2 W (congelato) resta come la v1.22.1.
+bool fileAt(FileSystem& fs, const std::string& path) { Entry e; return fs.stat(path, e) == Status::Ok && !e.directory; }
+#else
+bool fileAt(FileSystem& fs, const std::string& path) { return exists(fs, path); }
+#endif
 Status recoverFile(FileSystem& fs, const std::string& base) {
     const std::string tmp = base + ".tmp", bak = base + ".bak";
     Status st = Status::Ok;
-    if (exists(fs, tmp)) {
+    if (fileAt(fs, tmp)) {
         if (exists(fs, base)) st = fs.remove(tmp);
-        else if (exists(fs, bak)) { st = fs.rename(tmp, base); if (st == Status::Ok) st = fs.remove(bak); }
+        else if (fileAt(fs, bak)) { st = fs.rename(tmp, base); if (st == Status::Ok) st = fs.remove(bak); }
         else st = fs.remove(tmp);                      // a new file whose save did not finish
         if (st != Status::Ok) return st;
     }
-    if (exists(fs, bak)) st = exists(fs, base) ? fs.remove(bak) : fs.rename(bak, base);
+    if (fileAt(fs, bak)) st = exists(fs, base) ? fs.remove(bak) : fs.rename(bak, base);
     return st;
 }
 } // namespace
@@ -142,6 +151,12 @@ Status readAll(FileSystem& fs, const std::string& path, std::vector<std::uint8_t
 Status writeAtomic(FileSystem& fs, const std::string& path, const std::function<Status(Writer&)>& producer) {
     Status st = fs.status();
     if (st != Status::Ok) return st;
+#if FXAI_BOARD_PICO_PLUS_2W
+    {   // v1.23.0 (E10): un file non prende mai il posto di una cartella
+        Entry e;
+        if (fs.stat(path, e) == Status::Ok && e.directory) return Status::Exists;
+    }
+#endif
     // v1.13.1 (E07): prima si completa un salvataggio interrotto dello stesso file.
     // Dopo "file -> .bak" restano un .tmp completo e il .bak; riscrivere subito il
     // .tmp e perdere di nuovo la corrente lasciava un .tmp parziale che recover()
@@ -166,7 +181,7 @@ Status writeAtomic(FileSystem& fs, const std::string& path, const std::function<
     }
     const bool hadOld = exists(fs, path);
     if (hadOld) {
-        if (exists(fs, bak) && (st = fs.remove(bak)) != Status::Ok) { (void)fs.remove(tmp); return st; }
+        if (fileAt(fs, bak) && (st = fs.remove(bak)) != Status::Ok) { (void)fs.remove(tmp); return st; }
         if ((st = fs.rename(path, bak)) != Status::Ok) { (void)fs.remove(tmp); return st; }
     }
     if ((st = fs.rename(tmp, path)) != Status::Ok) {

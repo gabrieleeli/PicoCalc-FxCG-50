@@ -404,3 +404,4 @@ errori con i loro test in [SVILUPPO_v1.23.0.md](SVILUPPO_v1.23.0.md)):
 | D20 | EXIT dalla schermata FLASH disarma l'avvio automatico solo se la microSD c'era; senza scheda resta armato | chi chiude l'avviso senza SD si aspetta che la copia parta quando la inserisce |
 | D21 | elenco atteso della fixture della v1.22.1 con **SHA-256** | stesso motivo di D19 |
 | D22 | simulatore: `flashcopy`, `flashdir`, `reboot`, `slow` | schermate della migrazione (284–295) dal firmware vero |
+| D23 | §6.2: un file non prende mai il posto di una **cartella** con lo stesso nome: sulla Plus `writeAtomic` lo rifiuta («nome gia' usato»); nella copia una cartella della SD con il nome di un file della flash è un conflitto (copia completa in `FLASHOLD`), una cartella con il nome del `.tmp` ferma la copia con un messaggio, senza toccarla | errore E10 (trovato da `fuzz_migration`): `writeAtomic` spostava la cartella in `<nome>.bak`; sulla SD le cartelle le crea anche il PC |

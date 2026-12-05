@@ -4,7 +4,7 @@
 
 Base: `main` = `0c84348` (v1.22.1). **Solo Pimoroni Pico Plus 2 W**; il
 **Raspberry Pi Pico 2 W resta congelato** (immagine identica alla v1.22.1
-salvo la versione e la data: 10 byte, stessa mappa dei simboli, 273
+salvo la versione e la data: 13 byte, stessa mappa dei simboli, 273
 schermate del simulatore identiche). Analisi:
 [reports/ANALISI_FONTI_v1.23.0.md](reports/ANALISI_FONTI_v1.23.0.md);
 rapporto: [reports/SVILUPPO_v1.23.0.md](reports/SVILUPPO_v1.23.0.md); guida:
@@ -58,6 +58,14 @@ rapporto: [reports/SVILUPPO_v1.23.0.md](reports/SVILUPPO_v1.23.0.md); guida:
 - **E5** (migrazione): due file diversi della stessa lunghezza che finiscono
   con il loro CRC-32 (per esempio due `.pcpict`) hanno lo stesso CRC; il
   confronto e la verifica sono byte per byte.
+- **E10** (salvataggio atomico, dalla v1.13.1; trovato da `fuzz_migration`):
+  salvare un file nel percorso di una cartella con lo stesso nome spostava la
+  cartella, con tutto il contenuto, in `<nome>.bak`. Sulla Plus, dove le
+  cartelle della SD le crea anche il PC, il salvataggio ora risponde «nome
+  gia' usato» e le cartelle `<file>.tmp`/`<file>.bak` non si toccano mai;
+  nella copia una cartella della SD con il nome di un file della flash è un
+  conflitto, una cartella con il nome del `.tmp` ferma la copia con un
+  messaggio. Il Pico 2 W resta com'era (congelato).
 
 ### Limiti e compatibilità
 - Chi passa da una versione **≤ v1.22.1 direttamente** a una versione futura
@@ -71,10 +79,11 @@ rapporto: [reports/SVILUPPO_v1.23.0.md](reports/SVILUPPO_v1.23.0.md); guida:
   sta sotto 0x3E0000.
 
 ### Test
-- Nuovi (Plus): `flash_migration_test` (9 846 controlli), `flash_migration_v1221_test`
+- Nuovi (Plus): `flash_migration_test` (9 896 controlli), `flash_migration_v1221_test`
   (99, flash reale della v1.22.1 dal generatore `gen_littlefs_v1_22_1.cpp.txt`
   compilato contro `0c84348`), `legacy_readonly_test` (23, lettore con
-  `LFS_READONLY`), `storage_split_test` (130); fuzzer `fuzz_migration`.
+  `LFS_READONLY`), `storage_split_test` (130); fuzzer `fuzz_migration` con i
+  7 ingressi di E10 nel corpus (`tests/fixtures/fuzz/fuzz_migration_same_name_*.bin`).
 - Cambiati: `architecture_test` (nessun percorso verso LittleFS sulla Plus,
   record e autosalvataggio senza file system), `board_profile_test` (mappa
   nuova, soffitti, UF2 sbagliato), `system_diag_test`, `internal_fs_test`,

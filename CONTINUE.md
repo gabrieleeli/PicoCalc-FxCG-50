@@ -15,7 +15,7 @@ firmware, cancello). Versioni precedenti: `ANALISI_FONTI_v1.15.0…v1.22.1.md`,
 `SVILUPPO_v1.15.0…v1.22.1.md`.
 
 > **v1.23.0**: l'immagine del Pico 2 W è **identica alla v1.22.1** salvo la
-> versione e la data (10 byte; 1 957 784 B; stessi 1 970 simboli negli stessi
+> versione e la data (13 byte; 1 957 784 B; stessi 1 970 simboli negli stessi
 > indirizzi; le 273 schermate degli script della v1.22.1 identiche). **Plus**:
 > partizione del firmware fino a 0xEFC000 (budget 90 % = 14 141 030 B) ma,
 > finché ci sono le migrazioni, l'immagine deve restare **< 0x3E0000

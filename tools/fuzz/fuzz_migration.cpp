@@ -115,6 +115,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
             const std::uint8_t fill = byte();
             for (std::size_t b = 0; b < data.size(); ++b) data[b] = static_cast<std::uint8_t>(fill + b * 31 + (b >> 7));
             if (fs.makeDirs(dir) != Status::Ok) continue;
+            if (trace()) std::fprintf(stderr, "flash: op %u %s %zu B\n", op % 6, path.c_str(), data.size());
             auto raw = [&](const std::string& p, const std::vector<std::uint8_t>& v) {
                 std::unique_ptr<files::Writer> w;
                 return fs.openWrite(p, w) == Status::Ok && (v.empty() || w->write(v.data(), v.size()) == Status::Ok) && w->close() == Status::Ok;
@@ -149,6 +150,14 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
             }
             }
         }
+        // Un file e una cartella con lo stesso nome (il nome "B" e la cartella A/B):
+        // se dopo un salvataggio interrotto di B nasce la cartella B, il .tmp/.bak
+        // non vale piu' (come per recover() della v1.22.1) e non si copia.
+        for (auto it = expected.begin(); it != expected.end();) {
+            files::Entry e;
+            if (fs.stat(it->first, e) == Status::Ok && e.directory) it = expected.erase(it);
+            else ++it;
+        }
     }
     // byte rovinati della flash (raramente): niente crash, nessuna scrittura sulla flash
     const bool corrupt = byte() % 9 == 0;
@@ -167,12 +176,22 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
         const std::uint8_t op = byte();
         const std::string path = op % 5 == 4 ? std::string("PICOCALC/FLASHOLD/GRAPH/SINE.pcgraph")
                                              : std::string(kDirs[byte() % 10]) + "/" + kNames[byte() % 8];
+        if (op % 7 == 6) {   // E10: una cartella dell'utente con il nome di un file (o del suo .tmp)
+            const std::string folder = op % 2 ? path : path + ".tmp";
+            const std::string inner = folder + "/K.txt";
+            const std::vector<std::uint8_t> v(3, op);
+            if (sd.makeDirs(folder) == Status::Ok && files::writeAtomic(sd, inner, v.data(), v.size()) == Status::Ok) before[inner] = v;
+            if (trace()) std::fprintf(stderr, "SD prima: cartella %s\n", folder.c_str());
+            continue;
+        }
         std::vector<std::uint8_t> v;
         if (op % 5 == 0 && expected.count(path)) v = expected[path];   // uguale
         else v.assign(1 + byte() % 50, static_cast<std::uint8_t>(op));
         const auto slash = path.rfind('/');
         if (sd.makeDirs(path.substr(0, slash)) != Status::Ok) continue;
-        if (files::writeAtomic(sd, path, v.data(), v.size()) == Status::Ok) before[path] = v;
+        const Status w = files::writeAtomic(sd, path, v.data(), v.size());
+        if (w == Status::Ok) before[path] = v;
+        if (trace()) std::fprintf(stderr, "SD prima: %s %zu B (%d)\n", path.c_str(), v.size(), static_cast<int>(w));
     }
     const std::vector<std::uint8_t> flashBefore = flash.raw();
     bool recordDone = false;
@@ -220,6 +239,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
     for (const auto& [p, v] : before) {
         bool ok = false;
         const auto now = readAll(sd, p, ok);
+        if (trace()) std::fprintf(stderr, "SD %s: prima %zu B, ora %s %zu B\n", p.c_str(), v.size(), ok ? "ok" : "illeggibile", now.size());
         if (!ok || now != v) fail("file della SD cambiato", p);
     }
     // nessun file temporaneo rimasto
