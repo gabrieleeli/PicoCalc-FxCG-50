@@ -60,10 +60,16 @@ matrice nei record precedenti alla v1.10.0; dalla v1.12.0 in giù: List File 1
 con le liste esistenti, File 2–6 vuoti, Str 1–20 e f1–f20 vuote, variabili di
 modo ai valori iniziali):
 
-- **Pico Plus 2 W**: 1 MB prima dell'ultimo settore; i file interni (progetti e
-  immagini, se in SYSTEM → "Archivio file" è scelta la flash interna) sono nella
-  partizione LittleFS da ≈ 11 MB. Se sulla stessa Plus girava una v1.8.0, il
-  suo workspace viene importato al primo avvio.
+- **Pico Plus 2 W**: 1 MB prima dell'ultimo settore. Dalla v1.23.0 tutti i
+  file dell'utente sono sulla microSD: al primo avvio dopo l'aggiornamento i
+  file che la v1.9.0–v1.22.1 aveva nella flash interna (SYSTEM → "Archivio
+  file" = Flash interna) si **copiano sulla microSD** nello stesso percorso
+  (schermata SYSTEM › FLASH; senza scheda la copia aspetta e i file restano
+  intatti). Aggiornare da una versione ≤ v1.22.1 **passando dalla v1.23.0**:
+  una versione futura con l'immagine oltre i 4 MiB sovrascriverebbe quei file
+  ([STORAGE.md](STORAGE.md#migrazione-dei-file-della-flash-interna-v1230)). Se
+  sulla stessa Plus girava una v1.8.0, il suo workspace viene importato al
+  primo avvio.
 - **Pico 2 W**: gli ultimi 128 KB, come la v1.8.0: aggiornando da una v1.8.0
   i dati restano.
 

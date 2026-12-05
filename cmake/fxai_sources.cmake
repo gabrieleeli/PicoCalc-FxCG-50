@@ -199,6 +199,12 @@ fxai_feature(SERVICE PHYSCONST BOARDS PICO_PLUS_2W SYMBOLS 2fx9physconst SOURCES
 # table_app) e' compilato su entrambe le schede; sul Pico 2 W congelato tutte le
 # funzioni nuove restano spente (features::kGraphParity) e si comporta come la v1.16.0.
 fxai_feature(SERVICE GRAPHPARITY BOARDS PICO_PLUS_2W SYMBOLS 8GraphApp9storeGtoT 8GraphApp12tableKeyGtoT SOURCES src/apps/graph_dual.cpp)
+# v1.23.0: sulla Pimoroni Pico Plus 2 W tutti i file dell'utente sono sulla microSD;
+# il LittleFS della v1.9.0-v1.22.1 (0x401000, 11 MB) si legge solo per copiarne i file
+# sulla scheda (lettore in sola lettura, migrazione a passi, vista della cartella dei
+# conflitti, schermata SYSTEM > FLASH). Sul Pico 2 W congelato resta tutto come prima.
+fxai_feature(SERVICE FLASHMIG  BOARDS PICO_PLUS_2W SYMBOLS 2fx4fmig
+  SOURCES src/legacy_fs.cpp src/flash_migration.cpp src/apps/flash_migration_view.cpp)
 # Python: MicroPython v1.24.1 (porta embed, third_party/micropython) compilato in C
 # senza warning ne' sanitizer (codice di terzi, come FatFs e LittleFS).
 file(GLOB _fxai_mp_py RELATIVE ${FXAI_ROOT} ${FXAI_ROOT}/third_party/micropython/micropython_embed/py/*.c)
@@ -224,6 +230,20 @@ if(FXAI_MODE_PYTHON)
     INCLUDE_DIRECTORIES "${FXAI_ROOT}/third_party/micropython;${FXAI_ROOT}/third_party/micropython/micropython_embed")
 endif()
 list(APPEND FXAI_CORE_SOURCES ${FXAI_FEATURE_SOURCES})
+# v1.23.0: nel firmware della Pimoroni Pico Plus 2 W LittleFS e' compilato in sola
+# lettura (LFS_READONLY: niente lfs_format, lfs_file_write, lfs_remove... nell'immagine,
+# controllato dalla mappa del linker) e il file system che formatta (flash_fs.cpp) non
+# c'e'. I test sull'host della Plus tengono LittleFS completo: servono a scrivere le
+# immagini della flash della v1.22.1 che la migrazione legge (il lettore non usa le
+# funzioni di scrittura; legacy_readonly_test lo compila anche con LFS_READONLY).
+set(FXAI_LFS_READONLY_SOURCES)
+if(DEFINED FXAI_BOARD AND FXAI_BOARD STREQUAL "PICO_PLUS_2W")
+  list(REMOVE_ITEM FXAI_CORE_SOURCES ${FXAI_ROOT}/src/flash_fs.cpp)
+  set(FXAI_LFS_READONLY_SOURCES ${FXAI_ROOT}/third_party/littlefs/lfs.c ${FXAI_ROOT}/third_party/littlefs/lfs_util.c
+      ${FXAI_ROOT}/src/legacy_fs.cpp)
+  set_property(SOURCE ${FXAI_LFS_READONLY_SOURCES} APPEND PROPERTY COMPILE_DEFINITIONS LFS_READONLY=1)
+  list(APPEND FXAI_EXCLUDED_SYMBOLS lfs_format lfs_file_write lfs_remove lfs_mkdir LittleFsFileSystem)
+endif()
 # v1.16.0: sorgenti ottimizzati per dimensione sul Raspberry Pi Pico 2 W
 # (CMakeLists.txt): eActivity e le parti che non stanno sui percorsi di calcolo
 # e di disegno (record del workspace, file, impostazioni, relay AI). Il
@@ -283,7 +303,9 @@ set(FXAI_PLUS_COLD_SIZE_SOURCES
   # dopo Graph/Table (blocco c): esecuzione dei comandi grafici (un EXE alla volta) e il
   # controller di Python, la "prima riserva" della v1.22.0; la riduzione della tela,
   # il suo ciclo caldo, e' passata nel nucleo (py::drawReduced in python_port.cpp, -O2)
-  ${FXAI_ROOT}/src/graph_commands.cpp ${FXAI_ROOT}/src/apps/python_app.cpp)
+  ${FXAI_ROOT}/src/graph_commands.cpp ${FXAI_ROOT}/src/apps/python_app.cpp
+  # v1.23.0: lettore del LittleFS vecchio, migrazione e la sua schermata (una volta per avvio)
+  ${FXAI_ROOT}/src/legacy_fs.cpp ${FXAI_ROOT}/src/flash_migration.cpp ${FXAI_ROOT}/src/apps/flash_migration_view.cpp)
 # Sorgenti compilati (relativi al repository), per architecture_test.
 set(FXAI_COMPILED_SOURCES)
 foreach(_s ${FXAI_CORE_SOURCES})

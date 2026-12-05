@@ -45,6 +45,9 @@ endif()
 if("FXAI_SERVICE_UNITS=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_FUZZERS fuzz_conversion)             # v1.22.1, solo Pico Plus 2 W: formati e simboli di CONVERSION
 endif()
+if("FXAI_SERVICE_FLASHMIG=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
+  list(APPEND FXAI_FUZZERS fuzz_migration)              # v1.23.0, solo Pico Plus 2 W: copia dei file della flash sulla SD
+endif()
 foreach(t ${FXAI_FUZZERS})
   add_executable(${t} ${CMAKE_CURRENT_LIST_DIR}/${t}.cpp)
   target_link_libraries(${t} PRIVATE fxai_fuzz_core)

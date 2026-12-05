@@ -1,5 +1,98 @@
 # Changelog
 
+## v1.23.0 — tutti i file dell'utente sulla microSD, partizione del firmware allargata
+
+Base: `main` = `0c84348` (v1.22.1). **Solo Pimoroni Pico Plus 2 W**; il
+**Raspberry Pi Pico 2 W resta congelato** (immagine identica alla v1.22.1
+salvo la versione e la data: 13 byte, stessa mappa dei simboli, 273
+schermate del simulatore identiche). Analisi:
+[reports/ANALISI_FONTI_v1.23.0.md](reports/ANALISI_FONTI_v1.23.0.md);
+rapporto: [reports/SVILUPPO_v1.23.0.md](reports/SVILUPPO_v1.23.0.md); guida:
+[STORAGE.md](STORAGE.md). **Nessuna prova su hardware fisico**: procedura
+[HARDWARE_TEST_v1.23.0.md](HARDWARE_TEST_v1.23.0.md) (HW-372…HW-391).
+
+### Nuovo (solo Pimoroni Pico Plus 2 W)
+- **Tutti i file dell'utente sulla microSD**: `userFiles()` restituisce solo la
+  scheda per Graph, Run-Matrix, editor delle matrici, Statistics, 3D Graph,
+  eActivity, Geometry, Picture Plot, Spreadsheet, Dyna Graph, Recursion, Conic
+  Graphs, Financial, Link, Memory, Program e Python. La **flash interna** tiene
+  solo il **record del workspace** (lo stato di lavoro, invariato), che non
+  tocca mai la SD (0 operazioni per autosalvataggio, apertura delle modalità,
+  cronologia di Run-Matrix).
+- SYSTEM: la voce **«Archivio file» sparisce**; **F3 FLASH** mostra la flash
+  della versione precedente e la copia. Il byte dell'archivio nel record si
+  legge per compatibilità e si riscrive microSD.
+- **Partizione del firmware** da 0x000000 a 0xEFBFFF (15 712 256 B); settore
+  diagnostico a 0xEFC000, subito prima di BTstack; BTstack, record (0xEFF000)
+  e ultimo settore invariati. Budget al 90 % (14 141 030 B) e due **soffitti**
+  dell'immagine finché ci sono le migrazioni: 0x3E0000 (record della v1.8.0) e
+  0x401000 (LittleFS della v1.22.1); la build fallisce oltre.
+- **Copia dei file della flash interna** (LittleFS della v1.9.0–v1.22.1) sulla
+  microSD al primo avvio: montaggio in **sola lettura** al vecchio indirizzo e
+  con la vecchia geometria (mai `lfs_format`: nel firmware LittleFS è
+  compilato con `LFS_READONLY`), stessi percorsi, cartelle anche vuote,
+  salvataggi interrotti della v1.22.1 risolti, confronto e verifica **byte per
+  byte**, conflitti: la SD vince e la **copia completa** della flash va in
+  `PICOCALC/FLASHOLD/` con la stessa struttura (nessun file rinominato),
+  rapporto `PICOCALC/FLASHMIG.txt`, sezione `0x0001` nel record e solo dopo
+  l'invalidazione del superblocco. A passi (barra, AC), automatica all'avvio e
+  quando la SD compare nel menu principale; senza SD, con la SD piena,
+  protetta o estratta resta in sospeso senza perdite; corrente tolta in
+  qualunque punto: riprende senza doppioni.
+- eActivity: voce **`[FLASHOLD]`** alla radice quando ci sono conflitti: la
+  sessione vede quella cartella come `PICOCALC` (anche nelle strisce), quindi i
+  documenti ritrovano le immagini e gli sfondi della flash.
+- **Senza microSD** ogni apertura o salvataggio dice «microSD assente:
+  inserire la microSD» (piena: «microSD piena: liberare spazio»; protetta o
+  estratta: «errore di lettura/scrittura della microSD…»); un documento di
+  eActivity il cui salvataggio non è riuscito resta aperto e si salva da solo
+  quando la scheda torna.
+- DIAG: MEM con il settore diagnostico, il workspace e l'area della v1.22.1;
+  `INT` legge il LittleFS vecchio in sola lettura; `FLS` rimandata finché il
+  settore diagnostico è l'ultimo blocco di quel LittleFS.
+
+### Corretto
+- **E1** (Program, Python): uscendo dall'editor con la microSD estratta il
+  testo modificato si perdeva in silenzio; ora resta in memoria, si riapre e
+  si salva quando la scheda torna, si scarta solo con il No della conferma.
+- **E5** (migrazione): due file diversi della stessa lunghezza che finiscono
+  con il loro CRC-32 (per esempio due `.pcpict`) hanno lo stesso CRC; il
+  confronto e la verifica sono byte per byte.
+- **E10** (salvataggio atomico, dalla v1.13.1; trovato da `fuzz_migration`):
+  salvare un file nel percorso di una cartella con lo stesso nome spostava la
+  cartella, con tutto il contenuto, in `<nome>.bak`. Sulla Plus, dove le
+  cartelle della SD le crea anche il PC, il salvataggio ora risponde «nome
+  gia' usato» e le cartelle `<file>.tmp`/`<file>.bak` non si toccano mai;
+  nella copia una cartella della SD con il nome di un file della flash è un
+  conflitto, una cartella con il nome del `.tmp` ferma la copia con un
+  messaggio. Il Pico 2 W resta com'era (congelato).
+
+### Limiti e compatibilità
+- Chi passa da una versione **≤ v1.22.1 direttamente** a una versione futura
+  con l'immagine oltre i 4 MiB **perde i file della flash interna**: passare
+  prima dalla v1.23.0 e lasciare finire la copia.
+- **Ritorno alla v1.22.1** dopo la copia: il workspace si legge (la sezione
+  `0x0001` si conserva), i file sono sulla SD; scegliendo la flash interna la
+  v1.22.1 trova il superblocco invalidato e formatta un archivio vuoto. File
+  salvati di nuovo nella flash si copiano tornando alla v1.23.0.
+- L'importazione del workspace della v1.8.0 resta possibile finché l'immagine
+  sta sotto 0x3E0000.
+
+### Test
+- Nuovi (Plus): `flash_migration_test` (9 896 controlli), `flash_migration_v1221_test`
+  (99, flash reale della v1.22.1 dal generatore `gen_littlefs_v1_22_1.cpp.txt`
+  compilato contro `0c84348`), `legacy_readonly_test` (23, lettore con
+  `LFS_READONLY`), `storage_split_test` (130); fuzzer `fuzz_migration` con i
+  7 ingressi di E10 nel corpus (`tests/fixtures/fuzz/fuzz_migration_same_name_*.bin`).
+- Cambiati: `architecture_test` (nessun percorso verso LittleFS sulla Plus,
+  record e autosalvataggio senza file system), `board_profile_test` (mappa
+  nuova, soffitti, UF2 sbagliato), `system_diag_test`, `internal_fs_test`,
+  `lists_csv_test`, `matrix_test`, `run_matrix_v111_test`,
+  `workspace_v115_test`, `program_flow_test`, `python_flow_test`.
+- Simulatore: comandi `flashcopy`, `flashdir`, `reboot`, `slow`; schermate
+  284–295 (`tests/sim/storage_v123.txt`); lo script `run_matrix_v111.txt`
+  imposta Mode senza contare i campi di SYSTEM (schermata 60 identica).
+
 ## v1.22.1 — CONVERSION completo, catalogo delle costanti, Graph e Table alla parità
 
 Base: `main` = `00c8de6` (v1.22.0). La v1.22.1 porta in `main` le funzioni di

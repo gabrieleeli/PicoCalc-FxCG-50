@@ -111,6 +111,28 @@ int main() {
         }
         CHECK(cuts > 5 && oldSeen > 0 && newSeen > 0);
     }
+#if FXAI_BOARD_PICO_PLUS_2W
+    // ================================================================ v1.23.0: Pico Plus 2 W, user files only on the microSD
+    {
+        board::init();
+        testrig::Rig r;
+        auto& ws = r.ws();
+        CHECK(r.platform.internalFiles() == nullptr);                       // no path to LittleFS for the modes
+        ws.settings.fileStore = Settings::FileStore::Internal;              // as in a v1.22.1 record held in RAM
+        r.type("5");
+        CHECK(r.active<app::GraphApp>() != nullptr);
+        ws.functions[0].expr = "(x)^(2)";
+        r.key(pckey::F4); r.type("5"); r.type("4"); r.enter("INTPROJ");
+        CHECK(!r.error());
+        files::Entry e;
+        CHECK(board::host::ramCard().stat("PICOCALC/GRAPH/INTPROJ.pcgraph", e) == Status::Ok && e.size > 0);   // on the card
+        // the old byte is read for compatibility, ignored and written as microSD
+        auto blob = serializeWorkspace(ws);
+        Workspace back;
+        CHECK(deserializeWorkspace(blob.data(), blob.size(), back) && back.settings.fileStore == Settings::FileStore::MicroSd);
+        ws.settings.fileStore = Settings::FileStore::MicroSd;
+    }
+#else
     // ================================================================ GRAPH projects on the internal store
     {
         board::init();
@@ -138,5 +160,6 @@ int main() {
         CHECK(deserializeWorkspace(blob.data(), blob.size(), back) && back.settings.fileStore == Settings::FileStore::Internal);
         ws.settings.fileStore = Settings::FileStore::MicroSd;
     }
+#endif
     return testutil::finish("internal_fs_test");
 }

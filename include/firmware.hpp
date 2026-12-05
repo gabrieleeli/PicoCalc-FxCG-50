@@ -7,6 +7,7 @@
 #include <memory>
 
 namespace fx {
+namespace fmig { class Migration; }
 // Portable firmware core: owns the workspace, the applications, the key
 // decoder and persistence. The Pico main loop and the host simulator both
 // drive this class, so the logic tested on the host is the logic flashed.
@@ -37,6 +38,11 @@ public:
     Workspace& workspace() noexcept { return ws_; }
     app::AppManager& apps() noexcept { return manager_; }
     std::uint32_t saves() const noexcept { return saves_; }
+#if FXAI_BOARD_PICO_PLUS_2W
+    // v1.23.0: copia dei file della flash interna (LittleFS della v1.22.1) sulla
+    // microSD; nullptr finche' boot() non l'ha creata o se il servizio non c'e'.
+    fmig::Migration* migration() noexcept { return migration_.get(); }
+#endif
 private:
     struct Apps;
     app::Platform& platform_;
@@ -53,5 +59,10 @@ private:
     std::uint32_t lastInput_{};
     std::uint32_t saves_{};
     app::AppId lastApp_{app::AppId::MainMenu};
+#if FXAI_BOARD_PICO_PLUS_2W
+    void pollMigration(bool boot);
+    std::shared_ptr<fmig::Migration> migration_;     // shared_ptr: il tipo e' incompleto qui
+    std::uint32_t lastSdPoll_{};
+#endif
 };
 } // namespace fx

@@ -234,7 +234,7 @@ SYSTEM.
 | DI-1 | G41–G48, G72, T12 | Dual Screen **sopra/sotto** (320×140 + 320×140) invece che sinistra/destra | lo schermo della PicoCalc è quadrato (320×320, area del grafico 320×282): due riquadri affiancati sarebbero 159×282, con punti 3,6 volte più alti che larghi; sopra/sotto la risoluzione orizzontale resta quella dello schermo pieno (decisione D1) |
 | DI-2 | G42, G45 | F6 **SOTTO/SOPRA** al posto di RIGHT/LEFT; indicatori **S/E** al posto di R/B | conseguenza di DI-1 |
 | DI-3 | G36…G40 | formato `.pcpict` (versione 2 a due livelli) invece di `g3p` | il formato Casio è proprietario; il comportamento (due livelli, V-Window, Fade, richiamo dietro i grafici) è quello del manuale |
-| DI-4 | G38 | cartelle di un livello sotto `PICOCALC/PICT`; una cartella si crea dal browser delle immagini (NEW F) | la radice della memoria di massa è la cartella delle immagini del progetto sulla microSD o nella flash interna; sulla fx-CG50 le cartelle si creano in MEMORY |
+| DI-4 | G38 | cartelle di un livello sotto `PICOCALC/PICT`; una cartella si crea dal browser delle immagini (NEW F) | la radice della memoria di massa è la cartella delle immagini del progetto sulla microSD (fino alla v1.22.1 anche nella flash interna); sulla fx-CG50 le cartelle si creano in MEMORY |
 | DI-5 | T06 | «dY/dX=» nella riga del valore in basso, non nella riga in alto | la riga in alto della PicoCalc è la barra di stato |
 | DI-6 | G65 | nessuna riga d'aiuto «[EXE]: …» durante il TRACE | la fx-CG50 la mostra nella sua barra di stato; sulla PicoCalc la barra di stato mostra lo stato della calcolatrice e la riga in alto il grafico tracciato |
 | DI-7 | S10 | «Dual Screen» nel Setup di Graph dopo Background (dove la v1.17.0 aveva «Fade I/O») | Fade I/O sulla fx-CG50 non è una voce di Setup ma il cursore di OPTN (5-12, G35); l'ordine delle prime righe resta quello già pubblicato |
@@ -251,7 +251,7 @@ solo sulla Pimoroni Pico Plus 2 W. Il Raspberry Pi Pico 2 W resta alla v1.16.0
 | Funzione | Stato | Verifica |
 |---|---|---|
 | Progetto `.pcgraph` (anche Dual Screen: `dual`, `subview`, `side`, `tabledual`), FILE NEW/OPEN/SAVE/SAVE AS/RENAME/DELETE | TESTED ON SIMULATOR | graph_file_test, workspace_v118_test, scr. 31 |
-| Scrittura atomica e recupero, microSD (SPI0) e flash interna (LittleFS) | TESTED ON HOST | graph_file_test, sd_fatfs_test |
+| Scrittura atomica e recupero, microSD (SPI0) e flash interna (LittleFS; v1.23.0: sulla Plus solo microSD) | TESTED ON HOST | graph_file_test, sd_fatfs_test, storage_split_test |
 | Esportazione BMP | TESTED ON HOST | graph_app_test |
 | ZOOM TRIG/STANDRD/INITIAL dal grafico; SKETCH › Elementi | TESTED ON HOST | graph_app_test |
 | Campionamento adattivo (poli, domini, salti), clipping, disegno incrementale, budget dei punti per scheda, layer in PSRAM | TESTED ON HOST | graph_engine_test, graph_verify_test, graphics_memory_test |

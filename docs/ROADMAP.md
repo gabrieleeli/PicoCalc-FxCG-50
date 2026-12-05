@@ -1,4 +1,4 @@
-# Roadmap — dopo la v1.22.1
+# Roadmap — dopo la v1.23.0
 
 **Piano dalla v1.17.0** ([reports/ANALISI_FONTI_v1.17.0.md](reports/ANALISI_FONTI_v1.17.0.md)):
 la v1.17.0 è la **base di tutte le modalità** (ogni modalità del registro si
@@ -21,15 +21,16 @@ budget, relay, documentazione) e un solo commit su `main`.
 | v1.21.0 | **Program: Java** (fatta) | sottoinsieme di Java 17 (riferimento JDK 21) sul nucleo della v1.20.0 (classi, interfacce, generici con la cancellazione, record, enum, lambda, eccezioni con le pile del JDK, `java.util`, `Scanner`, `String.format` con i controlli del Formatter), progetti con i pacchetti, librerie Java (`LIB/JAVA`), 33 programmi confrontati con javac/java 21; tabella del capitolo 8 completa per i quattro linguaggi → Program **Available** | Plus |
 | v1.22.0 | **Python (cap. 17, fatta)** | parità del capitolo 17 con gli script sulla microSD (`PICOCALC/CODE/PY`): elenco, editor con i menu del manuale, CATALOG, SHELL con la storia, errori in rosso, casioplot sulla tela 384 × 192, `random`, `turtle`, `matplotl`, `import` dalla cartella e dalle librerie (`LIB/PY`), sorgenti confrontati con CPython 3.13 → Python **Available** | Plus |
 | v1.22.1 | **Graph e Table** (cap. 5, fatta) e integrazione dei branch mai uniti | Dual Screen G+G, Graph to Table e T+G, FORMAT nello SKETCH, suffissi, immagini a due livelli e cartelle, E1–E6 (dal branch della v1.18.0); **CONVERSION completo** e **catalogo delle costanti** (dai branch della v1.14.0), [reports/ANALISI_FONTI_v1.22.1.md](reports/ANALISI_FONTI_v1.22.1.md) | Plus |
-| **v1.23.0** | **Recursion** (5-45) | bn, cn, an = f(n), grafico di fase, convergenza | Plus |
-| v1.24.0 | Dyna Graph (5-42) | BUILT-IN, Locus, Dynamic Graph Memory | Plus |
-| v1.25.0 | Conic Graphs (5-50) | forme polari e parametriche, direttrice, asse, latus rectum, ZOOM | Plus |
-| v1.26.0 | Financial (cap. 7) | Cost/Sell/Margin, Depreciation, Bond, grafici, 360 giorni | Plus |
-| v1.27.0 | Spreadsheet (cap. 9) | SEQ, SORT, CellIf/CellProd, formattazione condizionale, GRAPH e CALC dalle celle | Plus |
-| v1.28.0 | Picture Plot (cap. 15) | fotogrammi, AXTRANS, Plot List, Fade I/O | Plus |
-| v1.29.0 | Memory, System e Link (cap. 11–13) | Link: più file, immagini dello schermo | Plus |
-| v1.30.0 | Distribution (cap. 18) | dalla Base della v1.18.0: schermo diviso dal vivo, limiti sul grafico, tabella, strisce | Plus |
-| v1.31.0 | chiusura: revisione completa e recap | | entrambe |
+| v1.23.0 | **file dell'utente sulla microSD** (fatta) | tutti i file dell'utente sulla microSD, la flash interna solo per il record dello stato di lavoro; partizione del firmware fino a 0xEFC000 (budget 90 % = 14 141 030 B, soffitti 0x3E0000 e 0x401000 finché ci sono le migrazioni); copia dei file della flash della v1.22.1 sulla scheda con i conflitti in `PICOCALC/FLASHOLD`, [reports/ANALISI_FONTI_v1.23.0.md](reports/ANALISI_FONTI_v1.23.0.md) | Plus |
+| **v1.24.0** | **Recursion** (5-45) | bn, cn, an = f(n), grafico di fase, convergenza | Plus |
+| v1.25.0 | Dyna Graph (5-42) | BUILT-IN, Locus, Dynamic Graph Memory | Plus |
+| v1.26.0 | Conic Graphs (5-50) | forme polari e parametriche, direttrice, asse, latus rectum, ZOOM | Plus |
+| v1.27.0 | Financial (cap. 7) | Cost/Sell/Margin, Depreciation, Bond, grafici, 360 giorni | Plus |
+| v1.28.0 | Spreadsheet (cap. 9) | SEQ, SORT, CellIf/CellProd, formattazione condizionale, GRAPH e CALC dalle celle | Plus |
+| v1.29.0 | Picture Plot (cap. 15) | fotogrammi, AXTRANS, Plot List, Fade I/O | Plus |
+| v1.30.0 | Memory, System e Link (cap. 11–13) | Link: più file, immagini dello schermo | Plus |
+| v1.31.0 | Distribution (cap. 18) | dalla Base della v1.18.0: schermo diviso dal vivo, limiti sul grafico, tabella, strisce | Plus |
+| v1.32.0 | chiusura: revisione completa e recap | | entrambe |
 
 La v1.18.0 (Statistics), la v1.19.0 (Geometry), la v1.20.0 (Program in C,
 C++ e C#), la v1.21.0 (Java, Program **Available**), la v1.22.0 (Python
@@ -40,11 +41,21 @@ catalogo delle costanti) sono fatte
 [reports/SVILUPPO_v1.20.0.md](reports/SVILUPPO_v1.20.0.md),
 [reports/SVILUPPO_v1.21.0.md](reports/SVILUPPO_v1.21.0.md),
 [reports/SVILUPPO_v1.22.0.md](reports/SVILUPPO_v1.22.0.md),
-[reports/SVILUPPO_v1.22.1.md](reports/SVILUPPO_v1.22.1.md)); la prossima è
-**Recursion** (v1.23.0): Graph e Table, previsti per la v1.23.0, sono entrati
-con la v1.22.1, quindi le versioni successive sono anticipate di uno
-(Recursion v1.23.0 … chiusura v1.31.0). Budget della Plus dopo la v1.22.1:
-immagine di 3 758 596 B, 16 277 B sotto il 90 %. La v1.22.1 ha già usato la
+[reports/SVILUPPO_v1.22.1.md](reports/SVILUPPO_v1.22.1.md)). La **v1.23.0**
+porta tutti i file dell'utente sulla microSD e allarga la partizione del
+firmware ([reports/SVILUPPO_v1.23.0.md](reports/SVILUPPO_v1.23.0.md)): le
+versioni successive **scalano di uno** (Recursion v1.24.0 … chiusura
+v1.32.0). La prossima è **Recursion** (v1.24.0).
+
+**Budget della Plus dalla v1.23.0**: la partizione arriva a 0xEFC000, il
+budget del 90 % è di 14 141 030 B, ma finché il firmware contiene le due
+migrazioni (record della v1.8.0 a 0x3E0000, LittleFS della v1.22.1 a
+0x401000) l'immagine non deve superare **4 063 232 B** (controllo di build):
+con la v1.23.0 (3 774 408 B) restano **288 824 B**. Quando servirà di più,
+una versione toglierà l'importazione della v1.8.0 (restano 423 992 B fino a
+0x401000) e poi la migrazione del LittleFS, scrivendolo nelle note di
+rilascio (chi aggiorna da versioni vecchie passa prima dalla v1.23.0). Prima
+della v1.23.0: immagine di 3 758 596 B, 16 277 B sotto il 90 % di 4 MiB. La v1.22.1 ha già usato la
 «prima riserva» (controller di Python a `-Os`, con la riduzione della tela
 spostata nel nucleo) e il codice freddo (editor naturale, cronologia di
 Run-Matrix, diagnostica, avvio, Link, file, HTTPS, widget, comandi grafici):

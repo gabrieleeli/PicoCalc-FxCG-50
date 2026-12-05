@@ -180,7 +180,9 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | "Memory ERROR" senza crash e senza allocazioni nel percorso dell'errore | TESTED ON HOST | `oom_test` con `operator new` instradato e SRAM limitata |
 | Autosalvataggio dopo un "Memory ERROR": modifiche conservate e salvate appena la memoria torna | TESTED ON HOST | `oom_test` (nessun nuovo tasto: il salvataggio riparte da solo e il record contiene la modifica) |
 | Limiti persistenti per scheda, limiti RAM dalla memoria presente | TESTED ON HOST | `limits_smoke` |
-| Partizioni della flash (firmware, diagnostica, LittleFS, BTstack, workspace) | TESTED ON HOST | `board_profile_test` |
+| Partizioni della flash (firmware, diagnostica, LittleFS, BTstack, workspace); v1.23.0 sulla Plus: firmware fino a 0xEFC000, settore diagnostico prima di BTstack, soffitti dell'immagine 0x3E0000 e 0x401000 | TESTED ON HOST | `board_profile_test`, `check_firmware_size` |
+| v1.23.0 (Plus): tutti i file dell'utente sulla microSD, lo stato di lavoro solo nel record (0 operazioni sulla SD per autosalvataggio, apertura delle modalità, cronologia) | TESTED ON HOST | `storage_split_test`, `architecture_test`; da collaudare (HW-374, HW-387, HW-388) |
+| v1.23.0 (Plus): copia dei file della flash interna della v1.22.1 sulla microSD (sola lettura, confronto byte per byte, conflitti in `FLASHOLD`, interruzioni, SD assente/piena/protetta) | TESTED ON HOST | `flash_migration_test`, `flash_migration_v1221_test`, `legacy_readonly_test`, `fuzz_migration`; da collaudare (HW-372…HW-386) |
 | Ultimo settore mai scritto (erratum RP2350-E10) | TESTED ON HOST | `board_profile_test` |
 | Capacità reale della flash letta all'avvio (JEDEC ID): regioni oltre il chip disattivate con un UF2 della scheda sbagliata | IMPLEMENTED | decodifica e limiti TESTED ON HOST (`board_profile_test`, `system_diag_test`); lettura sul chip da collaudare (HW-40, HW-49) |
 | Scritture flash con buffer di rimbalzo SRAM e verifica QMI M1 | IMPLEMENTED | logica TESTED ON HOST con la PSRAM simulata (`system_diag_test`); da collaudare (HW-45) |
@@ -193,7 +195,7 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Pressione prolungata / ripetizione | TESTED ON HOST | ripetizione generata dallo STM32, long-press nel decoder |
 | Batteria e retroilluminazione | IMPLEMENTED | registri 0x05/0x0A/0x0B |
 | Storage flash A/B con CRC | TESTED ON HOST | test di interruzione di alimentazione; driver Pico da collaudare |
-| LittleFS sulla flash interna come archivio dei file utente | TESTED ON HOST | `internal_fs_test` (anche interruzioni di alimentazione); da collaudare (HW-47, HW-70) |
+| LittleFS sulla flash interna come archivio dei file utente (Pico 2 W; sulla Plus fino alla v1.22.1) | TESTED ON HOST | `internal_fs_test` (anche interruzioni di alimentazione); da collaudare (HW-47, HW-70) |
 | Migrazione del workspace v1.8.0 sulla Pico Plus 2 W | TESTED ON HOST | `board_profile_test` con un record generato dai sorgenti v1.8.0 |
 | microSD (SPI0 GP16–19, card detect GP22) | IMPLEMENTED | protocollo SD, recupero dopo estrazione/errori e FatFs TESTED ON HOST con scheda simulata (`sd_fatfs_test`); volumi FAT16/FAT32/exFAT verificati con fsck.fat, fsck.exfat e mtools (`sd_interop_test`); bus SPI0 reale da collaudare ([STORAGE.md](STORAGE.md), [HARDWARE_TEST_v1.8.0.md](HARDWARE_TEST_v1.8.0.md)) |
 | Diagnostica sul dispositivo (SYSTEM → DIAG: memoria/PSRAM, allocatore su 1 e 2 core, flash↔PSRAM, LCD, microSD, flash interna, tempi GRAPH, log USB) | TESTED ON HOST | `system_diag_test`, `graph_app_test`; serve per il collaudo fisico |
@@ -417,7 +419,7 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Record oltre la capacità della flash: messaggio "Memoria flash piena" con la dimensione | TESTED ON HOST |
 | Lettura dei record v1.7.0 (versione 2) e correzione delle V-Window legacy | TESTED ON HOST |
 | Progetti `.pcgraph` e immagini `.pcpict`/BMP sulla microSD, scrittura atomica e recupero | TESTED ON HOST (scheda simulata, pila completa GraphApp → FatFs → SD) |
-| Progetti e immagini sulla flash interna (LittleFS), scelta in SYSTEM | TESTED ON HOST |
+| Progetti e immagini sulla flash interna (LittleFS), scelta in SYSTEM (Pico 2 W; sulla Plus fino alla v1.22.1) | TESTED ON HOST |
 | Coefficienti Equation (record v8: forme esatte e complesse, equazione, Lower/Upper, soluzioni) | TESTED ON HOST |
 | Conversazioni AI (cancellabili da AI Chat e Memory) | TESTED ON HOST |
 | Record v11 (v1.15.0): coda di sezioni TLV, sezioni sconosciute o più nuove conservate e riscritte intatte, sezioni corrotte/troncate/duplicate rifiutate; lettura v1…v10 con le fixture v1.6.0…v1.14.0 | TESTED ON HOST |

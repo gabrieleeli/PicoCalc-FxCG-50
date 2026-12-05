@@ -379,6 +379,15 @@ private:
     eact::Document empty_;
     std::string fileName_, folder_, message_;
     bool modified_{false}, open_{false}, suspended_{false};
+#if FXAI_BOARD_PICO_PLUS_2W
+    // v1.23.0: salvataggio non riuscito per la microSD; il documento resta aperto
+    // e si salva da solo quando la scheda torna (tick, ogni secondo).
+    bool pendingSave_{false};
+    std::uint32_t lastSaveTry_{0};
+public:
+    bool pendingSave() const noexcept { return pendingSave_; }
+private:
+#endif
     std::vector<Item> items_;
     int sel_{0}, first_{0};
     // riga corrente
@@ -991,12 +1000,19 @@ public:
     void key(Context& ctx, const KeyEvent& ev) override;
     void draw(Context& ctx, gfx::Canvas& c) override;
     const std::vector<std::pair<bool, std::string>>& diagnostics() const noexcept { return diagLines_; }
+#if FXAI_BOARD_PICO_PLUS_2W
+    bool tick(Context& ctx) override;                    // v1.23.0: copia dei file della flash (F3 FLASH)
+    bool flashView() const noexcept { return flash_; }
+#endif
 private:
     void apply(Context& ctx);
     void runDiagnostics(Context& ctx);
     Form form_;
     bool info_{false};
     bool confirmReset_{false};
+#if FXAI_BOARD_PICO_PLUS_2W
+    bool flash_{false}, flashFromBoot_{false};           // v1.23.0: schermata SYSTEM > FLASH
+#endif
     // DIAG: self-tests for the validation on the PicoCalc (diagnostics.hpp)
     bool diag_{false};
     int diagTop_{0};
@@ -1381,9 +1397,12 @@ public:
     std::size_t cursorColumn() const;
     std::size_t debugFrame() const;                 // DB-05: cornice mostrata (0 = in cima)
     std::vector<std::string> rows() const;          // righe dell'elenco mostrato (file, VARS, CALLS, LIB)
+    // v1.23.0 (E1): testo dell'editor tenuto in memoria perche' all'uscita non si e' potuto salvare
+    bool keptUnsaved() const noexcept { return kept_; }
     struct View;
 private:
     std::unique_ptr<View> v_;
+    bool kept_{false};
 };
 #endif
 #if FXAI_MODE_FINANCIAL
@@ -1453,9 +1472,11 @@ public:
     int highlighted() const;                              // riga evidenziata della storia (-1 nessuna)
     bool caseFlip() const;
     bool plotPixel(int x, int y, std::uint8_t& r, std::uint8_t& g, std::uint8_t& b) const;   // tela 384 x 192
+    bool keptUnsaved() const noexcept { return kept_; }   // v1.23.0 (E1)
     struct View;
 private:
     std::unique_ptr<View> v_;
+    bool kept_{false};
 };
 #endif
 #if FXAI_MODE_DISTRIBUTION

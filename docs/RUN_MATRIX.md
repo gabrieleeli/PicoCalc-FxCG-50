@@ -391,7 +391,8 @@ workspace (salvati nel record v7) e si vedono anche aprendo GRAPH dal menu.
 Liste (editor di Statistics, OPTN › CSV LOAD / CSV SAVE·AS) e matrici
 (editor MAT/VCT, F4 CSV) si salvano e si caricano come file CSV nella
 cartella `PICOCALC/CSV` dell'archivio scelto in SYSTEM (**microSD** o **flash
-interna** LittleFS), con nomi di 8 caratteri al massimo.
+interna** LittleFS; v1.23.0: sulla Pimoroni Pico Plus 2 W sempre la microSD),
+con nomi di 8 caratteri al massimo.
 
 - Formato: **separatore** `,` o `;` e **simbolo decimale** `.` o `,` (SET UP
   › CSV Separator / CSV Decimal, oppure CSV SET nell'editor delle liste;

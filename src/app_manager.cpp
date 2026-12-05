@@ -1,6 +1,9 @@
 #include "app.hpp"
 #include <cstring>
 #include "expression.hpp"
+#if FXAI_SERVICE_FLASHMIG
+#include "flash_migration.hpp"
+#endif
 #include <cstdio>
 #include <exception>
 #include <new>
@@ -12,6 +15,27 @@ const char* complexName(ComplexMode m) { return m == ComplexMode::Real ? "Real" 
 } // namespace
 
 void Context::open(AppId id) { manager_.open(id); }
+#if FXAI_BOARD_PICO_PLUS_2W
+// v1.23.0: radice dei file della cartella dei conflitti (eActivity).
+void Context::setFileRoot(const std::string& root) {
+    if (root == fileRoot_) return;
+    fileRoot_ = root;
+    rooted_.reset();
+    rootedBase_ = nullptr;
+}
+bool Context::fileRootActive() const noexcept {
+    if (fileRoot_.empty()) return false;
+    return manager_.activeId_ == AppId::EActivity || (strip_.active && strip_.owner == AppId::EActivity);
+}
+files::FileSystem* Context::rootedFiles(files::FileSystem& sd) {
+#if FXAI_SERVICE_FLASHMIG
+    if (!rooted_ || rootedBase_ != &sd) { rooted_ = fmig::makeRooted(sd, fileRoot_); rootedBase_ = &sd; }
+    return rooted_.get();
+#else
+    return &sd;
+#endif
+}
+#endif
 const gfx::Canvas* Context::screen() const noexcept { return manager_.canvas_; }
 void Context::home() {
     // v1.16.0: dalla modalita' di una striscia si torna all'eActivity.

@@ -1,9 +1,54 @@
-# Build status — v1.22.1 (integrazione dei branch mai uniti: CONVERSION completo, catalogo delle costanti, Graph e Table alla parità sulla Plus; Raspberry Pi Pico 2 W congelato)
+# Build status — v1.23.0 (tutti i file dell'utente sulla microSD, partizione del firmware allargata sulla Plus; Raspberry Pi Pico 2 W congelato)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.22.1" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.23.0" descrivono le build delle versioni precedenti.
 
-## v1.22.1 — branch `claude/picocalc-v1-22-1-integration-vfpept` (PR verso `main`)
+## v1.23.0 — branch `claude/zen-albattani-zmbih1`
+
+Build pulite con `scripts/build.sh --clean --board <scheda>` (Release, `-O2`
+con gli stessi elenchi `-Os` della v1.22.1; sulla Plus anche
+`legacy_fs.cpp`, `flash_migration.cpp`, `flash_migration_view.cpp` in
+`FXAI_PLUS_COLD_SIZE_SOURCES`), Pico SDK 2.2.0, `gcc-arm-none-eabi` 13.2.1.
+Novità solo sulla Plus ([reports/SVILUPPO_v1.23.0.md](reports/SVILUPPO_v1.23.0.md)):
+file dell'utente solo sulla microSD, partizione del firmware fino a
+0xEFC000, LittleFS compilato con `LFS_READONLY` (`flash_fs.cpp` escluso) per
+la copia dei file della v1.22.1. **Nessuna prova su hardware.**
+
+> **Raspberry Pi Pico 2 W congelato**: 1 957 784 byte, **identico alla
+> v1.22.1** salvo la versione e la data: 13 byte diversi (le 8 cifre di
+> «1.22.1» → «1.23.0» in quattro stringhe e 5 caratteri della data di
+> compilazione, «Nov 29» → «Dec  5»); mappa del linker con 231 oggetti e simboli esclusi (anche
+> `2fx4fmig` della migrazione), nessuno nell'immagine, e i **1 970 simboli agli
+> stessi indirizzi** della v1.22.1 (anche i 6 119 di `arm-none-eabi-nm`); con `VERSION` ancora 1.22.1 l'immagine era
+> identica byte per byte (stesso SHA-256) alla build di riferimento della
+> v1.22.1 (`0c84348`). 55/55 test; le 273 schermate degli script della v1.22.1
+> identiche pixel per pixel.
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (7 549 440 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 916 288 byte) |
+| Partizione | **0x000000–0xEFBFFF (15 712 256 B)**, settore diagnostico 0xEFC000, BTstack 0xEFD000, record 0xEFF000 (invariati) | 2 MB, invariata |
+| Immagine flash | **3 774 408 byte** (`__flash_binary_end` = `0x103997C8`) = 24 % della partizione; budget 90 % = 14 141 030 B (margine 1 571 226 B); **soffitti** delle migrazioni: restano 288 824 B a 0x3E0000 (record della v1.8.0) e 423 992 B a 0x401000 (LittleFS della v1.22.1); +15 812 byte sulla v1.22.1 (lettore in sola lettura, migrazione a passi, schermata FLASH, `[FLASHOLD]` di eActivity, E1, E10) | **1 957 784 byte** (`0x101DDF98`), come la v1.22.1 |
+| Mappa del linker | `lfs_format`, `lfs_file_write`, `lfs_remove`, `lfs_mkdir`, `LittleFsFileSystem` vietati: nessuno nell'immagine | 231 esclusi, nessuno nell'immagine |
+| RAM statica | `__end__` = `0x2004CD5C` (+136 byte: membri della Plus di `Context` e `Firmware`) | invariata (`0x2004A8CC`) |
+| Heap SRAM | 176 804 byte (−136) | 186 164 byte |
+| Frame di stack | massimo invariato `libs::FolderSource::poll` 2 080 B | invariati (`SystemApp::enter` 1 968 B) |
+| Warning | **nessuno** del compilatore | nessuno |
+| SHA-256 dell'UF2 locale | `4af83ab309147fb88778b67467224563c143c463b39334a57a4110e375f52a54` | `8c4ee7db9f3f81ecaa58f0ad7c77cf08cddb90d4ee8e7a15d207b44eab5b3965` |
+
+### Test
+
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | **86/86**: 82 suite C++ con **50 525** controlli (nuove: `flash_migration_test` 9 896, `flash_migration_v1221_test` 99, `legacy_readonly_test` 23, `storage_split_test` 130; `architecture_test` 3 667), `mem_pools_smoke`, `python_modules_test`, `sd_interop_test`, `link_tool_test`, `libraries_index_test` | **55/55**: 54 suite con **16 998** controlli (`architecture_test` 2 680), `mem_pools_smoke` |
+| AddressSanitizer + UBSan bloccante (`--sanitize`) | 86/86 sul codice finale (dopo E10) | 55/55 sul codice finale |
+| ThreadSanitizer (`--tsan`) | superato | superato |
+| Relay AI (Python, `unittest`) | 15/15 | — |
+| Fuzzing (≥ 300 s per harness nuovo o toccato) | sul codice finale (dopo E10): **`fuzz_migration`** 26 471 esecuzioni (314 s), `fuzz_ui` 16 735 (321 s), `fuzz_eactivity` 559 (305 s) e con i soli documenti 6 382 743 (301 s), `fuzz_python` 1 244 871 (306 s), `fuzz_codestore` 241 261 (310 s), `fuzz_dual` 18 672 (313 s); prima di E10, che non li tocca (non usano `writeAtomic` né la migrazione): `fuzz_workspace` 1 859 095 (304 s), `fuzz_typedfile` 87 028 441 (304 s), `fuzz_modes` 2 714 289 (305 s). **Nessun crash, timeout o artefatto**; il primo giro di `fuzz_migration` (29 600 esecuzioni) aveva trovato E10 | — |
+| Compatibilità | la flash **reale** della v1.22.1 e il suo record («Archivio file» = Flash interna) si migrano senza perdite (`flash_migration_v1221_test`); il lettore con `LFS_READONLY` legge la stessa flash (`legacy_readonly_test`) | record della v1.22.0 come nella v1.22.1 |
+| Simulatore (`tools/sim_compare.py`) | **285 identici**: i 273 precedenti invariati (la 60 dopo lo script reso indipendente dalla scheda), 12 nuovi (284–295) | 273 identici alla v1.22.1 (gli script della v1.22.1 con i simulatori compilati dai due codici) |
+
+## v1.22.1 — branch `claude/picocalc-v1-22-1-integration-vfpept` (PR #6, unita in `main`)
 
 Build pulite con `scripts/build.sh --clean --board <scheda>` (Release, `-O2`;
 sul Pico 2 W `-Os` per i sorgenti di `FXAI_PICO2W_SIZE_SOURCES`; sulla Plus

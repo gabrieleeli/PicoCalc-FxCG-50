@@ -1,19 +1,28 @@
 # CONTINUE — punto di ripresa del progetto PicoCalc FX-CG50 AI
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
-Ultimo aggiornamento: **v1.22.1 — integrazione dei branch mai uniti**
-(CONVERSION completo, catalogo delle costanti, Graph e Table alla parità del
-capitolo 5) sulla Pimoroni Pico Plus 2 W, branch
-**`claude/picocalc-v1-22-1-integration-vfpept`** con la PR verso `main` (tag
-`v1.22.1` da creare dopo il merge con il workflow
+Ultimo aggiornamento: **v1.23.0 — tutti i file dell'utente sulla microSD e
+partizione del firmware allargata** (solo Pimoroni Pico Plus 2 W), branch
+**`claude/zen-albattani-zmbih1`** (base `main` = `0c84348`, v1.22.1; i tag
+`v1.22.1` e `v1.23.0` sono da creare dopo il merge con il workflow
 `.github/workflows/release.yml`, azione «publish»; il tag `v1.22.0` esiste già
 con la release).
-Rapporti: `docs/reports/ANALISI_FONTI_v1.22.1.md` (inventario dei 30 branch
-remoti, che cosa portare e come, decisioni D1–D6),
-`docs/reports/SVILUPPO_v1.22.1.md` (tabella branch → integrato → dove,
-decisioni I1–I12, errori, budget, cancello). Versioni precedenti:
-`ANALISI_FONTI_v1.15.0…v1.22.0.md`, `SVILUPPO_v1.15.0…v1.22.0.md`.
+Rapporti: `docs/reports/ANALISI_FONTI_v1.23.0.md` (inventario dei punti che
+toccano i file, che cosa va dove, riferimenti tra file, progetto della
+migrazione, decisioni D1–D23), `docs/reports/SVILUPPO_v1.23.0.md` (che cosa
+cambia per modalità, errori E1–E10 con i test, migrazione, prestazioni,
+firmware, cancello). Versioni precedenti: `ANALISI_FONTI_v1.15.0…v1.22.1.md`,
+`SVILUPPO_v1.15.0…v1.22.1.md`.
 
+> **v1.23.0**: l'immagine del Pico 2 W è **identica alla v1.22.1** salvo la
+> versione e la data (13 byte; 1 957 784 B; stessi 1 970 simboli negli stessi
+> indirizzi; le 273 schermate degli script della v1.22.1 identiche). **Plus**:
+> partizione del firmware fino a 0xEFC000 (budget 90 % = 14 141 030 B) ma,
+> finché ci sono le migrazioni, l'immagine deve restare **< 0x3E0000
+> (4 063 232 B, record della v1.8.0) e ≤ 0x401000 (LittleFS della v1.22.1)**:
+> con la v1.23.0 (3 774 408 B) restano **288 824 B**; oltre, la build fallisce
+> e quella versione deve togliere la migrazione e dirlo nelle note.
+>
 > **Pico 2 W congelato alla v1.16.0.** Nessuna funzione, schermata o crescita
 > dell'immagine sul Raspberry Pi Pico 2 W, salvo correzioni di errori
 > condivise. Nella v1.18.0 l'immagine del Pico 2 W è **identica** a quella
@@ -35,7 +44,7 @@ decisioni I1–I12, errori, budget, cancello). Versioni precedenti:
 > Graph, Equation, editor delle matrici, Link, Financial, Picture Plot,
 > Distribution, Dyna, Recursion, Spreadsheet, Conic, Symbols e i file di
 > Geometry, −130 KB), con il printf della newlib (esatto) al posto di quello
-> del Pico SDK. Riserve misurate per la v1.23.0: motori di calcolo a `-Os`
+> del Pico SDK. Riserve misurate (non ancora usate): motori di calcolo a `-Os`
 > (`equation.cpp` −25,7 KB, `stat_engine.cpp` −24,1 KB, `statistics.cpp`
 > −12,2 KB, `exact.cpp` −11,6 KB), da valutare con i tempi sul Cortex-M33.
 > `architecture_test` fallisce se cambia l'insieme delle modalità aperte del
@@ -65,19 +74,38 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.20.0 | **Program** sulla microSD: C, C++, C#, gestore dei file, editor, DEBUG, libreria `fx`, gestore delle librerie; Program resta Base | **fatta** |
 | v1.21.0 | **Java in Program**; tabella del capitolo 8 completa per i quattro linguaggi → Program Available | **fatta** |
 | v1.22.0 | **Python (cap. 17)** con gli script sulla microSD (`CODE/PY`), `import` dalla cartella e da `LIB/PY`, turtle e matplotl → Python Available | **fatta** |
-| v1.22.1 | integrazione dei branch mai uniti: **Graph e Table alla parità (cap. 5)** con Dual Screen G+G, Graph to Table, T+G, FORMAT nello SKETCH; **CONVERSION completo**; **catalogo delle costanti** | **fatta** (PR verso `main`) |
-| **v1.23.0** | **Recursion** (5-45): bn, cn, an = f(n), grafico di fase, convergenza | **PROSSIMA** |
-| v1.24.0… | Dyna Graph, Conic Graphs, Financial, Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.30.0), chiusura (v1.31.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
+| v1.22.1 | integrazione dei branch mai uniti: **Graph e Table alla parità (cap. 5)** con Dual Screen G+G, Graph to Table, T+G, FORMAT nello SKETCH; **CONVERSION completo**; **catalogo delle costanti** | **fatta** (PR #6 unita) |
+| v1.23.0 | **tutti i file dell'utente sulla microSD**, flash interna solo per il record; partizione del firmware fino a 0xEFC000; copia dei file del LittleFS della v1.22.1 sulla SD | **fatta** (branch `claude/zen-albattani-zmbih1`) |
+| **v1.24.0** | **Recursion** (5-45): bn, cn, an = f(n), grafico di fase, convergenza | **PROSSIMA** |
+| v1.25.0… | Dyna Graph, Conic Graphs, Financial, Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.31.0), chiusura (v1.32.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
 (niente codice, grafica o testi copiati da Casio); `ANALISI_FONTI_v<ver>.md`
 con la tabella di parità **prima** del codice; un test per voce; una modalità è
 Available solo con la tabella completa; nessun «TESTED ON HARDWARE» senza prova
-fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-371**).
-Plus: immagine < 90 % della partizione da 4 MB (controllo bloccante).
+fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-391**).
+Plus: immagine < 90 % della partizione (dalla v1.23.0 fino a 0xEFC000) e sotto
+i soffitti delle migrazioni, 0x3E0000 e 0x401000 (controlli bloccanti).
 
 ### Decisioni prese
 
+- **File e stato (v1.23.0, Plus)**: ogni file dell'utente sulla **microSD**
+  (`userFiles()` = `platform.files()`, `Platform::internalFiles()` nullo,
+  `flash_fs.cpp` fuori dal firmware, `lfs.c` con `LFS_READONLY` e
+  `lfs_format`/`lfs_file_write`/`lfs_remove`/`lfs_mkdir` vietati nella mappa);
+  lo **stato di lavoro solo nel record** (0 operazioni sulla SD:
+  `storage_split_test`, `architecture_test`). SYSTEM senza «Archivio file»,
+  F3 FLASH. Migrazione del LittleFS della v1.22.1 (`src/legacy_fs.cpp`,
+  `src/flash_migration.cpp`, `src/apps/flash_migration_view.cpp`): sola
+  lettura, confronto e verifica **byte per byte** (mai per CRC: E5),
+  conflitti con la copia completa in `PICOCALC/FLASHOLD` (nessun file
+  rinominato), sezione **`0x0001`** «Archivio», invalidazione del superblocco
+  solo dopo il record; eActivity apre la copia con `[FLASHOLD]`
+  (`Context::setFileRoot`). Il settore diagnostico nuovo (0xEFC000) è l'ultimo
+  blocco del LittleFS vecchio: FLS rimandata finché non è libero. Quando
+  l'immagine dovrà superare 0x3E0000 si toglie l'importazione della v1.8.0,
+  oltre 0x401000 la migrazione del LittleFS (note di rilascio: passare dalla
+  v1.23.0).
 - **Integrazione dei branch (v1.22.1)**: mai il merge delle versioni vecchie;
   solo le funzioni nuove, adattate al codice di oggi, dietro opzioni
   `fxai_feature` **solo Plus** (`UNITS`, `PHYSCONST`, `GRAPHPARITY` →
@@ -165,6 +193,19 @@ Plus: immagine < 90 % della partizione da 4 MB (controllo bloccante).
   Limiti: 1 000 oggetti con la PSRAM, 250 senza.
 
 ## 1. Stato attuale
+
+**v1.23.0** (sopra la v1.22.1): sulla **Pimoroni Pico Plus 2 W** **tutti i
+file dell'utente sono sulla microSD** e la flash interna tiene solo il record
+del workspace (lo stato di lavoro, che non tocca mai la scheda); la partizione
+del firmware arriva a 0xEFC000; al primo avvio i file della flash interna
+(LittleFS della v1.9.0–v1.22.1) si copiano sulla microSD senza mai formattare
+quell'area, con le interruzioni, la SD assente/piena/protetta/estratta e i
+conflitti gestiti senza perdite (`PICOCALC/FLASHOLD`, `[FLASHOLD]` in
+eActivity). Corretti E1 (testo dell'editor di Program e Python perso uscendo
+con la SD estratta) ed E5 (confronto per CRC dei file che finiscono con il
+loro CRC). Numeri in `docs/reports/SVILUPPO_v1.23.0.md` e
+`docs/BUILD_STATUS.md`. **Nessuna prova su hardware**:
+`docs/HARDWARE_TEST_v1.23.0.md` (HW-372…HW-391).
 
 **v1.22.1** (sopra la v1.22.0): porta in `main` i tre branch con funzioni mai
 unite (inventario di 30 branch in `docs/reports/ANALISI_FONTI_v1.22.1.md`),

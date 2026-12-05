@@ -23,6 +23,7 @@ struct PopupMenu {
 
 // Store for user files chosen in SYSTEM ("Archivio file"): the microSD card
 // or LittleFS on the internal flash. nullptr when the build has neither.
+// v1.23.0, Pimoroni Pico Plus 2 W: always the microSD (no choice in SYSTEM).
 files::FileSystem* userFiles(Context& ctx);
 
 // Evaluates a numeric entry with the workspace memory (A-Z, Ans) in Real mode.

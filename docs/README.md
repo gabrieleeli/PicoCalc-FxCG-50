@@ -47,7 +47,7 @@
 | [FEATURE_MATRIX.md](FEATURE_MATRIX.md) | stato di ogni funzione (NOT STARTED … TESTED ON SIMULATOR … TESTED ON HARDWARE) |
 | [GRAPH_PARITY.md](GRAPH_PARITY.md) | GRAPH: audit della v1.7.0 e matrice di parità voce per voce con il capitolo 5 del manuale fx-CG50 |
 | [GRAPH_ENGINE.md](GRAPH_ENGINE.md) | motore dei grafici: modello, coordinate, campionamento, rendering, ZOOM, G-Solve, memoria e stack |
-| [STORAGE.md](STORAGE.md) | flash interna e microSD: workspace (record v12 della Plus dalla v1.17.0: firma, CRC per sezione, sezioni isolate, ritorno alla v1.16.0), file store, FatFs, protocollo SD, pin SPI0 |
+| [STORAGE.md](STORAGE.md) | flash interna e microSD: **che cosa va dove** (v1.23.0: tutti i file dell'utente sulla microSD, il record per lo stato di lavoro), mappa della flash (v1.23.0: partizione del firmware fino a 0xEFC000), migrazione dei file della flash della v1.22.1, workspace (record v12 della Plus dalla v1.17.0: firma, CRC per sezione, sezioni isolate, ritorno alla v1.16.0), file store, FatFs, protocollo SD, pin SPI0 |
 | [PCGRAPH_FORMAT.md](PCGRAPH_FORMAT.md) | formati `.pcgraph`, `PCGMEM`, `.pcpict`, BMP; scrittura atomica e recupero |
 | [TABLE.md](TABLE.md) | TABLE: lista delle relazioni, variabile range/lista, tipi Y=/r=/Param, editing delle righe, LISTMEM, persistenza |
 | [PICO_PLUS_2W.md](PICO_PLUS_2W.md) | Pimoroni Pico Plus 2 W: schede supportate, mappa della memoria, driver PSRAM, pool e limiti, partizioni della flash, grafica, stack, build, diagnostica |

@@ -249,7 +249,8 @@ int main() {
     {
         testrig::Rig r;
         auto& ws = r.ws();
-        for (int store = 0; store < 2; ++store) {
+        // v1.23.0: sulla Plus i CSV delle modalita' stanno solo sulla microSD (nessun archivio da scegliere)
+        for (int store = 0; store < (board::config::kIsPicoPlus2W ? 1 : 2); ++store) {
             ws.settings.fileStore = store ? Settings::FileStore::Internal : Settings::FileStore::MicroSd;
             files::FileSystem* fs = store ? r.platform.internalFiles() : r.platform.files();
             CHECK(fs != nullptr);

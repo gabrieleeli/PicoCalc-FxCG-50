@@ -134,14 +134,20 @@ dispositivo non servirebbero.
 Calcolate da `PICO_FLASH_SIZE_BYTES` in `cmake/fxai_board.cmake`, ripetute in
 `board_config.hpp` con `static_assert`:
 
-| Area | Pico Plus 2 W (16 MB) | Pico 2 W (4 MB) |
+| Area | Pico Plus 2 W (16 MB), **v1.23.0** | Pico 2 W (4 MB) |
 |---|---|---|
-| Firmware | 0 – 4 MB (immagine 1,32 MB) | 0 – 2 MB (immagine 1,31 MB) |
-| Settore diagnostico 4 KB | 4 MB | 2 MB |
-| **LittleFS** (file utente interni) | **≈ 11,0 MB** | ≈ 1,9 MB |
-| BTstack (riservato, 8 KB) | prima del record | prima del record |
-| **Record del workspace** (A/B con CRC) | **1 MB** (2 × 512 KB) | 128 KB (2 × 64 KB), **stessa posizione della v1.8.0** |
+| Firmware | **0x000000 – 0xEFBFFF (15 712 256 B)**; immagine 3 774 408 B, budget 90 % = 14 141 030 B, soffitti 0x3E0000 e 0x401000 finché ci sono le migrazioni | 0 – 2 MB (immagine 1,96 MB) |
+| Settore diagnostico 4 KB | **0xEFC000** (subito prima di BTstack) | 2 MB |
+| **LittleFS** (file utente interni) | **nessuno**: i file sono sulla microSD; quello della v1.22.1 (0x401000, ≈ 11,0 MB) si legge solo per copiarne i file | ≈ 1,9 MB |
+| BTstack (riservato, 8 KB) | 0xEFD000, prima del record | prima del record |
+| **Record del workspace** (A/B con CRC) | **1 MB** (2 × 512 KB) a 0xEFF000 | 128 KB (2 × 64 KB), **stessa posizione della v1.8.0** |
 | Ultimo settore (4 KB) | mai scritto | mai scritto dai nuovi salvataggi |
+
+Fino alla v1.22.1 la Plus aveva il firmware in 0 – 4 MB, il settore
+diagnostico a 4 MB e LittleFS da 0x401000 a 0xEFCFFF (≈ 11,0 MB) per i file
+salvati con SYSTEM → "Archivio file" = Flash interna. Dalla v1.23.0 i file
+dell'utente sono tutti sulla microSD e la flash tiene solo il record dello
+stato di lavoro ([STORAGE.md](STORAGE.md#che-cosa-va-dove-v1230-pimoroni-pico-plus-2-w)).
 
 - **Ultimo settore**: il workaround dell'erratum RP2350-E10 del bootrom
   sovrascrive l'ultimo blocco della flash durante l'aggiornamento via UF2
@@ -159,19 +165,28 @@ Calcolate da `PICO_FLASH_SIZE_BYTES` in `cmake/fxai_board.cmake`, ripetute in
   configurazione QMI M1 della PSRAM viene verificata e ripristinata prima che
   l'XIP riparta. L'SDK 2.2.0 esegue già `xip_cache_clean_all()` e ripristina
   timing/rcmd/rfmt di M1.
-- **Migrazione**: sulla Plus, se il nuovo archivio è vuoto e all'indirizzo
+- **Migrazione dalla v1.8.0**: sulla Plus, se il nuovo archivio è vuoto e all'indirizzo
   usato dalla v1.8.0 (4 MB − 128 KB, dentro la partizione firmware ma oltre
   l'immagine) c'è un workspace valido, viene importato una volta (sola
-  lettura) e salvato nel nuovo archivio.
-- **LittleFS** (v2.11.3, `third_party/littlefs`): file system interno per
-  progetti GRAPH e immagini, scelto in SYSTEM → "Archivio file" (microSD o
-  flash interna); montato solo quando serve, formattato se la partizione è
-  vuota; resistente alle interruzioni di alimentazione (provato con il
-  modello NOR e tagli in ogni punto del salvataggio atomico).
+  lettura) e salvato nel nuovo archivio. Possibile finché l'immagine resta
+  sotto 0x3E0000 (controllo di build dalla v1.23.0).
+- **LittleFS** (v2.11.3, `third_party/littlefs`): sul Pico 2 W file system
+  interno per progetti GRAPH e immagini, scelto in SYSTEM → "Archivio file"
+  (microSD o flash interna); montato solo quando serve, formattato se la
+  partizione è vuota; resistente alle interruzioni di alimentazione.
+  **v1.23.0, Plus**: compilato con `LFS_READONLY` (niente `lfs_format` né
+  scritture nell'immagine) e usato solo per copiare sulla microSD i file della
+  v1.22.1 (`src/legacy_fs.cpp`, `src/flash_migration.cpp`): montaggio in sola
+  lettura al vecchio indirizzo e con la vecchia geometria, copia verificata
+  byte per byte, conflitti in `PICOCALC/FLASHOLD`, invalidazione del
+  superblocco (blocchi 0 e 1) solo dopo il record; la regione del LittleFS è
+  di sola lettura e una seconda regione di due settori permette solo quella
+  cancellazione ([STORAGE.md](STORAGE.md#migrazione-dei-file-della-flash-interna-v1230)).
 - **UF2 della scheda sbagliata**: all'avvio `board::init()` legge il JEDEC ID
   della flash (comando 0x9F in un job in RAM tramite `flash_safe_execute()`)
   prima di creare le regioni. Un'immagine Plus copiata su un Pico 2 W
-  metterebbe LittleFS e il workspace oltre i 4 MB del chip, dove gli indirizzi
+  metterebbe il workspace (e dalla v1.23.0 il LittleFS vecchio da copiare, il
+  suo superblocco e il settore diagnostico) oltre i 4 MB del chip, dove gli indirizzi
   ricominciano da zero: la prima formattazione cancellerebbe il firmware e i
   dati del Pico 2 W. Le regioni che non stanno nel chip vengono disattivate,
   l'avvio mostra "System ERROR: UF2 per … su una flash da 4 MB. Installare
@@ -259,7 +274,7 @@ Righe anche sulla seriale USB con prefisso `[DIAG]`:
 | ALC | stress dell'allocatore su tutti i pool + integrità TLSF, poi stress **contemporaneo sui due core** |
 | FLS | cancellazione e scrittura del settore diagnostico con 64 KB di PSRAM riempiti: dati flash, PSRAM con e senza cache, PSRAM ancora scrivibile, configurazione M1 |
 | LCD | posizione del framebuffer, tempo di un aggiornamento completo, tempo della copia di un layer GRAPH dalla PSRAM |
-| SD / INT | microSD e flash interna: montaggio, spazio, scrittura/lettura 64 KB con CRC, progetto `.pcgraph` |
+| SD / INT | microSD: montaggio, spazio, scrittura/lettura 64 KB con CRC, progetto `.pcgraph`. INT: sul Pico 2 W la stessa prova sulla flash interna; **v1.23.0, Plus**: il LittleFS della v1.22.1 montato in sola lettura (file, cartelle, KB, stato della migrazione), nessuna scrittura; FLS rimandata finché il settore diagnostico è l'ultimo blocco di quel LittleFS |
 | GPH | tempi di campionamento e G-Solve |
 
 ## 10. Limitazioni note

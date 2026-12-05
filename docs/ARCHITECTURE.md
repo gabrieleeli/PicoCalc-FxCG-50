@@ -28,7 +28,8 @@ verificate dai test: [APPLICATIONS_ARCHITECTURE.md](APPLICATIONS_ARCHITECTURE.md
 │                           │ graph3d_model (3D, geometria, v1.14)     │
 ├───────────────────────────┴──────────────────────────────────────────┤
 │ File (file_store, graph_file, pict, csv_io) → FatFs → protocollo SD  │
-│                                     → LittleFS (flash_fs) → flash    │
+│      → LittleFS (flash_fs) → flash   [Pico 2 W; v1.23.0 Plus: solo   │
+│        legacy_fs in sola lettura per flash_migration → microSD]      │
 ├──────────────────────────────────────────────────────────────────────┤
 │ Firmware (firmware.cpp): boot, migrazione, decoder tasti,            │
 │ autosalvataggio, redraw                                              │
@@ -221,7 +222,7 @@ GRAPH: GraphEngine::build(…, commands) → curve e SKETCH disegnati da GRAPH
   bit a bit per And/Or/Xor/Xnor, Not/Neg); lo stesso albero e lo stesso
   valutatore del calcolo normale.
 - **CSV**: `csv_io` (motore) codifica/decodifica e scrive con
-  `files::writeAtomic` su `files::FileSystem` (microSD o LittleFS);
+  `files::writeAtomic` su `files::FileSystem` (microSD o LittleFS; v1.23.0: sulla Plus solo la microSD);
   `loadLists`/`loadMatrix` scrivono nel workspace con i controlli della scheda.
 - **Liste**: 26 liste nel workspace (`lists`, `listNames`), budget di tutte le
   liste (`limits::kListStoreElements`), metodi `setList`, `checkListLength`,
@@ -293,7 +294,7 @@ intercetta ogni eccezione residua (`oom_test`).
 | `src/platform/pico/` | porta RP2350, configurazioni lwIP/mbedTLS, linker script |
 | `src/platform/host/` | porta host e simulatore |
 | `third_party/fatfs/` | FatFs R0.16 (non modificato) e `ffconf.h` del progetto |
-| `third_party/littlefs/` | LittleFS v2.11.3 (non modificato) |
+| `third_party/littlefs/` | LittleFS v2.11.3 (non modificato; v1.23.0: nel firmware della Plus compilato con `LFS_READONLY`, solo per la migrazione) |
 | `tests/` | test host (CTest); `tests/sim/` script degli screenshot |
 | `relay/` | server relay AI (Python) e test |
 | `tools/gen_fonts.py` | generatore dei font bitmap |

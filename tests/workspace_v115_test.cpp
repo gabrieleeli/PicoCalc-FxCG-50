@@ -235,7 +235,9 @@ int main() {
                                  // v1.22.1: CONVERSION (0x0113) sulla Plus.
                                  features::kUnits +
                                  // v1.22.1: Dual Screen di Graph (0x0104) e di Table (0x0106) sulla Plus.
-                                 (features::kGraphParity ? 2u : 0u);
+                                 (features::kGraphParity ? 2u : 0u) +
+                                 // v1.23.0: esito della migrazione dei file della flash (0x0001) sulla Plus.
+                                 features::kFlashMig;
         CHECK(n == (features::kEActivity ? 1u : 0u) + base);
     }
     return testutil::finish("workspace_v115_test");

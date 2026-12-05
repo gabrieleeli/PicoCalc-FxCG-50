@@ -87,6 +87,9 @@ void Workspace::resetAll() {
 #if FXAI_SERVICE_UNITS
     conversion = ConversionState{};
 #endif
+#if FXAI_SERVICE_FLASHMIG
+    archive = ArchiveState{};
+#endif
 #if FXAI_BOARD_PICO_PLUS_2W
     damagedSections.clear();
     recordOrigin.clear();
@@ -1078,7 +1081,14 @@ bool deserializeWorkspace(const std::uint8_t* data, std::size_t size, Workspace&
     for (std::uint16_t i = 0; i < cn && r.ok; ++i) { ChatMessage m; m.fromUser = r.u8() != 0; m.text = r.str(); ws.chat.push_back(std::move(m)); }
     if (version >= 5) {
         const auto store = r.u8(); if (store > 1) return false;
+#if FXAI_BOARD_PICO_PLUS_2W
+        // v1.23.0: il byte dell'archivio si legge e si controlla come prima, ma
+        // sulla Plus i file sono sempre sulla microSD (si riscrive 0).
+        (void)store;
+        s.fileStore = Settings::FileStore::MicroSd;
+#else
         s.fileStore = static_cast<Settings::FileStore>(store);
+#endif
         if (version < 10 && !readLegacyGraph3D(r, ws.graph3d)) return false;
     }
     if (version >= 6) {

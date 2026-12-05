@@ -292,26 +292,16 @@ type 5
 key EXE
 shot 59_simp.png
 # --- Base-N: Mode Hex, operatori bit a bit
+# (v1.23.0: Mode e' il sesto campo dal fondo su entrambe le schede; sulla Plus SYSTEM
+# non ha piu' "Archivio file": dall'inizio si sale di 6 campi, il modulo e' circolare)
 key MENU
 type g
-key DOWN
-key DOWN
-key DOWN
-key DOWN
-key DOWN
-key DOWN
-key DOWN
-key DOWN
-key DOWN
-key DOWN
-key DOWN
-key DOWN
-key DOWN
-key DOWN
-key DOWN
-key DOWN
-key DOWN
-key DOWN
+key UP
+key UP
+key UP
+key UP
+key UP
+key UP
 key RIGHT
 key RIGHT
 key EXIT

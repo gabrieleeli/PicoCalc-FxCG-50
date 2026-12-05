@@ -5,11 +5,12 @@
 #include "board_config.hpp"
 #include "board_port.hpp"
 #include "file_store.hpp"
-#include "flash_fs.hpp"
+#include "flash_fs.hpp"   // Pico 2 W: the internal file system (v1.23.0: not on the Pico Plus 2 W)
 #include <cstdio>
 #include <algorithm>
 #include <cstring>
 #include <deque>
+#include <memory>
 #include <vector>
 
 namespace board {
@@ -25,7 +26,71 @@ int battery = 87; bool isCharging = false;
 // LittleFS partition (capped at 2 MB to keep the host RAM use small) and the
 // diagnostic sector.
 storage::RamFlash flash(board::config::kFlashRecordSize);
+#if !FXAI_BOARD_PICO_PLUS_2W
 storage::RamFlash fsFlash(std::min<std::size_t>(board::config::kFlashFsSize, 2u * 1024u * 1024u));
+#else
+// v1.23.0: the old LittleFS area with the device geometry. The 11 MB model is
+// created only when a test or the simulator writes an old file system into it;
+// until then the area reads as erased flash (0xFF), like a module that never
+// ran v1.9.0-v1.22.1, and nothing is allocated at boot.
+std::unique_ptr<storage::RamFlash> model;
+storage::RamFlash& legacyModel() {
+    if (!model) model = std::make_unique<storage::RamFlash>(board::config::kLegacyFsSize);
+    return *model;
+}
+class LegacyArea final : public storage::FlashDevice {
+public:
+    std::size_t size() const override { return board::config::kLegacyFsSize; }
+    std::size_t eraseSize() const override { return 4096; }
+    std::size_t programSize() const override { return 256; }
+    bool read(std::size_t off, void* dst, std::size_t len) override {
+        if (model) return model->read(off, dst, len);
+        if (off + len > size()) return false;
+        std::memset(dst, 0xFF, len);
+        return true;
+    }
+    bool erase(std::size_t off, std::size_t len) override { return model ? model->erase(off, len) : off + len <= size(); }
+    bool program(std::size_t off, const void* src, std::size_t len) override { return legacyModel().program(off, src, len); }
+};
+LegacyArea& legacyArea() { static LegacyArea area; return area; }
+// First two sectors of the old LittleFS: only erase is allowed (superblock).
+class SuperblockWindow final : public storage::FlashDevice {
+public:
+    explicit SuperblockWindow(storage::FlashDevice& base) : base_(base) {}
+    std::size_t size() const override { return board::config::kLegacyFsSuperblockBytes; }
+    std::size_t eraseSize() const override { return base_.eraseSize(); }
+    std::size_t programSize() const override { return base_.programSize(); }
+    bool read(std::size_t off, void* dst, std::size_t len) override { return off + len <= size() && base_.read(off, dst, len); }
+    bool erase(std::size_t off, std::size_t len) override { return off + len <= size() && base_.erase(off, len); }
+    bool program(std::size_t, const void*, std::size_t) override { return false; }
+private:
+    storage::FlashDevice& base_;
+};
+// The migration only reads the file system: writes through this view fail.
+class ReadOnlyView final : public storage::FlashDevice {
+public:
+    explicit ReadOnlyView(storage::FlashDevice& base) : base_(base) {}
+    std::size_t size() const override { return base_.size(); }
+    std::size_t eraseSize() const override { return base_.eraseSize(); }
+    std::size_t programSize() const override { return base_.programSize(); }
+    bool read(std::size_t off, void* dst, std::size_t len) override { return base_.read(off, dst, len); }
+    bool erase(std::size_t, std::size_t) override { return false; }
+    bool program(std::size_t, const void*, std::size_t) override { return false; }
+private:
+    storage::FlashDevice& base_;
+};
+storage::FlashDevice* legacyFsDevice() {
+    static ReadOnlyView view(legacyArea());
+    return &view;
+}
+storage::FlashDevice* legacySbDevice() {
+    static SuperblockWindow window(legacyArea());
+    return &window;
+}
+storage::FlashDevice* legacyFsOverride = nullptr;
+storage::FlashDevice* legacySbOverride = nullptr;
+bool legacyOverridden = false;
+#endif
 storage::RamFlash diagFlash(board::config::kFlashSectorBytes);
 storage::FlashDevice* legacyFlash = nullptr;
 [[maybe_unused]] bool flashConfigured = [] {
@@ -73,11 +138,13 @@ void setBacklight(std::uint8_t, std::uint8_t) {}
 std::size_t freeHeap() { return 256 * 1024; }
 storage::FlashDevice& storageFlash() { return flash; }
 storage::FlashDevice* legacyStorageFlash() { return legacyFlash; }
+#if !FXAI_BOARD_PICO_PLUS_2W
 storage::FlashDevice* internalFlash() { return &fsFlash; }
 fx::files::FileSystem* internalFileSystem() {
     static fx::files::LittleFsFileSystem fs(fsFlash);
     return &fs;
 }
+#endif
 storage::FlashDevice* diagnosticFlash() { return &diagFlash; }
 FramebufferInfo framebufferInfo() noexcept { return {fb, sizeof(fb), false, false}; }
 std::uint32_t lastPresentUs() noexcept { return 0; }
@@ -96,6 +163,8 @@ namespace { fx::link::Port* serial = nullptr; fx::net::Fetcher* fetch = nullptr;
 #if FXAI_BOARD_PICO_PLUS_2W
 fx::link::Port* serialPort() { return serial; }
 fx::net::Fetcher* fetcher() { return fetch; }
+storage::FlashDevice* legacyFileFlash() { return legacyOverridden ? legacyFsOverride : legacyFsDevice(); }
+storage::FlashDevice* legacySuperblockFlash() { return legacyOverridden ? legacySbOverride : legacySbDevice(); }
 #endif
 const char* name() { return "host"; }
 std::size_t lastFlushBytes() { return lastBytes; }
@@ -110,6 +179,13 @@ void setFileSystem(fx::files::FileSystem* fs) { files = fs; }
 void setLegacyStorage(storage::FlashDevice* device) { legacyFlash = device; }
 void setSerialPort(fx::link::Port* port) { serial = port; }
 void setFetcher(fx::net::Fetcher* f) { fetch = f; }
+#if FXAI_BOARD_PICO_PLUS_2W
+storage::RamFlash& legacyFileFlashModel() { return legacyModel(); }
+void setLegacyFileFlash(storage::FlashDevice* device, storage::FlashDevice* superblock) {
+    legacyOverridden = true; legacyFsOverride = device; legacySbOverride = superblock;
+}
+void resetLegacyFileFlash() { legacyOverridden = false; legacyFsOverride = legacySbOverride = nullptr; }
+#endif
 fx::files::FileSystem& ramCard() { return card; }
 bool savePng(const std::string& path, int scale) {
     if (scale < 1) scale = 1;

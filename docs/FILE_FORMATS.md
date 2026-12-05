@@ -1,7 +1,13 @@
 # Formati dei file delle modalità — v1.17.0 (programmi: v1.21.0)
 
 I file dell'utente stanno sulla microSD (FatFs) o nella flash interna
-(LittleFS), scelta in SYSTEM → «Archivio file». Dalla v1.15.0 ogni modalità
+(LittleFS), scelta in SYSTEM → «Archivio file» (Raspberry Pi Pico 2 W).
+**v1.23.0, Pimoroni Pico Plus 2 W**: sempre e solo sulla microSD; i file che
+la v1.22.1 aveva nella flash interna si copiano sulla scheda nello stesso
+percorso (con i conflitti in `PICOCALC/FLASHOLD`, stessa struttura e stessi
+nomi: i riferimenti per nome tra i file restano validi, vedi la tabella in
+fondo e [STORAGE.md](STORAGE.md#migrazione-dei-file-della-flash-interna-v1230)).
+I formati non cambiano. Dalla v1.15.0 ogni modalità
 che salva documenti usa la tabella dei **file tipizzati**
 (`include/typed_files.hpp`, `src/typed_files.cpp`) e l'API comune
 `files::TypedStore`: elenco, apri, salva, salva come (con conferma di
@@ -207,3 +213,21 @@ scritto in Latin-1) non si esegue: `SyntaxError: Non-UTF-8 code starting with
 SEARCH (manuale 10-5) confronta il testo con l'**inizio** del nome, senza
 distinguere le maiuscole: «IT» trova ITXX, ITABC, IT123, non XXIT
 (`files::searchPrefix`).
+
+## Riferimenti tra file (v1.23.0)
+
+Formati che contengono il nome di un altro file; nessuno cambia nella
+v1.23.0 e la migrazione della flash interna non rinomina mai un file, quindi
+restano tutti validi ([reports/ANALISI_FONTI_v1.23.0.md](reports/ANALISI_FONTI_v1.23.0.md) §4).
+
+| Formato | Riferimento | Si risolve in |
+|---|---|---|
+| `.pceact`, riga immagine | `NOME.pcpict` (8 caratteri) | `PICOCALC/PICT`, poi `PICOCALC/CAPT` |
+| `.pceact`, strisce | parti del workspace: sfondo di Graph (memoria PICT n o percorso `bgfile`), sezioni di Geometry, Picture Plot, Spreadsheet (sfondo e nome del file) | la modalità della striscia |
+| `.pcgraph` | `background=` (memoria PICT), `bgfile=` e `overlay=` (percorsi `PICOCALC/...`) | Graph |
+| `.pcplot`, `.pcgeo` | sfondo (nome in `PICT`/`CAPT`), nome del file | Picture Plot, Geometry |
+| `.pclink` | percorsi `PICOCALC/...` dei file del pacchetto | alla ricezione |
+
+Nella cartella dei conflitti `PICOCALC/FLASHOLD` la struttura è la stessa:
+eActivity apre la cartella come radice dei file (voce `[FLASHOLD]`), quindi i
+documenti e le loro strisce ritrovano le immagini della flash.

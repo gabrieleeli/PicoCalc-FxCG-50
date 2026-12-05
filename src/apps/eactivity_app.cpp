@@ -59,6 +59,10 @@ constexpr int kWidth = ui::ScreenW - 14;                 // a destra la barra di
 constexpr int kTop = ui::ContentTop + 2, kBottom = ui::ContentBottom - 2;
 constexpr int kFileRowH = 22;
 constexpr std::size_t kMaxFolderDepth = 3;               // cartelle annidate (cap. 11, Appendice α)
+#if FXAI_SERVICE_FLASHMIG
+// v1.23.0: voce di una cartella dei conflitti della migrazione nell'elenco (Item::file).
+constexpr char kSnapshotMark = '\x01';
+#endif
 constexpr int kMaxPicture = 320;                         // lato massimo di un'immagine inseribile
 
 // Azioni delle barre F1-F6 (tabelle del guscio comune).
@@ -276,6 +280,9 @@ void EActivityApp::enter(Context& ctx) {
         return;
     }
     screen_ = Screen::Files;
+#if FXAI_SERVICE_FLASHMIG
+    ctx.setFileRoot("");                                 // v1.23.0: si riparte dalla cartella principale
+#endif
     folder_ = validFolder(ctx.ws.eactivity.folder) ? ctx.ws.eactivity.folder : std::string();
     listFiles(ctx);
     for (std::size_t i = 0; i < items_.size(); ++i)
@@ -316,6 +323,19 @@ void EActivityApp::resume(Context& ctx) {
 }
 
 bool EActivityApp::tick(Context& ctx) {
+#if FXAI_BOARD_PICO_PLUS_2W
+    // v1.23.0: il documento il cui salvataggio non e' riuscito (microSD estratta)
+    // si salva appena la scheda torna; le modifiche restano in memoria finche' no.
+    if (pendingSave_ && open_ && modified_ && !runner_.running() && screen_ == Screen::Doc && ctx.now() - lastSaveTry_ >= 1000) {
+        lastSaveTry_ = ctx.now();
+        files::FileSystem* fs = userFiles(ctx);
+        if (fs && fs->status() == files::Status::Ok) {
+            try { saveDocument(ctx, fileName_); ctx.toast("Salvato " + files::stem(fileName_) + " (microSD inserita)"); }
+            catch (const MathError&) { pendingSave_ = false; }
+            return true;
+        }
+    }
+#endif
     if (!runner_.running()) return false;
     const step::Clock clock = [&ctx] { return ctx.now(); };
     try {
@@ -374,6 +394,18 @@ void EActivityApp::listFiles(Context& ctx) {
         if (!files::hasExtension(e.name, kExtension)) continue;
         items_.push_back({files::stem(e.name), e.name, false, e.size});
     }
+#if FXAI_SERVICE_FLASHMIG
+    // v1.23.0 (D10): alla radice, le cartelle dei conflitti della migrazione della
+    // flash che hanno documenti (PICOCALC/FLASHOLD/EACT...): "[FLASHOLD]".
+    if (folder_.empty() && ctx.fileRoot().empty())
+        if (files::FileSystem* sd = ctx.platform.files())
+            for (int k = 0; k <= 9; ++k) {
+                const std::string name = k == 0 ? std::string("FLASHOLD") : std::string("FLASHOL") + static_cast<char>('0' + k);
+                files::Entry e;
+                if (sd->stat("PICOCALC/" + name + "/EACT", e) == files::Status::Ok && e.directory)
+                    items_.push_back({"[" + name + "]", std::string(1, kSnapshotMark) + name, true, 0});
+            }
+#endif
     std::sort(items_.begin(), items_.end(), [](const Item& a, const Item& b) {
         if (a.folder != b.folder) return a.folder;
         return a.name < b.name;
@@ -413,8 +445,10 @@ void EActivityApp::loadDocument(Context& ctx, eact::Document doc, const std::str
     if (doc.memories.empty()) { for (auto p : memoryParts()) resetPart(ctx.ws, p); }
     else if (!decodeParts(ctx.ws, doc.memories.data(), doc.memories.size())) throw MathError("Data ERROR: memorie del file danneggiate");
     ctx.ws.eactivity.savedMemories = std::move(main);
-    ctx.ws.eactivity.lastFile = file;
-    ctx.ws.eactivity.folder = folder_;
+#if FXAI_SERVICE_FLASHMIG
+    if (ctx.fileRoot().empty())                          // v1.23.0: la copia della flash non va nel record
+#endif
+    { ctx.ws.eactivity.lastFile = file; ctx.ws.eactivity.folder = folder_; }
     ctx.markDirty();
     frames_.clear();
     frames_.push_back(Frame{std::move(doc), 0, 0, -1});
@@ -448,8 +482,23 @@ void EActivityApp::saveDocument(Context& ctx, const std::string& file) {
     leaveLine(ctx);
     eact::Document& d = frames_.front().doc;
     d.memories = encodeParts(ctx.ws, memoryParts());
+#if FXAI_BOARD_PICO_PLUS_2W
+    try { writeDocument(ctx, file, d); }
+    catch (const MathError&) {
+        // v1.23.0: senza SD (o estratta) il documento resta aperto con le modifiche
+        files::FileSystem* fs = userFiles(ctx);
+        const files::Status st = fs ? fs->status() : files::Status::NoCard;
+        if (st != files::Status::Ok) { pendingSave_ = true; lastSaveTry_ = ctx.now(); }
+        throw;
+    }
+    pendingSave_ = false;
+#else
     writeDocument(ctx, file, d);
+#endif
     fileName_ = file;
+#if FXAI_SERVICE_FLASHMIG
+    if (ctx.fileRoot().empty())
+#endif
     ctx.ws.eactivity.lastFile = file;
     ctx.markDirty();
     modified_ = false;
@@ -510,9 +559,21 @@ void EActivityApp::filesKey(Context& ctx, const KeyEvent& ev) {
     case AOpen:
         if (!it) return;
         if (it->folder) {
+#if FXAI_SERVICE_FLASHMIG
+            if (!it->file.empty() && it->file[0] == kSnapshotMark) {   // v1.23.0: la copia della flash come radice
+                ctx.setFileRoot("PICOCALC/" + it->file.substr(1));
+                folder_.clear();
+                sel_ = 0; first_ = 0;
+                listFiles(ctx);
+                return;
+            }
+#endif
             if (depth(folder_) >= kMaxFolderDepth) throw MathError("ERROR: Sub-folders cannot be displayed");
             folder_ = folder_.empty() ? it->file : folder_ + "/" + it->file;
-            ctx.ws.eactivity.folder = folder_; ctx.markDirty();
+#if FXAI_SERVICE_FLASHMIG
+            if (ctx.fileRoot().empty())
+#endif
+            { ctx.ws.eactivity.folder = folder_; ctx.markDirty(); }
             sel_ = 0; first_ = 0;
             listFiles(ctx);
             return;
@@ -553,11 +614,24 @@ void EActivityApp::filesKey(Context& ctx, const KeyEvent& ev) {
         if (!folder_.empty()) {
             const std::string from = folder_.substr(folder_.rfind('/') == std::string::npos ? 0 : folder_.rfind('/') + 1);
             folder_ = parentFolder(folder_);
-            ctx.ws.eactivity.folder = folder_; ctx.markDirty();
+#if FXAI_SERVICE_FLASHMIG
+            if (ctx.fileRoot().empty())
+#endif
+            { ctx.ws.eactivity.folder = folder_; ctx.markDirty(); }
             listFiles(ctx);
             for (std::size_t i = 0; i < items_.size(); ++i) if (items_[i].folder && items_[i].file == from) sel_ = static_cast<int>(i);
             return;
         }
+#if FXAI_SERVICE_FLASHMIG
+        if (!ctx.fileRoot().empty()) {                   // dalla copia della flash alla cartella principale
+            const std::string from = std::string(1, kSnapshotMark) + ctx.fileRoot().substr(ctx.fileRoot().rfind('/') + 1);
+            ctx.setFileRoot("");
+            folder_.clear();
+            listFiles(ctx);
+            for (std::size_t i = 0; i < items_.size(); ++i) if (items_[i].folder && items_[i].file == from) sel_ = static_cast<int>(i);
+            return;
+        }
+#endif
         ctx.home();
         return;
     default: return;
@@ -1992,7 +2066,13 @@ void EActivityApp::drawDoc(Context& ctx, gfx::Canvas& c) {
 }
 
 void EActivityApp::drawFiles(Context& ctx, gfx::Canvas& c) {
+#if FXAI_SERVICE_FLASHMIG
+    // v1.23.0: nella copia della flash il titolo dice quale ("eActivity [FLASHOLD] /A")
+    const std::string root = ctx.fileRoot().empty() ? std::string() : " [" + ctx.fileRoot().substr(ctx.fileRoot().rfind('/') + 1) + "]";
+    const std::string title = folder_.empty() ? "eActivity" + root : "eActivity" + root + "  /" + folder_;
+#else
     const std::string title = folder_.empty() ? std::string("eActivity") : "eActivity  /" + folder_;
+#endif
     ctx.drawStatus(c, title.c_str());
     const int top = kTop, rows = (kBottom - top) / kFileRowH;
     const int n = static_cast<int>(items_.size());

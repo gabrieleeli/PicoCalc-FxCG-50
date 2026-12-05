@@ -125,7 +125,7 @@ display) → `tick()` per lavoro periodico (rete) → `leave()`.
 | Models | `app_models.hpp` | modelli dati delle modalità future |
 | GraphCore | `graph_model.hpp`, `graph_engine.hpp`, `graph_solve.hpp`, `table_model.hpp`, `graph_view.hpp` (v1.22.1) | Graph, Table; previsto per Dyna Graph, Recursion, Conic Graphs (campionamento, viewport, G-Solve) — [GRAPH_ENGINE.md](GRAPH_ENGINE.md). v1.22.1: `graph_view.cpp` (entrambe le schede) disegna la cornice di un riquadro, le curve, i punti della tabella e la tabella numerica per GraphApp e TableApp; sulla Plus anche i riquadri del **Dual Screen** (principale sopra, sotto-schermo o tabella sotto, 320×140) |
 | Files | `file_store.hpp`, `graph_file.hpp`, `pict.hpp` | Graph (progetti `.pcgraph`, immagini `.pcpict`, BMP sulla microSD), eActivity (righe immagine, cartelle); previsto per Picture Plot, Program — [STORAGE.md](STORAGE.md) |
-| Diag | `diagnostics.hpp` | System (SYSTEM → DIAG: memoria, PSRAM, allocatore, flash, LCD, microSD, flash interna, tempi di GRAPH sul dispositivo, log USB) |
+| Diag | `diagnostics.hpp` (v1.23.0, Plus: anche `flash_migration.hpp`) | System (SYSTEM → DIAG: memoria, PSRAM, allocatore, flash, LCD, microSD, flash interna — sulla Plus il LittleFS della v1.22.1 in sola lettura —, tempi di GRAPH sul dispositivo, log USB; v1.23.0: SYSTEM → F3 FLASH, copia dei file della flash sulla microSD) |
 | Graph3D | `graph3d_model.hpp`, `graph3d.hpp`, `limits.hpp` | 3D Graph: modello puro (funzioni, modelli, V-Window, Setup, validazione del manuale, geometria analitica, INTSECT/RELATION, codifica delle G-Mem) e disegno (reticoli, taglio al box, proiezione θ/φ, z-buffer o pittore, sezioni CROSS), budget dalla memoria presente |
 | Hardware | `board_config.hpp`, `mem_pools.hpp`, `psram.hpp`, `limits.hpp`, `system_info.hpp`, `system_runtime.hpp` | System (INFO, "Archivio file", DIAG): scheda, pool di memoria, PSRAM, stack — [PICO_PLUS_2W.md](PICO_PLUS_2W.md) |
 | TypedFiles (v1.15.0, entrambe) | `typed_files.hpp` | MEMORY (vista per tipo), eActivity (`.pceact`, v1.16.0), le dieci modalità Base (v1.17.0, `ui::TypedFileMenu`) — [FILE_FORMATS.md](FILE_FORMATS.md) |
@@ -196,7 +196,9 @@ comandi; versione 6 dalla v1.10.0 con Input/Output, matrici e vettori; versione 
 le versioni 1 della v1.6.0, 2 della v1.7.0, 3 e 4 della v1.8.0, 5 della v1.9.0,
 6 della v1.10.0, 7 della v1.11.0, 8 della v1.12.0 e 9 della v1.13.x vengono ancora lette) → `RecordStore` con due slot e CRC-32. I file
 dell'utente (progetti GRAPH, immagini) sono sulla microSD o nella flash interna
-(LittleFS), scelta in SYSTEM, tramite il servizio Files ([STORAGE.md](STORAGE.md)).
+(LittleFS), scelta in SYSTEM, tramite il servizio Files ([STORAGE.md](STORAGE.md));
+v1.23.0: sulla Pimoroni Pico Plus 2 W solo sulla microSD (`userFiles()`), il
+record resta lo stato di lavoro.
 
 ## 5. Modalità disponibili
 

@@ -351,6 +351,9 @@ struct Entry {
 } // namespace
 
 struct PythonApp::View {
+    // v1.23.0 (E1): salvataggio non riuscito per la microSD, riprovato quando la scheda torna
+    bool pendingSave{false};
+    std::uint32_t lastSaveTry{0};
     ModeShell shell;
     Screen screen{List};
     Modal modal{Modal::None};
@@ -471,8 +474,12 @@ void save(Context& ctx, V& v) {
     if (v.file.empty()) return;
     code::Store st(sd(ctx));
     const files::Status ws = st.writeText(folderPath(v.file), toFile(v.editor.text()));
-    if (ws != files::Status::Ok) storeError(ctx, ws);
+    if (ws != files::Status::Ok) {
+        if (ws == files::Status::NoCard || ws == files::Status::IoError) v.pendingSave = true;   // v1.23.0 (E1)
+        storeError(ctx, ws);
+    }
     v.modified = false;
+    v.pendingSave = false;
 }
 void openEditor(Context& ctx, V& v, const std::string& rel) {
     const std::string text = loadScript(ctx, rel);
@@ -652,9 +659,10 @@ void openGrid(V& v, const std::vector<std::string>& items, const char* title, bo
 
 void offerMigration(Context& ctx, V& v) {
     if (ctx.ws.python.migrationOffered) return;
-    files::FileSystem* flash = ctx.platform.internalFiles();
+    // v1.23.0: PICOCALC/PY si legge solo dalla microSD (gli script della flash interna
+    // ci arrivano con la migrazione dei file della flash, nello stesso percorso).
     files::FileSystem* card = sd(ctx);
-    const bool any = (flash && code::Store::hasLegacy(*flash, true)) || (card && card->status() == files::Status::Ok && code::Store::hasLegacy(*card, true));
+    const bool any = card && card->status() == files::Status::Ok && code::Store::hasLegacy(*card, true);
     if (!any) return;
     v.shell.confirm.open("Script .py della v1.17.0 in PICOCALC/PY: convertirli in CODE/PY? (originali tenuti)", ConfirmMigrate);
 }
@@ -662,7 +670,6 @@ void migrate(Context& ctx, V& v) {
     code::Store st(sd(ctx));
     if (st.ready() != files::Status::Ok) throw MathError(code::message(files::Status::NoCard));
     int converted = 0;
-    if (files::FileSystem* flash = ctx.platform.internalFiles()) converted += st.migrate(*flash, false, true).converted;
     if (files::FileSystem* card = sd(ctx)) converted += st.migrate(*card, false, true).converted;
     refresh(ctx, v);
     ctx.toast("Convertiti " + std::to_string(converted) + " script in CODE/PY");
@@ -794,6 +801,14 @@ bool modalKey(Context& ctx, V& v, const KeyEvent& evIn, const KeyEvent& ev) {
 } // namespace
 
 void PythonApp::enter(Context& ctx) {
+    if (kept_ && v_) {
+        // v1.23.0 (E1): l'editor con le modifiche che non si erano potute salvare
+        kept_ = false;
+        v_->pendingSave = true;
+        v_->lastSaveTry = 0;
+        ctx.toast("Modifiche di " + v_->file + " non salvate (microSD): si salvano quando la scheda torna", 3000);
+        return;
+    }
     v_ = std::make_unique<View>();
     v_->editor.setWrap(false);
     refresh(ctx, *v_);
@@ -802,6 +817,8 @@ void PythonApp::enter(Context& ctx) {
 }
 void PythonApp::leave(Context& ctx) {
     if (v_ && v_->screen == Edit && v_->modified) { try { save(ctx, *v_); } catch (...) {} }
+    // v1.23.0 (E1): salvataggio non riuscito: l'editor resta in memoria (la sessione si libera)
+    if (v_ && v_->screen == Edit && v_->modified) { v_->session.reset(); kept_ = true; return; }
     v_.reset();                                   // la sessione (heap di MicroPython) e la storia si liberano qui
 }
 std::string PythonApp::screenName() const {
@@ -819,6 +836,15 @@ std::string PythonApp::screenName() const {
     return n[v_->screen];
 }
 bool PythonApp::tick(Context& ctx) {
+    if (v_ && v_->pendingSave && v_->screen == Edit && v_->modified && ctx.now() - v_->lastSaveTry >= 1000) {
+        v_->lastSaveTry = ctx.now();                 // v1.23.0 (E1): si riprova quando la microSD torna
+        files::FileSystem* card = sd(ctx);
+        if (card && card->status() == files::Status::Ok) {
+            try { save(ctx, *v_); ctx.toast("Salvato " + v_->file + " (microSD inserita)"); }
+            catch (const MathError&) { v_->pendingSave = false; }
+            return true;
+        }
+    }
     if (!v_ || !v_->runner.running()) return false;
     View& v = *v_;
     v.runner.tick([&ctx] { return ctx.now(); });

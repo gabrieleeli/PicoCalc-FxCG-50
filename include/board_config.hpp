@@ -61,7 +61,9 @@
 // computes the same values from the board flash size; see docs/PICO_PLUS_2W.md.
 //   [0, FW)                 firmware partition (size-checked after every build)
 //   [FW, FW+4K)             diagnostic sector (flash/PSRAM interaction test)
-//   [FW+4K, BT)             LittleFS internal file system
+//   [FW+4K, BT)             LittleFS internal file system (Pico 2 W; v1.23.0:
+//                           on the Pico Plus 2 W the firmware runs up to the
+//                           diagnostic sector at BT-4K and no file system exists)
 //   [BT, BT+8K)             BTstack storage (reserved even with Bluetooth off)
 //   [REC, REC+RECSIZE)      workspace record store (two A/B slots)
 //   last 4 KB sector        never written: the RP2350-E10 UF2 workaround of the
@@ -69,9 +71,6 @@
 // On the Pico 2 W the record store keeps the v1.8.0 location (the last 128 KB)
 // so that a firmware update keeps the saved workspace; saves are capped so that
 // they never reach the last sector.
-#ifndef FXAI_FIRMWARE_PARTITION_BYTES
-#define FXAI_FIRMWARE_PARTITION_BYTES (FXAI_BOARD_PICO_PLUS_2W ? (4u * 1024u * 1024u) : (2u * 1024u * 1024u))
-#endif
 #ifndef FXAI_FLASH_RECORD_SIZE
 #define FXAI_FLASH_RECORD_SIZE (FXAI_BOARD_PICO_PLUS_2W ? (1024u * 1024u) : (128u * 1024u))
 #endif
@@ -82,6 +81,29 @@
 #ifndef FXAI_FLASH_BT_OFFSET
 #define FXAI_FLASH_BT_OFFSET (FXAI_FLASH_RECORD_OFFSET - 8192u)
 #endif
+#if FXAI_BOARD_PICO_PLUS_2W
+// v1.23.0 (Pimoroni Pico Plus 2 W): the firmware partition runs up to the
+// diagnostic sector, right before BTstack (0xEFC000); every user file lives on
+// the microSD. The LittleFS of v1.9.0-v1.22.1 keeps its old address and
+// geometry (0x401000, up to BTstack) and is only read, to copy its files to the
+// microSD (src/flash_migration.cpp): its last block is the new diagnostic sector,
+// which DIAG writes only after the migration (system_app.cpp).
+#ifndef FXAI_FLASH_DIAG_OFFSET
+#define FXAI_FLASH_DIAG_OFFSET (FXAI_FLASH_BT_OFFSET - 4096u)
+#endif
+#ifndef FXAI_FIRMWARE_PARTITION_BYTES
+#define FXAI_FIRMWARE_PARTITION_BYTES FXAI_FLASH_DIAG_OFFSET
+#endif
+#ifndef FXAI_LEGACY_FS_OFFSET
+#define FXAI_LEGACY_FS_OFFSET 0x401000u
+#endif
+#ifndef FXAI_LEGACY_FS_SIZE
+#define FXAI_LEGACY_FS_SIZE (FXAI_FLASH_BT_OFFSET - FXAI_LEGACY_FS_OFFSET)
+#endif
+#else
+#ifndef FXAI_FIRMWARE_PARTITION_BYTES
+#define FXAI_FIRMWARE_PARTITION_BYTES (FXAI_BOARD_PICO_PLUS_2W ? (4u * 1024u * 1024u) : (2u * 1024u * 1024u))
+#endif
 #ifndef FXAI_FLASH_DIAG_OFFSET
 #define FXAI_FLASH_DIAG_OFFSET FXAI_FIRMWARE_PARTITION_BYTES
 #endif
@@ -90,6 +112,7 @@
 #endif
 #ifndef FXAI_FLASH_FS_SIZE
 #define FXAI_FLASH_FS_SIZE (FXAI_FLASH_BT_OFFSET - FXAI_FLASH_FS_OFFSET)
+#endif
 #endif
 
 namespace board::config {
@@ -132,8 +155,19 @@ inline constexpr std::size_t kFlashSectorBytes = 4096u;
 inline constexpr std::size_t kFlashPageBytes = 256u;
 inline constexpr std::size_t kFirmwarePartitionBytes = FXAI_FIRMWARE_PARTITION_BYTES;
 inline constexpr std::size_t kFlashDiagOffset = FXAI_FLASH_DIAG_OFFSET;
+#if FXAI_BOARD_PICO_PLUS_2W
+// v1.23.0: LittleFS of v1.9.0-v1.22.1 (read only; the first two blocks hold the
+// superblock, erased once every file is verified on the microSD).
+inline constexpr std::size_t kLegacyFsOffset = FXAI_LEGACY_FS_OFFSET;
+inline constexpr std::size_t kLegacyFsSize = FXAI_LEGACY_FS_SIZE;
+inline constexpr std::size_t kLegacyFsSuperblockBytes = 2u * 4096u;
+// The image must not reach these areas while their migrations exist
+// (cmake/check_firmware_size.cmake checks the same bounds after every build).
+inline constexpr std::size_t kLegacyRecordCeiling = 4u * 1024u * 1024u - 128u * 1024u;   // v1.8.0 record
+#else
 inline constexpr std::size_t kFlashFsOffset = FXAI_FLASH_FS_OFFSET;
 inline constexpr std::size_t kFlashFsSize = FXAI_FLASH_FS_SIZE;
+#endif
 inline constexpr std::size_t kFlashBtOffset = FXAI_FLASH_BT_OFFSET;
 inline constexpr std::size_t kFlashBtBytes = 8192u;
 inline constexpr std::size_t kFlashRecordOffset = FXAI_FLASH_RECORD_OFFSET;
@@ -168,16 +202,29 @@ constexpr std::size_t usableFlashBytes(std::size_t chipBytes) noexcept {
 inline constexpr std::size_t kAppStackBytes = 32u * 1024u;
 inline constexpr std::size_t kCore1StackBytes = 4u * 1024u;
 
+#if FXAI_BOARD_PICO_PLUS_2W
+static_assert(kFirmwarePartitionBytes % kFlashSectorBytes == 0, "firmware partition must be made of whole sectors");
+static_assert(kFlashDiagOffset == kFirmwarePartitionBytes && kFlashDiagOffset + kFlashSectorBytes == kFlashBtOffset,
+              "v1.23.0: the diagnostic sector follows the firmware partition and precedes BTstack");
+static_assert(kLegacyFsOffset % kFlashSectorBytes == 0 && kLegacyFsSize % kFlashSectorBytes == 0 &&
+              kLegacyFsOffset + kLegacyFsSize == kFlashBtOffset,
+              "the LittleFS of v1.22.1 keeps its address and geometry (0x401000 up to BTstack)");
+static_assert(kLegacyFsOffset == 0x401000u && kLegacyFsSize == 2812u * 4096u, "geometry of the v1.22.1 LittleFS");
+static_assert(kLegacyRecordCeiling <= kLegacyFsOffset, "v1.8.0 record below the old LittleFS");
+#else
 static_assert(kFlashFsOffset % kFlashSectorBytes == 0, "LittleFS must start on a sector boundary");
 static_assert(kFlashFsSize % kFlashSectorBytes == 0, "LittleFS size must be a multiple of 4 KiB");
 static_assert(kFlashFsSize >= 64u * 1024u, "LittleFS partition too small");
 static_assert(kFlashFsOffset + kFlashFsSize <= kFlashBtOffset, "LittleFS overlaps the Bluetooth area");
+#endif
 static_assert(kFlashBtOffset + kFlashBtBytes <= kFlashRecordOffset, "Bluetooth area overlaps the record store");
 static_assert(kFlashRecordOffset % kFlashSectorBytes == 0 && kFlashRecordSize % (2 * kFlashSectorBytes) == 0,
               "record store must be made of whole sectors, two equal slots");
 static_assert(kFlashRecordOffset + kFlashRecordSize <= kFlashSize, "record store exceeds the flash");
+#if !FXAI_BOARD_PICO_PLUS_2W
 static_assert(kFlashDiagOffset >= kFirmwarePartitionBytes && kFlashDiagOffset + kFlashSectorBytes <= kFlashFsOffset,
               "diagnostic sector must lie between the firmware and LittleFS");
+#endif
 
 #if FXAI_ON_DEVICE
 static_assert(PICO_FLASH_SIZE_BYTES == FXAI_FLASH_SIZE, "FXAI_FLASH_SIZE must match the SDK board header");

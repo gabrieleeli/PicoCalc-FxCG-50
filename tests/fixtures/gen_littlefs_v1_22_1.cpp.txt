@@ -1,0 +1,160 @@
+// Generatore della fixture littlefs_v1_22_1_plus.inc (sorgenti della v1.22.1: main 0c84348;
+// il tag v1.22.1 non esiste nel repository, vedi docs/reports/ANALISI_FONTI_v1.23.0.md).
+// Compilato contro fxai_core della v1.22.1 con FXAI_TEST_BOARD=PICO_PLUS_2W: la flash interna
+// della Pimoroni Pico Plus 2 W con la geometria del dispositivo (LittleFS a 0x401000,
+// 11 517 952 B = 2 812 blocchi da 4 KB, files::LittleFsFileSystem della v1.22.1) e i file
+// che le modalita' della v1.22.1 scrivono con "Archivio file" = Flash interna, con i loro
+// codificatori (graphfile, pict, csv, eact, typed files, mode codec) e files::writeAtomic:
+//   PICOCALC/GRAPH/SINE.pcgraph            progetto con Y1=sin(x), sfondo Pict 3, overlay CAPT01
+//   PICOCALC/PICT/PICT03.pcpict            immagine a due livelli (v2 della Plus)
+//   PICOCALC/PICT/IMG.pcpict, sfondi/BG.pcpict  immagine e cartella di PICT
+//   PICOCALC/CAPT/CAPT01.pcpict            cattura
+//   PICOCALC/CSV/LISTE.csv, MATA.csv       liste e matrice
+//   PICOCALC/EACT/FISICA.pceact            documento con una riga immagine IMG.pcpict
+//   PICOCALC/EACT/SCUOLA/A/B/ESAME.pceact  tre livelli, riga immagine CAPT01.pcpict
+//   PICOCALC/EACT/VUOTA/                   cartella vuota
+//   PICOCALC/SHEET, GEOM, PPLOT, DYNA, RECUR, CONIC, FIN: un file per tipo
+//   PICOCALC/PROG/VECCHIO.pcprog, PICOCALC/PY/vecchio.py   programmi della v1.17.0
+//   PICOCALC/CSV/NOTE.csv.tmp + .bak       salvataggio interrotto (vale il .tmp)
+// e il record del workspace della v1.22.1 con "Archivio file" = Flash interna, il progetto SINE
+// aperto e la cartella SCUOLA di eActivity.
+// Uscita: blocchi non cancellati della flash (indice, lunghezza senza gli 0xFF finali, byte),
+// elenco atteso (percorso, dimensione, SHA-256 del contenuto: il CRC-32 non distingue i file della
+// stessa lunghezza che finiscono con il loro CRC, errore E5 della v1.23.0), il record.
+#include "csv_io.hpp"
+#include "eactivity.hpp"
+#include "file_store.hpp"
+#include "flash_fs.hpp"
+#include "geometry.hpp"
+#include "graph_file.hpp"
+#include "pict.hpp"
+#include "program_mode.hpp"
+#include "run_matrix.hpp"
+#include "sha256.hpp"
+#include "spreadsheet.hpp"
+#include "storage.hpp"
+#include "typed_files.hpp"
+#include "dyna.hpp"
+#include "recursion.hpp"
+#include "conic.hpp"
+#include "financial.hpp"
+#include "picture_plot.hpp"
+#include "workspace.hpp"
+#include <cstdio>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+using namespace fx;
+namespace {
+std::map<std::string, std::vector<std::uint8_t>> written;
+void put(files::FileSystem& fs, const std::string& path, const std::vector<std::uint8_t>& data) {
+    const auto slash = path.rfind('/');
+    if (fs.makeDirs(path.substr(0, slash)) != files::Status::Ok) std::exit(2);
+    if (files::writeAtomic(fs, path, data.data(), data.size()) != files::Status::Ok) std::exit(3);
+    written[path] = data;
+}
+std::vector<std::uint8_t> bytes(const std::string& s) { return {s.begin(), s.end()}; }
+std::vector<std::uint8_t> picture(std::uint16_t a, std::uint16_t b, bool layered) {
+    std::vector<std::uint16_t> px(64 * 32);
+    for (std::size_t i = 0; i < px.size(); ++i) px[i] = (i / 64) % 2 ? a : b;
+    pict::Image img;
+    if (!pict::encode(px.data(), 64, 64, 32, img)) std::exit(4);
+    if (layered) { img.backLayer = img.rle; img.graphLayer = img.rle; }
+    return pict::serialize(img);
+}
+std::vector<std::uint8_t> document(const std::string& text, const std::string& image) {
+    eact::Document d;
+    d.lines.push_back(eact::Line::textLine(text));
+    eact::Line l;
+    l.kind = eact::LineKind::Picture;
+    l.text = image;
+    d.lines.push_back(l);
+    d.lines.push_back(eact::Line::calcLine("1+1"));
+    return files::encodeTypedFile(files::FileType::EActivity, eact::encode(d));
+}
+} // namespace
+int main() {
+    storage::RamFlash flash(11517952);
+    {
+        files::LittleFsFileSystem fs(flash);                      // formattato al primo uso, come sul dispositivo
+        auto ws = std::make_unique<Workspace>();
+        ws->functions[0].expr = "sin(x)"; ws->functions[0].selected = true;
+        graphfile::Project p;
+        p.functions = ws->functions; p.view = ws->view; p.settings = ws->graph.settings;
+        p.settings.background = 3;
+        p.overlay = "PICOCALC/CAPT/CAPT01.pcpict";
+        const std::string g = graphfile::encode(p);
+        put(fs, "PICOCALC/GRAPH/SINE.pcgraph", bytes(g));
+        put(fs, "PICOCALC/PICT/PICT03.pcpict", picture(0x001F, 0xFFFF, true));
+        put(fs, "PICOCALC/PICT/IMG.pcpict", picture(0x07E0, 0x0000, false));
+        put(fs, "PICOCALC/PICT/sfondi/BG.pcpict", picture(0xF800, 0xFFFF, false));
+        put(fs, "PICOCALC/CAPT/CAPT01.pcpict", picture(0xFFE0, 0x001F, false));
+        ws->lists[0] = {1, 2, 3}; ws->lists[1] = {4.5, 6};
+        put(fs, "PICOCALC/CSV/LISTE.csv", bytes(csv::encodeLists(*ws)));
+        runCalculation(*ws, "[[1,2][3,4]]\xE2\x86\x92Mat A");
+        put(fs, "PICOCALC/CSV/MATA.csv", bytes(csv::encodeMatrix(ws->matrices.mat[0], csv::formatOf(*ws))));
+        put(fs, "PICOCALC/EACT/FISICA.pceact", document("Moto", "IMG.pcpict"));
+        put(fs, "PICOCALC/EACT/SCUOLA/A/B/ESAME.pceact", document("Esame", "CAPT01.pcpict"));
+        if (fs.makeDirs("PICOCALC/EACT/VUOTA") != files::Status::Ok) return 5;
+        auto typed = [&](files::FileType t, const std::string& stem, const std::vector<std::uint8_t>& payload) {
+            put(fs, files::TypedStore::path(t, stem), files::encodeTypedFile(t, payload));
+        };
+        std::vector<std::uint8_t> out;
+        { sheet::State s; s.sheet.set(sheet::Ref{0, 1}, "2"); s.sheet.set(sheet::Ref{1, 1}, "=A1*3"); out.clear(); sheet::encode(s, out); typed(files::FileType::Spreadsheet, "CONTI", out); }
+        { geo::State s; geo::addLine(s, geo::Kind::Segment, geo::addPoint(s, 0, 0), geo::addPoint(s, 3, 4)); s.background = "IMG.pcpict"; out.clear(); geo::encode(s, out); typed(files::FileType::Geometry, "TRIANG", out); }
+        { pplot::State s; s.background = "CAPT01.pcpict"; out.clear(); pplot::encode(s, out); typed(files::FileType::PicturePlot, "PALLA", out); }
+        { dyna::State s; dyna::reset(s); out.clear(); dyna::encode(s, out); typed(files::FileType::DynaGraph, "D1", out); }
+        { rec::State s; rec::reset(s); out.clear(); rec::encode(s, out); typed(files::FileType::Recursion, "R1", out); }
+        { conic::State s; conic::reset(s); out.clear(); conic::encode(s, out); typed(files::FileType::Conic, "C1", out); }
+        { fin::State s; fin::reset(s); out.clear(); fin::encode(s, out); typed(files::FileType::Financial, "F1", out); }
+        put(fs, "PICOCALC/PROG/VECCHIO.pcprog", bytes(progmode::encodeProgram(prog::Dialect::C, "int main(void) { return 0; }\n")));
+        put(fs, "PICOCALC/PY/vecchio.py", bytes("print('v1.17')\n"));
+        // salvataggio interrotto dopo "file -> .bak": il .tmp verificato e il .bak, senza il file
+        {
+            auto raw = [&](const std::string& path, const std::string& data) {
+                std::unique_ptr<files::Writer> w;
+                if (fs.openWrite(path, w) != files::Status::Ok || w->write(data.data(), data.size()) != files::Status::Ok || w->close() != files::Status::Ok) std::exit(6);
+            };
+            raw("PICOCALC/CSV/NOTE.csv.tmp", "7,8\r\n");
+            raw("PICOCALC/CSV/NOTE.csv.bak", "1\r\n");
+            written["PICOCALC/CSV/NOTE.csv"] = bytes("7,8\r\n");
+        }
+        // il record della v1.22.1: Archivio file = Flash interna, progetto SINE aperto, eActivity in SCUOLA
+        ws->settings.fileStore = Settings::FileStore::Internal;
+        ws->graph.project = "SINE";
+        ws->graph.overlay = "PICOCALC/CAPT/CAPT01.pcpict";
+        ws->eactivity.folder = "SCUOLA";
+        ws->eactivity.lastFile = "FISICA.pceact";
+        const auto rec = serializeWorkspace(*ws);
+        std::printf("// LittleFS della flash interna scritto dalla v1.22.1 (Pimoroni Pico Plus 2 W, main 0c84348):\n");
+        std::printf("// vedi tests/fixtures/gen_littlefs_v1_22_1.cpp.txt. Geometria: 2812 blocchi da 4096 B.\n");
+        std::printf("static const std::uint8_t kV1221Record[] = {\n");
+        for (std::size_t i = 0; i < rec.size(); ++i) std::printf("0x%02X,%s", rec[i], i % 20 == 19 ? "\n" : "");
+        std::printf("};\n");
+    }
+    // blocchi usati
+    std::printf("struct FixtureBlock { std::uint32_t index; std::uint32_t offset; std::uint32_t length; };\n");
+    std::vector<std::uint8_t> data;
+    std::vector<std::uint32_t> idx, off, len;
+    for (std::size_t b = 0; b < flash.size() / 4096; ++b) {
+        const std::uint8_t* p = flash.raw().data() + b * 4096;
+        std::size_t n = 4096;
+        while (n && p[n - 1] == 0xFF) --n;
+        if (!n) continue;
+        idx.push_back(static_cast<std::uint32_t>(b)); off.push_back(static_cast<std::uint32_t>(data.size())); len.push_back(static_cast<std::uint32_t>(n));
+        data.insert(data.end(), p, p + n);
+    }
+    std::printf("static const FixtureBlock kV1221Blocks[] = {\n");
+    for (std::size_t i = 0; i < idx.size(); ++i) std::printf("{%u,%u,%u},%s", idx[i], off[i], len[i], i % 6 == 5 ? "\n" : "");
+    std::printf("};\nstatic const std::uint8_t kV1221Data[] = {\n");
+    for (std::size_t i = 0; i < data.size(); ++i) std::printf("0x%02X,%s", data[i], i % 24 == 23 ? "\n" : "");
+    std::printf("};\n");
+    std::printf("struct FixtureFile { const char* path; std::uint32_t size; const char* sha256; };\n");
+    std::printf("static const FixtureFile kV1221Files[] = {\n");
+    for (const auto& [path, d] : written)
+        std::printf("{\"%s\", %u, \"%s\"},\n", path.c_str(), static_cast<unsigned>(d.size()),
+                    crypto::sha256Hex(std::string_view(reinterpret_cast<const char*>(d.data()), d.size())).c_str());
+    std::printf("};\n");
+    return 0;
+}

@@ -15,9 +15,21 @@ double evalNumber(Context& ctx, const std::string& text) {
     return evaluateReal(*parseExpression(text), ec);
 }
 std::string fmt(Context& ctx, double v) { return formatReal(v, ctx.ws.settings.display); }
+#if FXAI_BOARD_PICO_PLUS_2W
+// v1.23.0: sulla Plus ogni file dell'utente e' sulla microSD (la flash interna
+// tiene solo il record del workspace). Mentre eActivity mostra la cartella dei
+// conflitti della migrazione (Context::fileRoot) la scheda e' vista con quella
+// cartella al posto di PICOCALC, anche dalle strisce del documento.
+files::FileSystem* userFiles(Context& ctx) {
+    files::FileSystem* sd = ctx.platform.files();
+    if (sd && ctx.fileRootActive()) return ctx.rootedFiles(*sd);
+    return sd;
+}
+#else
 files::FileSystem* userFiles(Context& ctx) {
     return ctx.ws.settings.fileStore == Settings::FileStore::Internal ? ctx.platform.internalFiles() : ctx.platform.files();
 }
+#endif
 
 // ------------------------------------------------------------------ Form
 bool Form::key(Context& ctx, const KeyEvent& ev) {

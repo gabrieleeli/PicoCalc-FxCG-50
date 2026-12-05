@@ -22,8 +22,16 @@ dei file: [FILE_FORMATS.md](FILE_FORMATS.md).
 ## Elenco dei file
 
 `PICOCALC/EACT` sulla microSD o nella flash interna (SYSTEM › «Archivio
-file»). Cartelle fino a tre livelli (create sul PC): OPEN o EXE entra, EXIT
-risale. **F1 OPEN**, **F2 NEW** (nome di 1–8 caratteri A–Z 0–9 { } ' ~; il file
+file»; v1.23.0: sulla Pimoroni Pico Plus 2 W sempre la microSD). Cartelle
+fino a tre livelli (create sul PC): OPEN o EXE entra, EXIT risale.
+**v1.23.0 (Plus)**: se la copia dei file della flash interna ha trovato
+conflitti, alla radice compare la voce **`[FLASHOLD]`** (la copia completa
+della flash della v1.22.1): entrando, eActivity e le sue strisce vedono quella
+cartella come `PICOCALC`, quindi i documenti ritrovano le loro immagini
+(righe immagine) e gli sfondi; EXIT dalla sua radice torna alla cartella
+principale, le altre modalità vedono sempre la cartella principale. Un
+documento il cui salvataggio non è riuscito perché la microSD è stata estratta
+resta aperto con le modifiche e si salva da solo quando la scheda torna. **F1 OPEN**, **F2 NEW** (nome di 1–8 caratteri A–Z 0–9 { } ' ~; il file
 nasce subito), **F3 DELETE** («Delete eActivity?»), **F4 SEARCH** (inizio del
 nome; «Not Found»), **F5 MEMO** (memo del file: JUMP, EDIT, DETAIL, DELETE,
 DEL-ALL; «No MEMO»).
