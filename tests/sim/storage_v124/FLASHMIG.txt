@@ -1,0 +1,19 @@
+Migrazione dei file della flash interna (LittleFS della v1.22.1) sulla microSD
+Firmware 1.23.0
+
+File copiati nel loro percorso: 3
+File gia' sulla microSD uguali (saltati): 0
+Conflitti (resta il file della microSD): 1
+Copia completa della flash in PICOCALC/FLASHOLD (stessa struttura, stessi nomi)
+File illeggibili: 0
+Cartelle: 5
+
+[copiato] PICOCALC/CSV/DATI.csv 10 B
+[copiato] PICOCALC/CSV/GRANDE.csv 119532 B
+[copiato] PICOCALC/EACT/FISICA.pceact 95 B
+[conflitto] PICOCALC/PICT/IMG.pcpict 2016 B
+[cartella] PICOCALC
+[cartella] PICOCALC/CSV
+[cartella] PICOCALC/EACT
+[cartella] PICOCALC/EACT/SCUOLA
+[cartella] PICOCALC/PICT

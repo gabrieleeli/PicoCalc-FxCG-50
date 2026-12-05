@@ -19,7 +19,7 @@ using namespace fx;
 using SA = app::SystemApp;
 
 namespace {
-struct Summary { int fails{}; bool mem{}, psr{}, alc{}, fls{}, lcd{}, sd{}, intl{}, gph{}, flsDeferred{}, intPending{}; std::string failText; };
+struct Summary { int fails{}; bool mem{}, psr{}, alc{}, fls{}, lcd{}, sd{}, intl{}, gph{}, intPending{}; std::string failText; };
 Summary diagnose(testrig::Rig& r) {
     Summary s;
     r.home(); r.type("g");
@@ -37,10 +37,9 @@ Summary diagnose(testrig::Rig& r) {
         s.lcd = s.lcd || t.rfind("LCD ", 0) == 0;
         s.sd = s.sd || (t.rfind("SD  ", 0) == 0 && t.find("dati identici") != std::string::npos);
 #if FXAI_BOARD_PICO_PLUS_2W
-        // v1.23.0: INT legge il LittleFS della v1.22.1 in sola lettura (nessuna scrittura nella flash)
-        s.intl = s.intl || (t.rfind("INT ", 0) == 0 && t.find("LittleFS v1.22.1") != std::string::npos);
-        s.flsDeferred = s.flsDeferred || t.rfind("FLS prova rimandata", 0) == 0;
-        s.intPending = s.intPending || (t.rfind("INT ", 0) == 0 && t.find("migrazione in sospeso") != std::string::npos);
+        // v1.24.0: INT guarda in sola lettura il superblocco del LittleFS delle versioni <= v1.22.1
+        s.intl = s.intl || (t.rfind("INT flash \xE2\x89\xA4 v1.22.1", 0) == 0 && t.find("nessun file da copiare") != std::string::npos);
+        s.intPending = s.intPending || (t.rfind("INT ", 0) == 0 && t.find("LittleFS con file non copiati") != std::string::npos);
 #else
         s.intl = s.intl || (t.rfind("INT ", 0) == 0 && t.find("dati identici") != std::string::npos);
 #endif
@@ -66,11 +65,12 @@ int main() {
     if (board::host::ramCard().list("PICOCALC", list) == files::Status::Ok)
         for (const auto& e : list) CHECK(e.name != "DIAG");
 #if FXAI_BOARD_PICO_PLUS_2W
-    // v1.23.0: no internal file system for the user; INT only reads the old LittleFS
+    // v1.23.0: no internal file system for the user. v1.24.0: INT only looks at the
+    // superblock of the old LittleFS; FLS always runs on the diagnostic sector.
     CHECK(r.platform.internalFiles() == nullptr);
     {
-        // a LittleFS of v1.22.1 with a file: DIAG keeps the diagnostic sector (its
-        // last block) untouched and reports the pending migration, read only
+        // a LittleFS of v1.22.1 with a file: FLS runs anyway, INT reports the files
+        // that were not copied (failure line) and nothing is written in the old area
         auto& model = board::host::legacyFileFlashModel();
         {
             files::LittleFsFileSystem old(model);                             // as written by v1.22.1
@@ -78,14 +78,14 @@ int main() {
             const std::uint8_t data[3] = {1, 2, 3};
             CHECK(files::writeAtomic(old, "PICOCALC/GRAPH/OLD.pcgraph", data, 3) == files::Status::Ok);
         }
-        // the last block of the old LittleFS is the new diagnostic sector
         const std::vector<std::uint8_t> before = model.raw();
+        const std::size_t writes = model.writes();
         const Summary p = diagnose(r);
-        CHECK(p.flsDeferred && !p.fls && p.intPending);
-        CHECK(model.raw() == before);                                         // nothing written in the old area
+        CHECK(p.fls && !p.intl && p.intPending && p.fails == 1);
+        CHECK(model.raw() == before && model.writes() == writes);            // nothing written in the old area
         CHECK(model.erase(0, model.size()));                                  // back to a module that never ran v1.22.1
         const Summary q = diagnose(r);
-        CHECK(q.fls && !q.flsDeferred && q.intl && !q.intPending);
+        CHECK(q.fls && q.intl && !q.intPending && q.fails == 0);
     }
 #else
     files::FileSystem* internal = r.platform.internalFiles();
@@ -127,14 +127,13 @@ int main() {
     auto* sys = r.active<SA>();
     CHECK(sys != nullptr);
 #if FXAI_BOARD_PICO_PLUS_2W
-    // ---- v1.23.0: no "Archivio file" on the Plus: the ninth field is Wi-Fi SSID, F3 FLASH
+    // ---- v1.23.0: no "Archivio file" on the Plus: the ninth field is Wi-Fi SSID.
+    // v1.24.0: F3 (FLASH of the v1.23.0 migration) is empty, as on the Pico 2 W.
     for (int i = 0; i < 8; ++i) r.key(pckey::Down);
     r.key(pckey::Right);
     CHECK(r.ws().settings.fileStore == Settings::FileStore::MicroSd);
     r.key(pckey::F3);
-    CHECK(sys && sys->flashView() && !r.error());
-    r.key(pckey::Esc);
-    CHECK(sys && !sys->flashView() && r.active<SA>() != nullptr);
+    CHECK(sys && sys->oldFlashNotice().empty() && !r.error() && r.active<SA>() != nullptr);
 #else
     // ---- "Archivio file": Right on the choice switches to the internal flash
     for (int i = 0; i < 8; ++i) r.key(pckey::Down);                       // Input/Output, Angolo .. Luce tastiera -> Archivio file

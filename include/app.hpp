@@ -15,7 +15,6 @@
 
 namespace storage { class FlashDevice; }
 namespace fx {
-namespace fmig { class Migration; }
 namespace net { class ChatTransport; }
 namespace files { class FileSystem; }
 namespace link { class Port; }
@@ -47,12 +46,6 @@ public:
     virtual link::Port* serialPort() { return nullptr; }
     // v1.20.0 (LIB): download HTTPS delle librerie (nullptr se non c'e').
     virtual net::Fetcher* fetcher() { return nullptr; }
-    // v1.23.0: il LittleFS della v1.9.0-v1.22.1 (0x401000, sola lettura: solo per
-    // copiarne i file sulla microSD) e i suoi primi due settori (il superblocco,
-    // cancellati quando la copia e' finita). nullptr se la regione non c'e'
-    // (UF2 su un chip piu' piccolo, test).
-    virtual storage::FlashDevice* legacyFileFlash() { return nullptr; }
-    virtual storage::FlashDevice* legacySuperblockFlash() { return nullptr; }
     // v1.24.0: i due blocchi del superblocco del LittleFS vecchio (8 KiB a
     // 0x401000) in SOLA LETTURA, per il controllo di old_flash.hpp; nullptr se
     // l'immagine copre la regione o il chip e' piu' piccolo.
@@ -115,13 +108,9 @@ public:
     void clearStripSwitch() noexcept { strip_.switchRequested = false; }
 
 #if FXAI_BOARD_PICO_PLUS_2W
-    // v1.23.0: migrazione dei file della flash interna (creata dal Firmware;
-    // nullptr nei test che non la usano) e salvataggio immediato del record
-    // (Firmware::saveNow), usato quando la migrazione e' finita.
-    fmig::Migration* migration{nullptr};
-    std::function<bool()> saveRecord;
-    // Cartella dei conflitti della migrazione vista come PICOCALC ("PICOCALC/FLASHOLD";
-    // "" = nessuna). Vale solo mentre eActivity o una sua striscia sono attive.
+    // Cartella dei conflitti della migrazione della v1.23.0 vista come PICOCALC
+    // ("PICOCALC/FLASHOLD"; "" = nessuna; eActivity `[FLASHOLD]`, rooted_fs.hpp).
+    // Vale solo mentre eActivity o una sua striscia sono attive.
     void setFileRoot(const std::string& root);
     const std::string& fileRoot() const noexcept { return fileRoot_; }
     bool fileRootActive() const noexcept;

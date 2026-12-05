@@ -16,7 +16,7 @@ constexpr std::size_t MagicOffset = 8;              // dopo il contatore di revi
 
 // Sezione 0x0001 della v1.23.0 (versione 1): u8 finita, u32 copiati, u32
 // uguali, u32 conflitti, u32 illeggibili, u32 cartelle, u16 + nome, u32 CRC.
-[[maybe_unused]] bool readArchive(const std::uint8_t* d, std::size_t n, Report& r) {
+bool readArchive(const std::uint8_t* d, std::size_t n, Report& r) {
     if (n < 1 + 5 * 4 + 2 + 4 || d[0] > 1) return false;
     auto u32 = [d](std::size_t at) {
         return static_cast<std::uint32_t>(d[at]) | static_cast<std::uint32_t>(d[at + 1]) << 8 |
@@ -60,15 +60,9 @@ Report check(storage::FlashDevice* superblock, storage::FlashDevice* v180Record,
             }
         }
     }
-#if FXAI_SERVICE_FLASHMIG
-    if (!(ws.archive == ArchiveState{})) {
-        r.archive = true; r.migrated = ws.archive.migrated;
-        r.copied = ws.archive.copied; r.identical = ws.archive.identical; r.conflicts = ws.archive.conflicts;
-    }
-#else
+    // La sezione 0x0001 non ha piu' un codec: resta tra le sezioni conservate.
     for (const RecordSection& s : ws.preservedSections)
         if (s.id == 0x0001 && s.version == 1) { (void)readArchive(s.data.data(), s.data.size(), r); break; }
-#endif
     return r;
 }
 
@@ -77,7 +71,8 @@ std::string noticeText(const Report& r) {
         return "Ci sono file della flash interna di una versione \xE2\x89\xA4 1.22.1 non ancora copiati: installa la v1.23.0, "
                "avviala con la microSD e poi torna alla v1.24.0";
     if (r.v180)
-        return "C'e' un workspace della v1.8.0 non ancora importato: installa la v1.23.0, avviala e poi torna alla v1.24.0";
+        return "C'e' un workspace della v1.8.0 non ancora importato: installa la v1.23.0, avviala e poi torna alla v1.24.0. "
+               "Fino ad allora la v1.24.0 non salva nulla";
     return {};
 }
 

@@ -86,7 +86,7 @@ void copyRepository(const std::string& to) {
 int main() {
     // ---- migrazione: programmi della v1.17.0 in PICOCALC/PROG, proposta al primo ingresso.
     // v1.23.0: si leggono dalla microSD (quelli della flash interna ci arrivano con la
-    // migrazione dei file della flash, provata in flash_migration_test).
+    // migrazione dei file della flash della v1.23.0).
     auto r = std::make_unique<testrig::Rig>();
     files::FileSystem* flash = &card();
     put(*flash, "PICOCALC/PROG/VECCHIO.pcprog", progmode::encodeProgram(prog::Dialect::C, "int main(void) { return 0; }\n"));

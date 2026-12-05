@@ -13,7 +13,8 @@
 //                    every write fails like FR_WRITE_PROTECTED)
 //   flashcopy <src> <dst>  v1.23.0 (Pico Plus 2 W): copy a file or folder of the repository
 //                    into the internal flash of v1.22.1 (the old LittleFS at 0x401000,
-//                    written with the v1.22.1 file system), e.g. to show the migration
+//                    written with the v1.22.1 file system), e.g. to show the warning of
+//                    v1.24.0 for whoever skips v1.23.0 (old_flash.hpp)
 //   flashdir <path>  v1.23.0: an (empty) folder in that old LittleFS
 //   reboot           v1.23.0: power cycle: a new Firmware boots from the same flash and card
 //   slow <n>         v1.23.0: the next command runs only n main-loop steps (a long job half done)
@@ -150,6 +151,11 @@ int main(int argc, char** argv) {
                     if (e.is_regular_file()) copyFile(e.path(), dst + "/" + fsys::relative(e.path(), from).generic_string());
             } else if (fsys::is_regular_file(from)) copyFile(from, dst);
             else { std::fprintf(stderr, "line %d: %s not found\n", lineNo, from.string().c_str()); return 1; }
+            pump();
+        }
+        else if (cmd == "sddir") {                          // v1.24.0: a folder (also empty) on the card
+            fx::files::FileSystem& card = board::fileSystem() ? *board::fileSystem() : board::host::ramCard();
+            (void)card.makeDirs(arg);
             pump();
         }
 #if FXAI_BOARD_PICO_PLUS_2W

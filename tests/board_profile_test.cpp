@@ -1,8 +1,9 @@
 // Board profile and flash layout (v1.9.0): partitions computed from the
 // flash size never overlap, the last flash sector is never written (RP2350-E10
 // UF2 workaround), the Pico 2 W keeps the v1.8.0 record location, records
-// written by v1.8.0 (format 4) load unchanged, and on the Pico Plus 2 W a
-// v1.8.0 workspace found at the old location is migrated once.
+// written by v1.8.0 (format 4) load unchanged. v1.24.0: on the Pico 2 W a v1.8.0
+// workspace found at the old location is migrated once; the Pico Plus 2 W only
+// reads it, warns and does not write its own record while it is there.
 #include "app_rig.hpp"
 #include "board_config.hpp"
 #include "limits.hpp"
@@ -46,15 +47,20 @@ int main() {
     CHECK(cfg::kFlashDiagOffset + cfg::kFlashSectorBytes == cfg::kFlashBtOffset && cfg::kFlashBtOffset == 0xEFD000u);
     CHECK(cfg::kFlashRecordOffset == 0xEFF000u && cfg::kFlashRecordSize == 1024u * 1024u);
     CHECK(cfg::kFlashRecordOffset + cfg::kFlashRecordSize == cfg::kFlashSize - cfg::kFlashTailGuardBytes);   // E10 guard
-    // the LittleFS of v1.9.0-v1.22.1: old address and geometry, inside the new partition
+    // v1.24.0: the LittleFS of v1.9.0-v1.22.1 is not migrated any more; only its
+    // 8 KiB superblock at the old address is read (old_flash.hpp), together with
+    // the v1.8.0 record at 0x3E0000. No image ceiling: both windows switch off by
+    // themselves once the image covers them (FlashRegion).
     CHECK(cfg::kLegacyFsOffset == 0x401000u && cfg::kLegacyFsSize == 11517952u && cfg::kLegacyFsSize / 4096u == 2812u);
     CHECK(cfg::kLegacyFsOffset + cfg::kLegacyFsSize == cfg::kFlashBtOffset);
     CHECK(cfg::kLegacyFsSuperblockBytes == 8192u);
-    // its last block is the new diagnostic sector (DIAG writes it only after the migration)
-    CHECK(cfg::kFlashDiagOffset >= cfg::kLegacyFsOffset && cfg::kFlashDiagOffset + cfg::kFlashSectorBytes <= cfg::kLegacyFsOffset + cfg::kLegacyFsSize);
-    // image ceilings while the migrations exist (cmake/check_firmware_size.cmake)
-    CHECK(cfg::kLegacyRecordCeiling == 0x3E0000u && cfg::kLegacyRecordCeiling == cfg::kLegacyRecordOffset);
-    CHECK(cfg::kLegacyRecordOffset + cfg::kLegacyRecordSize <= cfg::kLegacyFsOffset);   // never written
+    CHECK(cfg::kLegacyFsOffset + cfg::kLegacyFsSuperblockBytes < cfg::kFirmwarePartitionBytes);   // inside the image partition
+    CHECK(cfg::kLegacyRecordOffset == 0x3E0000u && cfg::kLegacyRecordOffset + cfg::kLegacyRecordSize <= cfg::kLegacyFsOffset);
+    {
+        storage::FlashDevice* sb = board::oldFlashSuperblock();   // host: read-only window
+        const std::uint8_t z[16] = {};
+        CHECK(sb && sb->size() == cfg::kLegacyFsSuperblockBytes && !sb->erase(0, 4096) && !sb->program(0, z, sizeof z));
+    }
     // budget: 90 % of the new partition, the percentage is not lowered
     CHECK(FXAI_FIRMWARE_PARTITION_BYTES == 15712256u);
     CHECK(cfg::kPsramCsPin == 47 && cfg::kGpioCount == 48 && cfg::kAdcBasePin == 40);
@@ -80,8 +86,8 @@ int main() {
 #if FXAI_BOARD_PICO_PLUS_2W
     {
         // The Plus image on a 4 MB chip: every storage region lies beyond it and
-        // is disabled (v1.23.0: also the old LittleFS and its superblock, never
-        // read nor erased there); only the (read-only) v1.8.0 location stays inside.
+        // is disabled (also the read-only window on the old superblock); only the
+        // (read-only) v1.8.0 location stays inside.
         const std::size_t limit = cfg::usableFlashBytes(4u * 1024u * 1024u);
         CHECK(limit == 4u * 1024u * 1024u);
         CHECK(cfg::kFlashDiagOffset + cfg::kFlashSectorBytes > limit && cfg::kFlashRecordOffset + cfg::kFlashRecordSize > limit);
@@ -158,6 +164,51 @@ int main() {
         CHECK(!deserializeWorkspace(badBlob.data(), badBlob.size(), sink));
     }
 
+#if FXAI_BOARD_PICO_PLUS_2W
+    // ================================================================ v1.8.0 workspace on the Plus (v1.24.0): read only
+    board::init();
+    {
+        storage::RamFlash legacy(128 * 1024);
+        {
+            storage::RecordStore old(legacy);
+            CHECK(old.save(std::vector<std::uint8_t>(kV180Record, kV180Record + sizeof kV180Record)));
+        }
+        const auto legacyBefore = legacy.raw();
+        const std::size_t legacyWrites = legacy.writes();
+        storage::RecordStore(board::storageFlash()).eraseAll();               // no new record: v1.23.0 would import it
+        for (int boot = 0; boot < 2; ++boot) {
+            testrig::Rig r(&legacy);
+            CHECK(!r.fw.loadedFromFlash() && !r.fw.migrated() && r.fw.storageLocked());
+            CHECK(r.fw.apps().activeId() == app::AppId::System && r.fw.apps().context().oldFlash.v180);
+            auto* sys = r.active<app::SystemApp>();                       // the notice moves into SYSTEM
+            CHECK(sys && sys->oldFlashNotice().find("v1.8.0") != std::string::npos);
+            r.key(pckey::Esc);
+            CHECK(r.fw.apps().activeId() == app::AppId::MainMenu);
+            r.ws().memory.store('B', 7.0);
+            r.fw.apps().context().markDirty();
+            board::host::advance(3000);
+            r.settle();
+            CHECK(r.fw.saves() == 0);                                         // the new record stays absent
+            std::vector<std::uint8_t> blob;
+            CHECK(!storage::RecordStore(board::storageFlash()).load(blob));
+        }
+        CHECK(legacy.raw() == legacyBefore && legacy.writes() == legacyWrites);   // the old store is never written
+        // once a new record exists (written by v1.23.0 after the import) nothing is said
+        {
+            Workspace mine;
+            mine.memory.store('A', 9.0);
+            CHECK(storage::RecordStore(board::storageFlash()).save(serializeWorkspace(mine)));
+        }
+        {
+            testrig::Rig r(&legacy);
+            CHECK(r.fw.loadedFromFlash() && !r.fw.migrated() && !r.fw.storageLocked());
+            CHECK(r.fw.apps().activeId() == app::AppId::MainMenu && r.fw.apps().context().oldFlashNotice.empty());
+            CHECK(r.ws().memory.recall('A') == 9.0);
+        }
+        CHECK(legacy.raw() == legacyBefore);
+        storage::RecordStore(board::storageFlash()).eraseAll();
+    }
+#else
     // ================================================================ migration of a v1.8.0 workspace
     board::init();
     {
@@ -198,5 +249,6 @@ int main() {
         }
         storage::RecordStore(board::storageFlash()).eraseAll();
     }
+#endif
     return testutil::finish("board_profile_test");
 }

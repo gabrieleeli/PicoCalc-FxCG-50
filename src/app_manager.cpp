@@ -1,8 +1,8 @@
 #include "app.hpp"
 #include <cstring>
 #include "expression.hpp"
-#if FXAI_SERVICE_FLASHMIG
-#include "flash_migration.hpp"
+#if FXAI_SERVICE_OLDFLASH
+#include "rooted_fs.hpp"
 #endif
 #include <cstdio>
 #include <exception>
@@ -28,8 +28,8 @@ bool Context::fileRootActive() const noexcept {
     return manager_.activeId_ == AppId::EActivity || (strip_.active && strip_.owner == AppId::EActivity);
 }
 files::FileSystem* Context::rootedFiles(files::FileSystem& sd) {
-#if FXAI_SERVICE_FLASHMIG
-    if (!rooted_ || rootedBase_ != &sd) { rooted_ = fmig::makeRooted(sd, fileRoot_); rootedBase_ = &sd; }
+#if FXAI_SERVICE_OLDFLASH
+    if (!rooted_ || rootedBase_ != &sd) { rooted_ = oldflash::makeRooted(sd, fileRoot_); rootedBase_ = &sd; }
     return rooted_.get();
 #else
     return &sd;

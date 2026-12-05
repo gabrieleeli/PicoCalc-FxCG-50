@@ -84,10 +84,10 @@
 #if FXAI_BOARD_PICO_PLUS_2W
 // v1.23.0 (Pimoroni Pico Plus 2 W): the firmware partition runs up to the
 // diagnostic sector, right before BTstack (0xEFC000); every user file lives on
-// the microSD. The LittleFS of v1.9.0-v1.22.1 keeps its old address and
-// geometry (0x401000, up to BTstack) and is only read, to copy its files to the
-// microSD (src/flash_migration.cpp): its last block is the new diagnostic sector,
-// which DIAG writes only after the migration (system_app.cpp).
+// the microSD. The LittleFS of v1.9.0-v1.22.1 was at 0x401000, up to BTstack
+// (v1.23.0 copied its files to the microSD; v1.24.0 only reads its superblock
+// to warn, old_flash.hpp): its last block is the diagnostic sector, which DIAG
+// writes at every run since v1.24.0 (system_app.cpp).
 #ifndef FXAI_FLASH_DIAG_OFFSET
 #define FXAI_FLASH_DIAG_OFFSET (FXAI_FLASH_BT_OFFSET - 4096u)
 #endif
@@ -156,14 +156,13 @@ inline constexpr std::size_t kFlashPageBytes = 256u;
 inline constexpr std::size_t kFirmwarePartitionBytes = FXAI_FIRMWARE_PARTITION_BYTES;
 inline constexpr std::size_t kFlashDiagOffset = FXAI_FLASH_DIAG_OFFSET;
 #if FXAI_BOARD_PICO_PLUS_2W
-// v1.23.0: LittleFS of v1.9.0-v1.22.1 (read only; the first two blocks hold the
-// superblock, erased once every file is verified on the microSD).
+// LittleFS of v1.9.0-v1.22.1 (0x401000 up to BTstack). v1.24.0: the firmware
+// only reads its first two blocks (the superblock pair) to warn whoever skipped
+// v1.23.0 (old_flash.hpp), while the image stays below them; the whole area is
+// modelled only on the host, where tests write the file system of v1.22.1.
 inline constexpr std::size_t kLegacyFsOffset = FXAI_LEGACY_FS_OFFSET;
 inline constexpr std::size_t kLegacyFsSize = FXAI_LEGACY_FS_SIZE;
 inline constexpr std::size_t kLegacyFsSuperblockBytes = 2u * 4096u;
-// The image must not reach these areas while their migrations exist
-// (cmake/check_firmware_size.cmake checks the same bounds after every build).
-inline constexpr std::size_t kLegacyRecordCeiling = 4u * 1024u * 1024u - 128u * 1024u;   // v1.8.0 record
 #else
 inline constexpr std::size_t kFlashFsOffset = FXAI_FLASH_FS_OFFSET;
 inline constexpr std::size_t kFlashFsSize = FXAI_FLASH_FS_SIZE;
@@ -174,8 +173,8 @@ inline constexpr std::size_t kFlashRecordOffset = FXAI_FLASH_RECORD_OFFSET;
 inline constexpr std::size_t kFlashRecordSize = FXAI_FLASH_RECORD_SIZE;
 // Workspace record store of the v1.8.0 firmware (always built for the Pico 2 W:
 // last 128 KB of a 4 MB flash). On the Pico Plus 2 W this area lies inside the
-// firmware partition, above the image: it is only ever read, to migrate a
-// workspace saved by a v1.8.0 firmware that ran on the same module.
+// firmware partition: v1.24.0 only reads it, while the image stays below it, to
+// warn that a workspace of v1.8.0 was not imported (old_flash.hpp).
 inline constexpr std::size_t kLegacyRecordOffset = 4u * 1024u * 1024u - 128u * 1024u;
 inline constexpr std::size_t kLegacyRecordSize = 128u * 1024u;
 // Bytes at the end of the flash that are never written (RP2350-E10).
@@ -206,11 +205,6 @@ inline constexpr std::size_t kCore1StackBytes = 4u * 1024u;
 static_assert(kFirmwarePartitionBytes % kFlashSectorBytes == 0, "firmware partition must be made of whole sectors");
 static_assert(kFlashDiagOffset == kFirmwarePartitionBytes && kFlashDiagOffset + kFlashSectorBytes == kFlashBtOffset,
               "v1.23.0: the diagnostic sector follows the firmware partition and precedes BTstack");
-static_assert(kLegacyFsOffset % kFlashSectorBytes == 0 && kLegacyFsSize % kFlashSectorBytes == 0 &&
-              kLegacyFsOffset + kLegacyFsSize == kFlashBtOffset,
-              "the LittleFS of v1.22.1 keeps its address and geometry (0x401000 up to BTstack)");
-static_assert(kLegacyFsOffset == 0x401000u && kLegacyFsSize == 2812u * 4096u, "geometry of the v1.22.1 LittleFS");
-static_assert(kLegacyRecordCeiling <= kLegacyFsOffset, "v1.8.0 record below the old LittleFS");
 #else
 static_assert(kFlashFsOffset % kFlashSectorBytes == 0, "LittleFS must start on a sector boundary");
 static_assert(kFlashFsSize % kFlashSectorBytes == 0, "LittleFS size must be a multiple of 4 KiB");

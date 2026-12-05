@@ -44,17 +44,12 @@ void putRecord(const std::vector<std::uint8_t>& blob) {
 // Il record della v1.23.0 dopo la migrazione: sezione 0x0001 con "finita" e i conteggi.
 std::vector<std::uint8_t> migratedRecord() {
     Workspace ws;
-#if FXAI_SERVICE_FLASHMIG
-    ws.archive.migrated = true; ws.archive.copied = 7; ws.archive.identical = 2; ws.archive.conflicts = 1; ws.archive.folders = 3;
-    ws.archive.snapshot = "FLASHOLD"; ws.archive.listCrc = 0x12345678u;
-#else
     std::vector<std::uint8_t> d{1};
     for (std::uint32_t v : {7u, 2u, 1u, 0u, 3u}) for (int k = 0; k < 4; ++k) d.push_back(static_cast<std::uint8_t>(v >> (8 * k)));
     d.push_back(8); d.push_back(0);
     for (char ch : std::string("FLASHOLD")) d.push_back(static_cast<std::uint8_t>(ch));
     for (int k = 0; k < 4; ++k) d.push_back(static_cast<std::uint8_t>(0x12345678u >> (8 * k)));
     ws.preservedSections.push_back(RecordSection{0x0001, 1, d});
-#endif
     return serializeWorkspace(ws);
 }
 std::string intLine(testrig::Rig& r) {
@@ -189,7 +184,6 @@ int main() {
             again.closeError();
             CHECK(again.ws().settings.lcdBacklight == 77 && noticeShown(again));
         }
-#if !FXAI_SERVICE_FLASHMIG
         board::host::setFileSystem(&board::host::ramCard());
         {
             testrig::Rig withSd;                                              // con la microSD: stesso avviso, nessuna copia
@@ -199,7 +193,6 @@ int main() {
             CHECK(withSd.fw.apps().activeId() == app::AppId::MainMenu);
         }
         CHECK(model.raw() == before && model.writes() == writes);
-#endif
         board::host::setFileSystem(&board::host::ramCard());
     }
 
@@ -253,6 +246,80 @@ int main() {
         }
         board::host::resetOldFlashSuperblock();
         board::host::setFileSystem(&board::host::ramCard());
+        blank(model);
+    }
+
+    // ================================================================ 6. sezione 0x0001 della v1.23.0 conservata byte per byte
+    {
+        const std::vector<std::uint8_t> blob = migratedRecord();
+        Workspace ws;
+        CHECK(deserializeWorkspace(blob.data(), blob.size(), ws));
+        const RecordSection* sec = nullptr;
+        for (const RecordSection& s : ws.preservedSections) if (s.id == 0x0001) sec = &s;
+        CHECK(sec != nullptr && sec->version == 1 && sec->data.size() == 35);
+        const std::vector<std::uint8_t> again = serializeWorkspace(ws);
+        CHECK(again == blob);                                                 // riscritta identica
+        // ...anche dopo l'autosalvataggio del firmware (ritorno alla v1.23.0 possibile)
+        blank(model);
+        putRecord(blob);
+        {
+            testrig::Rig r;
+            r.ws().settings.lcdBacklight = 55; r.fw.apps().context().markDirty();
+            board::host::advance(5000); r.settle();
+            CHECK(r.fw.saves() >= 1);
+        }
+        std::vector<std::uint8_t> saved;
+        CHECK(storage::RecordStore(board::storageFlash()).load(saved));
+        Workspace back;
+        CHECK(deserializeWorkspace(saved.data(), saved.size(), back) && back.settings.lcdBacklight == 55);
+        bool same = false;
+        for (const RecordSection& s : back.preservedSections) if (s.id == 0x0001) same = sec && s == *sec;
+        CHECK(same);
+    }
+
+    // ================================================================ 7. record della v1.8.0 dal firmware: avviso, niente salvataggi
+    {
+        blank(model);
+        putRecord({});
+        storage::RamFlash v180(cfg::kLegacyRecordSize);
+        {
+            storage::RecordStore old(v180);
+            CHECK(old.save(serializeWorkspace(Workspace{})));
+        }
+        const auto before = v180.raw();
+        {
+            testrig::Rig r(&v180);
+            CHECK(r.fw.apps().activeId() == app::AppId::System && r.fw.storageLocked());
+            auto* sys = r.active<app::SystemApp>();
+            CHECK(sys && sys->oldFlashNotice().find("v1.8.0 non ancora importato") != std::string::npos);
+            r.key(pckey::Esc);
+            CHECK(intLine(r).find("workspace della v1.8.0 non importato") != std::string::npos);
+            r.ws().settings.lcdBacklight = 33; r.fw.apps().context().markDirty();
+            board::host::advance(5000); r.settle();
+            CHECK(r.fw.saves() == 0);
+        }
+        std::vector<std::uint8_t> none;
+        CHECK(!storage::RecordStore(board::storageFlash()).load(none));      // la v1.23.0 puo' ancora importarlo
+        CHECK(v180.raw() == before);
+    }
+
+    // ================================================================ 8. DIAG FLS non tocca la flash vecchia
+    {
+        loadFixture(model);
+        putRecord({});
+        const std::vector<std::uint8_t> before = model.raw();
+        const std::size_t writes = model.writes();
+        testrig::Rig r;
+        r.closeError();
+        r.key(pckey::Esc);                                                    // chiude l'avviso
+        r.home(); r.type("g");
+        auto* sys = r.active<app::SystemApp>();
+        CHECK(sys != nullptr);
+        r.key(pckey::F2);
+        bool fls = false;
+        if (sys) for (const auto& l : sys->diagnostics()) fls = fls || (l.second.rfind("FLS ", 0) == 0 && l.first);
+        CHECK(fls);
+        CHECK(model.raw() == before && model.writes() == writes);
         blank(model);
     }
     return testutil::finish("old_flash_test");

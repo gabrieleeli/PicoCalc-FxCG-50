@@ -37,8 +37,6 @@ public:
 #if FXAI_BOARD_PICO_PLUS_2W
     link::Port* serialPort() override { return board::serialPort(); }
     net::Fetcher* fetcher() override { return board::fetcher(); }
-    storage::FlashDevice* legacyFileFlash() override { return board::legacyFileFlash(); }
-    storage::FlashDevice* legacySuperblockFlash() override { return board::legacySuperblockFlash(); }
     storage::FlashDevice* oldFlashSuperblock() override { return board::oldFlashSuperblock(); }
 #endif
 };

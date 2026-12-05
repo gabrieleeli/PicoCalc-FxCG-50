@@ -1001,8 +1001,6 @@ public:
     void draw(Context& ctx, gfx::Canvas& c) override;
     const std::vector<std::pair<bool, std::string>>& diagnostics() const noexcept { return diagLines_; }
 #if FXAI_BOARD_PICO_PLUS_2W
-    bool tick(Context& ctx) override;                    // v1.23.0: copia dei file della flash (F3 FLASH)
-    bool flashView() const noexcept { return flash_; }
     // v1.24.0: avviso a schermo intero della flash delle versioni <= v1.22.1 ("" = nessuno).
     const std::string& oldFlashNotice() const noexcept { return notice_; }
 #endif
@@ -1013,7 +1011,6 @@ private:
     bool info_{false};
     bool confirmReset_{false};
 #if FXAI_BOARD_PICO_PLUS_2W
-    bool flash_{false}, flashFromBoot_{false};           // v1.23.0: schermata SYSTEM > FLASH
     std::string notice_;                                 // v1.24.0: avviso della flash vecchia
 #endif
     // DIAG: self-tests for the validation on the PicoCalc (diagnostics.hpp)

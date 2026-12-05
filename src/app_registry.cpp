@@ -309,10 +309,9 @@ const char* const kHRunCore[] = {"run_matrix.hpp", nullptr};
 const char* const kHModels[] = {"app_models.hpp", nullptr};
 const char* const kHGraphCore[] = {"graph_model.hpp", "graph_engine.hpp", "graph_solve.hpp", "table_model.hpp", "graph_view.hpp", "limits.hpp", nullptr};
 const char* const kHFiles[] = {"file_store.hpp", "graph_file.hpp", "pict.hpp", "csv_io.hpp", nullptr};
-#if FXAI_SERVICE_FLASHMIG
-// v1.23.0 (Plus): SYSTEM > FLASH e la riga INT di DIAG (migrazione dei file della flash).
-// v1.24.0: avviso e riga INT del controllo in sola lettura della flash vecchia.
-const char* const kHDiag[] = {"diagnostics.hpp", "flash_migration.hpp", "old_flash.hpp", nullptr};
+#if FXAI_SERVICE_OLDFLASH
+// v1.24.0 (Plus): avviso e riga INT del controllo in sola lettura della flash vecchia.
+const char* const kHDiag[] = {"diagnostics.hpp", "old_flash.hpp", nullptr};
 #else
 const char* const kHDiag[] = {"diagnostics.hpp", nullptr};
 #endif

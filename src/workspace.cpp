@@ -87,9 +87,6 @@ void Workspace::resetAll() {
 #if FXAI_SERVICE_UNITS
     conversion = ConversionState{};
 #endif
-#if FXAI_SERVICE_FLASHMIG
-    archive = ArchiveState{};
-#endif
 #if FXAI_BOARD_PICO_PLUS_2W
     damagedSections.clear();
     recordOrigin.clear();

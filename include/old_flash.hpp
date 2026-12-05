@@ -8,7 +8,9 @@
 //    (8 KiB a 0x401000): tutti 0xFF = niente da copiare (mai formattato, o
 //    chiuso dalla migrazione della v1.23.0); qualsiasi altro contenuto = file
 //    non ancora copiati (ANALISI_FONTI_v1.24.0, D2);
-//  - il record della v1.8.0 (0x3E0000, A/B) quando il record nuovo manca (D3);
+//  - il record della v1.8.0 (0x3E0000, A/B) quando il record nuovo manca (D3):
+//    finche' c'e', il firmware non scrive il record nuovo (la v1.23.0 lo importa
+//    solo se il record nuovo manca);
 //  - la sezione 0x0001 «Archivio» scritta dalla v1.23.0, se c'e' (solo per la
 //    riga INT di DIAG, D6).
 // Non scrive e non cancella nulla. Le regioni sono FlashRegion di sola lettura
