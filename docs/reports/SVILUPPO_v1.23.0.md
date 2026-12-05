@@ -114,9 +114,19 @@ codice: `storage.cpp`, `workspace*.cpp`, `Firmware::saveNow()` e
 
 Tempi sull'host (`tools/storage_bench.cpp`, compilato contro la v1.22.1 e la
 v1.23.0, stesso workspace: 200 righe di cronologia, 6 liste da 900, Mat A
-20×20, 10 funzioni; record di MISURA_RECORD B; mediane):
+20×20, 10 funzioni; record di 73 811 B in entrambe; tre esecuzioni alternate
+v1.22.1/v1.23.0 sullo stesso PC, ciascuna con la mediana delle sue ripetizioni):
 
-MISURA_TEMPI
+| Misura | v1.22.1 (`0c84348`) | v1.23.0 | Differenza |
+|---|---|---|---|
+| Autosalvataggio (serializzazione e slot A/B, mediana di 60) | 1,748 / 1,524 / 1,520 ms → **1,524 ms** | 1,688 / 1,450 / 1,642 ms → **1,642 ms** | nel rumore (le singole esecuzioni si sovrappongono: 1,45–1,75 ms) |
+| Apertura e primo disegno di 20 modalità, poi MENU (mediana di 15 giri) | 13,70 / 13,95 / 13,52 ms → **13,70 ms** | 13,39 / 12,89 / 13,29 ms → **13,29 ms** | −3 % |
+| Run-Matrix: 50 calcoli con la cronologia piena e 80 scorrimenti (mediana di 5) | 363,0 / 372,8 / 351,1 ms → **363,0 ms** | 350,4 / 353,9 / 356,5 ms → **353,9 ms** | −3 % |
+
+Nessuna differenza misurabile: lo stato di lavoro segue lo stesso codice
+della v1.22.1 (stesso record, stessi byte) e non tocca la SD. I tempi sono
+del PC, non del Cortex-M33: contano i rapporti; le esecuzioni sono state
+fatte mentre un fuzzer occupava un altro core, alternando le due versioni.
 
 Sul dispositivo i tempi si misurano con HW-388.
 

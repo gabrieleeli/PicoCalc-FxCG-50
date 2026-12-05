@@ -41,8 +41,8 @@ la copia dei file della v1.22.1. **Nessuna prova su hardware.**
 | Suite | Pico Plus 2 W | Pico 2 W |
 |---|---|---|
 | CTest (`tests/run_host_tests.sh`) | **86/86**: 82 suite C++ con **50 525** controlli (nuove: `flash_migration_test` 9 896, `flash_migration_v1221_test` 99, `legacy_readonly_test` 23, `storage_split_test` 130; `architecture_test` 3 667), `mem_pools_smoke`, `python_modules_test`, `sd_interop_test`, `link_tool_test`, `libraries_index_test` | **55/55**: 54 suite con **16 998** controlli (`architecture_test` 2 680), `mem_pools_smoke` |
-| AddressSanitizer + UBSan bloccante (`--sanitize`) | 86/86 sul codice finale | MISURA_ASAN_P2W |
-| ThreadSanitizer (`--tsan`) | superato | MISURA_TSAN_P2W |
+| AddressSanitizer + UBSan bloccante (`--sanitize`) | 86/86 sul codice finale (dopo E10) | 55/55 sul codice finale |
+| ThreadSanitizer (`--tsan`) | superato | superato |
 | Relay AI (Python, `unittest`) | 15/15 | — |
 | Fuzzing (≥ 300 s per harness nuovo o toccato) | MISURA_FUZZ | — |
 | Compatibilità | la flash **reale** della v1.22.1 e il suo record («Archivio file» = Flash interna) si migrano senza perdite (`flash_migration_v1221_test`); il lettore con `LFS_READONLY` legge la stessa flash (`legacy_readonly_test`) | record della v1.22.0 come nella v1.22.1 |
