@@ -1,5 +1,8 @@
-// Nucleo di Conic Graphs (v1.17.0): vedi conic.hpp.
+// Nucleo di Conic Graphs (v1.17.0): vedi conic.hpp. v1.25.0: vertici, fuochi,
+// asintoti ed eccentricita' dal modulo comune delle coniche (conic_math.hpp),
+// lo stesso di Geometry; qui resta solo la scelta del modello.
 #include "conic.hpp"
+#include "conic_math.hpp"
 #include "expression.hpp"
 #include "mode_codec.hpp"
 #include <algorithm>
@@ -16,6 +19,24 @@ double K(const State& s) { return s.coef[3]; }
 double R(const State& s) { return s.coef[4]; }
 std::string fmt(double v) { char b[32]; std::snprintf(b, sizeof b, "%.10G", std::abs(v) < 1e-13 ? 0.0 : v); return b; }
 std::string pt(const std::array<double, 2>& p) { return "(" + fmt(p[0]) + ", " + fmt(p[1]) + ")"; }
+// Forma canonica del modello (assi paralleli a quelli cartesiani).
+conicmath::Canonical canonicalOf(const State& s) {
+    conicmath::Canonical c;
+    c.x = H(s); c.y = K(s);
+    switch (s.model) {
+    case Model::ParabolaY: c.type = conicmath::Type::Parabola; c.phi = A(s) > 0 ? Pi / 2 : -Pi / 2; c.p = 1 / (2 * std::abs(A(s))); break;
+    case Model::ParabolaX: c.type = conicmath::Type::Parabola; c.phi = A(s) > 0 ? 0 : Pi; c.p = 1 / (2 * std::abs(A(s))); break;
+    case Model::Circle: c.type = conicmath::Type::Ellipse; c.a = c.b = R(s); break;
+    case Model::Ellipse:
+        c.type = conicmath::Type::Ellipse;
+        if (A(s) >= B(s)) { c.a = A(s); c.b = B(s); } else { c.a = B(s); c.b = A(s); c.phi = Pi / 2; }
+        break;
+    case Model::HyperbolaX: c.type = conicmath::Type::Hyperbola; c.a = A(s); c.b = B(s); break;
+    default: c.type = conicmath::Type::Hyperbola; c.a = B(s); c.b = A(s); c.phi = Pi / 2; break;
+    }
+    return c;
+}
+std::array<double, 2> arr(conicmath::Pt p) { return {p.x, p.y}; }
 } // namespace
 
 const char* modelName(Model m) noexcept {
@@ -101,26 +122,24 @@ Result solve(const State& s, Solve what) {
     const bool parabola = s.model == Model::ParabolaX || s.model == Model::ParabolaY;
     const bool hyper = s.model == Model::HyperbolaX || s.model == Model::HyperbolaY;
     auto notFor = [&]() -> Result { throw MathError(std::string("Math ERROR: ") + solveName(what) + " non vale per " + modelName(s.model)); };
+    const conicmath::Canonical c = canonicalOf(s);
+    conicmath::Pt pts[4];
     switch (what) {
-    case Solve::Vertex:
-        if (parabola) r.points.push_back({H(s), K(s)});
-        else if (s.model == Model::Ellipse) { r.points = {{H(s) - A(s), K(s)}, {H(s) + A(s), K(s)}, {H(s), K(s) - B(s)}, {H(s), K(s) + B(s)}}; }
-        else if (s.model == Model::HyperbolaX) r.points = {{H(s) - A(s), K(s)}, {H(s) + A(s), K(s)}};
-        else if (s.model == Model::HyperbolaY) r.points = {{H(s), K(s) - B(s)}, {H(s), K(s) + B(s)}};
-        else return notFor();
+    case Solve::Vertex: {
+        if (s.model == Model::Circle) return notFor();
+        const int n = conicmath::vertices(c, pts);
+        // ellisse: prima i vertici sull'orizzontale, poi sulla verticale (ordine della v1.17.0)
+        static const int vertical[4] = {3, 2, 0, 1};
+        for (int i = 0; i < n; ++i) r.points.push_back(arr(pts[s.model == Model::Ellipse && c.phi != 0 ? vertical[i] : i]));
         break;
-    case Solve::Focus:
-        if (s.model == Model::ParabolaY) r.points.push_back({H(s), K(s) + 1 / (4 * A(s))});
-        else if (s.model == Model::ParabolaX) r.points.push_back({H(s) + 1 / (4 * A(s)), K(s)});
-        else if (s.model == Model::Ellipse) {
-            if (A(s) >= B(s)) { const double c = std::sqrt(A(s) * A(s) - B(s) * B(s)); r.points = {{H(s) - c, K(s)}, {H(s) + c, K(s)}}; }
-            else { const double c = std::sqrt(B(s) * B(s) - A(s) * A(s)); r.points = {{H(s), K(s) - c}, {H(s), K(s) + c}}; }
-        } else if (hyper) {
-            const double c = std::sqrt(A(s) * A(s) + B(s) * B(s));
-            if (s.model == Model::HyperbolaX) r.points = {{H(s) - c, K(s)}, {H(s) + c, K(s)}};
-            else r.points = {{H(s), K(s) - c}, {H(s), K(s) + c}};
-        } else return notFor();
+    }
+    case Solve::Focus: {
+        if (s.model == Model::Circle) return notFor();
+        const int n = conicmath::foci(c, pts);
+        for (int i = 0; i < n; ++i) r.points.push_back(arr(pts[i]));
+        if (n == 1 && !parabola) r.points.push_back(arr(pts[0]));     // ellisse con A = B: due fuochi coincidenti
         break;
+    }
     case Solve::Center:
         if (parabola) return notFor();
         r.points.push_back({H(s), K(s)});
@@ -129,17 +148,17 @@ Result solve(const State& s, Solve what) {
         if (s.model != Model::Circle) return notFor();
         r.value = R(s); r.hasValue = true;
         break;
-    case Solve::Asymptote:
+    case Solve::Asymptote: {
         if (!hyper) return notFor();
-        // y - K = ±(B/A)(x - H)
-        r.lines = {{B(s) / A(s), K(s) - B(s) / A(s) * H(s)}, {-B(s) / A(s), K(s) + B(s) / A(s) * H(s)}};
+        conicmath::Line l[2];
+        conicmath::asymptotes(c, l);
+        for (const auto& x : l) r.lines.push_back({-x.a / x.b, -x.c / x.b});     // y = m x + q
+        if (r.lines[0][0] < r.lines[1][0]) std::swap(r.lines[0], r.lines[1]);
         break;
+    }
     case Solve::Eccentricity:
         r.hasValue = true;
-        if (parabola) r.value = 1;
-        else if (s.model == Model::Circle) r.value = 0;
-        else if (s.model == Model::Ellipse) { const double a = std::max(A(s), B(s)), b = std::min(A(s), B(s)); r.value = std::sqrt(1 - (b * b) / (a * a)); }
-        else r.value = std::sqrt(A(s) * A(s) + B(s) * B(s)) / (s.model == Model::HyperbolaX ? A(s) : B(s));
+        r.value = conicmath::eccentricity(c);
         break;
     }
     for (const auto& p : r.points) r.text += (r.text.empty() ? "" : "  ") + pt(p);

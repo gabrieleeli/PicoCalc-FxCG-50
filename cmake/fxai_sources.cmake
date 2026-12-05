@@ -165,6 +165,9 @@ fxai_feature(MODE SPREADSHEET  BOARDS PICO_PLUS_2W SYMBOLS SpreadsheetApp SOURCE
 fxai_feature(MODE DYNAGRAPH    BOARDS PICO_PLUS_2W SYMBOLS DynaGraphApp SOURCES src/dyna.cpp src/apps/dyna_app.cpp)
 fxai_feature(MODE RECURSION    BOARDS PICO_PLUS_2W SYMBOLS RecursionApp SOURCES src/recursion.cpp src/apps/recursion_app.cpp)
 fxai_feature(MODE CONICGRAPHS  BOARDS PICO_PLUS_2W SYMBOLS ConicGraphsApp SOURCES src/conic.cpp src/apps/conic_app.cpp)
+# v1.25.0: matematica delle coniche comune a Conic Graphs e Geometry (forma generale ruotata,
+# elementi, tangenti, intersezioni, riconoscimento dei luoghi), solo Pimoroni Pico Plus 2 W.
+fxai_feature(SERVICE CONICMATH  BOARDS PICO_PLUS_2W SYMBOLS 2fx9conicmath SOURCES src/conic_math.cpp)
 fxai_feature(MODE PROGRAM      BOARDS PICO_PLUS_2W SYMBOLS ProgramApp SOURCES src/program_mode.cpp src/apps/program_app.cpp)
 fxai_feature(MODE FINANCIAL    BOARDS PICO_PLUS_2W SYMBOLS FinancialApp SOURCES src/financial.cpp src/apps/financial_app.cpp)
 fxai_feature(MODE LINK         BOARDS PICO_PLUS_2W SYMBOLS LinkApp SOURCES src/link_protocol.cpp src/apps/link_app.cpp)

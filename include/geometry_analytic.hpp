@@ -8,20 +8,22 @@
 // Formule chiamano queste funzioni. Formule e tolleranze: ANALISI_FONTI_v1.25.0
 // §4–§6. Ogni funzione che puo' non avere risultato restituisce false
 // ("indefinito") e lascia l'uscita invariata.
+#include "conic_math.hpp"
 #include <cstdint>
 #include <string>
 
 namespace fx::geo::ana {
 
-struct Pt { double x{}, y{}; };
-// Retta a x + b y + c = 0 con (a, b) != (0, 0).
-struct Line { double a{}, b{}, c{}; };
+// Punto e retta a x + b y + c = 0 ((a, b) != (0, 0)): gli stessi tipi del
+// modulo comune delle coniche (v1.25.0, fase 3), cosi' nessuna conversione.
+using Pt = conicmath::Pt;
+using Line = conicmath::Line;
 // Circonferenza di centro (x, y) e raggio r > 0.
 struct Circle { double x{}, y{}, r{}; };
 // Forma generale x² + y² + alpha x + beta y + gamma = 0.
 struct CircleGen { double alpha{}, beta{}, gamma{}; };
 // Quadrica A x² + B xy + C y² + D x + E y + F = 0 (analizzatore, §5).
-struct Quadric { double A{}, B{}, C{}, D{}, E{}, F{}; };
+using Quadric = conicmath::Quadric;
 
 // Tolleranze dichiarate (§6).
 constexpr double EpsDegenerate = 1e-12;    // triangoli degeneri, punti coincidenti, k = -1, concentriche

@@ -252,7 +252,7 @@ bool eulerLine(Pt a, Pt b, Pt c, Line& out) noexcept {
     Pt g, o;
     if (!centroid(a, b, c, g) || !circumcenter(a, b, c, o)) return false;
     if (distance(g, o) <= EpsDegenerate * scale3(a, b, c)) return false;     // equilatero
-    return lineThrough(g, o, out);
+    return ana::lineThrough(g, o, out);
 }
 
 bool ninePoint(Pt a, Pt b, Pt c, Circle& out) noexcept {
@@ -272,7 +272,7 @@ bool altitude(Pt a, Pt b, Pt c, Line& out) noexcept {
 
 bool median(Pt a, Pt b, Pt c, Line& out) noexcept {
     if (!triangle(a, b, c)) return false;
-    return lineThrough(a, midpoint(b, c), out);
+    return ana::lineThrough(a, midpoint(b, c), out);
 }
 
 bool classify(Pt a, Pt b, Pt c, TriangleKind& out) noexcept {

@@ -390,6 +390,59 @@ dalla modalità (`src/conic_math.cpp`), usato da Conic Graphs e da Geometry,
 con la forma generale A x² + B xy + C y² + D x + E y + F = 0 (rotazione con
 l'angolo θ = ½·atan2(B, A − C)) e l'analizzatore del §5.
 
+### 8.1 Modulo comune `fx::conicmath` (fatto nella fase 3)
+
+`include/conic_math.hpp` / `src/conic_math.cpp` (servizio `CONICMATH`, solo
+Pimoroni Pico Plus 2 W; nessuna interfaccia, nessuna allocazione). Conic
+Graphs ne usa vertici, fuochi, asintoti ed eccentricità (uscita invariata:
+`tests/base_modes_test.cpp` passa con gli stessi confronti esatti), Geometry
+ne usa i tipi `Pt`, `Line`, `Quadric` (`geometry_analytic.hpp`).
+
+- **Forma canonica** `Canonical {type, x, y, phi, a, b, p}`: centro (vertice
+  della parabola), angolo dell'asse focale (verso vertice → fuoco per la
+  parabola), semiassi a ≥ b (ellisse), a trasverso e b coniugato (iperbole),
+  p = distanza fuoco–direttrice (parabola, Y² = 2 p X nel riferimento locale).
+- **Elementi**: c = √(a² − b²) (ellisse), √(a² + b²) (iperbole), p/2
+  (parabola); fuochi C ∓ c u; vertici C ∓ a u, C ∓ b v; direttrici a distanza
+  a²/c dal centro (p/2 dal vertice); asintoti di direzione a u ± b v; e = c/a;
+  semilato retto b²/a (p); area π a b.
+- **Costruzioni**: fuoco + direttrice (V = punto medio fuoco–piede, p =
+  distanza), vertice + fuoco (p = 2|VF|), due fuochi + punto (a = semisomma o
+  semidifferenza delle distanze), cinque punti (autovettore del minimo
+  autovalore di Σ r rᵀ, r = [x², xy, y², x, y, 1], su punti normalizzati;
+  Jacobi 6×6).
+- **Parametrizzazione** (punto legato, animazione, Trace, luoghi): ellisse
+  C + a cos t u + b sin t v; iperbole C + a sec t u + b tan t v (t ∈ [0, 2π),
+  indefinito per |cos t| ≤ 1e-9); parabola V + (p t²/2) u + p t v (t ∈ [−10, 10]).
+- **Tangenti**: in un punto = polare; da un punto esterno: intersezione della
+  polare con la conica; il ramo 0 è quello in verso antiorario rispetto a
+  R → P (R = centro, fuoco per la parabola), come per la circonferenza
+  (GA-24). Interno (regione del fuoco): nessuna tangente; sulla curva: una;
+  centro dell'iperbole: nessuna; punto di un asintoto: una.
+- **Intersezioni**: retta nel riferimento locale normalizzato (equazione di
+  secondo grado, tangenza se il punto di minimo dista ≤ EpsTangent dalla
+  curva); circonferenza con u = tan(θ/2) (quartica; radici reali per
+  bisezione tra i punti critici; le tangenze sono i punti critici sulla curva;
+  θ = π a parte).
+- **Similitudini** (Transform): centro e direzione dell'asse trasformati,
+  a, b, p moltiplicati per √|det|; una mappa non simile è indefinita.
+- **Riconoscimento dei luoghi** (GA-80): al più 256 campioni finiti
+  (sottocampionati), normalizzati (media, scarto quadratico medio); in ordine
+  punto, retta (minimi quadrati totali), circonferenza (Kåsa), conica non
+  degenere (minimi quadrati algebrici); vince la prima con residuo massimo
+  (distanza al primo ordine, relativa alla scala della nuvola) ≤ tolleranza.
+
+### 8.3 Tolleranze dichiarate delle coniche
+
+| Costante | Valore | Uso |
+|---|---|---|
+| `EpsDisc` | 1e-9 | \|B² − 4AC\| ≤ EpsDisc·(A² + B² + C²): parabola |
+| `EpsDegenerate` | 1e-12 | conica degenere (rette, un punto), fuochi coincidenti, punti coincidenti (relativa alla scala) |
+| `EpsTangent` | 1e-9 | punto sulla curva e tangenza (distanza al primo ordine relativa alla scala) |
+| `EpsUnique` | 1e-10 | conica per cinque punti: secondo autovalore / massimo (non unica: quattro punti allineati) |
+| `EpsFit` | 1e-6 | riconoscimento del luogo: residuo massimo relativo alla dimensione della nuvola |
+| `MaxFitPoints` | 256 | campioni del riconoscimento (4 KB di pila) |
+
 ## 9. Interfaccia
 
 | Dove | Che cosa |
