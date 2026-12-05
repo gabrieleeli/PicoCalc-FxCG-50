@@ -89,6 +89,11 @@ int buildFlag(const std::string& name) {
         {"FXAI_SERVICE_UNITS", FXAI_SERVICE_UNITS}, {"FXAI_SERVICE_PHYSCONST", FXAI_SERVICE_PHYSCONST},
         {"FXAI_SERVICE_GRAPHPARITY", FXAI_SERVICE_GRAPHPARITY},
         {"FXAI_SERVICE_OLDFLASH", FXAI_SERVICE_OLDFLASH},   // v1.24.0
+#if FXAI_MODE_RECURSION
+        {"FXAI_MODE_RECURSION", 1},                         // v1.24.0: Recursion (solo Plus) nei file comuni
+#else
+        {"FXAI_MODE_RECURSION", 0},
+#endif
     };
     for (const auto& f : flags) if (name == f.name) return f.value;
     return -1;
@@ -287,11 +292,14 @@ int main() {
             // v1.19.0: Geometry esce dalle Base (parita' completa con il capitolo 14).
             // v1.21.0: Program esce dalle Base (capitolo 8 nei quattro linguaggi, Java compreso).
             // v1.22.0: Python esce dalle Base (capitolo 17: script in CODE/PY, CATALOG, moduli, import).
-            const std::set<AppId> v117Base = {AppId::Spreadsheet, AppId::DynaGraph, AppId::Recursion, AppId::ConicGraphs,
+            // v1.24.0: Recursion esce dalle Base (sezioni 5-45...5-49, RC-01...RC-39).
+            const std::set<AppId> v117Base = {AppId::Spreadsheet, AppId::DynaGraph, AppId::ConicGraphs,
                                               AppId::Financial, AppId::Link, AppId::PicturePlot};
             for (AppId id : v117Base)
                 ::testutil::report(appInfo(id).status == AppStatus::Base || !modeCompiled(id), "v1.17.0 modes are Base on the Plus", appInfo(id).name, 0, "Plus");
             ::testutil::report(appInfo(AppId::Geometry).status == AppStatus::Available || !modeCompiled(AppId::Geometry), "v1.19.0 Geometry e' Available", "Geometry", 0, "Plus");
+            ::testutil::report((appInfo(AppId::Recursion).status == AppStatus::Available && appInfo(AppId::Recursion).missing == nullptr) ||
+                               !modeCompiled(AppId::Recursion), "v1.24.0 Recursion e' Available", "Recursion", 0, "Plus");
             ::testutil::report((appInfo(AppId::Program).status == AppStatus::Available && appInfo(AppId::Program).missing == nullptr) || !modeCompiled(AppId::Program),
                                "v1.21.0 Program e' Available", "Program", 0, "Plus");
             // v1.21.0: sulla Plus snprintf e' quello della newlib (esatto): il printf del Pico SDK
@@ -520,6 +528,8 @@ int main() {
         const AppInfo& a = appInfoAt(i);
         if (!a.sources || a.id == AppId::Graph || a.id == AppId::Statistics) continue;   // Statistics draws statistical plots
         if (a.status == AppStatus::Base && (a.services & service::Graph2D) && (a.data & data::View)) continue;
+        // v1.24.0: Recursion (Available) disegna sulla V-Window di Graph (5-46, 5-47: V-WIN, ZOOM, pan).
+        if (a.id == AppId::Recursion && (a.services & service::Graph2D) && (a.data & data::View)) continue;
         for (const char* const* src = a.sources; *src; ++src)
             ::testutil::report(codeOnly(readFile(*src)).find("ws.view.") == std::string::npos || a.id == AppId::Table,
                                "only Graph/Table use the V-Window", *src, 0, a.name);

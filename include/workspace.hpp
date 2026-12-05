@@ -460,6 +460,10 @@ struct Workspace final : NameResolver, CollectionResolver, ServiceResolver {
     void setString(std::size_t index, std::string text);     // Str 1..20 (indice 0..19)
     void setFunctionMemory(std::size_t index, std::string expression);   // f1..f20 (indice 0..19)
     void setRecursionFormula(std::string formula);           // an+1 = f(rec_n, rec_an), "" = nessuna
+#if FXAI_MODE_RECURSION
+    // v1.24.0: formula del tipo (rec::Type) per la successione seq (0 a, 1 b, 2 c), controllata con rec::checkFormula.
+    void setRecursionTerm(int type, int seq, std::string formula);
+#endif
     int pixelTest(int row, int column) const override;
     std::string functionMemory(int n) const override;
     bool statisticVariable(const std::string& lowerName, double& out) const;

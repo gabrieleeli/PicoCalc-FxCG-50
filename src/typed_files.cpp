@@ -38,7 +38,12 @@ constexpr FileTypeInfo kTypes[FileTypeCount] = {
     {FileType::Geometry, "Geometry", "PICOCALC/GEOM", kGeomExt, true, fourcc('P', 'C', 'G', 'O'), 1, 8, limits::kTypedFileBytes, b::PicoPlus2W},
     {FileType::PicturePlot, "Picture Plot", "PICOCALC/PPLOT", kPplotExt, true, fourcc('P', 'C', 'P', 'P'), 1, 8, limits::kTypedFileBytes, b::PicoPlus2W},
     {FileType::DynaGraph, "Dyna Graph", "PICOCALC/DYNA", kDynaExt, true, fourcc('P', 'C', 'D', 'Y'), 1, 8, 64u * 1024u, b::PicoPlus2W},
+#if FXAI_BOARD_PICO_PLUS_2W
+    // v1.24.0: .pcrecur v2 (tre successioni per tipo, origine, stili; i v1 della v1.17.0 si leggono).
+    {FileType::Recursion, "Recursion", "PICOCALC/RECUR", kRecurExt, true, fourcc('P', 'C', 'R', 'C'), 2, 8, 64u * 1024u, b::PicoPlus2W},
+#else
     {FileType::Recursion, "Recursion", "PICOCALC/RECUR", kRecurExt, true, fourcc('P', 'C', 'R', 'C'), 1, 8, 64u * 1024u, b::PicoPlus2W},
+#endif
     {FileType::Conic, "Conic Graphs", "PICOCALC/CONIC", kConicExt, true, fourcc('P', 'C', 'C', 'N'), 1, 8, 64u * 1024u, b::PicoPlus2W},
     {FileType::Financial, "Financial", "PICOCALC/FIN", kFinExt, true, fourcc('P', 'C', 'F', 'N'), 1, 8, 64u * 1024u, b::PicoPlus2W},
     {FileType::Link, "Link", "PICOCALC/LINK", kLinkExt, true, fourcc('P', 'C', 'L', 'K'), 1, 8, 8u * 1024u * 1024u, b::PicoPlus2W},

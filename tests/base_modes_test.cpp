@@ -1,6 +1,7 @@
 // v1.17.0: nuclei delle modalita' Base (solo Pimoroni Pico Plus 2 W):
 // formule del foglio, Dyna, successioni, coniche, TVM, file .pcprog ed
 // evidenziazione, protocollo di Link, geometria, Picture Plot, MicroPython.
+#include "app_registry.hpp"
 #include "board_host.hpp"
 #include "conic.hpp"
 #include "dyna.hpp"
@@ -183,33 +184,36 @@ void dynaGraph() {
 }
 
 void recursion() {
+    // v1.24.0: il nucleo nuovo (tre tipi, an bn cn, origine) e' in recursion_test;
+    // qui gli stessi casi della v1.17.0 con le formule di an. Recursion non e' piu' Base.
+    CHECK(app::appInfo(app::AppId::Recursion).status == app::AppStatus::Available);
     Workspace ws;
     const EvalContext ec = ws.evalContext();
     rec::Setup s;
     s.type = rec::Type::An1;
-    s.formula = "2rec_an+1";
-    s.start = 0; s.end = 4; s.a0 = 1;
+    s.f[0] = "2rec_an+1";
+    s.start = 0; s.end = 4; s.init[0] = 1;
     auto rows = rec::table(s, ec);
-    CHECK(rows.size() == 5 && rows[0].a == 1 && rows[1].a == 3 && rows[4].a == 31 && rows[4].sum == 1 + 3 + 7 + 15 + 31);
-    s.formula = "rec_an+rec_n";                                 // dipende da n
+    CHECK(rows.size() == 5 && rows[0].v[0] == 1 && rows[1].v[0] == 3 && rows[4].v[0] == 31 && rows[4].sum[0] == 1 + 3 + 7 + 15 + 31);
+    s.f[0] = "rec_an+rec_n";                                    // dipende da n
     rows = rec::table(s, ec);
-    CHECK(rows[1].a == 1 && rows[2].a == 2 && rows[3].a == 4 && rows[4].a == 7);
+    CHECK(rows[1].v[0] == 1 && rows[2].v[0] == 2 && rows[3].v[0] == 4 && rows[4].v[0] == 7);
     // Fibonacci con an+2 = an+1 + an
-    s.type = rec::Type::An2; s.formula = "rec_an1+rec_an"; s.a0 = 1; s.a1 = 1; s.end = 9;
+    s.type = rec::Type::An2; s.f[0] = "rec_an1+rec_an"; s.init[0] = 1; s.init[1] = 1; s.end = 9;
     rows = rec::table(s, ec);
-    CHECK(rows.size() == 10 && rows[2].a == 2 && rows[5].a == 8 && rows[9].a == 55);
+    CHECK(rows.size() == 10 && rows[2].v[0] == 2 && rows[5].v[0] == 8 && rows[9].v[0] == 55);
     s.start = 5;
     rows = rec::table(s, ec);
-    CHECK(rows.size() == 5 && rows[0].n == 5 && rows[0].a == 8 && rows[0].sum == 8);
+    CHECK(rows.size() == 5 && rows[0].v[0] == 8 && rows[0].sum[0] == 8);
     // A-Z restano quelli della memoria
     ws.memory.store('K', 3);
-    s.type = rec::Type::An1; s.formula = "Krec_an"; s.start = 0; s.end = 3; s.a0 = 1;
+    s.type = rec::Type::An1; s.f[0] = "Krec_an"; s.start = 0; s.end = 3; s.init[0] = 1;
     rows = rec::table(s, ws.evalContext());
-    CHECK(rows[3].a == 27 && ws.memory.recall('K') == 3);
+    CHECK(rows[3].v[0] == 27 && ws.memory.recall('K') == 3);
     // errori
-    s.formula = "1/(rec_an-1)"; s.a0 = 1;
+    s.f[0] = "1/(rec_an-1)"; s.init[0] = 1;
     CHECK_THROWS(rec::table(s, ec));
-    s.formula = "rec_an"; s.start = 5; s.end = 2;
+    s.f[0] = "rec_an"; s.start = 5; s.end = 2;
     CHECK(!rec::validate(s).empty());
     s.start = 0; s.end = 1000;
     CHECK(!rec::validate(s).empty());
@@ -222,28 +226,31 @@ void recursion() {
     CHECK(!t.step(b) && t.done() == 10);
     t.runAll();
     CHECK(t.rows().size() == 101);
-    // ragnatela
-    std::vector<rec::Row> r3 = {{0, 1, 1}, {1, 2, 3}, {2, 3, 6}};
+    // ragnatela: (x0, 0), (x0, f(x0)), (f(x0), f(x0))...
+    rec::WebFunction f("rec_an+1", 0, ec);
     std::vector<double> xs, ys;
-    rec::cobweb(r3, xs, ys);
-    CHECK(xs.size() == ys.size() && xs.size() == 5 && xs[0] == 1 && ys[0] == 0 && ys[1] == 2 && xs[2] == 2 && ys[3] == 3);
+    CHECK(rec::webVertex(f, 1, 3, xs, ys) && xs.size() == 4 && xs[0] == 1 && ys[0] == 0 && ys[1] == 2 && xs[2] == 2 && ys[3] == 3);
     rec::State st;
-    st.type = rec::Type::An2; st.an2 = "rec_an1+rec_an"; st.sigma = false;
+    st.type = rec::Type::An2; st.f[1][0] = "rec_an1+rec_an"; st.sigma = false;
     std::vector<std::uint8_t> bytes;
     rec::encode(st, bytes);
     rec::State back;
-    CHECK(rec::decode(back, bytes.data(), bytes.size()) && back == st);
-    // File .pcrecur: sezione, formula an+1, Start/End/a0/a1; solo dati validi
-    const rec::FileData fd{st, "2rec_an+1", 1, 30, 1, 1};
+    CHECK(rec::decode(back, rec::SectionVersion, bytes.data(), bytes.size()) && back == st);
+    // File .pcrecur: sezione, formula an+1, Start/End, termini; solo dati validi
+    rec::FileData fd;
+    fd.state = st; fd.an1 = "2rec_an+1"; fd.start = 1; fd.end = 30; fd.init[0] = 1; fd.init[1] = 1;
     const auto fb = rec::encodeFile(fd);
     rec::FileData fr;
     CHECK(rec::decodeFile(fb.data(), fb.size(), fr) && fr == fd);
     CHECK(!rec::decodeFile(fb.data(), fb.size() - 1, fr));
-    for (const rec::FileData& bad : {rec::FileData{st, "", 5, 2, 0, 0}, rec::FileData{st, "", 0, 1000, 0, 0},
-                                     rec::FileData{st, "", 0.5, 3, 0, 0}, rec::FileData{st, "", 0, 3, INFINITY, 0}}) {
+    for (const auto& se : std::vector<std::pair<double, double>>{{5, 2}, {0, 1000}, {0.5, 3}}) {
+        rec::FileData bad = fd; bad.start = se.first; bad.end = se.second;
         const auto bb = rec::encodeFile(bad);
         CHECK(!rec::decodeFile(bb.data(), bb.size(), fr) && fr == fd);
     }
+    rec::FileData inf = fd; inf.init[0] = INFINITY;
+    const auto ib = rec::encodeFile(inf);
+    CHECK(!rec::decodeFile(ib.data(), ib.size(), fr) && fr == fd);
 }
 
 void conics() {

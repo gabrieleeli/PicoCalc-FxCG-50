@@ -118,10 +118,10 @@ void dynaGraph(std::unique_ptr<testrig::Rig>& r) {
 }
 
 void recursion(std::unique_ptr<testrig::Rig>& r) {
+    // v1.24.0: i tasti della parita' (F3 TYPE, F4 n.an··, OPTN FILE); il resto in recursion_flow_test.
     r->type("8");
     CHECK(r->fw.apps().activeId() == AppId::Recursion);
-    r->key(pk::F2);                                                         // EDIT an+1
-    r->type("2"); r->key(pk::F2); r->type("+1");                            // 2an+1
+    r->type("2"); r->key(pk::F2); r->type("+1");                            // an+1 = 2an+1
     r->key(pk::Enter);
     CHECK(r->ws().modeVars.recFormula == "2rec_an+1");
     r->ws().modeVars.recInitial[0] = 1;
@@ -129,22 +129,22 @@ void recursion(std::unique_ptr<testrig::Rig>& r) {
     r->key(pk::F6);                                                         // TABLE
     r->settle();
     CHECK(screen<RecursionApp>(*r) == "table" && !r->error());
-    r->key(pk::F5);                                                         // G-PLT
+    r->key(pk::F6);                                                         // GPH-PLT
     CHECK(screen<RecursionApp>(*r) == "graph");
     r->key(pk::Esc);
-    r->key(pk::F6);                                                         // WEB
+    r->key(pk::F4);                                                         // WEB-GPH
     CHECK(screen<RecursionApp>(*r) == "web");
-    r->key(pk::Esc); r->key(pk::Esc);
+    r->key(pk::Esc); r->key(pk::F1);                                        // FORMULA
     // an+2: Fibonacci
-    r->key(pk::F1);
+    r->key(pk::F3); r->key(pk::F3);                                         // TYPE an+2
     CHECK(r->ws().recursion.type == rec::Type::An2);
-    r->key(pk::F2); r->key(pk::F3); r->type("+"); r->key(pk::F2); r->key(pk::Enter);
-    CHECK(r->ws().recursion.an2 == "rec_an1+rec_an");
-    r->key(pk::F3); r->key(pk::F2); r->enter("FIBO");
+    r->key(pk::Enter); r->key(pk::F3); r->type("+"); r->key(pk::F2); r->key(pk::Enter);
+    CHECK(r->ws().recursion.f[1][0] == "rec_an1+rec_an");
+    r->key(pk::F8); r->key(pk::Down); r->key(pk::Enter); r->enter("FIBO");   // OPTN › SAVE·AS
     CHECK(fileExists("PICOCALC/RECUR/FIBO.pcrecur"));
-    // Il file porta anche Start, End, a0 e a1: OPEN li rimette
+    // Il file porta anche Start, End e i termini iniziali: OPEN li rimette
     r->ws().modeVars.recEnd = 9; r->ws().modeVars.recInitial[0] = 0; r->ws().recursion.type = rec::Type::An1;
-    r->key(pk::F3); r->key(pk::F1); r->key(pk::Enter);
+    r->key(pk::F8); r->key(pk::Enter); r->key(pk::Enter);                  // OPTN › OPEN
     CHECK(!r->error() && r->ws().modeVars.recEnd == 5 && r->ws().modeVars.recInitial[0] == 1 &&
           r->ws().recursion.type == rec::Type::An2 && r->ws().modeVars.recFormula == "2rec_an+1");
     r->home();

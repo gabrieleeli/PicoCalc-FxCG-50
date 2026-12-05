@@ -142,7 +142,17 @@ StoreTarget parseTarget(const std::string& text) {
         return index >= 1 && index <= max && compact[n] != '0';
     };
     int numberedIndex = 0;
+#if FXAI_MODE_RECURSION
+    // v1.24.0: "formula"->an, an+1, an+2, bn... cn+2 (VARS › RECURSION › FORMULA): indice -1 - (3 * tipo + successione).
+    {
+        static const char* const kRecTargets[9] = {"rec_an1", "rec_bn1", "rec_cn1", "rec_an2", "rec_bn2", "rec_cn2", "rec_an", "rec_bn", "rec_cn"};
+        static const char* const kRecLabels[9] = {"an+1", "bn+1", "cn+1", "an+2", "bn+2", "cn+2", "an", "bn", "cn"};
+        for (int i = 0; i < 9; ++i)
+            if (compact == kRecTargets[i]) { t.kind = StoreTarget::Kind::String; t.index = -1 - i; t.label = kRecLabels[i]; return t; }
+    }
+#else
     if (compact == "rec_an1") { t.kind = StoreTarget::Kind::String; t.index = -1; t.label = "an+1"; return t; }   // "formula"->an+1
+#endif
     if (numbered("str_", static_cast<int>(limits::kStrings), numberedIndex)) { t.kind = StoreTarget::Kind::String; t.index = numberedIndex - 1; t.label = "Str " + std::to_string(numberedIndex); return t; }
     if (numbered("f_", static_cast<int>(limits::kFunctionMemories), numberedIndex)) { t.kind = StoreTarget::Kind::FunctionMemory; t.index = numberedIndex - 1; t.label = "f" + std::to_string(numberedIndex); return t; }
     {
@@ -588,7 +598,15 @@ RunOutcome evaluateStatement(Workspace& ws, const std::string& raw, const std::s
         // Stringhe: "ABC" (anche ->Str n) o Str n da soli.
         std::string text;
         if (stringValue(ws, expr, text)) {
+#if FXAI_MODE_RECURSION
+            if (target.kind == StoreTarget::Kind::String && target.index < 0) {
+                const int k = -1 - target.index;
+                ws.setRecursionTerm(k / 3, k % 3, text);
+                out.storedIn = target.label;
+            }
+#else
             if (target.kind == StoreTarget::Kind::String && target.index < 0) { ws.setRecursionFormula(text); out.storedIn = target.label; }
+#endif
             else if (target.kind == StoreTarget::Kind::String) { ws.setString(static_cast<std::size_t>(target.index), text); out.storedIn = target.label; }
             else if (target.kind != StoreTarget::Kind::None) throw TypeError("Argument ERROR: una stringa si memorizza in Str 1-20", target.where.position, target.where.length);
             entry = HistoryEntry{};

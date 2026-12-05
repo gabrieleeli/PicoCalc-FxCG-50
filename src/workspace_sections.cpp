@@ -184,7 +184,11 @@ const SectionCodec kCodecs[] = {
     {TableId, 1, tablePresent, tableEncode, tableDecode, tableReset},   // v1.22.1: 0x0106
 #endif
 #if FXAI_MODE_RECURSION
-    FXAI_MODE_CODEC(rec, recursion, Recursion),
+    // v1.24.0: sezione 0x0107 versione 2 (la versione 1 della v1.17.0 si legge ancora).
+    {modeId(app::AppId::Recursion), rec::SectionVersion, [](const Workspace& ws) { rec::State d; rec::reset(d); return !(ws.recursion == d); },
+     [](const Workspace& ws, std::vector<std::uint8_t>& out) { rec::encode(ws.recursion, out); },
+     [](Workspace& ws, std::uint16_t v, const std::uint8_t* d, std::size_t n) { return rec::decode(ws.recursion, v, d, n); },
+     [](Workspace& ws) { rec::reset(ws.recursion); }},
 #endif
 #if FXAI_MODE_CONICGRAPHS
     FXAI_MODE_CODEC(conic, conic, ConicGraphs),

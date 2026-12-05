@@ -206,7 +206,12 @@ int listNumber(const std::string& lowerName){
     return v>=1&&v<=CollectionResolver::Slots?v:0;
 }
 bool isListName(const std::string& lowerName){return listNumber(lowerName)!=0;}
+#if FXAI_BOARD_PICO_PLUS_2W
+// v1.24.0: "rec_result" (VARS › RECURSION › Result).
+constexpr const char* kSpecialCollections[]={"tbl_result","rec_result"};   // VARS › EQUATION: SimRes... (equationMatrixIndex)
+#else
 constexpr const char* kSpecialCollections[]={"tbl_result"};   // VARS › EQUATION: SimRes... (equationMatrixIndex)
+#endif
 bool specialCollection(const std::string& lowerName){for(const char* n:kSpecialCollections)if(lowerName==n)return true;return rangeName(lowerName);}
 // "str_1".."str_20": Str 1-20 (testo; un nome riservato anche se non e' un numero).
 bool stringName(const std::string& n){

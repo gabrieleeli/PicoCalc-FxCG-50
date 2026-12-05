@@ -507,6 +507,9 @@ const Name kNames[] = {
     {"reg_r2", "r\xC2\xB2"}, {"reg_mse", "MSe"}, {"stat_q1", "Q1"}, {"stat_q3", "Q3"}, {"stat_med", "Med"}, {"stat_mod", "Mod"},
     {"stat_hstart", "H-Start"}, {"stat_hpitch", "H-pitch"},
 #if FXAI_BOARD_PICO_PLUS_2W
+    // v1.24.0: VARS › RECURSION › FORMULA e Result.
+    {"rec_an2", "an+2"}, {"rec_bn", "bn"}, {"rec_bn1", "bn+1"}, {"rec_bn2", "bn+2"}, {"rec_cn", "cn"}, {"rec_cn1", "cn+1"},
+    {"rec_cn2", "cn+2"}, {"rec_result", "Result"},
     // v1.18.0: VARS › STAT › PTS, INPUT, RESULT (TEST, INTR, DIST).
     {"stat_x1", "x1"}, {"stat_y1", "y1"}, {"stat_x2", "x2"}, {"stat_y2", "y2"}, {"stat_x3", "x3"}, {"stat_y3", "y3"},
     {"stat_in_n", "n"}, {"stat_in_mean", "\xEE\x80\x81"}, {"stat_in_sx", "sx"}, {"stat_in_n1", "n1"}, {"stat_in_n2", "n2"},
