@@ -1001,8 +1001,8 @@ public:
     void draw(Context& ctx, gfx::Canvas& c) override;
     const std::vector<std::pair<bool, std::string>>& diagnostics() const noexcept { return diagLines_; }
 #if FXAI_BOARD_PICO_PLUS_2W
-    bool tick(Context& ctx) override;                    // v1.23.0: copia dei file della flash (F3 FLASH)
-    bool flashView() const noexcept { return flash_; }
+    // v1.24.0: avviso a schermo intero della flash delle versioni <= v1.22.1 ("" = nessuno).
+    const std::string& oldFlashNotice() const noexcept { return notice_; }
 #endif
 private:
     void apply(Context& ctx);
@@ -1011,7 +1011,7 @@ private:
     bool info_{false};
     bool confirmReset_{false};
 #if FXAI_BOARD_PICO_PLUS_2W
-    bool flash_{false}, flashFromBoot_{false};           // v1.23.0: schermata SYSTEM > FLASH
+    std::string notice_;                                 // v1.24.0: avviso della flash vecchia
 #endif
     // DIAG: self-tests for the validation on the PicoCalc (diagnostics.hpp)
     bool diag_{false};
@@ -1370,7 +1370,48 @@ FXAI_BASE_APP(SpreadsheetApp, Spreadsheet)
 FXAI_BASE_APP(DynaGraphApp, DynaGraph)
 #endif
 #if FXAI_MODE_RECURSION
-FXAI_BASE_APP(RecursionApp, Recursion)
+// v1.24.0: come le modalita' Base, con la sonda di recursion_flow_test.
+class RecursionApp final : public App {
+public:
+    RecursionApp();
+    ~RecursionApp() override;
+    AppId id() const override { return AppId::Recursion; }
+    void enter(Context& ctx) override;
+    void leave(Context& ctx) override;
+    void key(Context& ctx, const KeyEvent& ev) override;
+    void draw(Context& ctx, gfx::Canvas& c) override;
+    bool tick(Context& ctx) override;
+    bool ownsSetup() const override { return true; }
+    std::string screenName() const;      // schermata attiva (test, simulatore)
+    bool open() const noexcept { return v_ != nullptr; }
+    // Stato osservabile (test, simulatore): schermata, riga dell'elenco, tabella
+    // (righe, primo n, colonne mostrate, cella), grafico (con, plt, phase, web),
+    // TRACE, puntatore, SKETCH, WEB (successione, linee, giudizio), calcolo in corso.
+    struct Probe {
+        std::string screen;
+        int line{0};
+        int field{0};                                     // campo selezionato di SET, SET UP, V-WIN, FACTOR
+        std::size_t rows{0};
+        int firstN{0};
+        std::vector<int> columns;
+        int row{0}, col{0};
+        std::string cell, graph;
+        bool sums{false};
+        int phaseX{-1}, phaseY{-1};
+        bool tracing{false};
+        std::string trace, pointer;
+        std::size_t sketches{0};
+        int webSeq{-1};
+        std::array<int, 3> webLines{};
+        std::string verdict;
+        bool running{false}, editing{false}, dualTable{false};
+        std::array<std::string, 6> fkeys;
+    };
+    Probe probe() const;
+    struct View;
+private:
+    std::unique_ptr<View> v_;
+};
 #endif
 #if FXAI_MODE_CONICGRAPHS
 FXAI_BASE_APP(ConicGraphsApp, ConicGraphs)

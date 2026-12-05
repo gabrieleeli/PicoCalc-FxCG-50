@@ -67,6 +67,11 @@ constexpr AppStatus BaseStatus = AppStatus::Base;
 constexpr AppStatus BaseStatus = AppStatus::Planned;   // Pico 2 W: risolte comunque in Planned (fuori scheda)
 #endif
 constexpr std::uint32_t Core = s::ModeCore;
+#if FXAI_MODE_RECURSION
+constexpr std::uint32_t RunRecursionData = d::Recursion;
+#else
+constexpr std::uint32_t RunRecursionData = 0;
+#endif
 
 constexpr AppInfo kApps[AppCount] = {
     {AppId::RunMatrix, "Run-Matrix", "1", rgb888To565(232, 96, 30), AppStatus::Available,
@@ -75,7 +80,9 @@ constexpr AppInfo kApps[AppCount] = {
      // View, Table e Graph: scritti solo dai comandi grafici (graph_commands.hpp) e da
      // storeSystemVariable (->Xmax, ->TblStart, ->Xfct), mai direttamente; Lists solo con
      // i metodi del workspace (List "QTY", n->Dim List, Fill); Strings: Str, f1-f20, Dyna/Recursion/TVM.
-     d::Settings | d::Memory | d::History | d::Matrices | d::View | d::Table | d::Graph | d::Lists | d::Strings, linkTo(AppId::Graph), kRunMatrixSrc},
+     // v1.24.0 (Plus): "formula"->bn+1... e Result scrivono e leggono anche la sezione Recursion.
+     d::Settings | d::Memory | d::History | d::Matrices | d::View | d::Table | d::Graph | d::Lists | d::Strings | RunRecursionData,
+     linkTo(AppId::Graph), kRunMatrixSrc},
 #if FXAI_BOARD_PICO_PLUS_2W
     // v1.18.0: parita' completa con il capitolo 6 (docs/reports/ANALISI_FONTI_v1.18.0.md).
     {AppId::Statistics, "Statistics", "2", rgb888To565(30, 160, 90), AppStatus::Available,
@@ -140,10 +147,15 @@ constexpr AppInfo kApps[AppCount] = {
      nullptr, s::Expression | Ui | s::MathRender | s::Storage | s::GraphCore | s::ModeShell, d::Settings | d::Memory | d::Functions | d::View | d::Table | d::Lists | d::Graph,
      linkTo(AppId::Graph), kTableSrc},
 #if FXAI_BOARD_PICO_PLUS_2W
-    {AppId::Recursion, "Recursion", "8", rgb888To565(40, 60, 160), BaseStatus,
-     "Successioni an+1 = f(n, an) e an+2 = f(n, an, an+1) con a0 e a1, tabella con Sum an, grafico dei termini e ragnatela",
-     "Base v1.17.0: mancano per la parita' (5-45) bn e cn, il tipo an = f(n), il grafico di fase e la convergenza della ragnatela.",
-     s::Expression | Ui | s::Storage | Shell | s::StepTask | s::Graph2D | s::Binding | Core, d::Settings | d::Memory | d::View | d::Strings | d::Recursion, 0, FXAI_SRC(Recursion), Plus},
+    // v1.24.0: parita' con le sezioni 5-45...5-49 (RC-01...RC-39 di ANALISI_FONTI_v1.24.0).
+    {AppId::Recursion, "Recursion", "8", rgb888To565(40, 60, 160), AppStatus::Available,
+     "Successioni an, an+1, an+2 (fino a tre: an bn cn), tabella a passi con \xCE\xA3, GPH-CON/GPH-PLT, PHASE, WEB con convergenza, "
+     "TRACE/ZOOM/SKETCH, Dual Screen T+G, VARS FORMULA/RANGE/Result",
+     nullptr,
+     // GraphCore: V-Window, cornice, stili e colori di Graph; Hardware: righe della tabella in PSRAM;
+     // Graph: Draw Type, fattori di ZOOM e linea dello SKETCH condivisi con Graph.
+     s::Expression | Ui | s::Storage | Shell | s::StepTask | s::Graph2D | s::GraphCore | s::Hardware | s::Binding | Core,
+     d::Settings | d::Memory | d::View | d::Graph | d::Strings | d::Recursion, 0, FXAI_SRC(Recursion), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::Recursion, "Recursion", "8", rgb888To565(40, 60, 160), AppStatus::Planned,
      "Successioni an, an+1, an+2 (fino a tre), tabelle, grafici e diagrammi di fase",
@@ -309,9 +321,9 @@ const char* const kHRunCore[] = {"run_matrix.hpp", nullptr};
 const char* const kHModels[] = {"app_models.hpp", nullptr};
 const char* const kHGraphCore[] = {"graph_model.hpp", "graph_engine.hpp", "graph_solve.hpp", "table_model.hpp", "graph_view.hpp", "limits.hpp", nullptr};
 const char* const kHFiles[] = {"file_store.hpp", "graph_file.hpp", "pict.hpp", "csv_io.hpp", nullptr};
-#if FXAI_SERVICE_FLASHMIG
-// v1.23.0 (Plus): SYSTEM > FLASH e la riga INT di DIAG (migrazione dei file della flash).
-const char* const kHDiag[] = {"diagnostics.hpp", "flash_migration.hpp", nullptr};
+#if FXAI_SERVICE_OLDFLASH
+// v1.24.0 (Plus): avviso e riga INT del controllo in sola lettura della flash vecchia.
+const char* const kHDiag[] = {"diagnostics.hpp", "old_flash.hpp", nullptr};
 #else
 const char* const kHDiag[] = {"diagnostics.hpp", nullptr};
 #endif
@@ -375,6 +387,9 @@ const MemberSection kMembers[] = {
     {"statisticVariable", d::Settings | d::Lists}, {"pixelProbe", d::Graph},
 #if FXAI_SERVICE_UNITS
     {"conversion", d::Settings},   // v1.22.1: preferenze di CONVERSION (sezione 0x0113)
+#endif
+#if FXAI_MODE_RECURSION
+    {"setRecursionTerm", d::Strings | d::Recursion},   // v1.24.0: formula an+1 di an (modeVars) o delle altre
 #endif
 };
 } // namespace

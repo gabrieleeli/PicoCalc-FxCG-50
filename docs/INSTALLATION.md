@@ -65,11 +65,12 @@ modo ai valori iniziali):
   file che la v1.9.0–v1.22.1 aveva nella flash interna (SYSTEM → "Archivio
   file" = Flash interna) si **copiano sulla microSD** nello stesso percorso
   (schermata SYSTEM › FLASH; senza scheda la copia aspetta e i file restano
-  intatti). Aggiornare da una versione ≤ v1.22.1 **passando dalla v1.23.0**:
-  una versione futura con l'immagine oltre i 4 MiB sovrascriverebbe quei file
-  ([STORAGE.md](STORAGE.md#migrazione-dei-file-della-flash-interna-v1230)). Se
-  sulla stessa Plus girava una v1.8.0, il suo workspace viene importato al
-  primo avvio.
+  intatti). **Da ≤ v1.22.1 bisogna passare prima dalla v1.23.0; altrimenti i
+  file della flash interna si perdono**: dalla v1.24.0 la copia non c'è più
+  (la v1.24.0 li riconosce in sola lettura e avvisa a ogni avvio; le versioni
+  con l'immagine oltre 0x3E0000 non potranno più nemmeno avvisare)
+  ([STORAGE.md](STORAGE.md#flash-delle-versioni--v1221-nella-v1240)). Anche il
+  workspace di una v1.8.0 si importa solo con la v1.23.0.
 - **Pico 2 W**: gli ultimi 128 KB, come la v1.8.0: aggiornando da una v1.8.0
   i dati restano.
 

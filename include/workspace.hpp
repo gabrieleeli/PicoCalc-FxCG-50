@@ -294,24 +294,6 @@ struct ConversionState {
     bool operator==(const ConversionState&) const = default;
 };
 #endif
-#if FXAI_SERVICE_FLASHMIG
-// v1.23.0 (solo Pimoroni Pico Plus 2 W): esito della copia dei file della flash
-// interna (LittleFS della v1.9.0-v1.22.1) sulla microSD, sezione 0x0001 del
-// record v12 (src/flash_migration.cpp). Scritta solo quando una migrazione e'
-// finita; un firmware <= v1.22.1 la conserva intatta (preservedSections).
-struct ArchiveState {
-    static constexpr std::size_t MaxSnapshot = 8;      // nome della cartella dei conflitti (files::validName)
-    bool migrated{false};
-    std::uint32_t copied{0};       // file copiati nel loro percorso
-    std::uint32_t identical{0};    // file gia' sulla SD con lo stesso contenuto (saltati)
-    std::uint32_t conflicts{0};    // file diversi da quelli della SD con lo stesso percorso
-    std::uint32_t abandoned{0};    // file illeggibili lasciati nella flash su conferma
-    std::uint32_t folders{0};      // cartelle (anche vuote)
-    std::string snapshot;          // cartella dei conflitti sotto PICOCALC ("FLASHOLD"), "" = nessuna
-    std::uint32_t listCrc{0};      // CRC-32 dell'elenco migrato (percorsi, dimensioni, CRC dei contenuti)
-    bool operator==(const ArchiveState&) const = default;
-};
-#endif
 struct Workspace;
 // Codifica di una sezione conosciuta da questo firmware (src/workspace_sections.cpp).
 struct SectionCodec {
@@ -429,9 +411,6 @@ struct Workspace final : NameResolver, CollectionResolver, ServiceResolver {
 #if FXAI_SERVICE_UNITS
     ConversionState conversion;                 // v1.22.1: CONVERSION (sezione 0x0113)
 #endif
-#if FXAI_SERVICE_FLASHMIG
-    ArchiveState archive;                       // v1.23.0: migrazione dei file della flash (sezione 0x0001)
-#endif
 #if FXAI_BOARD_PICO_PLUS_2W
     // Record v12: sezioni di modalita' danneggiate trovate all'ultima lettura e
     // isolate (la modalita' e' ripartita dai valori iniziali). Non salvato.
@@ -481,6 +460,10 @@ struct Workspace final : NameResolver, CollectionResolver, ServiceResolver {
     void setString(std::size_t index, std::string text);     // Str 1..20 (indice 0..19)
     void setFunctionMemory(std::size_t index, std::string expression);   // f1..f20 (indice 0..19)
     void setRecursionFormula(std::string formula);           // an+1 = f(rec_n, rec_an), "" = nessuna
+#if FXAI_MODE_RECURSION
+    // v1.24.0: formula del tipo (rec::Type) per la successione seq (0 a, 1 b, 2 c), controllata con rec::checkFormula.
+    void setRecursionTerm(int type, int seq, std::string formula);
+#endif
     int pixelTest(int row, int column) const override;
     std::string functionMemory(int n) const override;
     bool statisticVariable(const std::string& lowerName, double& out) const;

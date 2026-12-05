@@ -87,9 +87,6 @@ void Workspace::resetAll() {
 #if FXAI_SERVICE_UNITS
     conversion = ConversionState{};
 #endif
-#if FXAI_SERVICE_FLASHMIG
-    archive = ArchiveState{};
-#endif
 #if FXAI_BOARD_PICO_PLUS_2W
     damagedSections.clear();
     recordOrigin.clear();
@@ -227,6 +224,14 @@ std::size_t Workspace::listElements() const noexcept {
 }
 bool Workspace::special(const std::string& n, CalcValue& out) const {
     // VARS › EQUATION (SimRes, SimCoef, PlyRes, PlyCoef) e' in collection(Memory::Equation).
+#if FXAI_MODE_RECURSION
+    // v1.24.0: VARS › RECURSION › Result (Memory ERROR senza tabella).
+    if (n == "rec_result") {
+        const rec::Setup s = rec::setupOf(recursion, modeVars.recFormula, modeVars.recStart, modeVars.recEnd, modeVars.recInitial);
+        rec::resultMatrix(recursion, s, evalContext(), out);
+        return true;
+    }
+#endif
     if (n == "tbl_result") {
         // La tabella di TABLE: colonna della variabile e una colonna per funzione selezionata.
         // Sullo heap: il motore e' troppo grande per lo stack da 32 KB dell'RP2350.
@@ -275,6 +280,18 @@ void Workspace::setRecursionFormula(std::string formula) {
     if (!formula.empty()) (void)parseExpression(formula);
     modeVars.recFormula = std::move(formula);
 }
+#if FXAI_MODE_RECURSION
+void Workspace::setRecursionTerm(int type, int seq, std::string formula) {
+    if (type < 0 || type >= rec::Types || seq < 0 || seq >= rec::Seqs) throw MathError("Argument ERROR: successione di Recursion");
+    const std::string e = rec::checkFormula(static_cast<rec::Type>(type), formula);
+    if (!formula.empty() && !e.empty()) {
+        if (e.rfind("Syntax", 0) == 0) throw SyntaxError(e, 0);
+        throw MathError(e);
+    }
+    if (type == rec::typeIndex(rec::Type::An1) && seq == 0) modeVars.recFormula = std::move(formula);
+    else recursion.f[static_cast<std::size_t>(type)][static_cast<std::size_t>(seq)] = std::move(formula);
+}
+#endif
 void Workspace::setFunctionMemory(std::size_t index, std::string expression) {
     if (index >= functionMemories.size()) throw MathError("Argument ERROR: f1-f" + std::to_string(functionMemories.size()));
     if (expression.size() > limits::kFunctionMemoryLength) throw MathError("Memory ERROR: espressione troppo lunga");

@@ -45,9 +45,10 @@ shot 132_dyna_animation.png
 key AC
 key EXIT
 key MENU
-# ---- RECURSION: an+1 = 2an+1, tabella con la somma e ragnatela
+# ---- RECURSION: an+1 = 0.5an+1, tabella e ragnatela
+# v1.24.0: i tasti della parita' (un carattere apre la riga, F2 n.an·· inserisce an,
+# F5 SET, F6 TABLE, F4 WEB-GPH con EXE una linea alla volta): 133-135 rifatte.
 type 8
-key F2
 type 0.5
 key F2
 type +1
@@ -64,10 +65,18 @@ key F6
 key F6
 wait 200
 shot 134_recursion_table.png
-key F6
+key F4
+key EXE
+key EXE
+key EXE
+key EXE
+key EXE
+key EXE
+key EXE
+key EXE
 shot 135_recursion_web.png
 key EXIT
-key EXIT
+key F1
 key MENU
 # ---- CONIC GRAPHS: modelli, ellisse, G-Solve FOCUS e TRACE
 type 9

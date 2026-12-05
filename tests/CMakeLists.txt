@@ -78,6 +78,11 @@ endif()
 if("FXAI_MODE_SPREADSHEET=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_TESTS base_modes_test base_flow_test workspace_v117_test)
 endif()
+# v1.24.0: Recursion alla parita' delle sezioni 5-45...5-49 (nucleo con il riferimento
+# Python indipendente e flusso dei tasti, solo Pimoroni Pico Plus 2 W)
+if("FXAI_MODE_RECURSION=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
+  list(APPEND FXAI_TESTS recursion_test recursion_flow_test)
+endif()
 # v1.18.0: Statistics alla parita' del capitolo 6 (flusso dell'interfaccia, solo Pimoroni Pico Plus 2 W)
 if("FXAI_SERVICE_STATFULL=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_TESTS statistics_flow_test)
@@ -98,20 +103,11 @@ endif()
 if("FXAI_SERVICE_GRAPHPARITY=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_TESTS graph_v118_test table_v118_test workspace_v118_test)
 endif()
-# v1.23.0: file dell'utente solo sulla microSD e copia dei file della flash interna
-# (LittleFS della v1.22.1) sulla scheda (solo Pimoroni Pico Plus 2 W)
-if("FXAI_SERVICE_FLASHMIG=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
-  list(APPEND FXAI_TESTS flash_migration_test storage_split_test flash_migration_v1221_test)
-endif()
-# v1.23.0: il lettore del LittleFS vecchio compilato con LFS_READONLY come nel firmware della Plus
-# (eseguibile a parte: fxai_core sull'host ha LittleFS completo per scrivere le immagini di prova)
-if("FXAI_SERVICE_FLASHMIG=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
-  add_executable(legacy_readonly_test ${CMAKE_CURRENT_LIST_DIR}/legacy_readonly_test.cpp
-    ${FXAI_ROOT}/src/legacy_fs.cpp ${FXAI_ROOT}/src/storage.cpp ${FXAI_ROOT}/src/sha256.cpp
-    ${FXAI_ROOT}/third_party/littlefs/lfs.c ${FXAI_ROOT}/third_party/littlefs/lfs_util.c)
-  target_include_directories(legacy_readonly_test PRIVATE ${CMAKE_CURRENT_LIST_DIR} ${FXAI_INCLUDE_DIR})
-  target_compile_definitions(legacy_readonly_test PRIVATE LFS_READONLY=1 LFS_NO_DEBUG=1 LFS_NO_WARN=1 LFS_NO_ERROR=1 LFS_NO_ASSERT=1)
-  add_test(NAME legacy_readonly_test COMMAND legacy_readonly_test)
+# v1.23.0: file dell'utente solo sulla microSD, record senza SD (solo Pimoroni Pico Plus 2 W).
+# v1.24.0: controllo in sola lettura della flash delle versioni <= v1.22.1 (la migrazione
+# della v1.23.0 e i suoi test non ci sono piu').
+if("FXAI_SERVICE_OLDFLASH=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
+  list(APPEND FXAI_TESTS storage_split_test old_flash_test)
 endif()
 # v1.17.0: Link, prova di andata e ritorno con lo strumento per il PC (Python)
 if("FXAI_MODE_LINK=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
@@ -199,6 +195,13 @@ foreach(t mem_new_smoke oom_test apps_init_test)
   add_test(NAME ${t} COMMAND ${t})
 endforeach()
 
+# v1.24.0: il riferimento Python di Recursion e i valori attesi di recursion_test sono allineati.
+if(TARGET recursion_test)
+  find_package(Python3 COMPONENTS Interpreter)
+  if(Python3_FOUND)
+    add_test(NAME recursion_reference_py COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/recursion_reference.py --check)
+  endif()
+endif()
 # The architecture test reads the sources it checks.
 target_compile_definitions(architecture_test PRIVATE FXAI_SOURCE_ROOT="${FXAI_ROOT}")
 if(TARGET conversion_v114_test)

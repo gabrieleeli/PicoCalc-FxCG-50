@@ -5,7 +5,8 @@
 #   -DFXAI_MARGIN=<bytes of the partition that must stay free>          (v1.15.0)
 #   -DFXAI_MAP=<linker map>                                             (v1.15.0)
 #   -DFXAI_EXCLUDED_OBJECTS=<a.cpp.o|b.cpp.o>  -DFXAI_EXCLUDED_SYMBOLS=<Name|Name>
-#   -DFXAI_CEILINGS=<bytes:what|bytes:what>                             (v1.23.0)
+#   -DFXAI_CEILINGS=<bytes:what|bytes:what>      (v1.23.0; v1.24.0: none passed)
+#   -DFXAI_NOTES=<bytes:what|bytes:what>                    (v1.24.0, not blocking)
 #
 # The .bin image is exactly what occupies flash from offset 0, so its size is
 # compared with the firmware partition that ends where the diagnostic sector
@@ -16,13 +17,10 @@
 #    (Pico 2 W: 32 KiB kept for future fixes; Pico Plus 2 W: 10 %);
 #  * the linker map of the image contains an object file or a symbol of a mode
 #    or a service that is excluded on this board (cmake/fxai_sources.cmake);
-#  * v1.23.0 (Pico Plus 2 W): the image reaches an old data area that a
-#    migration still reads (FXAI_CEILINGS: the v1.8.0 workspace record at
-#    0x3E0000 and the LittleFS of v1.22.1 at 0x401000). A UF2 update only
-#    writes the sectors of the image, so the data above it survives the update
-#    as long as the image stays below. When the image has to grow past one of
-#    them, that migration must be removed (and the release notes must say that
-#    an update straight from the old version loses those data).
+#  * FXAI_CEILINGS (generic, none active since v1.24.0): the image must stay
+#    below each bound. v1.23.0 used it for the areas its migrations read; the
+#    migrations are gone, and FXAI_NOTES only says, without blocking, how many
+#    bytes are left before an area that a read-only check still looks at.
 
 if(NOT EXISTS "${FXAI_BIN}")
     message(FATAL_ERROR "Firmware image not found: ${FXAI_BIN}")
@@ -81,6 +79,21 @@ if(DEFINED FXAI_CEILINGS AND NOT FXAI_CEILINGS STREQUAL "")
         endif()
         math(EXPR _left "${_bound} - ${_size}")
         message(STATUS "[${FXAI_BOARD}] image below ${_bound} B (${_what}): ${_left} B left")
+    endforeach()
+endif()
+if(DEFINED FXAI_NOTES AND NOT FXAI_NOTES STREQUAL "")
+    string(REPLACE "|" ";" _notes "${FXAI_NOTES}")
+    foreach(_c IN LISTS _notes)
+        string(FIND "${_c}" ":" _colon)
+        string(SUBSTRING "${_c}" 0 ${_colon} _bound)
+        math(EXPR _from "${_colon} + 1")
+        string(SUBSTRING "${_c}" ${_from} -1 _what)
+        if(_size GREATER _bound)
+            message(STATUS "[${FXAI_BOARD}] note: image above ${_bound} B: ${_what} no longer active (not an error)")
+        else()
+            math(EXPR _left "${_bound} - ${_size}")
+            message(STATUS "[${FXAI_BOARD}] note: ${_what} active while the image stays below ${_bound} B: ${_left} B left (not a ceiling)")
+        endif()
     endforeach()
 endif()
 

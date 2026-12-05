@@ -11,11 +11,6 @@
 #include <cmath>
 #include <cstring>
 #endif
-#if FXAI_SERVICE_FLASHMIG
-#include "file_store.hpp"
-#include <algorithm>
-#include <cstddef>
-#endif
 
 namespace fx {
 namespace {
@@ -170,50 +165,7 @@ bool convDecode(Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t
 }
 void convReset(Workspace& ws) { ws.conversion = ConversionState{}; }
 #endif
-#if FXAI_SERVICE_FLASHMIG
-// ---- v1.23.0: migrazione dei file della flash interna sulla microSD (sezione
-// comune 0x0001, versione 1). u8 1 = finita, u32 copiati, u32 uguali, u32
-// conflitti, u32 illeggibili lasciati, u32 cartelle, u16 + nome della cartella
-// dei conflitti (<= 8 caratteri files::validName, vuoto = nessuna), u32 CRC
-// dell'elenco migrato. Solo numeri e un nome controllato: nessun file.
-constexpr std::uint16_t ArchiveId = 0x0001;
-bool archPresent(const Workspace& ws) { return !(ws.archive == ArchiveState{}); }
-void archEncode(const Workspace& ws, std::vector<std::uint8_t>& out) {
-    const ArchiveState& a = ws.archive;
-    out.push_back(a.migrated ? 1 : 0);
-    for (std::uint32_t v : {a.copied, a.identical, a.conflicts, a.abandoned, a.folders}) put32(out, v);
-    const std::size_t n = std::min(a.snapshot.size(), ArchiveState::MaxSnapshot);
-    put16(out, n); out.insert(out.end(), a.snapshot.begin(), a.snapshot.begin() + static_cast<std::ptrdiff_t>(n));
-    put32(out, a.listCrc);
-}
-bool archDecode(Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) {
-    std::size_t i = 0;
-    auto u = [&](std::size_t bytes, std::uint32_t& out) {
-        if (bytes > n - i) return false;
-        out = 0;
-        for (std::size_t k = 0; k < bytes; ++k) out |= static_cast<std::uint32_t>(d[i + k]) << (8 * k);
-        i += bytes;
-        return true;
-    };
-    ArchiveState a;
-    std::uint32_t flag = 0, len = 0;
-    if (!u(1, flag) || flag > 1) return false;
-    a.migrated = flag == 1;
-    for (std::uint32_t* v : {&a.copied, &a.identical, &a.conflicts, &a.abandoned, &a.folders}) if (!u(4, *v)) return false;
-    if (!u(2, len) || len > ArchiveState::MaxSnapshot || len > n - i) return false;
-    a.snapshot.assign(reinterpret_cast<const char*>(d + i), len);
-    i += len;
-    if (!a.snapshot.empty() && !files::validName(a.snapshot, ArchiveState::MaxSnapshot)) return false;
-    if (!u(4, a.listCrc) || i != n) return false;
-    ws.archive = std::move(a);
-    return true;
-}
-void archReset(Workspace& ws) { ws.archive = ArchiveState{}; }
-#endif
 const SectionCodec kCodecs[] = {
-#if FXAI_SERVICE_FLASHMIG
-    {ArchiveId, 1, archPresent, archEncode, archDecode, archReset},   // v1.23.0: 0x0001
-#endif
     // v1.18.0: Statistics (0x0101: StatGraph, SET, SET UP, colori e formule delle liste, risultati).
     FXAI_MODE_CODEC(stats, statistics, Statistics),
 #if FXAI_MODE_EACTIVITY
@@ -232,7 +184,11 @@ const SectionCodec kCodecs[] = {
     {TableId, 1, tablePresent, tableEncode, tableDecode, tableReset},   // v1.22.1: 0x0106
 #endif
 #if FXAI_MODE_RECURSION
-    FXAI_MODE_CODEC(rec, recursion, Recursion),
+    // v1.24.0: sezione 0x0107 versione 2 (la versione 1 della v1.17.0 si legge ancora).
+    {modeId(app::AppId::Recursion), rec::SectionVersion, [](const Workspace& ws) { rec::State d; rec::reset(d); return !(ws.recursion == d); },
+     [](const Workspace& ws, std::vector<std::uint8_t>& out) { rec::encode(ws.recursion, out); },
+     [](Workspace& ws, std::uint16_t v, const std::uint8_t* d, std::size_t n) { return rec::decode(ws.recursion, v, d, n); },
+     [](Workspace& ws) { rec::reset(ws.recursion); }},
 #endif
 #if FXAI_MODE_CONICGRAPHS
     FXAI_MODE_CODEC(conic, conic, ConicGraphs),
@@ -285,7 +241,7 @@ const SectionCodec* workspaceSectionCodecs(std::size_t& count) noexcept {
 #endif
 #if FXAI_BOARD_PICO_PLUS_2W
 const char* sectionModeName(std::uint16_t id) noexcept {
-    if (id == 0x0001) return "Archivio (migrazione della flash)";   // v1.23.0
+    if (id == 0x0001) return "Archivio (migrazione della flash)";   // v1.23.0: la v1.24.0 la conserva intatta
     if (id < section::ModeBase || id >= section::ModeBase + app::AppCount) return "?";
     return app::appInfo(static_cast<app::AppId>(id - section::ModeBase)).name;
 }

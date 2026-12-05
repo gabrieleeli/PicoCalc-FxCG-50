@@ -36,7 +36,8 @@ std::size_t freeHeap();
 // the PSRAM (QMI M1) configuration.
 storage::FlashDevice& storageFlash();
 // Pico Plus 2 W: record store of a v1.8.0 (pico2_w) firmware that ran on the
-// same module, read once to migrate the workspace; nullptr elsewhere.
+// same module (v1.24.0: only read, to warn that it was not imported); nullptr
+// elsewhere.
 storage::FlashDevice* legacyStorageFlash();
 #if !FXAI_BOARD_PICO_PLUS_2W
 storage::FlashDevice* internalFlash();
@@ -68,12 +69,9 @@ const char* name();
 fx::link::Port* serialPort();
 // v1.20.0 (LIB, solo Plus): download HTTPS delle librerie (nullptr se non c'e').
 fx::net::Fetcher* fetcher();
-// v1.23.0 (solo Plus): LittleFS della v1.9.0-v1.22.1 a 0x401000 con la vecchia
-// geometria, di sola lettura (nessuna scrittura possibile), e i suoi primi due
-// settori (superblocco), che si cancellano solo quando ogni file e' verificato
-// sulla microSD. nullptr se la regione non sta sopra l'immagine o nel chip.
-storage::FlashDevice* legacyFileFlash();
-storage::FlashDevice* legacySuperblockFlash();
+// v1.24.0 (solo Plus): il superblocco del LittleFS vecchio (8 KiB a 0x401000) in
+// sola lettura; nullptr se l'immagine copre la regione o il chip e' piu' piccolo.
+storage::FlashDevice* oldFlashSuperblock();
 #endif
 // Statistics for the System app (bytes sent to the LCD by the last present()).
 std::size_t lastFlushBytes();

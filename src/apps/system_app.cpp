@@ -8,8 +8,8 @@
 #include "mem_pools.hpp"
 #include "net.hpp"
 #include "psram.hpp"
-#if FXAI_SERVICE_FLASHMIG
-#include "flash_migration.hpp"
+#if FXAI_SERVICE_OLDFLASH
+#include "old_flash.hpp"
 #endif
 #include <algorithm>
 #include <cstdio>
@@ -88,11 +88,11 @@ void SystemApp::enter(Context& ctx) {
         choice("Sub Name", {"On", "Off"}, s.subName ? 0 : 1),
     };
     form_.selected = 0; info_ = false; confirmReset_ = false;
-#if FXAI_SERVICE_FLASHMIG
-    // v1.23.0: la migrazione dei file della flash chiede la sua schermata (avvio,
-    // microSD inserita nel menu principale): EXIT torna al menu principale.
-    flash_ = false; flashFromBoot_ = false;
-    if (ctx.migration && ctx.migration->takeViewRequest()) { flash_ = true; flashFromBoot_ = true; fmig::viewEnter(ctx, true); }
+#if FXAI_SERVICE_OLDFLASH
+    // v1.24.0: all'avvio, con i file di una versione <= v1.22.1 ancora nella flash
+    // interna, SYSTEM si apre sull'avviso (EXIT porta al menu principale).
+    notice_.clear();
+    if (!ctx.oldFlashNotice.empty()) { notice_ = std::move(ctx.oldFlashNotice); ctx.oldFlashNotice.clear(); }
 #endif
 }
 
@@ -139,12 +139,9 @@ void SystemApp::key(Context& ctx, const KeyEvent& ev) {
         confirmReset_ = false; return;
     }
     if (info_) { if (ev.is(Key::Exit) || ev.is(Key::F1)) info_ = false; return; }
-#if FXAI_SERVICE_FLASHMIG
-    if (flash_) {
-        if (!fmig::viewKey(ctx, ev)) {                      // EXIT: la schermata si chiude
-            flash_ = false;
-            if (flashFromBoot_) { flashFromBoot_ = false; ctx.home(); }
-        }
+#if FXAI_SERVICE_OLDFLASH
+    if (!notice_.empty()) {
+        if (ev.is(Key::Exit) || ev.is(Key::Exe) || ev.is(Key::AC)) { notice_.clear(); ctx.home(); }
         return;
     }
 #endif
@@ -159,9 +156,6 @@ void SystemApp::key(Context& ctx, const KeyEvent& ev) {
     switch (ev.key) {
     case Key::F1: info_ = true; return;
     case Key::F2: apply(ctx); runDiagnostics(ctx); return;
-#if FXAI_SERVICE_FLASHMIG
-    case Key::F3: apply(ctx); flash_ = true; flashFromBoot_ = false; fmig::viewEnter(ctx, false); return;
-#endif
     case Key::F5: confirmReset_ = true; return;
     case Key::F6: apply(ctx); ctx.toast("Impostazioni salvate"); return;
     case Key::Exit: apply(ctx); ctx.leaveSetup(); return;
@@ -186,44 +180,48 @@ void SystemApp::runDiagnostics(Context& ctx) {
     run("MEM ", diag::testMemory(ctx.platform));
     run("PSR ", diag::testPsram(clock));
     run("ALC ", diag::testAllocator(clock, true));
-#if FXAI_SERVICE_FLASHMIG
-    // v1.23.0: il settore diagnostico (0xEFC000) e' l'ultimo blocco del LittleFS
-    // della v1.22.1: la prova lo scrive solo quando quei file sono sulla microSD.
-    if (ctx.migration && !ctx.migration->running()) (void)ctx.migration->probe();   // sola lettura
-    if (ctx.migration && !ctx.migration->legacyAreaFree())
-        diagLines_.emplace_back(true, "FLS prova rimandata: il settore diagnostico e' ancora del LittleFS della v1.22.1 "
-                                      "(migrazione dei file non finita, SYSTEM > FLASH)");
-    else
-        run("FLS ", diag::testFlashPsram(ctx.platform.diagnosticFlash(), clock));
-#else
     run("FLS ", diag::testFlashPsram(ctx.platform.diagnosticFlash(), clock));
-#endif
     run("LCD ", diag::testDisplay(ctx.platform));
     run("SD  ", diag::testStorage(ctx.platform.files(), clock));
-#if FXAI_SERVICE_FLASHMIG
-    run("INT ", fmig::diagLines(ctx));                     // LittleFS della v1.22.1, sola lettura
-#endif
 #if !FXAI_BOARD_PICO_PLUS_2W
     run("INT ", diag::testStorage(ctx.platform.internalFiles(), clock));
+#endif
+#if FXAI_SERVICE_OLDFLASH
+    {
+        // v1.24.0: la flash delle versioni <= v1.22.1, riletta ora (sola lettura).
+        oldflash::Report r = ctx.oldFlash;
+        r.superblock = oldflash::probeSuperblock(ctx.platform.oldFlashSuperblock());
+        diagLines_.emplace_back(!r.warn(), "INT " + oldflash::diagLine(r));
+    }
 #endif
     run("GPH ", diag::testGraph(ctx.ws, clock));
     diagLines_.emplace_back(true, std::string("RAM SRAM libera dopo i test: ") + std::to_string(ctx.platform.freeHeap() / 1024) + " KB");
     std::printf("[DIAG] end\n");
 }
 
-#if FXAI_BOARD_PICO_PLUS_2W
-bool SystemApp::tick(Context& ctx) {
-#if FXAI_SERVICE_FLASHMIG
-    if (flash_) return fmig::viewTick(ctx);
-#else
-    (void)ctx;
-#endif
-    return false;
-}
-#endif
 void SystemApp::draw(Context& ctx, gfx::Canvas& c) {
-#if FXAI_SERVICE_FLASHMIG
-    if (flash_) { fmig::viewDraw(ctx, c); return; }
+#if FXAI_SERVICE_OLDFLASH
+    if (!notice_.empty()) {
+        // v1.24.0: avviso della flash vecchia, a schermo intero.
+        ui::clear(c);
+        ctx.drawStatus(c, "SYSTEM / AVVISO");
+        int y = ui::ContentTop + 14;
+        ui::textCenter(c, ui::ScreenW / 2, y, "ATTENZIONE", Error);
+        y += 28;
+        std::string lines[6];
+        const std::size_t n = ui::wrapText(notice_, 34, lines, 6);
+        for (std::size_t i = 0; i < n; ++i) { ui::text(c, 10, y, lines[i].c_str(), Ink); y += 20; }
+        y += 10;
+        const char* more[] = {"Questa versione non copia piu' quei file: legge",
+                              "la flash soltanto, non scrive e non cancella.",
+                              "I file restano intatti per la v1.23.0.",
+                              "Dalla v1.22.1 o prima si passa dalla v1.23.0."};
+        for (const char* l : more) { ui::text(c, 10, y, l, Muted, font::Face::Small); y += 14; }
+        ui::text(c, 10, ui::ContentBottom - 18, "EXIT: menu principale", Accent, font::Face::Small);
+        const char* k[6] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+        ui::softKeys(c, k);
+        return;
+    }
 #endif
     ui::clear(c);
     ctx.drawStatus(c, "SYSTEM / SET UP");
@@ -279,11 +277,7 @@ void SystemApp::draw(Context& ctx, gfx::Canvas& c) {
         return;
     }
     form_.draw(c, top + 2, ui::ContentBottom - 2);
-#if FXAI_SERVICE_FLASHMIG
-    const char* k[6] = {"INFO", "DIAG", "FLASH", nullptr, "RESET", "SAVE"};
-#else
     const char* k[6] = {"INFO", "DIAG", nullptr, nullptr, "RESET", "SAVE"};
-#endif
     ui::softKeys(c, k);
     if (confirmReset_) ui::errorBox(c, "RESET", "Cancellare variabili, storia, liste, funzioni e impostazioni? EXE = conferma");
 }

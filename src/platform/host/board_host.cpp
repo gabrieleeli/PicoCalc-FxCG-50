@@ -29,10 +29,11 @@ storage::RamFlash flash(board::config::kFlashRecordSize);
 #if !FXAI_BOARD_PICO_PLUS_2W
 storage::RamFlash fsFlash(std::min<std::size_t>(board::config::kFlashFsSize, 2u * 1024u * 1024u));
 #else
-// v1.23.0: the old LittleFS area with the device geometry. The 11 MB model is
-// created only when a test or the simulator writes an old file system into it;
-// until then the area reads as erased flash (0xFF), like a module that never
-// ran v1.9.0-v1.22.1, and nothing is allocated at boot.
+// v1.24.0: the old LittleFS area (v1.9.0-v1.22.1) with the device geometry, so
+// tests and the simulator can write the file system of v1.22.1 into it (with
+// flash_fs.cpp, host only). The 11 MB model is created only when used; until
+// then the area reads as erased flash (0xFF), like a module that never ran
+// v1.9.0-v1.22.1. The firmware sees only its first 8 KiB, read only.
 std::unique_ptr<storage::RamFlash> model;
 storage::RamFlash& legacyModel() {
     if (!model) model = std::make_unique<storage::RamFlash>(board::config::kLegacyFsSize);
@@ -49,47 +50,30 @@ public:
         std::memset(dst, 0xFF, len);
         return true;
     }
-    bool erase(std::size_t off, std::size_t len) override { return model ? model->erase(off, len) : off + len <= size(); }
-    bool program(std::size_t off, const void* src, std::size_t len) override { return legacyModel().program(off, src, len); }
+    bool erase(std::size_t, std::size_t) override { return false; }
+    bool program(std::size_t, const void*, std::size_t) override { return false; }
 };
 LegacyArea& legacyArea() { static LegacyArea area; return area; }
-// First two sectors of the old LittleFS: only erase is allowed (superblock).
-class SuperblockWindow final : public storage::FlashDevice {
+// The first 8 KiB of the old area, read only (old_flash.hpp).
+class ReadOnlyWindow final : public storage::FlashDevice {
 public:
-    explicit SuperblockWindow(storage::FlashDevice& base) : base_(base) {}
-    std::size_t size() const override { return board::config::kLegacyFsSuperblockBytes; }
+    ReadOnlyWindow(storage::FlashDevice& base, std::size_t size) : base_(base), size_(size) {}
+    std::size_t size() const override { return size_; }
     std::size_t eraseSize() const override { return base_.eraseSize(); }
     std::size_t programSize() const override { return base_.programSize(); }
-    bool read(std::size_t off, void* dst, std::size_t len) override { return off + len <= size() && base_.read(off, dst, len); }
-    bool erase(std::size_t off, std::size_t len) override { return off + len <= size() && base_.erase(off, len); }
-    bool program(std::size_t, const void*, std::size_t) override { return false; }
-private:
-    storage::FlashDevice& base_;
-};
-// The migration only reads the file system: writes through this view fail.
-class ReadOnlyView final : public storage::FlashDevice {
-public:
-    explicit ReadOnlyView(storage::FlashDevice& base) : base_(base) {}
-    std::size_t size() const override { return base_.size(); }
-    std::size_t eraseSize() const override { return base_.eraseSize(); }
-    std::size_t programSize() const override { return base_.programSize(); }
-    bool read(std::size_t off, void* dst, std::size_t len) override { return base_.read(off, dst, len); }
+    bool read(std::size_t off, void* dst, std::size_t len) override { return off + len <= size_ && off + len >= off && base_.read(off, dst, len); }
     bool erase(std::size_t, std::size_t) override { return false; }
     bool program(std::size_t, const void*, std::size_t) override { return false; }
 private:
     storage::FlashDevice& base_;
+    std::size_t size_;
 };
-storage::FlashDevice* legacyFsDevice() {
-    static ReadOnlyView view(legacyArea());
-    return &view;
-}
-storage::FlashDevice* legacySbDevice() {
-    static SuperblockWindow window(legacyArea());
+storage::FlashDevice* oldSbDevice() {
+    static ReadOnlyWindow window(legacyArea(), board::config::kLegacyFsSuperblockBytes);
     return &window;
 }
-storage::FlashDevice* legacyFsOverride = nullptr;
-storage::FlashDevice* legacySbOverride = nullptr;
-bool legacyOverridden = false;
+storage::FlashDevice* oldSbOverride = nullptr;
+bool oldSbOverridden = false;
 #endif
 storage::RamFlash diagFlash(board::config::kFlashSectorBytes);
 storage::FlashDevice* legacyFlash = nullptr;
@@ -163,8 +147,7 @@ namespace { fx::link::Port* serial = nullptr; fx::net::Fetcher* fetch = nullptr;
 #if FXAI_BOARD_PICO_PLUS_2W
 fx::link::Port* serialPort() { return serial; }
 fx::net::Fetcher* fetcher() { return fetch; }
-storage::FlashDevice* legacyFileFlash() { return legacyOverridden ? legacyFsOverride : legacyFsDevice(); }
-storage::FlashDevice* legacySuperblockFlash() { return legacyOverridden ? legacySbOverride : legacySbDevice(); }
+storage::FlashDevice* oldFlashSuperblock() { return oldSbOverridden ? oldSbOverride : oldSbDevice(); }
 #endif
 const char* name() { return "host"; }
 std::size_t lastFlushBytes() { return lastBytes; }
@@ -181,10 +164,8 @@ void setSerialPort(fx::link::Port* port) { serial = port; }
 void setFetcher(fx::net::Fetcher* f) { fetch = f; }
 #if FXAI_BOARD_PICO_PLUS_2W
 storage::RamFlash& legacyFileFlashModel() { return legacyModel(); }
-void setLegacyFileFlash(storage::FlashDevice* device, storage::FlashDevice* superblock) {
-    legacyOverridden = true; legacyFsOverride = device; legacySbOverride = superblock;
-}
-void resetLegacyFileFlash() { legacyOverridden = false; legacyFsOverride = legacySbOverride = nullptr; }
+void setOldFlashSuperblock(storage::FlashDevice* device) { oldSbOverridden = true; oldSbOverride = device; }
+void resetOldFlashSuperblock() { oldSbOverridden = false; oldSbOverride = nullptr; }
 #endif
 fx::files::FileSystem& ramCard() { return card; }
 bool savePng(const std::string& path, int scale) {

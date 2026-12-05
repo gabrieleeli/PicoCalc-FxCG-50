@@ -344,9 +344,8 @@ constexpr std::size_t RecordTail =
     cfg::kFlashRecordOffset + cfg::kFlashRecordSize > cfg::kFlashSize - cfg::kFlashTailGuardBytes ? cfg::kFlashTailGuardBytes : 0;
 FlashRegion* recordFlash = nullptr;
 #if FXAI_BOARD_PICO_PLUS_2W
-// v1.23.0: LittleFS of v1.9.0-v1.22.1 (read only) and its superblock pair.
-FlashRegion* legacyFsFlash = nullptr;
-FlashRegion* legacySbFlash = nullptr;
+// v1.24.0: superblock pair of the LittleFS of v1.9.0-v1.22.1, read only (old_flash.hpp).
+FlashRegion* oldSbFlash = nullptr;
 #else
 FlashRegion* fsFlash = nullptr;
 #endif
@@ -380,14 +379,11 @@ void init() {
     probeFlashChip();   // before the regions: they are cut to the real chip
     static FlashRegion record(cfg::kFlashRecordOffset, cfg::kFlashRecordSize, true, RecordTail);
 #if FXAI_BOARD_PICO_PLUS_2W
-    // v1.23.0: the old LittleFS is a read-only region (its files are copied to
-    // the microSD); only its first two sectors can be erased, once the copy is
-    // verified. Both are disabled when the image reaches them or the chip is
-    // smaller (wrong UF2): nothing is read or erased there.
-    static FlashRegion legacyFs(cfg::kLegacyFsOffset, cfg::kLegacyFsSize, false);
-    static FlashRegion legacySb(cfg::kLegacyFsOffset, cfg::kLegacyFsSuperblockBytes, true);
-    if (legacyFs.size()) legacyFsFlash = &legacyFs;
-    if (legacySb.size()) legacySbFlash = &legacySb;
+    // v1.24.0: the first two sectors of the old LittleFS (v1.9.0-v1.22.1) are
+    // only read, to warn whoever skipped v1.23.0 (old_flash.hpp). The region is
+    // disabled when the image reaches it or the chip is smaller (wrong UF2).
+    static FlashRegion oldSb(cfg::kLegacyFsOffset, cfg::kLegacyFsSuperblockBytes, false);
+    if (oldSb.size()) oldSbFlash = &oldSb;
     static FlashRegion diag(cfg::kFlashDiagOffset, cfg::kFlashSectorBytes, true);
     recordFlash = &record; diagFlash = &diag;
 #else
@@ -397,7 +393,8 @@ void init() {
 #endif
     if constexpr (cfg::kLegacyRecordOffset + cfg::kLegacyRecordSize <= cfg::kFirmwarePartitionBytes) {
         // Pico Plus 2 W: a workspace saved by a v1.8.0 (pico2_w) firmware on
-        // this module, read once to migrate it (never written).
+        // this module, never written (v1.24.0: only read, to warn; disabled when
+        // the image reaches 0x3E0000).
         static FlashRegion legacy(cfg::kLegacyRecordOffset, cfg::kLegacyRecordSize, false);
         if (legacy.size()) legacyFlash = &legacy;
     }
@@ -431,8 +428,7 @@ std::size_t freeHeap() { return mem::stats(mem::Pool::SRAM).free; }
 storage::FlashDevice& storageFlash() { return *recordFlash; }
 storage::FlashDevice* legacyStorageFlash() { return legacyFlash; }
 #if FXAI_BOARD_PICO_PLUS_2W
-storage::FlashDevice* legacyFileFlash() { return legacyFsFlash; }
-storage::FlashDevice* legacySuperblockFlash() { return legacySbFlash; }
+storage::FlashDevice* oldFlashSuperblock() { return oldSbFlash; }
 #else
 storage::FlashDevice* internalFlash() { return fsFlash; }
 fx::files::FileSystem* internalFileSystem() {

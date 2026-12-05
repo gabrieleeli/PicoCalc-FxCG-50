@@ -59,7 +59,7 @@ constexpr int kWidth = ui::ScreenW - 14;                 // a destra la barra di
 constexpr int kTop = ui::ContentTop + 2, kBottom = ui::ContentBottom - 2;
 constexpr int kFileRowH = 22;
 constexpr std::size_t kMaxFolderDepth = 3;               // cartelle annidate (cap. 11, Appendice α)
-#if FXAI_SERVICE_FLASHMIG
+#if FXAI_SERVICE_OLDFLASH
 // v1.23.0: voce di una cartella dei conflitti della migrazione nell'elenco (Item::file).
 constexpr char kSnapshotMark = '\x01';
 #endif
@@ -280,7 +280,7 @@ void EActivityApp::enter(Context& ctx) {
         return;
     }
     screen_ = Screen::Files;
-#if FXAI_SERVICE_FLASHMIG
+#if FXAI_SERVICE_OLDFLASH
     ctx.setFileRoot("");                                 // v1.23.0: si riparte dalla cartella principale
 #endif
     folder_ = validFolder(ctx.ws.eactivity.folder) ? ctx.ws.eactivity.folder : std::string();
@@ -394,7 +394,7 @@ void EActivityApp::listFiles(Context& ctx) {
         if (!files::hasExtension(e.name, kExtension)) continue;
         items_.push_back({files::stem(e.name), e.name, false, e.size});
     }
-#if FXAI_SERVICE_FLASHMIG
+#if FXAI_SERVICE_OLDFLASH
     // v1.23.0 (D10): alla radice, le cartelle dei conflitti della migrazione della
     // flash che hanno documenti (PICOCALC/FLASHOLD/EACT...): "[FLASHOLD]".
     if (folder_.empty() && ctx.fileRoot().empty())
@@ -445,7 +445,7 @@ void EActivityApp::loadDocument(Context& ctx, eact::Document doc, const std::str
     if (doc.memories.empty()) { for (auto p : memoryParts()) resetPart(ctx.ws, p); }
     else if (!decodeParts(ctx.ws, doc.memories.data(), doc.memories.size())) throw MathError("Data ERROR: memorie del file danneggiate");
     ctx.ws.eactivity.savedMemories = std::move(main);
-#if FXAI_SERVICE_FLASHMIG
+#if FXAI_SERVICE_OLDFLASH
     if (ctx.fileRoot().empty())                          // v1.23.0: la copia della flash non va nel record
 #endif
     { ctx.ws.eactivity.lastFile = file; ctx.ws.eactivity.folder = folder_; }
@@ -496,7 +496,7 @@ void EActivityApp::saveDocument(Context& ctx, const std::string& file) {
     writeDocument(ctx, file, d);
 #endif
     fileName_ = file;
-#if FXAI_SERVICE_FLASHMIG
+#if FXAI_SERVICE_OLDFLASH
     if (ctx.fileRoot().empty())
 #endif
     ctx.ws.eactivity.lastFile = file;
@@ -559,7 +559,7 @@ void EActivityApp::filesKey(Context& ctx, const KeyEvent& ev) {
     case AOpen:
         if (!it) return;
         if (it->folder) {
-#if FXAI_SERVICE_FLASHMIG
+#if FXAI_SERVICE_OLDFLASH
             if (!it->file.empty() && it->file[0] == kSnapshotMark) {   // v1.23.0: la copia della flash come radice
                 ctx.setFileRoot("PICOCALC/" + it->file.substr(1));
                 folder_.clear();
@@ -570,7 +570,7 @@ void EActivityApp::filesKey(Context& ctx, const KeyEvent& ev) {
 #endif
             if (depth(folder_) >= kMaxFolderDepth) throw MathError("ERROR: Sub-folders cannot be displayed");
             folder_ = folder_.empty() ? it->file : folder_ + "/" + it->file;
-#if FXAI_SERVICE_FLASHMIG
+#if FXAI_SERVICE_OLDFLASH
             if (ctx.fileRoot().empty())
 #endif
             { ctx.ws.eactivity.folder = folder_; ctx.markDirty(); }
@@ -614,7 +614,7 @@ void EActivityApp::filesKey(Context& ctx, const KeyEvent& ev) {
         if (!folder_.empty()) {
             const std::string from = folder_.substr(folder_.rfind('/') == std::string::npos ? 0 : folder_.rfind('/') + 1);
             folder_ = parentFolder(folder_);
-#if FXAI_SERVICE_FLASHMIG
+#if FXAI_SERVICE_OLDFLASH
             if (ctx.fileRoot().empty())
 #endif
             { ctx.ws.eactivity.folder = folder_; ctx.markDirty(); }
@@ -622,7 +622,7 @@ void EActivityApp::filesKey(Context& ctx, const KeyEvent& ev) {
             for (std::size_t i = 0; i < items_.size(); ++i) if (items_[i].folder && items_[i].file == from) sel_ = static_cast<int>(i);
             return;
         }
-#if FXAI_SERVICE_FLASHMIG
+#if FXAI_SERVICE_OLDFLASH
         if (!ctx.fileRoot().empty()) {                   // dalla copia della flash alla cartella principale
             const std::string from = std::string(1, kSnapshotMark) + ctx.fileRoot().substr(ctx.fileRoot().rfind('/') + 1);
             ctx.setFileRoot("");
@@ -2066,7 +2066,7 @@ void EActivityApp::drawDoc(Context& ctx, gfx::Canvas& c) {
 }
 
 void EActivityApp::drawFiles(Context& ctx, gfx::Canvas& c) {
-#if FXAI_SERVICE_FLASHMIG
+#if FXAI_SERVICE_OLDFLASH
     // v1.23.0: nella copia della flash il titolo dice quale ("eActivity [FLASHOLD] /A")
     const std::string root = ctx.fileRoot().empty() ? std::string() : " [" + ctx.fileRoot().substr(ctx.fileRoot().rfind('/') + 1) + "]";
     const std::string title = folder_.empty() ? "eActivity" + root : "eActivity" + root + "  /" + folder_;

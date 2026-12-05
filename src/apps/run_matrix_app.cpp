@@ -251,11 +251,27 @@ MenuList varsSub(Context& ctx, const std::string& name) {
     } else if (name == "VDYNA") add({"d_start", "d_end", "d_pitch"});
     else if (name == "VTABLE") { add({"tblstart", "tblend", "tblpitch"}); out.push_back({"Result  (matrice della tabella)", "sym:tbl_result"}); }
     else if (name == "VREC") {
+#if FXAI_MODE_RECURSION
+        // v1.24.0: FORMULA, RANGE e Result (manuale 1-15).
+        out = {{"FORMULA  an an+1 an+2 bn... cn+2", "sub:VRECF"}, {"RANGE  R Start R End a0... cnStart", "sub:VRECR"},
+               {"Result  (matrice della tabella)", "sym:rec_result"}};
+    } else if (name == "VRECF") {
+        // "formula"->an+1 (bn+2...) memorizza la formula del tipo; n e i termini si usano nelle formule.
+        static const char* const kTokens[9] = {"rec_an", "rec_an1", "rec_an2", "rec_bn", "rec_bn1", "rec_bn2", "rec_cn", "rec_cn1", "rec_cn2"};
+        static const char* const kLabels[9] = {"an", "an+1", "an+2", "bn", "bn+1", "bn+2", "cn", "cn+1", "cn+2"};
+        for (int i = 0; i < 9; ++i)
+            out.push_back({std::string(kLabels[i]) + "  (\"formula\"\xE2\x86\x92" + kLabels[i] + ")", std::string("sym:") + kTokens[i]});
+        out.push_back({"n  (nella formula)", "sym:rec_n"});
+    } else if (name == "VRECR") {
+        add({"r_start", "r_end", "rec_a0", "rec_a1", "rec_a2", "rec_b0", "rec_b1", "rec_b2", "rec_c0", "rec_c1", "rec_c2",
+             "rec_anstart", "rec_bnstart", "rec_cnstart"});
+#else
         out.push_back({"an+1  (\"formula\"\xE2\x86\x92" "an+1)", "sym:rec_an1"});
         out.push_back({"an  (nella formula)", "sym:rec_an"});
         out.push_back({"n  (nella formula)", "sym:rec_n"});
         add({"r_start", "r_end", "rec_a0", "rec_a1", "rec_a2", "rec_b0", "rec_b1", "rec_b2", "rec_c0", "rec_c1", "rec_c2",
              "rec_anstart", "rec_bnstart", "rec_cnstart"});
+#endif
     } else if (name == "VEQ") {
         // VARS › EQUATION (manuale 1-33): matrici di soluzioni e coefficienti, lette
         // dal workspace con CollectionResolver (il risultato va in MatAns).

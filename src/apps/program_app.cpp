@@ -1246,7 +1246,7 @@ void applySetupForm(Context& ctx, V& v) {
 // ================================================================ migrazione
 // v1.23.0: i .pcprog di PICOCALC/PROG si leggono solo dalla microSD; quelli che
 // erano nella flash interna ci arrivano con la migrazione dei file della flash
-// (src/flash_migration.cpp), nello stesso percorso.
+// della v1.23.0, nello stesso percorso (la v1.24.0 non legge piu' la flash vecchia).
 void offerMigration(Context& ctx, V& v, bool manual) {
     files::FileSystem* card = sd(ctx);
     const bool fromCard = card && card->status() == files::Status::Ok && code::Store::hasLegacy(*card);

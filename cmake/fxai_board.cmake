@@ -131,14 +131,16 @@ if(FXAI_BOARD STREQUAL "PICO_PLUS_2W")
     set(FXAI_FIRMWARE_PARTITION_BYTES ${FXAI_FLASH_DIAG_OFFSET} CACHE STRING "Firmware partition size in bytes" FORCE)
     math(EXPR _fxai_fw_margin "(${FXAI_FIRMWARE_PARTITION_BYTES} + 9) / 10")
     set(FXAI_FIRMWARE_MARGIN_BYTES ${_fxai_fw_margin} CACHE STRING "Firmware partition bytes that must stay free" FORCE)
-    # LittleFS of v1.9.0-v1.22.1 (old address and geometry): read only, to copy
-    # the user files to the microSD (src/flash_migration.cpp). While the
-    # migration exists the image must stay below it and below the v1.8.0
-    # workspace record (4 MiB - 128 KiB): cmake/check_firmware_size.cmake.
+    # v1.24.0: no image ceilings any more (the migrations of v1.23.0 are gone):
+    # the image may grow up to the 90 % budget. The superblock of the LittleFS
+    # of v1.9.0-v1.22.1 (0x401000) and the v1.8.0 workspace record (0x3E0000)
+    # are only read, to warn whoever skipped v1.23.0 (src/old_flash.cpp), and
+    # only while the image stays below them: an informational line says how
+    # many bytes are left (cmake/check_firmware_size.cmake, FXAI_NOTES).
     set(FXAI_LEGACY_FS_OFFSET 4198400)            # 0x401000
     math(EXPR FXAI_LEGACY_FS_SIZE "${FXAI_FLASH_BT_OFFSET} - ${FXAI_LEGACY_FS_OFFSET}")   # 11 517 952 B
     set(FXAI_LEGACY_V180_RECORD_OFFSET 4063232)   # 0x3E0000
-    set(FXAI_IMAGE_CEILINGS "${FXAI_LEGACY_V180_RECORD_OFFSET}:workspace record of v1.8.0 (import)|${FXAI_LEGACY_FS_OFFSET}:LittleFS of v1.22.1 (migration to the microSD)")
+    set(FXAI_IMAGE_NOTES "${FXAI_LEGACY_V180_RECORD_OFFSET}:read-only check of the v1.8.0 record (old_flash.hpp)|${FXAI_LEGACY_FS_OFFSET}:read-only check of the v1.22.1 LittleFS superblock (old_flash.hpp)")
     math(EXPR _fxai_fw_rem "${FXAI_FIRMWARE_PARTITION_BYTES} % 4096")
     if(NOT _fxai_fw_rem EQUAL 0 OR FXAI_LEGACY_FS_SIZE LESS 65536)
         message(FATAL_ERROR "Pico Plus 2 W flash layout: partition ${FXAI_FIRMWARE_PARTITION_BYTES} B is not made of sectors")
@@ -155,7 +157,7 @@ else()
     math(EXPR FXAI_FLASH_DIAG_OFFSET   "${FXAI_FIRMWARE_PARTITION_BYTES}")
     math(EXPR FXAI_FLASH_FS_OFFSET     "${FXAI_FIRMWARE_PARTITION_BYTES} + 4096")
     math(EXPR FXAI_FLASH_FS_SIZE       "${FXAI_FLASH_BT_OFFSET} - ${FXAI_FLASH_FS_OFFSET}")
-    set(FXAI_IMAGE_CEILINGS "")
+    set(FXAI_IMAGE_NOTES "")
     if(FXAI_FLASH_FS_SIZE LESS 65536)
         message(FATAL_ERROR "Flash layout leaves only ${FXAI_FLASH_FS_SIZE} bytes for LittleFS")
     endif()
@@ -165,7 +167,7 @@ file(READ "${CMAKE_CURRENT_LIST_DIR}/../VERSION" FXAI_VERSION)
 string(STRIP "${FXAI_VERSION}" FXAI_VERSION)
 
 if(FXAI_BOARD STREQUAL "PICO_PLUS_2W")
-    set(_fxai_fs_text "user files on the microSD, old LittleFS ${FXAI_LEGACY_FS_SIZE} B @ ${FXAI_LEGACY_FS_OFFSET} read only")
+    set(_fxai_fs_text "user files on the microSD, superblock of the old LittleFS @ ${FXAI_LEGACY_FS_OFFSET} only read (no ceilings)")
 else()
     set(_fxai_fs_text "LittleFS=${FXAI_FLASH_FS_SIZE} B @ ${FXAI_FLASH_FS_OFFSET}")
 endif()
@@ -193,7 +195,8 @@ function(fxai_apply_board_definitions target)
     if(FXAI_BOARD STREQUAL "PICO2W")
         set(_fs_defs FXAI_FLASH_FS_OFFSET=${FXAI_FLASH_FS_OFFSET} FXAI_FLASH_FS_SIZE=${FXAI_FLASH_FS_SIZE})
     else()
-        # v1.23.0: no LittleFS partition on the Pico Plus 2 W, only the old one (read only).
+        # v1.23.0: no LittleFS partition on the Pico Plus 2 W; v1.24.0: only the
+        # superblock of the old one is read (old_flash.hpp).
         set(_fs_defs FXAI_LEGACY_FS_OFFSET=${FXAI_LEGACY_FS_OFFSET} FXAI_LEGACY_FS_SIZE=${FXAI_LEGACY_FS_SIZE})
     endif()
     target_compile_definitions(${target} PRIVATE

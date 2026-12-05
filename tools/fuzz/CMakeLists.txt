@@ -45,8 +45,11 @@ endif()
 if("FXAI_SERVICE_UNITS=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_FUZZERS fuzz_conversion)             # v1.22.1, solo Pico Plus 2 W: formati e simboli di CONVERSION
 endif()
-if("FXAI_SERVICE_FLASHMIG=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
-  list(APPEND FXAI_FUZZERS fuzz_migration)              # v1.23.0, solo Pico Plus 2 W: copia dei file della flash sulla SD
+if("FXAI_MODE_RECURSION=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
+  list(APPEND FXAI_FUZZERS fuzz_recursion)              # v1.24.0, solo Pico Plus 2 W: Recursion alla parita'
+endif()
+if("FXAI_SERVICE_OLDFLASH=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
+  list(APPEND FXAI_FUZZERS fuzz_oldflash)               # v1.24.0, solo Pico Plus 2 W: controllo in sola lettura della flash vecchia
 endif()
 foreach(t ${FXAI_FUZZERS})
   add_executable(${t} ${CMAKE_CURRENT_LIST_DIR}/${t}.cpp)

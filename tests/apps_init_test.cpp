@@ -87,7 +87,8 @@ std::vector<Mode> modes() {
                  [](Workspace& w) { return w.dyna.function + str(static_cast<int>(w.dyna.speed)); }, static_cast<int>(eact::StripKind::DynamicGraph)});
 #endif
 #if FXAI_MODE_RECURSION
-    m.push_back({AppId::Recursion, [](Rig& r) { r.key(pk::F2); r.type("2"); r.key(pk::F2); r.type("+1"); r.key(pk::Enter); r.key(pk::F6); r.settle(); r.key(pk::Esc); },
+    // v1.24.0: un carattere apre la riga di an+1, F2 (n.an··) inserisce an, F6 TABLE.
+    m.push_back({AppId::Recursion, [](Rig& r) { r.type("2"); r.key(pk::F2); r.type("+1"); r.key(pk::Enter); r.key(pk::F6); r.settle(); r.key(pk::Esc); },
                  [](Workspace& w) { return w.modeVars.recFormula; }, static_cast<int>(eact::StripKind::RecurEditor)});
 #endif
 #if FXAI_MODE_CONICGRAPHS
@@ -350,6 +351,10 @@ int main() {
     CHECK(open == all.size());
     // v1.18.0: sulla Plus anche Distribution (Base).
     CHECK(open == (board::config::kIsPicoPlus2W ? 12u + 10u + (features::kDistribution ? 1u : 0u) : 12u) || !board::config::kIsPicoPlus2W);
+#if FXAI_MODE_RECURSION
+    // v1.24.0: Recursion e' Available (niente triangolo ambra nel menu principale).
+    CHECK(appInfo(AppId::Recursion).status == AppStatus::Available && appInfo(AppId::Recursion).missing == nullptr);
+#endif
     // Le cache statiche delle schermate nascono nell'heap vero, prima dei pool simulati.
     {
         storage::RecordStore(board::storageFlash()).eraseAll();

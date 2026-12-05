@@ -103,12 +103,11 @@ std::size_t formatMemory(const Report& r, char (*lines)[kLineChars], std::size_t
              r.hw.flashJedec[1], r.hw.flashJedec[2]);
 #if FXAI_BOARD_PICO_PLUS_2W
     // v1.23.0: firmware fino al settore diagnostico; i file dell'utente sono sulla microSD.
+    // v1.24.0: della flash delle versioni <= v1.22.1 si legge solo il superblocco.
     formatSize(a, sizeof a, cfg::kFlashRecordSize);
     line(lines, maxLines, n, "  diag 0x%06lX  workspace %s (A/B) 0x%06lX", static_cast<unsigned long>(cfg::kFlashDiagOffset), a,
          static_cast<unsigned long>(cfg::kFlashRecordOffset));
-    formatSize(a, sizeof a, cfg::kLegacyFsSize);
-    line(lines, maxLines, n, "  file: microSD; flash v1.22.1 %s a 0x%06lX (sola lettura)", a,
-         static_cast<unsigned long>(cfg::kLegacyFsOffset));
+    line(lines, maxLines, n, "  file: microSD; flash <=v1.22.1 a 0x%06lX: solo controllata", static_cast<unsigned long>(cfg::kLegacyFsOffset));
 #else
     formatSize(a, sizeof a, cfg::kFlashFsSize);
     formatSize(b, sizeof b, cfg::kFlashRecordSize);

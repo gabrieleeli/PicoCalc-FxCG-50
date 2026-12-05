@@ -88,7 +88,12 @@ int buildFlag(const std::string& name) {
 #endif
         {"FXAI_SERVICE_UNITS", FXAI_SERVICE_UNITS}, {"FXAI_SERVICE_PHYSCONST", FXAI_SERVICE_PHYSCONST},
         {"FXAI_SERVICE_GRAPHPARITY", FXAI_SERVICE_GRAPHPARITY},
-        {"FXAI_SERVICE_FLASHMIG", FXAI_SERVICE_FLASHMIG},   // v1.23.0
+        {"FXAI_SERVICE_OLDFLASH", FXAI_SERVICE_OLDFLASH},   // v1.24.0
+#if FXAI_MODE_RECURSION
+        {"FXAI_MODE_RECURSION", 1},                         // v1.24.0: Recursion (solo Plus) nei file comuni
+#else
+        {"FXAI_MODE_RECURSION", 0},
+#endif
     };
     for (const auto& f : flags) if (name == f.name) return f.value;
     return -1;
@@ -287,11 +292,14 @@ int main() {
             // v1.19.0: Geometry esce dalle Base (parita' completa con il capitolo 14).
             // v1.21.0: Program esce dalle Base (capitolo 8 nei quattro linguaggi, Java compreso).
             // v1.22.0: Python esce dalle Base (capitolo 17: script in CODE/PY, CATALOG, moduli, import).
-            const std::set<AppId> v117Base = {AppId::Spreadsheet, AppId::DynaGraph, AppId::Recursion, AppId::ConicGraphs,
+            // v1.24.0: Recursion esce dalle Base (sezioni 5-45...5-49, RC-01...RC-39).
+            const std::set<AppId> v117Base = {AppId::Spreadsheet, AppId::DynaGraph, AppId::ConicGraphs,
                                               AppId::Financial, AppId::Link, AppId::PicturePlot};
             for (AppId id : v117Base)
                 ::testutil::report(appInfo(id).status == AppStatus::Base || !modeCompiled(id), "v1.17.0 modes are Base on the Plus", appInfo(id).name, 0, "Plus");
             ::testutil::report(appInfo(AppId::Geometry).status == AppStatus::Available || !modeCompiled(AppId::Geometry), "v1.19.0 Geometry e' Available", "Geometry", 0, "Plus");
+            ::testutil::report((appInfo(AppId::Recursion).status == AppStatus::Available && appInfo(AppId::Recursion).missing == nullptr) ||
+                               !modeCompiled(AppId::Recursion), "v1.24.0 Recursion e' Available", "Recursion", 0, "Plus");
             ::testutil::report((appInfo(AppId::Program).status == AppStatus::Available && appInfo(AppId::Program).missing == nullptr) || !modeCompiled(AppId::Program),
                                "v1.21.0 Program e' Available", "Program", 0, "Plus");
             // v1.21.0: sulla Plus snprintf e' quello della newlib (esatto): il printf del Pico SDK
@@ -520,6 +528,8 @@ int main() {
         const AppInfo& a = appInfoAt(i);
         if (!a.sources || a.id == AppId::Graph || a.id == AppId::Statistics) continue;   // Statistics draws statistical plots
         if (a.status == AppStatus::Base && (a.services & service::Graph2D) && (a.data & data::View)) continue;
+        // v1.24.0: Recursion (Available) disegna sulla V-Window di Graph (5-46, 5-47: V-WIN, ZOOM, pan).
+        if (a.id == AppId::Recursion && (a.services & service::Graph2D) && (a.data & data::View)) continue;
         for (const char* const* src = a.sources; *src; ++src)
             ::testutil::report(codeOnly(readFile(*src)).find("ws.view.") == std::string::npos || a.id == AppId::Table,
                                "only Graph/Table use the V-Window", *src, 0, a.name);
@@ -704,31 +714,39 @@ int main() {
             CHECK(!step.empty() && !has(step, "FileSystem") && !has(step, "readAll") && !has(step, "openRead"));
         }
 #if FXAI_BOARD_PICO_PLUS_2W
-        // (2) Sulla Plus nessun percorso dei file dell'utente porta a LittleFS: solo il
-        // lettore in sola lettura della migrazione include lfs.h; nessuno usa
-        // LittleFsFileSystem, internalFiles() o internalFileSystem() (i test sull'host
-        // scrivono le immagini della v1.22.1 con flash_fs.cpp, che non e' nel firmware).
+        // (2) v1.24.0: nel firmware della Plus LittleFS non c'e' piu'. Tra i sorgenti
+        // compilati solo flash_fs.cpp (il file system della v1.22.1, che i test sull'host
+        // usano per scrivere le flash vecchie e che il firmware toglie) include lfs.h o
+        // usa LittleFsFileSystem; nessuno usa internalFiles() o internalFileSystem().
+        // La migrazione della v1.23.0 non esiste piu'.
         for (const std::string& src : compiled) {
             if (src.rfind("src/", 0) != 0) continue;
             const std::string code = codeOnly(readFile(src));
-            const bool reader = src == "src/legacy_fs.cpp", oldFs = src == "src/flash_fs.cpp";
-            ::testutil::report(reader || oldFs || !has(code, "#include \"lfs.h\""), "solo il lettore della migrazione usa LittleFS", src.c_str(), 0, "lfs.h");
+            const bool oldFs = src == "src/flash_fs.cpp";
+            ::testutil::report(oldFs || !has(code, "#include \"lfs.h\""), "nessun lettore LittleFS sulla Plus", src.c_str(), 0, "lfs.h");
             ::testutil::report(oldFs || !has(code, "LittleFsFileSystem"), "nessun LittleFsFileSystem sulla Plus", src.c_str(), 0, "LittleFsFileSystem");
             ::testutil::report(!has(code, "internalFiles()") && !has(code, "internalFileSystem("), "nessun archivio interno sulla Plus", src.c_str(), 0, "internalFiles");
+            ::testutil::report(!has(code, "fmig::") && !has(code, "flash_migration") && !has(code, "legacy_fs.hpp"), "nessuna migrazione sulla Plus", src.c_str(), 0, "fmig");
         }
+        for (const char* gone : {"src/legacy_fs.cpp", "include/legacy_fs.hpp", "src/flash_migration.cpp", "include/flash_migration.hpp",
+                                 "src/apps/flash_migration_view.cpp"})
+            ::testutil::report(readFile(gone).empty(), "migrazione della v1.23.0 tolta", gone, 0, "file presente");
         {
             const std::string cmake = readFile("cmake/fxai_sources.cmake");
-            CHECK(has(cmake, "list(REMOVE_ITEM FXAI_CORE_SOURCES ${FXAI_ROOT}/src/flash_fs.cpp)") && has(cmake, "LFS_READONLY=1") &&
-                  has(cmake, "lfs_format lfs_file_write"));
+            CHECK(has(cmake, "list(REMOVE_ITEM FXAI_CORE_SOURCES ${FXAI_ROOT}/src/flash_fs.cpp ${FXAI_ROOT}/third_party/littlefs/lfs.c") &&
+                  has(cmake, "list(APPEND FXAI_EXCLUDED_SYMBOLS lfs_ LittleFsFileSystem") && !has(cmake, "FLASHMIG BOARDS"));
+            const std::string board = readFile("cmake/fxai_board.cmake");
+            CHECK(!has(board, "FXAI_IMAGE_CEILINGS") && has(board, "FXAI_IMAGE_NOTES"));
             const std::string widgets = codeOnly(readFile("src/apps/widgets.cpp"));
             const std::size_t u = widgets.find("files::FileSystem* userFiles(Context& ctx)");
             CHECK(u != std::string::npos && widgets.find("platform.files()", u) != std::string::npos &&
                   widgets.find("internalFiles", u) == std::string::npos);
-            const std::string reader = codeOnly(readFile("src/legacy_fs.cpp"));
-            CHECK(!has(reader, "lfs_format") && !has(reader, "lfs_file_write") && !has(reader, "lfs_remove") && !has(reader, "lfs_mkdir") &&
-                  !has(reader, "LFS_O_WRONLY") && !has(reader, "LFS_O_CREAT"));
-            const std::string board = codeOnly(readFile("src/platform/pico/board_pico.cpp"));
-            CHECK(has(board, "static FlashRegion legacyFs(cfg::kLegacyFsOffset, cfg::kLegacyFsSize, false)"));   // sola lettura
+            // Il controllo della flash vecchia legge e basta.
+            const std::string check = codeOnly(readFile("src/old_flash.cpp"));
+            CHECK(!check.empty() && !has(check, "erase(") && !has(check, "program(") && !has(check, ".save(") && !has(check, "eraseAll"));
+            const std::string pico = codeOnly(readFile("src/platform/pico/board_pico.cpp"));
+            CHECK(has(pico, "static FlashRegion oldSb(cfg::kLegacyFsOffset, cfg::kLegacyFsSuperblockBytes, false)"));   // sola lettura
+            CHECK(!has(pico, "cfg::kLegacyFsOffset, cfg::kLegacyFsSize"));
         }
 #endif
     }

@@ -1,27 +1,38 @@
 # CONTINUE — punto di ripresa del progetto PicoCalc FX-CG50 AI
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
-Ultimo aggiornamento: **v1.23.0 — tutti i file dell'utente sulla microSD e
-partizione del firmware allargata** (solo Pimoroni Pico Plus 2 W), branch
-**`claude/zen-albattani-zmbih1`** (base `main` = `0c84348`, v1.22.1; i tag
-`v1.22.1` e `v1.23.0` sono da creare dopo il merge con il workflow
-`.github/workflows/release.yml`, azione «publish»; il tag `v1.22.0` esiste già
-con la release).
-Rapporti: `docs/reports/ANALISI_FONTI_v1.23.0.md` (inventario dei punti che
-toccano i file, che cosa va dove, riferimenti tra file, progetto della
-migrazione, decisioni D1–D23), `docs/reports/SVILUPPO_v1.23.0.md` (che cosa
-cambia per modalità, errori E1–E10 con i test, migrazione, prestazioni,
-firmware, cancello). Versioni precedenti: `ANALISI_FONTI_v1.15.0…v1.22.1.md`,
-`SVILUPPO_v1.15.0…v1.22.1.md`.
+Ultimo aggiornamento: **v1.24.0 — Recursion alla parità e migrazioni della
+flash interna tolte** (solo Pimoroni Pico Plus 2 W), branch
+**`ccr-5c1a4710-kf17x9`** (base `main` = `1b280ee`, v1.23.0, merge della PR #7;
+i tag `v1.22.1`, `v1.23.0` e `v1.24.0` sono da creare dopo il merge con il
+workflow `.github/workflows/release.yml`, azione «publish», solo con la
+conferma del proprietario; il tag `v1.22.0` esiste già con la release).
+Rapporti: `docs/reports/ANALISI_FONTI_v1.24.0.md` (inventario A1–A23 delle
+migrazioni, fase 1, tabella di parità RC-01…RC-39, formati, convergenza,
+decisioni D1–D14), `docs/reports/SVILUPPO_v1.24.0.md` (che cosa cambia,
+copertura RC, errori E1–E10 con i test, flash interna, firmware, cancello).
+Versioni precedenti: `ANALISI_FONTI_v1.15.0…v1.23.0.md`,
+`SVILUPPO_v1.15.0…v1.23.0.md`.
 
+> **v1.24.0**: l'immagine del Pico 2 W è **identica alla v1.23.0** salvo la
+> versione e la data (4 byte, le cifre della versione, con la build di riferimento dello stesso
+> giorno; 1 957 784 B; stessi 6 119 simboli negli
+> stessi indirizzi; le 273 schermate degli script della v1.22.1 identiche;
+> con `VERSION` ancora 1.23.0 l'immagine era identica byte per byte). **Plus**:
+> **nessun soffitto**, l'unico limite è il budget del 90 % della partizione
+> (14 141 030 B); con la v1.24.0 (3 777 160 B) restano **10 363 870 B**.
+> **Da ≤ v1.22.1 bisogna passare prima dalla v1.23.0; altrimenti i file della
+> flash interna si perdono**: la v1.24.0 li riconosce solo in sola lettura e
+> avvisa a ogni avvio, finché l'immagine resta sotto 0x3E0000 (4 063 232 B).
+>
 > **v1.23.0**: l'immagine del Pico 2 W è **identica alla v1.22.1** salvo la
 > versione e la data (13 byte; 1 957 784 B; stessi 1 970 simboli negli stessi
 > indirizzi; le 273 schermate degli script della v1.22.1 identiche). **Plus**:
 > partizione del firmware fino a 0xEFC000 (budget 90 % = 14 141 030 B) ma,
 > finché ci sono le migrazioni, l'immagine deve restare **< 0x3E0000
 > (4 063 232 B, record della v1.8.0) e ≤ 0x401000 (LittleFS della v1.22.1)**:
-> con la v1.23.0 (3 774 408 B) restano **288 824 B**; oltre, la build fallisce
-> e quella versione deve togliere la migrazione e dirlo nelle note.
+> con la v1.23.0 (3 774 408 B) restavano **288 824 B**. La v1.24.0 ha tolto
+> le migrazioni e i soffitti.
 >
 > **Pico 2 W congelato alla v1.16.0.** Nessuna funzione, schermata o crescita
 > dell'immagine sul Raspberry Pi Pico 2 W, salvo correzioni di errori
@@ -75,37 +86,58 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.21.0 | **Java in Program**; tabella del capitolo 8 completa per i quattro linguaggi → Program Available | **fatta** |
 | v1.22.0 | **Python (cap. 17)** con gli script sulla microSD (`CODE/PY`), `import` dalla cartella e da `LIB/PY`, turtle e matplotl → Python Available | **fatta** |
 | v1.22.1 | integrazione dei branch mai uniti: **Graph e Table alla parità (cap. 5)** con Dual Screen G+G, Graph to Table, T+G, FORMAT nello SKETCH; **CONVERSION completo**; **catalogo delle costanti** | **fatta** (PR #6 unita) |
-| v1.23.0 | **tutti i file dell'utente sulla microSD**, flash interna solo per il record; partizione del firmware fino a 0xEFC000; copia dei file del LittleFS della v1.22.1 sulla SD | **fatta** (branch `claude/zen-albattani-zmbih1`) |
-| **v1.24.0** | **Recursion** (5-45): bn, cn, an = f(n), grafico di fase, convergenza | **PROSSIMA** |
-| v1.25.0… | Dyna Graph, Conic Graphs, Financial, Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.31.0), chiusura (v1.32.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
+| v1.23.0 | **tutti i file dell'utente sulla microSD**, flash interna solo per il record; partizione del firmware fino a 0xEFC000; copia dei file del LittleFS della v1.22.1 sulla SD | **fatta** (PR #7 unita) |
+| v1.24.0 | **Recursion** (5-45…5-49) alla parità → **Available**; **migrazioni della flash interna tolte** (nessun soffitto; avviso in sola lettura per chi salta la v1.23.0) | **fatta** (branch `ccr-5c1a4710-kf17x9`) |
+| **v1.25.0** | **Dyna Graph** (5-42): BUILT-IN, Locus, Dynamic Graph Memory | **PROSSIMA** |
+| v1.26.0… | Conic Graphs, Financial, Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.31.0), chiusura (v1.32.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
 (niente codice, grafica o testi copiati da Casio); `ANALISI_FONTI_v<ver>.md`
 con la tabella di parità **prima** del codice; un test per voce; una modalità è
 Available solo con la tabella completa; nessun «TESTED ON HARDWARE» senza prova
-fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-391**).
-Plus: immagine < 90 % della partizione (dalla v1.23.0 fino a 0xEFC000) e sotto
-i soffitti delle migrazioni, 0x3E0000 e 0x401000 (controlli bloccanti).
+fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-416**).
+Plus: immagine < 90 % della partizione (fino a 0xEFC000; controllo bloccante);
+dalla v1.24.0 nessun soffitto (le righe informative di
+`check_firmware_size.cmake` dicono fin dove arriva il controllo in sola
+lettura della flash vecchia). Schermate nuove dalla **318**.
 
 ### Decisioni prese
 
 - **File e stato (v1.23.0, Plus)**: ogni file dell'utente sulla **microSD**
   (`userFiles()` = `platform.files()`, `Platform::internalFiles()` nullo,
-  `flash_fs.cpp` fuori dal firmware, `lfs.c` con `LFS_READONLY` e
-  `lfs_format`/`lfs_file_write`/`lfs_remove`/`lfs_mkdir` vietati nella mappa);
+  `flash_fs.cpp` fuori dal firmware; nella v1.23.0 `lfs.c` con `LFS_READONLY`,
+  dalla v1.24.0 LittleFS fuori dal firmware della Plus);
   lo **stato di lavoro solo nel record** (0 operazioni sulla SD:
   `storage_split_test`, `architecture_test`). SYSTEM senza «Archivio file»,
-  F3 FLASH. Migrazione del LittleFS della v1.22.1 (`src/legacy_fs.cpp`,
+  F3 FLASH (fino alla v1.23.0). Migrazione del LittleFS della v1.22.1 (solo nella v1.23.0: `src/legacy_fs.cpp`,
   `src/flash_migration.cpp`, `src/apps/flash_migration_view.cpp`): sola
   lettura, confronto e verifica **byte per byte** (mai per CRC: E5),
   conflitti con la copia completa in `PICOCALC/FLASHOLD` (nessun file
   rinominato), sezione **`0x0001`** «Archivio», invalidazione del superblocco
   solo dopo il record; eActivity apre la copia con `[FLASHOLD]`
   (`Context::setFileRoot`). Il settore diagnostico nuovo (0xEFC000) è l'ultimo
-  blocco del LittleFS vecchio: FLS rimandata finché non è libero. Quando
-  l'immagine dovrà superare 0x3E0000 si toglie l'importazione della v1.8.0,
-  oltre 0x401000 la migrazione del LittleFS (note di rilascio: passare dalla
-  v1.23.0).
+  blocco del LittleFS vecchio: FLS rimandata finché non è libero.
+- **Flash vecchia (v1.24.0, Plus)**: migrazioni **tolte** (`legacy_fs.cpp`,
+  `flash_migration.cpp`, `flash_migration_view.cpp`, servizio `FLASHMIG`,
+  codec della sezione `0x0001`, importazione della v1.8.0); LittleFS fuori dal
+  firmware della Plus (la mappa non deve contenere `lfs_`,
+  `LittleFsFileSystem`, `LegacyFs`, `2fx4fmig`); servizio **`OLDFLASH`**
+  (`src/old_flash.cpp`): legge in sola lettura il superblocco a 0x401000 (8
+  KiB) e il record della v1.8.0 a 0x3E0000 (se manca il record nuovo), avviso a
+  tutto schermo in SYSTEM a ogni avvio, riga INT di DIAG; con un workspace
+  della v1.8.0 non importato il record non si salva; sezione `0x0001`
+  conservata byte per byte; DIAG FLS sempre; `[FLASHOLD]` di eActivity resta
+  (`src/rooted_fs.cpp`). Nessun soffitto: budget del 90 % unico limite.
+- **Recursion (v1.24.0, Plus, Available)**: nucleo `src/recursion.cpp`
+  (tipi An1 = 0, An2 = 1, An = 2; tre successioni; `Table` a passi; WEB con
+  `WebFunction`, `webVertex` e il giudizio `Judge`: 1 000 passi, 20 passi
+  uguali entro 1E−10, cicli 2–16 sugli ultimi 64; `rec::Terms` per i nomi
+  `rec_*`), controller `src/apps/recursion_app.cpp` (V-Window, stili e colori
+  di Graph, `graph2d`, `graph_view`; Dual Screen T+G in alto e in basso);
+  sezione **`0x0107` v2** (v1 letta), `.pcrecur` **v2** (v1 letti); an+1 di an
+  resta in `modeVars.recFormula`; `Workspace::setRecursionTerm` e
+  `rec_result` per VARS › RECURSION; riferimento Python indipendente
+  `tests/recursion_reference.py` (`--check` in CTest).
 - **Integrazione dei branch (v1.22.1)**: mai il merge delle versioni vecchie;
   solo le funzioni nuove, adattate al codice di oggi, dietro opzioni
   `fxai_feature` **solo Plus** (`UNITS`, `PHYSCONST`, `GRAPHPARITY` →
@@ -261,22 +293,23 @@ Graph, eActivity, Statistics (Plus), Geometry (Plus). Numeri in
 `docs/reports/SVILUPPO_v1.20.0.md` e `docs/BUILD_STATUS.md`. **Nessuna prova su
 hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
-## 2. Prossima sessione: v1.23.0 = Recursion (5-45, solo Plus)
+## 2. Prossima sessione: v1.25.0 = Dyna Graph (5-42, solo Plus)
 
 1. `git fetch origin main`; branch di sessione da `main` (dopo il merge della
-   PR della v1.22.1 e la release `v1.22.1`).
-2. `docs/reports/ANALISI_FONTI_v1.23.0.md` **prima del codice**: tabella della
-   sezione 5-45 (Recursion) voce per voce per quello che manca alla Base della
-   v1.17.0 (bn, cn, an = f(n), grafico di fase, convergenza), con la regola:
-   una voce = un test, schermate nuove dal numero **284**.
-3. **Budget**: restano 16 277 B sotto il 90 %; misurare con la mappa del
-   linker (`tools/map_sizes.py`); riserve misurate: motori di calcolo a `-Os`
-   (`equation.cpp`, `stat_engine.cpp`, `statistics.cpp`, `exact.cpp`, circa
-   −73 KB in tutto) dopo aver misurato i tempi.
-4. Il Pico 2 W resta congelato: Recursion è una modalità Base solo Plus;
-   `architecture_test` deve restare verde e l'immagine del Pico 2 W uguale
-   alla v1.22.1 salvo la versione.
-5. Poi v1.24.0 Dyna Graph (ROADMAP).
+   PR della v1.24.0; tag e release solo con la conferma del proprietario).
+2. `docs/reports/ANALISI_FONTI_v1.25.0.md` **prima del codice**: tabella della
+   sezione 5-42 (Dyna Graph) voce per voce per quello che manca alla Base della
+   v1.17.0 (BUILT-IN, Locus, Dynamic Graph Memory, …), con la regola: una
+   voce = un test, schermate nuove dal numero **318**, prove su hardware da
+   **HW-417**.
+3. **Budget**: nessun soffitto; restano 10 363 870 B al 90 % della partizione
+   (14 141 030 B). Il controllo in sola lettura della flash vecchia resta
+   attivo finché l'immagine è sotto 0x3E0000: superarlo è permesso, ma va
+   scritto nelle note di rilascio.
+4. Il Pico 2 W resta congelato: Dyna Graph è una modalità Base solo Plus;
+   `architecture_test` deve restare verde con le 23 modalità e l'immagine del
+   Pico 2 W uguale alla v1.24.0 salvo la versione e la data.
+5. Poi v1.26.0 Conic Graphs (ROADMAP).
 
 ## 3. Cosa è stato fatto nelle ultime sessioni (v1.15.0, v1.16.0, v1.17.0)
 

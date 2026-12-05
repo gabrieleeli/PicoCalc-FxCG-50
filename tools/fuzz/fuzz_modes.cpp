@@ -35,7 +35,13 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
     try {
         switch (d[0] % 16) {
         case 0: { dyna::State s; roundtrip(p, m, dyna::decode, dyna::encode, s, ok); if (ok) (void)dyna::validate(s); break; }
-        case 1: { rec::State s; roundtrip(p, m, rec::decode, rec::encode, s, ok); break; }
+        // v1.24.0: sezione 0x0107 v1 (v1.17.0) e v2; il fuzzer dedicato e' fuzz_recursion.
+        case 1: {
+            rec::State s;
+            auto dec = [](rec::State& st, const std::uint8_t* q, std::size_t k) { return rec::decode(st, rec::SectionVersion, q, k); };
+            roundtrip(p, m, dec, rec::encode, s, ok);
+            break;
+        }
         // v1.18.0: sezione 0x0117 di Distribution (valida per costruzione dopo la lettura).
         case 15: { dmode::State s; roundtrip(p, m, dmode::decode, dmode::encode, s, ok); if (ok && !dmode::validate(s).empty()) std::abort(); break; }
         // File .pcdyna, .pcrecur, .pcfin: accettati solo validi, ricodificati identici.

@@ -54,7 +54,7 @@ void fillAll(Workspace& ws) {
     ws.sheet.sheet.set(sheet::Ref{1, 1}, "=A1*3");
     ws.sheet.file = "CONTI.pcsheet";
     ws.dyna.function = "A sin(X)"; ws.dyna.speed = dyna::Speed::Slow;
-    ws.recursion.type = rec::Type::An2; ws.recursion.an2 = "rec_an1+rec_an";
+    ws.recursion.type = rec::Type::An2; ws.recursion.f[1][0] = "rec_an1+rec_an";
     ws.conic.model = conic::Model::Ellipse; ws.conic.coef = {5, 3, 1, 1, 1};
     ws.financial.begin = true; ws.financial.cash = {-100, 60, 60};
     ws.program.lastFile = "HELLO.pcprog"; ws.program.cursorLine = 3;
@@ -107,8 +107,8 @@ int main() {
         const fin::Tvm before{m.tvmN, m.tvmI, m.tvmPV, m.tvmPMT, m.tvmFV, m.tvmPY, m.tvmCY};
         CHECK(std::abs(fin::solve(fin::TvmVar::FV, before, false) - 5000 * std::pow(1.00375, 24)) < 1e-6);
         rec::Setup s;
-        s.formula = m.recFormula; s.start = static_cast<int>(m.recStart); s.end = static_cast<int>(m.recEnd); s.a0 = m.recInitial[0];
-        CHECK(rec::table(s, v11->evalContext()).back().a == 1023);         // 3, 7, 15, ... (n = 8)
+        s.f[0] = m.recFormula; s.start = static_cast<int>(m.recStart); s.end = static_cast<int>(m.recEnd); s.init[0] = m.recInitial[0];
+        CHECK(rec::table(s, v11->evalContext()).back().v[0] == 1023);      // 3, 7, 15, ... (n = 8)
         // il primo salvataggio scrive la v12; la lettura e' identica
         const auto v12 = serializeWorkspace(*v11);
         auto again = std::make_unique<Workspace>();

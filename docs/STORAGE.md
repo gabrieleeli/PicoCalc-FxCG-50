@@ -1,12 +1,12 @@
-# Memorizzazione: flash interna e microSD (v1.9.0, v1.11.0, v1.12.0, v1.13.0, v1.15.0, v1.17.0, v1.20.0, v1.23.0)
+# Memorizzazione: flash interna e microSD (v1.9.0, v1.11.0, v1.12.0, v1.13.0, v1.15.0, v1.17.0, v1.20.0, v1.23.0, v1.24.0)
 
-## Che cosa va dove (v1.23.0, Pimoroni Pico Plus 2 W)
+## Che cosa va dove (v1.23.0 e v1.24.0, Pimoroni Pico Plus 2 W)
 
 | Dove | Che cosa | Modulo |
 |---|---|---|
 | **microSD** (unico archivio dei file) | **ogni file** che l'utente salva, apre, importa o esporta: progetti `.pcgraph`, immagini `.pcpict`, `.bmp` e catture (`PICOCALC/PICT`, `PICOCALC/CAPT`), CSV di liste e matrici, documenti `.pceact` con le cartelle, `.pcsheet`, `.pcgeo`, `.pcplot`, i file delle modalità della v1.17.0 (`.pcdyna`, `.pcrecur`, `.pcconic`, `.pcfin`, `.pclink`), programmi e librerie (`PICOCALC/CODE`, `LIB`), il rapporto della migrazione `PICOCALC/FLASHMIG.txt` | `file_store`, `fatfs_store`, `sd_card`, `sd_spi_pico.cpp`, `csv_io`, `typed_files`, `code_store` |
-| **flash interna, record del workspace** (0xEFF000, 1 MiB, A/B con CRC: invariato) | lo **stato di lavoro**, veloce e disponibile anche senza SD: impostazioni e SET UP, variabili, Ans, MatAns/ListAns, cronologia di Run-Matrix, liste e matrici in memoria, funzioni Y=/r=/parametriche e Setup di Graph, V-Window e memorie grafiche, SKETCH, Table, coefficienti di EQUATION, 3D Graph, stato di Statistics, Geometry, eActivity e delle altre modalità, conversazioni AI, preferenze di CONVERSION, l'esito della migrazione (sezione `0x0001`) | `storage.hpp/.cpp`, `workspace.cpp`, `workspace_sections.cpp` |
-| flash interna, **LittleFS della v1.9.0–v1.22.1** (0x401000, sola lettura) | i file che la v1.22.1 aveva salvato nella flash, finché non sono copiati sulla microSD (§ [Migrazione dei file della flash interna](#migrazione-dei-file-della-flash-interna-v1230)); poi l'area è libera | `legacy_fs.cpp`, `flash_migration.cpp` |
+| **flash interna, record del workspace** (0xEFF000, 1 MiB, A/B con CRC: invariato) | lo **stato di lavoro**, veloce e disponibile anche senza SD: impostazioni e SET UP, variabili, Ans, MatAns/ListAns, cronologia di Run-Matrix, liste e matrici in memoria, funzioni Y=/r=/parametriche e Setup di Graph, V-Window e memorie grafiche, SKETCH, Table, coefficienti di EQUATION, 3D Graph, stato di Statistics, Geometry, eActivity, Recursion (sezione `0x0107` v2 dalla v1.24.0) e delle altre modalità, conversazioni AI, preferenze di CONVERSION, l'esito della migrazione della v1.23.0 (sezione `0x0001`: dalla v1.24.0 conservata byte per byte) | `storage.hpp/.cpp`, `workspace.cpp`, `workspace_sections.cpp` |
+| flash interna, **LittleFS della v1.9.0–v1.22.1** (0x401000) e **record della v1.8.0** (0x3E0000) | v1.23.0: i file della v1.22.1 si copiano sulla microSD (§ [Migrazione dei file della flash interna](#migrazione-dei-file-della-flash-interna-v1230)) e il record della v1.8.0 si importa. **v1.24.0: nessuna copia né importazione**; il firmware legge in sola lettura il superblocco (8 KiB) e il record vecchio e, se ci sono dati non copiati, avvisa a ogni avvio (§ [Flash delle versioni ≤ v1.22.1 nella v1.24.0](#flash-delle-versioni--v1221-nella-v1240)) | `old_flash.cpp` (v1.24.0); `legacy_fs.cpp`, `flash_migration.cpp` (solo v1.23.0) |
 
 Regole (verificate da `architecture_test` e `storage_split_test`):
 - **nessuna** lettura o scrittura dello stato di lavoro passa dalla SD:
@@ -16,9 +16,10 @@ Regole (verificate da `architecture_test` e `storage_split_test`):
   `Firmware::saveNow()` non usano un file system;
 - **nessun** file dell'utente resta nella flash interna: `userFiles()`
   (`src/apps/widgets.cpp`) restituisce solo la microSD, `Platform::internalFiles()`
-  vale `nullptr`, il firmware non contiene il file system che scrive LittleFS
-  (`flash_fs.cpp` escluso, `lfs.c` compilato con `LFS_READONLY`: `lfs_format`,
-  `lfs_file_write`, `lfs_remove`, `lfs_mkdir` vietati nella mappa del linker);
+  vale `nullptr`; nella v1.23.0 il firmware conteneva solo il lettore di
+  LittleFS (`lfs.c` con `LFS_READONLY`), dalla v1.24.0 **nessun** codice di
+  LittleFS (la mappa del linker della Plus non deve contenere `lfs_`,
+  `LittleFsFileSystem`, `LegacyFs`, `2fx4fmig`);
 - senza microSD, con la scheda piena o protetta, ogni apertura o salvataggio
   mostra «microSD assente: inserire la microSD», «microSD piena: liberare
   spazio», «errore di lettura/scrittura della microSD (scheda estratta o
@@ -44,6 +45,44 @@ dell'utente vanno sulla microSD oppure, scegliendo SYSTEM → "Archivio file" =
 Flash interna, su LittleFS: le due memorie hanno la stessa interfaccia
 `files::FileSystem` e lo stesso salvataggio atomico, quindi GRAPH le usa allo
 stesso modo.
+
+## Mappa della flash (v1.24.0)
+
+| Area | Pimoroni Pico Plus 2 W (16 MB), **v1.24.0** | Raspberry Pi Pico 2 W (4 MB), invariata |
+|---|---|---|
+| Firmware | **0x000000–0xEFBFFF (15 712 256 B)**, budget 90 % = **14 141 030 B**, **nessun soffitto**; immagine 3 777 160 B, liberi 10 363 870 B | 0x000000–0x1FFFFF (2 MB) |
+| Settore diagnostico | 0xEFC000 (4 KB): DIAG FLS lo scrive **sempre** | 0x200000 (4 KB) |
+| Record della v1.8.0 | 0x3E0000 (128 KiB): **solo letto** se manca il record nuovo, finché l'immagine resta sotto | — (il Pico 2 W ha il suo record a 0x3E0000) |
+| LittleFS della v1.22.1 | 0x401000: **solo letto** il superblocco (8 KiB), finché l'immagine resta sotto; nessun file system nel firmware | 0x201000–0x3DDFFF (≈ 1,9 MB) |
+| BTstack (riservato) | 0xEFD000 (8 KB) | 0x3DE000 (8 KB) |
+| Record del workspace | 0xEFF000–0xFFEFFF (1 MB, 2 × 512 KB) | 0x3E0000–0x3FFFFF (128 KB) |
+| Ultimo settore | 0xFFF000: mai scritto | 0x3FF000: mai scritto dai nuovi salvataggi |
+
+Nella v1.24.0 il firmware della Plus scrive solo il record del workspace, il
+settore diagnostico e BTstack: le finestre sulle aree vecchie sono `FlashRegion`
+in sola lettura (scrittura e cancellazione rifiutate) e si spengono da sole
+quando l'immagine le copre. `check_firmware_size.cmake` lo dice con due righe
+informative (non bloccanti): quanti byte mancano a 0x3E0000 e a 0x401000.
+
+### Flash delle versioni ≤ v1.22.1 nella v1.24.0
+
+> **Da ≤ v1.22.1 bisogna passare prima dalla v1.23.0; altrimenti i file della
+> flash interna si perdono.** La v1.24.0 non li copia più.
+
+| Che cosa trova all'avvio | Che cosa fa |
+|---|---|
+| superblocco del LittleFS a 0x401000 tutto 0xFF (mai usato, o chiuso dalla migrazione della v1.23.0) e nessun record della v1.8.0 da importare | nulla; DIAG INT «flash ≤ v1.22.1 (sola lettura): nessun file da copiare» (più l'esito della migrazione della v1.23.0, se c'è la sezione `0x0001`) |
+| superblocco con dati (LittleFS o altro) | **avviso a tutto schermo** a ogni avvio (SYSTEM, schermata 296): «Ci sono file della flash interna di una versione ≤ 1.22.1 non ancora copiati: installa la v1.23.0, avviala con la microSD e poi torna alla v1.24.0»; EXIT porta al menu principale; nulla viene scritto né cancellato |
+| record della v1.8.0 valido e nessun record nuovo | avviso «C'e' un workspace della v1.8.0 non ancora importato…»; **il record non si salva** (così la v1.23.0, che importa solo se il record nuovo manca, può ancora importarlo) |
+| immagine sopra la regione (o chip più piccolo) | regione spenta: DIAG INT «controllo non attivo» |
+
+Il controllo funziona **solo finché l'immagine resta sotto 0x3E0000** (record
+della v1.8.0) e 0x401000 (superblocco): una versione più grande scriverebbe
+quei settori con l'UF2 e non potrebbe più avvisare. Test: `old_flash_test`
+(flash reale della v1.22.1 non migrata, flash migrata dalla v1.23.0, flash
+vuota, dati non LittleFS, record della v1.8.0, regioni spente: la flash resta
+identica byte per byte), `board_profile_test`, `system_diag_test`,
+`fuzz_oldflash`.
 
 ## Mappa della flash (v1.23.0)
 
@@ -130,6 +169,9 @@ disponibile"), l'avvio indica l'UF2 da installare e i dati già presenti
 restano intatti. Un ID non riconosciuto lascia la mappa della build.
 
 ## Migrazione dei file della flash interna (v1.23.0)
+
+> Solo nella **v1.23.0**: la v1.24.0 non contiene più questo codice (§ [Flash
+> delle versioni ≤ v1.22.1 nella v1.24.0](#flash-delle-versioni--v1221-nella-v1240)).
 
 Solo Pimoroni Pico Plus 2 W. Codice: `src/legacy_fs.cpp` (lettore in sola
 lettura), `src/flash_migration.cpp` (copia a passi), `src/apps/flash_migration_view.cpp`

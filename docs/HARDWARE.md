@@ -85,6 +85,11 @@ in [HARDWARE_TEST_v1.8.0.md](HARDWARE_TEST_v1.8.0.md) e diagnostica SYSTEM → F
   (SPI0, pin sotto) e la flash tiene solo il record dello stato di lavoro. Il
   LittleFS della v1.22.1 (0x401000) si legge una volta per copiarne i file
   sulla scheda ([STORAGE.md](STORAGE.md#migrazione-dei-file-della-flash-interna-v1230)).
+- **v1.24.0, Pimoroni Pico Plus 2 W**: la copia non c'è più (va fatta con la
+  v1.23.0); il superblocco a 0x401000 e il record della v1.8.0 a 0x3E0000 si
+  leggono solo per avvisare chi ha ancora file da copiare, finché l'immagine
+  resta sotto quegli indirizzi; nessun soffitto per l'immagine
+  ([STORAGE.md](STORAGE.md#flash-delle-versioni--v1221-nella-v1240)).
 - L'ultimo settore non viene mai scritto (erratum RP2350-E10).
 - Scrittura con `flash_safe_execute()` (interrupt disabilitati, core 1 fermo se
   attivo), dati copiati prima in un buffer di rimbalzo in SRAM, verifica della

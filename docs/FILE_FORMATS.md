@@ -2,9 +2,9 @@
 
 I file dell'utente stanno sulla microSD (FatFs) o nella flash interna
 (LittleFS), scelta in SYSTEM → «Archivio file» (Raspberry Pi Pico 2 W).
-**v1.23.0, Pimoroni Pico Plus 2 W**: sempre e solo sulla microSD; i file che
-la v1.22.1 aveva nella flash interna si copiano sulla scheda nello stesso
-percorso (con i conflitti in `PICOCALC/FLASHOLD`, stessa struttura e stessi
+**v1.23.0, Pimoroni Pico Plus 2 W**: sempre e solo sulla microSD; con la
+v1.23.0 (dalla v1.24.0 la copia non c'è più) i file che la v1.22.1 aveva
+nella flash interna si copiano sulla scheda nello stesso percorso (con i conflitti in `PICOCALC/FLASHOLD`, stessa struttura e stessi
 nomi: i riferimenti per nome tra i file restano validi, vedi la tabella in
 fondo e [STORAGE.md](STORAGE.md#migrazione-dei-file-della-flash-interna-v1230)).
 I formati non cambiano. Dalla v1.15.0 ogni modalità
