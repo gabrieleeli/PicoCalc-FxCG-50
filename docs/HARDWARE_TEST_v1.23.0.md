@@ -23,7 +23,7 @@ dove indicato.
 
 1. UF2 della release `v1.23.0` (`picocalc_fxai_pico_plus_2w-v1.23.0.uf2`,
    `picocalc_fxai_pico2w-v1.23.0.uf2`), controllati con `sha256sum -c SHA256SUMS`,
-   oppure compilati con `scripts/build.sh --board …` (Plus 3 774 076 B,
+   oppure compilati con `scripts/build.sh --board …` (Plus 3 774 408 B,
    Pico 2 W 1 957 784 B, [BUILD_STATUS.md](BUILD_STATUS.md)).
 2. Log USB dall'accensione (righe `[mem]`, `[psram]`, `[flash]`, `[fmig]`, `[DIAG]`, `[fault]`).
 3. Una Plus con la **v1.22.1** installata e **«Archivio file» = Flash interna**

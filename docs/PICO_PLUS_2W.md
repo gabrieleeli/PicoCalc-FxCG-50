@@ -136,7 +136,7 @@ Calcolate da `PICO_FLASH_SIZE_BYTES` in `cmake/fxai_board.cmake`, ripetute in
 
 | Area | Pico Plus 2 W (16 MB), **v1.23.0** | Pico 2 W (4 MB) |
 |---|---|---|
-| Firmware | **0x000000 – 0xEFBFFF (15 712 256 B)**; immagine 3 774 076 B, budget 90 % = 14 141 030 B, soffitti 0x3E0000 e 0x401000 finché ci sono le migrazioni | 0 – 2 MB (immagine 1,96 MB) |
+| Firmware | **0x000000 – 0xEFBFFF (15 712 256 B)**; immagine 3 774 408 B, budget 90 % = 14 141 030 B, soffitti 0x3E0000 e 0x401000 finché ci sono le migrazioni | 0 – 2 MB (immagine 1,96 MB) |
 | Settore diagnostico 4 KB | **0xEFC000** (subito prima di BTstack) | 2 MB |
 | **LittleFS** (file utente interni) | **nessuno**: i file sono sulla microSD; quello della v1.22.1 (0x401000, ≈ 11,0 MB) si legge solo per copiarne i file | ≈ 1,9 MB |
 | BTstack (riservato, 8 KB) | 0xEFD000, prima del record | prima del record |

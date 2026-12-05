@@ -20,7 +20,7 @@ firmware, cancello). Versioni precedenti: `ANALISI_FONTI_v1.15.0…v1.22.1.md`,
 > partizione del firmware fino a 0xEFC000 (budget 90 % = 14 141 030 B) ma,
 > finché ci sono le migrazioni, l'immagine deve restare **< 0x3E0000
 > (4 063 232 B, record della v1.8.0) e ≤ 0x401000 (LittleFS della v1.22.1)**:
-> con la v1.23.0 (3 774 076 B) restano **289 156 B**; oltre, la build fallisce
+> con la v1.23.0 (3 774 408 B) restano **288 824 B**; oltre, la build fallisce
 > e quella versione deve togliere la migrazione e dirlo nelle note.
 >
 > **Pico 2 W congelato alla v1.16.0.** Nessuna funzione, schermata o crescita

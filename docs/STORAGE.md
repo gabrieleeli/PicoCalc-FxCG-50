@@ -66,7 +66,7 @@ con i `static_assert`, `board_profile_test`, `cmake/check_firmware_size.cmake`):
   v1.8.0) e **≤ 0x401000** (4 198 400 B, il LittleFS della v1.22.1). La
   build fallisce oltre; la versione che dovrà superarli toglierà la
   migrazione relativa e lo scriverà nelle note di rilascio. Nella v1.23.0
-  l'immagine è di 3 774 076 B (restano 289 156 B al primo soffitto);
+  l'immagine è di 3 774 408 B (restano 288 824 B al primo soffitto);
 - l'ultimo blocco del LittleFS vecchio (0xEFC000) è il settore diagnostico
   nuovo: DIAG lo scrive (prova FLS) solo quando la migrazione è finita o
   l'area è libera; prima mostra «FLS prova rimandata»;

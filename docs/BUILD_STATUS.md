@@ -26,15 +26,15 @@ la copia dei file della v1.22.1. **Nessuna prova su hardware.**
 
 | Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
 |---|---|---|
-| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (7 548 928 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 916 288 byte) |
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (7 549 440 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 916 288 byte) |
 | Partizione | **0x000000–0xEFBFFF (15 712 256 B)**, settore diagnostico 0xEFC000, BTstack 0xEFD000, record 0xEFF000 (invariati) | 2 MB, invariata |
-| Immagine flash | **3 774 076 byte** (`__flash_binary_end` = `0x1039967C`) = 24 % della partizione; budget 90 % = 14 141 030 B (margine 1 571 226 B); **soffitti** delle migrazioni: restano 289 156 B a 0x3E0000 (record della v1.8.0) e 424 324 B a 0x401000 (LittleFS della v1.22.1); +15 480 byte sulla v1.22.1 (lettore in sola lettura, migrazione a passi, schermata FLASH, `[FLASHOLD]` di eActivity, E1) | **1 957 784 byte** (`0x101DDF98`), come la v1.22.1 |
+| Immagine flash | **3 774 408 byte** (`__flash_binary_end` = `0x103997C8`) = 24 % della partizione; budget 90 % = 14 141 030 B (margine 1 571 226 B); **soffitti** delle migrazioni: restano 288 824 B a 0x3E0000 (record della v1.8.0) e 423 992 B a 0x401000 (LittleFS della v1.22.1); +15 812 byte sulla v1.22.1 (lettore in sola lettura, migrazione a passi, schermata FLASH, `[FLASHOLD]` di eActivity, E1, E10) | **1 957 784 byte** (`0x101DDF98`), come la v1.22.1 |
 | Mappa del linker | `lfs_format`, `lfs_file_write`, `lfs_remove`, `lfs_mkdir`, `LittleFsFileSystem` vietati: nessuno nell'immagine | 231 esclusi, nessuno nell'immagine |
 | RAM statica | `__end__` = `0x2004CD5C` (+136 byte: membri della Plus di `Context` e `Firmware`) | invariata (`0x2004A8CC`) |
 | Heap SRAM | 176 804 byte (−136) | 186 164 byte |
 | Frame di stack | massimo invariato `libs::FolderSource::poll` 2 080 B | invariati (`SystemApp::enter` 1 968 B) |
 | Warning | **nessuno** del compilatore | nessuno |
-| SHA-256 dell'UF2 locale | `8ff2628398846e46409eee2daa15ff3804b5daf5e483c4e877543b7d7fbfa94b` | `8c4ee7db9f3f81ecaa58f0ad7c77cf08cddb90d4ee8e7a15d207b44eab5b3965` |
+| SHA-256 dell'UF2 locale | `4af83ab309147fb88778b67467224563c143c463b39334a57a4110e375f52a54` | `8c4ee7db9f3f81ecaa58f0ad7c77cf08cddb90d4ee8e7a15d207b44eab5b3965` |
 
 ### Test
 

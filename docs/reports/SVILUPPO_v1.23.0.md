@@ -131,11 +131,11 @@ warning del compilatore.
 
 | | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
 |---|---|---|
-| Immagine | **3 774 076 B** (`__flash_binary_end` = `0x1039967C`), +15 480 B sulla v1.22.1 (lettore, migrazione, schermata, voce `[FLASHOLD]`, E1); 24 % della partizione nuova da 15 712 256 B, budget 14 141 030 B; sotto i soffitti: 289 156 B al record della v1.8.0 (0x3E0000), 424 324 B al LittleFS della v1.22.1 (0x401000) | **1 957 784 B**, come la v1.22.1: **13 byte diversi**, le 8 cifre della versione in quattro stringhe («1.22.1» → «1.23.0») e 5 caratteri della data di compilazione («Nov 29» → «Dec  5»); con `VERSION` 1.22.1 l'immagine era identica byte per byte (stesso SHA-256) |
+| Immagine | **3 774 408 B** (`__flash_binary_end` = `0x103997C8`), +15 812 B sulla v1.22.1 (lettore, migrazione, schermata, voce `[FLASHOLD]`, E1, E10); 24 % della partizione nuova da 15 712 256 B, budget 14 141 030 B; sotto i soffitti: 288 824 B al record della v1.8.0 (0x3E0000), 423 992 B al LittleFS della v1.22.1 (0x401000) | **1 957 784 B**, come la v1.22.1: **13 byte diversi**, le 8 cifre della versione in quattro stringhe («1.22.1» → «1.23.0») e 5 caratteri della data di compilazione («Nov 29» → «Dec  5»); con `VERSION` 1.22.1 l'immagine era identica byte per byte (stesso SHA-256) |
 | Mappa del linker | 5 simboli vietati (`lfs_format`, `lfs_file_write`, `lfs_remove`, `lfs_mkdir`, `LittleFsFileSystem`), nessuno nell'immagine | 231 oggetti e simboli esclusi (anche `2fx4fmig`), nessuno nell'immagine; **1 970 simboli con gli stessi indirizzi della v1.22.1** (e i 6 119 di `arm-none-eabi-nm`) |
 | RAM statica | `__end__` = `0x2004CD5C` (+136 B: `Context` e `Firmware` della Plus); heap SRAM 176 804 B | invariata (`0x2004A8CC`) |
 | Frame di stack | massimo invariato `libs::FolderSource::poll` 2 080 B; `SystemApp::enter` 1 888 B | invariati |
-| UF2 | 7 548 928 B, SHA-256 `8ff2628398846e46409eee2daa15ff3804b5daf5e483c4e877543b7d7fbfa94b` | 3 916 288 B, SHA-256 `8c4ee7db9f3f81ecaa58f0ad7c77cf08cddb90d4ee8e7a15d207b44eab5b3965` |
+| UF2 | 7 549 440 B, SHA-256 `4af83ab309147fb88778b67467224563c143c463b39334a57a4110e375f52a54` | 3 916 288 B, SHA-256 `8c4ee7db9f3f81ecaa58f0ad7c77cf08cddb90d4ee8e7a15d207b44eab5b3965` |
 
 ## 9. Cancello
 

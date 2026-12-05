@@ -51,8 +51,8 @@ v1.32.0). La prossima è **Recursion** (v1.24.0).
 budget del 90 % è di 14 141 030 B, ma finché il firmware contiene le due
 migrazioni (record della v1.8.0 a 0x3E0000, LittleFS della v1.22.1 a
 0x401000) l'immagine non deve superare **4 063 232 B** (controllo di build):
-con la v1.23.0 (3 774 076 B) restano **289 156 B**. Quando servirà di più,
-una versione toglierà l'importazione della v1.8.0 (restano 424 324 B fino a
+con la v1.23.0 (3 774 408 B) restano **288 824 B**. Quando servirà di più,
+una versione toglierà l'importazione della v1.8.0 (restano 423 992 B fino a
 0x401000) e poi la migrazione del LittleFS, scrivendolo nelle note di
 rilascio (chi aggiorna da versioni vecchie passa prima dalla v1.23.0). Prima
 della v1.23.0: immagine di 3 758 596 B, 16 277 B sotto il 90 % di 4 MiB. La v1.22.1 ha già usato la
