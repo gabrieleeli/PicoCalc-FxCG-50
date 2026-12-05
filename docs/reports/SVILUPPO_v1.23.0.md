@@ -7,7 +7,7 @@ arriva al settore diagnostico, spostato subito prima di BTstack (0xEFC000); i
 file che la v1.9.0–v1.22.1 aveva nel **LittleFS** della flash interna si
 **copiano sulla microSD** senza mai formattare quell'area. Analisi scritta
 prima del codice: [ANALISI_FONTI_v1.23.0.md](ANALISI_FONTI_v1.23.0.md)
-(inventario, che cosa va dove, riferimenti tra file, progetto, D1–D22). Il
+(inventario, che cosa va dove, riferimenti tra file, progetto, D1–D23). Il
 **Raspberry Pi Pico 2 W resta congelato**: immagine identica alla v1.22.1
 salvo la versione e la data. **Nessuna prova su hardware**: procedura
 [HARDWARE_TEST_v1.23.0.md](../HARDWARE_TEST_v1.23.0.md) (HW-372…HW-391).
@@ -21,7 +21,7 @@ salvo la versione e la data. **Nessuna prova su hardware**: procedura
 | Fase 0 | `f95edda` analisi delle fonti |
 | Fasi 1–2 | `8b01a7e` microSD per i file, mappa nuova, LittleFS in sola lettura, migrazione, schermata FLASH, eActivity `[FLASHOLD]`, `flash_migration_test` |
 | Fase 3 | `68e9b44` E1, E5, test della fixture reale, lettore `LFS_READONLY`, `storage_split_test`, `fuzz_migration`, simulatore |
-| Fasi 4–5 | cancello, `VERSION` 1.23.0, schermate 284–295, documentazione |
+| Fasi 4–5 | `ff50e5e` `VERSION` 1.23.0, schermate 284–295, documentazione; `5834166` E10 (trovato da `fuzz_migration`); `a2766dc`, `cec7385` e il commit finale: misure del firmware, sanitizer, tempi, fuzzing, cancello |
 
 ## 2. Che cosa cambia, modalità per modalità
 
@@ -132,7 +132,14 @@ Sul dispositivo i tempi si misurano con HW-388.
 
 ## 7. Test, fuzzing, simulatore
 
-MISURA_CANCELLO
+| Verifica | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | **86/86**: 82 suite C++ con **50 525** controlli (nuove: `flash_migration_test` 9 896, `flash_migration_v1221_test` 99, `legacy_readonly_test` 23, `storage_split_test` 130), `mem_pools_smoke`, `python_modules_test`, `sd_interop_test`, `link_tool_test`, `libraries_index_test` | **55/55**: 54 suite con **16 998** controlli, `mem_pools_smoke`; contro le suite della v1.22.1 compilate con il profilo del Pico 2 W cambiano solo `architecture_test` (2 606 → 2 680, le regole nuove) e `board_profile_test` (74 → 75), le altre 52 hanno gli stessi conteggi |
+| Suite cambiate | `architecture_test` 3 667, `board_profile_test`, `system_diag_test`, `internal_fs_test`, `lists_csv_test`, `matrix_test`, `run_matrix_v111_test`, `workspace_v115_test`, `program_flow_test`, `python_flow_test`, `oom_test` | `architecture_test` 2 680, `board_profile_test` 75; `internal_fs_test` con i rami del Pico 2 W (stesse attese) |
+| ASan + UBSan (bloccante), TSan | **86/86** e TSan superato sul codice finale | **55/55**, TSan superato |
+| Fuzzing (≥ 300 s per harness nuovo o toccato) | sul codice finale (dopo E10): **`fuzz_migration`** 26 471 esecuzioni (314 s), `fuzz_ui` 16 735 (321 s), `fuzz_eactivity` 559 (305 s) e con i soli documenti 6 382 743 (301 s), `fuzz_python` 1 244 871 (306 s), `fuzz_codestore` 241 261 (310 s), `fuzz_dual` 18 672 (313 s); prima di E10, che non li tocca (non usano `writeAtomic` né la migrazione): `fuzz_workspace` 1 859 095 (304 s), `fuzz_typedfile` 87 028 441 (304 s), `fuzz_modes` 2 714 289 (305 s). **Nessun crash, timeout o artefatto**; il primo giro di `fuzz_migration` (29 600 esecuzioni) aveva trovato E10 (§4, E10) | — |
+| Simulatore (`tools/sim_compare.py`) | **285 identici** sul codice finale: i 273 precedenti invariati (la 60 dopo lo script reso indipendente dalla scheda, E8), 12 nuovi (284–295, `tests/sim/storage_v123.txt`) | **273 identici** alla v1.22.1: gli script della v1.22.1 eseguiti con i simulatori del Pico 2 W compilati dai due codici |
+| Relay AI | 15/15 | — |
 
 ## 8. Firmware e memoria
 
@@ -149,4 +156,18 @@ warning del compilatore.
 
 ## 9. Cancello
 
-MISURA_RIEPILOGO
+| Controllo | Esito |
+|---|---|
+| Base | `main` fermo a `0c84348` (v1.22.1) |
+| Analisi prima del codice | `f95edda` (ANALISI_FONTI_v1.23.0, D1–D17; D18–D23 aggiunte durante lo sviluppo, §11) |
+| `tests/run_host_tests.sh` (due profili) | 86/86 e 55/55 |
+| `--sanitize --tsan` | Plus 86/86 e TSan, Pico 2 W 55/55 e TSan, sul codice finale |
+| `architecture_test` | nessun percorso dei file dell'utente verso LittleFS sulla Plus, record e autosalvataggio senza file system (3 667 controlli) |
+| Migrazione | tutti i casi della richiesta coperti (§5): corrente tolta a ogni passo, SD assente/piena/protetta/estratta, conflitti con la copia completa, immagine da 1 MB, LittleFS vuoto o corrotto mai formattato, `.pceact` in conflitto con la sua immagine, `EACT` a tre livelli, flash **reale** della v1.22.1 |
+| Fuzzing ≥ 300 s | 7 harness (8 giri) sul codice finale da 301 a 321 s, nessun crash, timeout o artefatto; E10 trovato e corretto |
+| Simulatore | Plus 285/285 identici (12 nuovi); Pico 2 W 273/273 identici alla v1.22.1 |
+| Prestazioni | stato di lavoro: 0 operazioni sulla SD; tempi uguali alla v1.22.1 (§6) |
+| Relay | 15/15 |
+| Firmware | due schede `--clean`, nessun warning; Plus 3 774 408 B (24 % della partizione nuova, sotto i due soffitti delle migrazioni); Pico 2 W 1 957 784 B, 13 byte diversi dalla v1.22.1 (versione e data), stessa mappa dei simboli |
+| Hardware | **nessuna prova**: HW-372…HW-391 in [HARDWARE_TEST_v1.23.0.md](../HARDWARE_TEST_v1.23.0.md) |
+| Documentazione | ANALISI_FONTI e SVILUPPO v1.23.0, STORAGE, PICO_PLUS_2W, HARDWARE, FILE_FORMATS, PCGRAPH_FORMAT, EACTIVITY, GEOMETRY, GRAPH_PARITY, INSTALLATION, PROGRAM, PYTHON, RUN_MATRIX, APPLICATIONS_ARCHITECTURE, ARCHITECTURE, FEATURE_MATRIX, ROADMAP, BUILD_STATUS, CHANGELOG, TESTING, HARDWARE_TEST_v1.23.0, releases/v1.23.0, docs/README, README, CONTINUE, VERSION |

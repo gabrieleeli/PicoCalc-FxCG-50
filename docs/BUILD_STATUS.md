@@ -44,7 +44,7 @@ la copia dei file della v1.22.1. **Nessuna prova su hardware.**
 | AddressSanitizer + UBSan bloccante (`--sanitize`) | 86/86 sul codice finale (dopo E10) | 55/55 sul codice finale |
 | ThreadSanitizer (`--tsan`) | superato | superato |
 | Relay AI (Python, `unittest`) | 15/15 | — |
-| Fuzzing (≥ 300 s per harness nuovo o toccato) | MISURA_FUZZ | — |
+| Fuzzing (≥ 300 s per harness nuovo o toccato) | sul codice finale (dopo E10): **`fuzz_migration`** 26 471 esecuzioni (314 s), `fuzz_ui` 16 735 (321 s), `fuzz_eactivity` 559 (305 s) e con i soli documenti 6 382 743 (301 s), `fuzz_python` 1 244 871 (306 s), `fuzz_codestore` 241 261 (310 s), `fuzz_dual` 18 672 (313 s); prima di E10, che non li tocca (non usano `writeAtomic` né la migrazione): `fuzz_workspace` 1 859 095 (304 s), `fuzz_typedfile` 87 028 441 (304 s), `fuzz_modes` 2 714 289 (305 s). **Nessun crash, timeout o artefatto**; il primo giro di `fuzz_migration` (29 600 esecuzioni) aveva trovato E10 | — |
 | Compatibilità | la flash **reale** della v1.22.1 e il suo record («Archivio file» = Flash interna) si migrano senza perdite (`flash_migration_v1221_test`); il lettore con `LFS_READONLY` legge la stessa flash (`legacy_readonly_test`) | record della v1.22.0 come nella v1.22.1 |
 | Simulatore (`tools/sim_compare.py`) | **285 identici**: i 273 precedenti invariati (la 60 dopo lo script reso indipendente dalla scheda), 12 nuovi (284–295) | 273 identici alla v1.22.1 (gli script della v1.22.1 con i simulatori compilati dai due codici) |
 

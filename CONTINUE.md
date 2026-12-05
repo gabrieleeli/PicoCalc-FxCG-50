@@ -9,8 +9,8 @@ partizione del firmware allargata** (solo Pimoroni Pico Plus 2 W), branch
 con la release).
 Rapporti: `docs/reports/ANALISI_FONTI_v1.23.0.md` (inventario dei punti che
 toccano i file, che cosa va dove, riferimenti tra file, progetto della
-migrazione, decisioni D1–D22), `docs/reports/SVILUPPO_v1.23.0.md` (che cosa
-cambia per modalità, errori E1–E9 con i test, migrazione, prestazioni,
+migrazione, decisioni D1–D23), `docs/reports/SVILUPPO_v1.23.0.md` (che cosa
+cambia per modalità, errori E1–E10 con i test, migrazione, prestazioni,
 firmware, cancello). Versioni precedenti: `ANALISI_FONTI_v1.15.0…v1.22.1.md`,
 `SVILUPPO_v1.15.0…v1.22.1.md`.
 
