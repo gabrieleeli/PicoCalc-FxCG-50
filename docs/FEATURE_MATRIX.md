@@ -1,4 +1,22 @@
-# Feature matrix — v1.22.1
+# Feature matrix — v1.24.0
+
+La v1.24.0, **solo sulla Pimoroni Pico Plus 2 W**, toglie dal firmware le
+**migrazioni della flash interna** (copia dei file del LittleFS della
+v1.9.0–v1.22.1, importazione del record della v1.8.0, schermata SYSTEM ›
+FLASH) e i soffitti dell'immagine: l'unico limite è il budget del 90 % della
+partizione. Chi salta la v1.23.0 vede un avviso **in sola lettura** a ogni
+avvio (i file restano intatti per la v1.23.0). **Recursion** arriva alla
+parità con le sezioni 5-45…5-49 ed è **Available**
+([reports/ANALISI_FONTI_v1.24.0.md](reports/ANALISI_FONTI_v1.24.0.md),
+[reports/SVILUPPO_v1.24.0.md](reports/SVILUPPO_v1.24.0.md),
+[RECURSION.md](RECURSION.md), [STORAGE.md](STORAGE.md)). Il **Raspberry Pi
+Pico 2 W resta congelato**: immagine della v1.23.0 salvo la versione e la
+data. Nessuna voce è provata su hardware
+([HARDWARE_TEST_v1.24.0.md](HARDWARE_TEST_v1.24.0.md)).
+
+La v1.23.0 mette **tutti i file dell'utente sulla microSD** (Plus) e lascia
+alla flash interna solo il record del workspace
+([reports/SVILUPPO_v1.23.0.md](reports/SVILUPPO_v1.23.0.md)).
 
 La v1.22.1 integra le funzioni di tre branch mai uniti, **solo sulla Pimoroni
 Pico Plus 2 W**: **CONVERSION completo** (77 grandezze, 771 unità con prefissi
@@ -180,9 +198,10 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | "Memory ERROR" senza crash e senza allocazioni nel percorso dell'errore | TESTED ON HOST | `oom_test` con `operator new` instradato e SRAM limitata |
 | Autosalvataggio dopo un "Memory ERROR": modifiche conservate e salvate appena la memoria torna | TESTED ON HOST | `oom_test` (nessun nuovo tasto: il salvataggio riparte da solo e il record contiene la modifica) |
 | Limiti persistenti per scheda, limiti RAM dalla memoria presente | TESTED ON HOST | `limits_smoke` |
-| Partizioni della flash (firmware, diagnostica, LittleFS, BTstack, workspace); v1.23.0 sulla Plus: firmware fino a 0xEFC000, settore diagnostico prima di BTstack, soffitti dell'immagine 0x3E0000 e 0x401000 | TESTED ON HOST | `board_profile_test`, `check_firmware_size` |
+| Partizioni della flash (firmware, diagnostica, LittleFS, BTstack, workspace); v1.23.0 sulla Plus: firmware fino a 0xEFC000, settore diagnostico prima di BTstack; v1.24.0: nessun soffitto dell'immagine (budget 90 % = 14 141 030 B), nessuna regione scrivibile fuori da record, diagnostica e BTstack | TESTED ON HOST | `board_profile_test`, `check_firmware_size` |
 | v1.23.0 (Plus): tutti i file dell'utente sulla microSD, lo stato di lavoro solo nel record (0 operazioni sulla SD per autosalvataggio, apertura delle modalità, cronologia) | TESTED ON HOST | `storage_split_test`, `architecture_test`; da collaudare (HW-374, HW-387, HW-388) |
-| v1.23.0 (Plus): copia dei file della flash interna della v1.22.1 sulla microSD (sola lettura, confronto byte per byte, conflitti in `FLASHOLD`, interruzioni, SD assente/piena/protetta) | TESTED ON HOST | `flash_migration_test`, `flash_migration_v1221_test`, `legacy_readonly_test`, `fuzz_migration`; da collaudare (HW-372…HW-386) |
+| v1.23.0 (Plus): copia dei file della flash interna della v1.22.1 sulla microSD (sola lettura, confronto byte per byte, conflitti in `FLASHOLD`, interruzioni, SD assente/piena/protetta) | **tolta nella v1.24.0** (resta nella v1.23.0: da ≤ v1.22.1 si passa prima dalla v1.23.0) | prove della v1.23.0 (HW-372…HW-386) |
+| v1.24.0 (Plus): controllo **in sola lettura** del LittleFS della v1.22.1 (superblocco a 0x401000) e del record della v1.8.0 (0x3E0000): avviso a tutto schermo a ogni avvio, flash mai scritta, record non salvato finché c'è un workspace della v1.8.0 da importare; riga INT di DIAG; FLS sempre; `[FLASHOLD]` di eActivity invariato | TESTED ON HOST | `old_flash_test` (flash reale della v1.22.1), `board_profile_test`, `system_diag_test`, `fuzz_oldflash`; screenshot 291–296; da collaudare (HW-392…HW-399) |
 | Ultimo settore mai scritto (erratum RP2350-E10) | TESTED ON HOST | `board_profile_test` |
 | Capacità reale della flash letta all'avvio (JEDEC ID): regioni oltre il chip disattivate con un UF2 della scheda sbagliata | IMPLEMENTED | decodifica e limiti TESTED ON HOST (`board_profile_test`, `system_diag_test`); lettura sul chip da collaudare (HW-40, HW-49) |
 | Scritture flash con buffer di rimbalzo SRAM e verifica QMI M1 | IMPLEMENTED | logica TESTED ON HOST con la PSRAM simulata (`system_diag_test`); da collaudare (HW-45) |
@@ -196,7 +215,7 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Batteria e retroilluminazione | IMPLEMENTED | registri 0x05/0x0A/0x0B |
 | Storage flash A/B con CRC | TESTED ON HOST | test di interruzione di alimentazione; driver Pico da collaudare |
 | LittleFS sulla flash interna come archivio dei file utente (Pico 2 W; sulla Plus fino alla v1.22.1) | TESTED ON HOST | `internal_fs_test` (anche interruzioni di alimentazione); da collaudare (HW-47, HW-70) |
-| Migrazione del workspace v1.8.0 sulla Pico Plus 2 W | TESTED ON HOST | `board_profile_test` con un record generato dai sorgenti v1.8.0 |
+| Migrazione del workspace v1.8.0 sulla Pico Plus 2 W (fino alla v1.23.0; dalla v1.24.0 solo sul Pico 2 W: la Plus avvisa e lascia l'importazione alla v1.23.0) | TESTED ON HOST | `board_profile_test` con un record generato dai sorgenti v1.8.0 |
 | microSD (SPI0 GP16–19, card detect GP22) | IMPLEMENTED | protocollo SD, recupero dopo estrazione/errori e FatFs TESTED ON HOST con scheda simulata (`sd_fatfs_test`); volumi FAT16/FAT32/exFAT verificati con fsck.fat, fsck.exfat e mtools (`sd_interop_test`); bus SPI0 reale da collaudare ([STORAGE.md](STORAGE.md), [HARDWARE_TEST_v1.8.0.md](HARDWARE_TEST_v1.8.0.md)) |
 | Diagnostica sul dispositivo (SYSTEM → DIAG: memoria/PSRAM, allocatore su 1 e 2 core, flash↔PSRAM, LCD, microSD, flash interna, tempi GRAPH, log USB) | TESTED ON HOST | `system_diag_test`, `graph_app_test`; serve per il collaudo fisico |
 | Wi-Fi CYW43 | IMPLEMENTED | da collaudare |
@@ -362,7 +381,11 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | 3D Graph: z-buffer condiviso in PSRAM (pittore senza PSRAM), taglio esatto al box, calcolo progressivo con AC, Memory ERROR senza memoria trattenuta, cache dell'immagine per TRACE | TESTED ON SIMULATOR | `graph3d_v114_test`, `graph3d_test`, `oom_test`, `limits_smoke`; fuzzing `tools/fuzz/fuzz_graph3d.cpp` |
 | Spreadsheet (v1.17.0, Base, solo Plus): griglia A1…Z999 con larghezze, numeri, testi e formule `=` con riferimenti relativi/assoluti e intervalli, ricalcolo automatico a passi (AC → Break), Circular ERROR, EDIT › COPY/CUT/PASTE/FILL/CLEAR su blocchi, LIST › colonna ↔ List, file `.pcsheet` | TESTED ON SIMULATOR | `base_modes_test`, `base_flow_test`, `fuzz_sheet`; screenshot 129, 130; [SPREADSHEET.md](SPREADSHEET.md) |
 | Dyna Graph (v1.17.0, Base, solo Plus): funzione con un coefficiente variabile, Start/End/Pitch, animazione sulla V-Window di Graph con tre velocità, Stop/Repeat, AC; variabili VARS › DYNA della v1.13.0 | TESTED ON SIMULATOR | screenshot 131, 132; [DYNA_GRAPH.md](DYNA_GRAPH.md) |
-| Recursion (v1.17.0, Base, solo Plus): an+1 e an+2 con a0/a1, Start/End, tabella a passi con Σan, grafico dei punti e ragnatela (WEB); formula della v1.13.0 conservata | TESTED ON SIMULATOR | screenshot 133–135; [RECURSION.md](RECURSION.md) |
+| Recursion (v1.24.0, **Available**, solo Plus): tipi an = f(n), an+1, an+2 con tre successioni an, bn, cn e le formule di ogni tipo; n.an··; SEL+S (SELECT, STYLE, COLOR); DELETE; Syntax ERROR per i termini non ammessi (RC-01…RC-08) | TESTED ON SIMULATOR | `recursion_test`, `recursion_flow_test`; screenshot 297–299, 313, 315; [RECURSION.md](RECURSION.md) |
+| Recursion: SET (Start < End ≤ 999, origine a0/a1, termini iniziali, anStr…cnStr), SET UP (ΣDisplay, Dual Screen, Draw Type), tabella a passi con le colonne Σ, AC = Break, cursore, FORMULA, DEL (RC-09…RC-16) | TESTED ON SIMULATOR | `recursion_test` (riferimento Python, 20 casi), `recursion_flow_test`; screenshot 133, 134, 300–302, 314, 316 |
+| Recursion: GPH-CON, GPH-PLT (an / Σan), PHASE con due e tre successioni e le somme, TRACE, ZOOM (BOX, FACTOR, IN, OUT, AUTO, ORIG, + −), V-WIN, SKETCH, pan, G⇔T, Dual Screen T+G; G-Solve assente come nel manuale (RC-17…RC-19, RC-24…RC-32) | TESTED ON SIMULATOR | `recursion_flow_test`; screenshot 303–305, 308–310 |
+| Recursion: WEB-GPH a linee con EXE e il giudizio converge / diverge / ciclo / indeterminato (estensione, stesso algoritmo nel riferimento Python) (RC-20…RC-23) | TESTED ON SIMULATOR | `recursion_test` (12 ragnatele), `recursion_flow_test`, `fuzz_recursion`; screenshot 135, 306, 307 |
+| Recursion: VARS › RECURSION › FORMULA, RANGE, Result; `.pcrecur` v2 (v1 letti); sezione `0x0107` v2 con ritorno alla v1.23.0; errori e limiti (RC-33…RC-39) | TESTED ON HOST | `recursion_test`, `fuzz_recursion`, `fuzz_typedfile`, `fuzz_modes`; screenshot 311, 312, 317 |
 | Conic Graphs (v1.17.0, Base, solo Plus): parabole (due), circonferenza, ellisse, iperbole (due) con A, B, H, K, R; disegno, TRACE, G-SOLVE (vertice, fuoco, centro, raggio, asintoti, eccentricità) | TESTED ON SIMULATOR | screenshot 136–138; [CONIC_GRAPHS.md](CONIC_GRAPHS.md) |
 | Financial (v1.17.0, Base, solo Plus): interesse semplice e composto (TVM sulle variabili di VARS › TVM, BGN/END), flussi di cassa (NPV, IRR, PBP, NFV), ammortamento PM1…PM2, conversione dei tassi, giorni tra due date; →Ans | TESTED ON SIMULATOR | `fuzz_modes`; screenshot 139, 140; [FINANCIAL.md](FINANCIAL.md) |
 | Program (v1.20.0, Base, solo Plus): gestore dei file di `PICOCALC/CODE` con cartelle e progetti, NEW file/progetto/cartella dai modelli, EXE, EDIT, RENAME, COPY, MOVE, DEL, DEL-ALL con conferma, SEARCH dall'inizio del nome, SORT, password chiesta per EDIT | TESTED ON SIMULATOR | `program_flow_test`, `code_store_test`; screenshot 141, 142, 203–205, 215, 216; [PROGRAM.md](PROGRAM.md) |

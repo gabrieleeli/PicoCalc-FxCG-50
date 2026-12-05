@@ -134,11 +134,11 @@ dispositivo non servirebbero.
 Calcolate da `PICO_FLASH_SIZE_BYTES` in `cmake/fxai_board.cmake`, ripetute in
 `board_config.hpp` con `static_assert`:
 
-| Area | Pico Plus 2 W (16 MB), **v1.23.0** | Pico 2 W (4 MB) |
+| Area | Pico Plus 2 W (16 MB), **v1.24.0** | Pico 2 W (4 MB) |
 |---|---|---|
-| Firmware | **0x000000 – 0xEFBFFF (15 712 256 B)**; immagine 3 774 408 B, budget 90 % = 14 141 030 B, soffitti 0x3E0000 e 0x401000 finché ci sono le migrazioni | 0 – 2 MB (immagine 1,96 MB) |
+| Firmware | **0x000000 – 0xEFBFFF (15 712 256 B)**; immagine 3 777 160 B, budget 90 % = 14 141 030 B (restano 10 363 870 B), **nessun soffitto** dalla v1.24.0 (nella v1.23.0 0x3E0000 e 0x401000, per le migrazioni) | 0 – 2 MB (immagine 1,96 MB) |
 | Settore diagnostico 4 KB | **0xEFC000** (subito prima di BTstack) | 2 MB |
-| **LittleFS** (file utente interni) | **nessuno**: i file sono sulla microSD; quello della v1.22.1 (0x401000, ≈ 11,0 MB) si legge solo per copiarne i file | ≈ 1,9 MB |
+| **LittleFS** (file utente interni) | **nessuno**: i file sono sulla microSD; di quello della v1.22.1 (0x401000, ≈ 11,0 MB) la v1.24.0 legge solo il superblocco, per avvisare chi non è passato dalla v1.23.0 | ≈ 1,9 MB |
 | BTstack (riservato, 8 KB) | 0xEFD000, prima del record | prima del record |
 | **Record del workspace** (A/B con CRC) | **1 MB** (2 × 512 KB) a 0xEFF000 | 128 KB (2 × 64 KB), **stessa posizione della v1.8.0** |
 | Ultimo settore (4 KB) | mai scritto | mai scritto dai nuovi salvataggi |
@@ -147,7 +147,7 @@ Fino alla v1.22.1 la Plus aveva il firmware in 0 – 4 MB, il settore
 diagnostico a 4 MB e LittleFS da 0x401000 a 0xEFCFFF (≈ 11,0 MB) per i file
 salvati con SYSTEM → "Archivio file" = Flash interna. Dalla v1.23.0 i file
 dell'utente sono tutti sulla microSD e la flash tiene solo il record dello
-stato di lavoro ([STORAGE.md](STORAGE.md#che-cosa-va-dove-v1230-pimoroni-pico-plus-2-w)).
+stato di lavoro ([STORAGE.md](STORAGE.md#che-cosa-va-dove-v1230-e-v1240-pimoroni-pico-plus-2-w)).
 
 - **Ultimo settore**: il workaround dell'erratum RP2350-E10 del bootrom
   sovrascrive l'ultimo blocco della flash durante l'aggiornamento via UF2
@@ -168,8 +168,10 @@ stato di lavoro ([STORAGE.md](STORAGE.md#che-cosa-va-dove-v1230-pimoroni-pico-pl
 - **Migrazione dalla v1.8.0**: sulla Plus, se il nuovo archivio è vuoto e all'indirizzo
   usato dalla v1.8.0 (4 MB − 128 KB, dentro la partizione firmware ma oltre
   l'immagine) c'è un workspace valido, viene importato una volta (sola
-  lettura) e salvato nel nuovo archivio. Possibile finché l'immagine resta
-  sotto 0x3E0000 (controllo di build dalla v1.23.0).
+  lettura) e salvato nel nuovo archivio. Solo fino alla v1.23.0: dalla
+  v1.24.0 il workspace della v1.8.0 si riconosce in sola lettura, con
+  l'avviso di passare dalla v1.23.0, e il record non si salva finché non è
+  importato.
 - **LittleFS** (v2.11.3, `third_party/littlefs`): sul Pico 2 W file system
   interno per progetti GRAPH e immagini, scelto in SYSTEM → "Archivio file"
   (microSD o flash interna); montato solo quando serve, formattato se la
@@ -182,6 +184,10 @@ stato di lavoro ([STORAGE.md](STORAGE.md#che-cosa-va-dove-v1230-pimoroni-pico-pl
   superblocco (blocchi 0 e 1) solo dopo il record; la regione del LittleFS è
   di sola lettura e una seconda regione di due settori permette solo quella
   cancellazione ([STORAGE.md](STORAGE.md#migrazione-dei-file-della-flash-interna-v1230)).
+  **v1.24.0, Plus**: LittleFS non è più nel firmware; `src/old_flash.cpp`
+  legge 8 KiB a 0x401000 (finestra di sola lettura) per riconoscere un
+  superblocco con file non copiati e avvisare
+  ([STORAGE.md](STORAGE.md#flash-delle-versioni--v1221-nella-v1240)).
 - **UF2 della scheda sbagliata**: all'avvio `board::init()` legge il JEDEC ID
   della flash (comando 0x9F in un job in RAM tramite `flash_safe_execute()`)
   prima di creare le regioni. Un'immagine Plus copiata su un Pico 2 W

@@ -28,8 +28,8 @@ verificate dai test: [APPLICATIONS_ARCHITECTURE.md](APPLICATIONS_ARCHITECTURE.md
 │                           │ graph3d_model (3D, geometria, v1.14)     │
 ├───────────────────────────┴──────────────────────────────────────────┤
 │ File (file_store, graph_file, pict, csv_io) → FatFs → protocollo SD  │
-│      → LittleFS (flash_fs) → flash   [Pico 2 W; v1.23.0 Plus: solo   │
-│        legacy_fs in sola lettura per flash_migration → microSD]      │
+│      → LittleFS (flash_fs) → flash   [solo Pico 2 W; v1.24.0 Plus:   │
+│        old_flash legge in sola lettura la flash ≤ v1.22.1]           │
 ├──────────────────────────────────────────────────────────────────────┤
 │ Firmware (firmware.cpp): boot, migrazione, decoder tasti,            │
 │ autosalvataggio, redraw                                              │
@@ -294,7 +294,7 @@ intercetta ogni eccezione residua (`oom_test`).
 | `src/platform/pico/` | porta RP2350, configurazioni lwIP/mbedTLS, linker script |
 | `src/platform/host/` | porta host e simulatore |
 | `third_party/fatfs/` | FatFs R0.16 (non modificato) e `ffconf.h` del progetto |
-| `third_party/littlefs/` | LittleFS v2.11.3 (non modificato; v1.23.0: nel firmware della Plus compilato con `LFS_READONLY`, solo per la migrazione) |
+| `third_party/littlefs/` | LittleFS v2.11.3 (non modificato; v1.23.0: nel firmware della Plus compilato con `LFS_READONLY`, solo per la migrazione; v1.24.0: fuori dal firmware della Plus, resta nei test sull'host per scrivere le flash della v1.22.1) |
 | `tests/` | test host (CTest); `tests/sim/` script degli screenshot |
 | `relay/` | server relay AI (Python) e test |
 | `tools/gen_fonts.py` | generatore dei font bitmap |

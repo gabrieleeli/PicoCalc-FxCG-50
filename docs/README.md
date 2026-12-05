@@ -1,9 +1,15 @@
 # Documentazione
 
-## Documenti attuali (v1.22.1)
+## Documenti attuali (v1.24.0)
 
 | Documento | Contenuto |
 |---|---|
+| [reports/ANALISI_FONTI_v1.24.0.md](reports/ANALISI_FONTI_v1.24.0.md) | v1.24.0: inventario A1–A23 delle migrazioni della flash interna da togliere, controllo in sola lettura per chi salta la v1.23.0, tabella di parità di Recursion RC-01…RC-39 (sezioni 5-45…5-49), formati, giudizio della ragnatela, decisioni D1–D14 |
+| [reports/SVILUPPO_v1.24.0.md](reports/SVILUPPO_v1.24.0.md) | v1.24.0: che cosa cambia e dove, copertura RC-01…RC-39 con i test, decisioni D15–D20, errori E1–E10 con i test, verifiche della flash interna, firmware e memoria, cancello |
+| [RECURSION.md](RECURSION.md) | v1.24.0 (Plus): guida di Recursion alla parità: formule e tipi, SET, SET UP, tabella con Σ, grafici, WEB e giudizio, Dual Screen, VARS › RECURSION, file e record, limiti, differenze |
+| [HARDWARE_TEST_v1.24.0.md](HARDWARE_TEST_v1.24.0.md) | collaudo della v1.24.0: aggiornamento dalla v1.23.0 e da ≤ v1.22.1 senza la v1.23.0 (avviso, flash intatta, ritorno alla v1.23.0), v1.8.0, DIAG, Pico 2 W invariato, Recursion voce per voce, memoria e tempi (HW-392…HW-416) |
+| [releases/v1.24.0.md](releases/v1.24.0.md) | note di rilascio della v1.24.0 (da ≤ v1.22.1 passare prima dalla v1.23.0) |
+| [reports/ANALISI_FONTI_v1.23.0.md](reports/ANALISI_FONTI_v1.23.0.md) · [reports/SVILUPPO_v1.23.0.md](reports/SVILUPPO_v1.23.0.md) · [HARDWARE_TEST_v1.23.0.md](HARDWARE_TEST_v1.23.0.md) | v1.23.0: file dell'utente tutti sulla microSD, partizione del firmware fino a 0xEFC000, copia dei file della flash interna della v1.22.1 (HW-372…HW-391) |
 | [reports/ANALISI_FONTI_v1.22.1.md](reports/ANALISI_FONTI_v1.22.1.md) | v1.22.1: inventario dei 30 branch remoti (commit fuori da `main`, confronto degli alberi con i commit di versione), i tre branch con funzioni mai unite e come adattarle al codice di oggi, decisioni D1–D6 |
 | [reports/SVILUPPO_v1.22.1.md](reports/SVILUPPO_v1.22.1.md) | v1.22.1: tabella branch → cosa è stato integrato → dove, che cosa non è stato portato e perché, decisioni I1–I12, errori trovati, test, fuzzing, simulatore, firmware dopo ogni blocco, cancello |
 | [CONVERSION.md](CONVERSION.md) · [PHYSICAL_CONSTANTS.md](PHYSICAL_CONSTANTS.md) · [SYMBOL_CHEATSHEET.md](SYMBOL_CHEATSHEET.md) | v1.22.1 (Plus): tabella delle unità generata dal test (77 grandezze, 771 unità, fonti), catalogo delle 73 costanti CODATA 2022, SI 2019 e IAU, pagine COSTANTI di Symbols |
@@ -47,7 +53,7 @@
 | [FEATURE_MATRIX.md](FEATURE_MATRIX.md) | stato di ogni funzione (NOT STARTED … TESTED ON SIMULATOR … TESTED ON HARDWARE) |
 | [GRAPH_PARITY.md](GRAPH_PARITY.md) | GRAPH: audit della v1.7.0 e matrice di parità voce per voce con il capitolo 5 del manuale fx-CG50 |
 | [GRAPH_ENGINE.md](GRAPH_ENGINE.md) | motore dei grafici: modello, coordinate, campionamento, rendering, ZOOM, G-Solve, memoria e stack |
-| [STORAGE.md](STORAGE.md) | flash interna e microSD: **che cosa va dove** (v1.23.0: tutti i file dell'utente sulla microSD, il record per lo stato di lavoro), mappa della flash (v1.23.0: partizione del firmware fino a 0xEFC000), migrazione dei file della flash della v1.22.1, workspace (record v12 della Plus dalla v1.17.0: firma, CRC per sezione, sezioni isolate, ritorno alla v1.16.0), file store, FatFs, protocollo SD, pin SPI0 |
+| [STORAGE.md](STORAGE.md) | flash interna e microSD: **che cosa va dove** (v1.23.0: tutti i file dell'utente sulla microSD, il record per lo stato di lavoro; v1.24.0: mappa senza soffitti e avviso in sola lettura per la flash ≤ v1.22.1), mappa della flash (v1.23.0: partizione del firmware fino a 0xEFC000), migrazione dei file della flash della v1.22.1, workspace (record v12 della Plus dalla v1.17.0: firma, CRC per sezione, sezioni isolate, ritorno alla v1.16.0), file store, FatFs, protocollo SD, pin SPI0 |
 | [PCGRAPH_FORMAT.md](PCGRAPH_FORMAT.md) | formati `.pcgraph`, `PCGMEM`, `.pcpict`, BMP; scrittura atomica e recupero |
 | [TABLE.md](TABLE.md) | TABLE: lista delle relazioni, variabile range/lista, tipi Y=/r=/Param, editing delle righe, LISTMEM, persistenza |
 | [PICO_PLUS_2W.md](PICO_PLUS_2W.md) | Pimoroni Pico Plus 2 W: schede supportate, mappa della memoria, driver PSRAM, pool e limiti, partizioni della flash, grafica, stack, build, diagnostica |

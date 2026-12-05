@@ -15,14 +15,15 @@ LittleFS fuori dal firmware, controllo in sola lettura della flash delle
 versioni ≤ v1.22.1. **Nessun soffitto**: l'unico limite dell'immagine è il
 budget del 90 % della partizione. **Nessuna prova su hardware.**
 
-> **Raspberry Pi Pico 2 W congelato**: 1 957 784 byte; con `VERSION` ancora
-> 1.23.0 l'immagine è **identica byte per byte** (stesso SHA-256) alla build di
-> riferimento della v1.23.0 (`1b280ee`); mappa del linker con 230 oggetti e
-> simboli esclusi (231 nella v1.23.0: le tre sorgenti del servizio `FLASHMIG` e
-> il suo simbolo al posto delle due di `OLDFLASH` e del suo), nessuno
-> nell'immagine, e i **6 119 simboli di `arm-none-eabi-nm` agli stessi
-> indirizzi** della v1.23.0. 55/55 test; le 273 schermate degli script della
-> v1.22.1 identiche pixel per pixel.
+> **Raspberry Pi Pico 2 W congelato**: 1 957 784 byte, **identico alla
+> v1.23.0** salvo la versione: **4 byte** diversi, la cifra «3» → «4» nelle quattro stringhe di «1.23.0» (la data di compilazione coincide perché la build di riferimento della v1.23.0, da `1b280ee`, è dello stesso giorno; in una build di un altro giorno cambiano anche i 5 caratteri della data); mappa del linker con 230
+> oggetti e simboli esclusi (231 nella v1.23.0: le tre sorgenti del servizio
+> `FLASHMIG` e il suo simbolo al posto delle due di `OLDFLASH` e del suo),
+> nessuno nell'immagine, e i **6 119 simboli di `arm-none-eabi-nm` agli stessi
+> indirizzi** della v1.23.0; con `VERSION` ancora 1.23.0 l'immagine era
+> identica byte per byte (stesso SHA-256) alla build di riferimento della
+> v1.23.0 (`1b280ee`). 55/55 test; le 273 schermate degli script della v1.22.1
+> identiche pixel per pixel.
 
 | Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
 |---|---|---|
@@ -34,7 +35,7 @@ budget del 90 % della partizione. **Nessuna prova su hardware.**
 | Heap SRAM | 176 656 byte (−148) | 186 164 byte |
 | Frame di stack | massimo invariato `libs::FolderSource::poll` 2 080 B (`SystemApp::enter` 1 904 B, +16); in Recursion al massimo 968 B (`RecursionApp::key`; `rec::table` 768 B, `rec::judge` 736 B) | invariati |
 | Warning | **nessuno** del compilatore | nessuno |
-| SHA-256 dell'UF2 locale | dopo `VERSION` 1.24.0 (fase 5) | dopo `VERSION` 1.24.0 (fase 5) |
+| SHA-256 dell'UF2 locale | `e33916d16dbb7fc29d98409fc282d7b8906859682f351db68e027736b874147b` | `a646e773af7973daf26d63d39096b3764c04a1907d3f5ff0df71f25d791c19c4` |
 
 ### Test
 
@@ -46,7 +47,7 @@ budget del 90 % della partizione. **Nessuna prova su hardware.**
 | Relay AI (Python, `unittest`) | 15/15 | — |
 | Fuzzing (≥ 300 s per harness nuovo o toccato) | sul codice finale: **`fuzz_recursion`** 160 390 esecuzioni (311 s), **`fuzz_oldflash`** 337 297 (302 s), `fuzz_modes` 919 157 (306 s), `fuzz_workspace` 1 453 688 (304 s), `fuzz_typedfile` 86 902 952 (305 s), `fuzz_expr` 548 796 (309 s), `fuzz_ui` 16 233 (321 s), `fuzz_eactivity` 3 809 (312 s) e con i soli documenti 4 470 536 (303 s). **Nessun crash, timeout o artefatto**; il primo giro di `fuzz_recursion` aveva trovato E9 (un errore dell'harness, non del firmware) | — |
 | Compatibilità | la flash **reale** della v1.22.1 non migrata dà l'avviso e resta identica byte per byte; quella lasciata dalla v1.23.0 (superblocco cancellato, sezione `0x0001`) non lo dà e la sezione resta (`old_flash_test`); `.pcrecur` v1 e sezione `0x0107` v1 della v1.17.0–v1.23.0 si leggono, la v2 si conserva tornando alla v1.23.0 (`recursion_test`) | record della v1.23.0 come prima |
-| Simulatore (`tools/sim_compare.py`) | **301 identici** a `docs/screenshots`: 274 identici alla v1.23.0, 22 nuovi (296 l'avviso, 297–317 Recursion), 5 rifatti per un cambiamento voluto (128 e 133–135: Recursion Available e alla parità; 295: «Dati salvati» del record senza la sezione della copia); tolti 284–287, 289 e 290 (la copia della v1.23.0) | 273 identici alla v1.23.0 (gli script della v1.22.1 con i simulatori compilati dai due codici) |
+| Simulatore (`tools/sim_compare.py`) | **301 identici** a `docs/screenshots`: 274 identici alla v1.23.0, 22 nuovi (296 l'avviso, 297–317 Recursion), 5 rifatti per un cambiamento voluto (128 e 133–135: Recursion Available e alla parità; 295: «Dati salvati» del record senza la sezione della copia, e la versione 1.24.0); tolti 284–287, 289 e 290 (la copia della v1.23.0) | 273 identici alla v1.23.0 (gli script della v1.22.1 con i simulatori compilati dai due codici) |
 
 ## v1.23.0 — branch `claude/zen-albattani-zmbih1`
 

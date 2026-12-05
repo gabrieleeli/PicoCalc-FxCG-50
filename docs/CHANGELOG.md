@@ -1,5 +1,104 @@
 # Changelog
 
+## v1.24.0 — Recursion alla parità, niente più migrazioni della flash interna
+
+Base: `main` = `1b280ee` (v1.23.0). **Solo Pimoroni Pico Plus 2 W**; il
+**Raspberry Pi Pico 2 W resta congelato** (immagine identica alla v1.23.0
+salvo la versione e la data: 4 byte, le cifre della versione, con la build di
+riferimento dello stesso giorno; stessa mappa dei simboli, 273 schermate del
+simulatore identiche). Analisi:
+[reports/ANALISI_FONTI_v1.24.0.md](reports/ANALISI_FONTI_v1.24.0.md);
+rapporto: [reports/SVILUPPO_v1.24.0.md](reports/SVILUPPO_v1.24.0.md); guide:
+[RECURSION.md](RECURSION.md), [STORAGE.md](STORAGE.md). **Nessuna prova su
+hardware fisico**: procedura [HARDWARE_TEST_v1.24.0.md](HARDWARE_TEST_v1.24.0.md)
+(HW-392…HW-416).
+
+> **Da ≤ v1.22.1 bisogna passare prima dalla v1.23.0; altrimenti i file della
+> flash interna si perdono.** La v1.24.0 non li copia più: li riconosce in sola
+> lettura e avvisa a ogni avvio finché l'immagine resta sotto 0x3E0000.
+
+### Nuovo (solo Pimoroni Pico Plus 2 W)
+- **Recursion alla parità** con le sezioni 5-45…5-49 del manuale: la modalità
+  è **Available** (niente più triangolo ambra); tutte le 39 voci RC-01…RC-39
+  dell'analisi.
+  - **Tre successioni** an, bn, cn e tre tipi con le formule separate:
+    **an = f(n)**, **an+1 = f(n, an, bn, cn)**, **an+2 = f(n, an, an+1, bn,
+    bn+1, cn, cn+1)**; menu di inserimento **n.an··** per tipo (an+2 su due
+    pagine), Syntax ERROR per i termini non ammessi; **SEL+S** (selezione,
+    stile e colore come in Graph), **DELETE** con la conferma.
+  - **SET**: Start/End da 0 a 999 (Range ERROR se Start ≥ End), origine
+    **a0/a1**, termini iniziali per tipo, **anStr bnStr cnStr** per la
+    ragnatela; **SET UP**: ΣDisplay, Dual Screen, Draw Type.
+  - **Tabella** calcolata a passi (AC = Break con le righe già fatte), colonne
+    **Σan Σbn Σcn**, cursore con il valore della cella, FORMULA, DEL.
+  - **Grafici**: **GPH-CON** e **GPH-PLT** (an o Σan) con gli stili e i colori,
+    **PHASE** con due e tre successioni e con le somme, **WEB-GPH** a linee
+    (EXE, ↑↓) con il **giudizio** finale — converge a L, diverge, ciclo di
+    periodo p, indeterminato — controllato da un riferimento Python
+    indipendente (estensione); **TRACE**, **ZOOM** (BOX, FACTOR, IN, OUT,
+    AUTO, ORIG, + −), **V-WIN**, **SKETCH**, spostamento con le frecce, **G⇔T**,
+    **Dual Screen T+G** (grafico in alto, tabella in basso).
+  - Run-Matrix › VARS › **RECURSION**: FORMULA (`"…"→bn+1` memorizza la
+    formula), RANGE, **Result** (la tabella come matrice; Memory ERROR senza
+    tabella).
+  - File `.pcrecur` **v2** (quelli della v1.17.0–v1.23.0 si aprono, i più
+    nuovi danno «operazione non supportata»); sezione `0x0107` **v2** del
+    record (la v1 si legge; tornando alla v1.23.0 la sezione resta).
+- **Migrazioni della flash interna tolte**: non ci sono più la copia del
+  LittleFS della v1.9.0–v1.22.1 sulla microSD, l'importazione del record della
+  v1.8.0 né la schermata SYSTEM › FLASH (F3); LittleFS non è più nel firmware
+  della Plus. Spariscono i **soffitti** dell'immagine (0x3E0000 e 0x401000):
+  l'unico limite è il budget del 90 % della partizione (14 141 030 B).
+- **Avviso per chi salta la v1.23.0** (servizio `OLDFLASH`): all'avvio il
+  firmware legge **in sola lettura** il superblocco del LittleFS vecchio
+  (0x401000) e, se manca il record nuovo, il record della v1.8.0 (0x3E0000);
+  se ci sono file non copiati mostra a ogni avvio un avviso a tutto schermo
+  (schermata 296) che dice di installare la v1.23.0. Con un workspace della
+  v1.8.0 non importato lo stato non si salva, così la v1.23.0 può ancora
+  importarlo. La sezione `0x0001` della v1.23.0 resta nel record byte per byte.
+- SYSTEM › DIAG: **FLS** scrive sempre il settore diagnostico (0xEFC000); la
+  riga **INT** dice in sola lettura che cosa resta della flash vecchia.
+  `[FLASHOLD]` di eActivity resta.
+
+### Corretto
+Nessun errore delle versioni pubblicate. I dieci errori trovati durante lo
+sviluppo (E1–E10: salvataggio con il workspace della v1.8.0 non importato,
+glifo «≤» dell'avviso, menu dei tipi, nomi `rec_` dopo una cifra, barra dopo
+un Syntax ERROR, puntatore di BOX e SKETCH, ZOOM AUTO del WEB, riquadro del
+«=», harness del fuzzer con Ran#, `architecture_test` sul Pico 2 W) sono nel
+[rapporto](reports/SVILUPPO_v1.24.0.md#5-errori-trovati), ognuno con il suo test.
+
+### Limiti e compatibilità
+- **Da ≤ v1.22.1**: installare prima la **v1.23.0** con la microSD e lasciar
+  finire la copia, poi la v1.24.0. Le versioni future con l'immagine oltre
+  0x3E0000 non potranno più nemmeno avvisare.
+- **Ritorno alla v1.23.0**: possibile; il workspace si legge e la sezione di
+  Recursion v2 resta conservata (la v1.23.0 riparte con la sua Recursion di
+  base) e la v1.24.0 la ritrova.
+- Recursion: G-Solve non c'è (come nel manuale); il giudizio della ragnatela è
+  un'estensione: al massimo 1 000 passi, converge con 20 passi uguali entro
+  1E−10, cicli di periodo 2–16.
+
+### Test
+- Nuovi (Plus): `old_flash_test` (77 controlli, con la flash **reale** della
+  v1.22.1 non migrata e quella lasciata dalla v1.23.0), `recursion_test` (143:
+  20 casi e 12 ragnatele del riferimento, VARS, file e record),
+  `recursion_flow_test` (106, flusso dei tasti), `recursion_reference_py`
+  (`tests/recursion_reference.py --check`); fuzzer `fuzz_oldflash` e
+  `fuzz_recursion` (con l'ingresso di E9 nel corpus).
+- Tolti con il codice: `flash_migration_test`, `flash_migration_v1221_test`,
+  `legacy_readonly_test`, `fuzz_migration`.
+- Cambiati: `architecture_test` (nessun simbolo di LittleFS e delle migrazioni
+  sulla Plus, nessun soffitto, Recursion Available, `FXAI_MODE_RECURSION`
+  nelle opzioni della build), `board_profile_test`, `system_diag_test`,
+  `apps_init_test`, `base_flow_test`, `base_modes_test`, `program_flow_test`,
+  `workspace_v115_test`, `workspace_v117_test`; fuzzer `fuzz_modes`.
+- Simulatore: `tests/sim/storage_v124.txt` al posto di `storage_v123.txt`
+  (schermate 288 e 291–296; tolte le schermate della copia 284–287, 289 e
+  290; 295 rifatta: versione e «Dati salvati» del record senza la sezione della copia; 296 nuova, l'avviso);
+  `tests/sim/recursion_v124.txt` (297–317); 128 (Recursion senza triangolo)
+  e 133–135 (Recursion di `base_v117.txt`) rifatte.
+
 ## v1.23.0 — tutti i file dell'utente sulla microSD, partizione del firmware allargata
 
 Base: `main` = `0c84348` (v1.22.1). **Solo Pimoroni Pico Plus 2 W**; il

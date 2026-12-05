@@ -1,4 +1,4 @@
-# Roadmap — dopo la v1.23.0
+# Roadmap — dopo la v1.24.0
 
 **Piano dalla v1.17.0** ([reports/ANALISI_FONTI_v1.17.0.md](reports/ANALISI_FONTI_v1.17.0.md)):
 la v1.17.0 è la **base di tutte le modalità** (ogni modalità del registro si
@@ -22,8 +22,8 @@ budget, relay, documentazione) e un solo commit su `main`.
 | v1.22.0 | **Python (cap. 17, fatta)** | parità del capitolo 17 con gli script sulla microSD (`PICOCALC/CODE/PY`): elenco, editor con i menu del manuale, CATALOG, SHELL con la storia, errori in rosso, casioplot sulla tela 384 × 192, `random`, `turtle`, `matplotl`, `import` dalla cartella e dalle librerie (`LIB/PY`), sorgenti confrontati con CPython 3.13 → Python **Available** | Plus |
 | v1.22.1 | **Graph e Table** (cap. 5, fatta) e integrazione dei branch mai uniti | Dual Screen G+G, Graph to Table e T+G, FORMAT nello SKETCH, suffissi, immagini a due livelli e cartelle, E1–E6 (dal branch della v1.18.0); **CONVERSION completo** e **catalogo delle costanti** (dai branch della v1.14.0), [reports/ANALISI_FONTI_v1.22.1.md](reports/ANALISI_FONTI_v1.22.1.md) | Plus |
 | v1.23.0 | **file dell'utente sulla microSD** (fatta) | tutti i file dell'utente sulla microSD, la flash interna solo per il record dello stato di lavoro; partizione del firmware fino a 0xEFC000 (budget 90 % = 14 141 030 B, soffitti 0x3E0000 e 0x401000 finché ci sono le migrazioni); copia dei file della flash della v1.22.1 sulla scheda con i conflitti in `PICOCALC/FLASHOLD`, [reports/ANALISI_FONTI_v1.23.0.md](reports/ANALISI_FONTI_v1.23.0.md) | Plus |
-| **v1.24.0** | **Recursion** (5-45) | bn, cn, an = f(n), grafico di fase, convergenza | Plus |
-| v1.25.0 | Dyna Graph (5-42) | BUILT-IN, Locus, Dynamic Graph Memory | Plus |
+| v1.24.0 | **Recursion** (5-45…5-49, fatta) e **migrazioni della flash interna tolte** | tre successioni an bn cn, tipi an = f(n), an+1, an+2, origine a0/a1, tabella a passi con Σ, GPH-CON/PLT, PHASE, WEB a linee con il giudizio di convergenza, TRACE/ZOOM/SKETCH, Dual Screen T+G, VARS › RECURSION; Recursion **Available**. Niente più copia del LittleFS della v1.22.1 né importazione della v1.8.0: nessun soffitto, budget del 90 % unico limite; avviso in sola lettura per chi salta la v1.23.0, [reports/ANALISI_FONTI_v1.24.0.md](reports/ANALISI_FONTI_v1.24.0.md) | Plus |
+| **v1.25.0** | **Dyna Graph** (5-42) | BUILT-IN, Locus, Dynamic Graph Memory | Plus |
 | v1.26.0 | Conic Graphs (5-50) | forme polari e parametriche, direttrice, asse, latus rectum, ZOOM | Plus |
 | v1.27.0 | Financial (cap. 7) | Cost/Sell/Margin, Depreciation, Bond, grafici, 360 giorni | Plus |
 | v1.28.0 | Spreadsheet (cap. 9) | SEQ, SORT, CellIf/CellProd, formattazione condizionale, GRAPH e CALC dalle celle | Plus |
@@ -45,16 +45,18 @@ catalogo delle costanti) sono fatte
 porta tutti i file dell'utente sulla microSD e allarga la partizione del
 firmware ([reports/SVILUPPO_v1.23.0.md](reports/SVILUPPO_v1.23.0.md)): le
 versioni successive **scalano di uno** (Recursion v1.24.0 … chiusura
-v1.32.0). La prossima è **Recursion** (v1.24.0).
+v1.32.0). La **v1.24.0** porta Recursion alla parità e toglie le migrazioni
+della flash interna ([reports/SVILUPPO_v1.24.0.md](reports/SVILUPPO_v1.24.0.md)).
+La prossima è **Dyna Graph** (v1.25.0).
 
-**Budget della Plus dalla v1.23.0**: la partizione arriva a 0xEFC000, il
-budget del 90 % è di 14 141 030 B, ma finché il firmware contiene le due
-migrazioni (record della v1.8.0 a 0x3E0000, LittleFS della v1.22.1 a
-0x401000) l'immagine non deve superare **4 063 232 B** (controllo di build):
-con la v1.23.0 (3 774 408 B) restano **288 824 B**. Quando servirà di più,
-una versione toglierà l'importazione della v1.8.0 (restano 423 992 B fino a
-0x401000) e poi la migrazione del LittleFS, scrivendolo nelle note di
-rilascio (chi aggiorna da versioni vecchie passa prima dalla v1.23.0). Prima
+**Budget della Plus dalla v1.24.0**: la partizione arriva a 0xEFC000 e
+l'**unico limite** è il budget del 90 % (**14 141 030 B**): la v1.24.0 non
+contiene più le migrazioni, quindi non ci sono soffitti. Con la v1.24.0
+(3 777 160 B) restano **10 363 870 B**. Il controllo in sola lettura per chi salta
+la v1.23.0 funziona finché l'immagine resta sotto 0x3E0000 (4 063 232 B):
+oltre, la regione si spegne e l'avviso non compare più (le note di rilascio
+della v1.24.0 dicono di passare prima dalla v1.23.0). Nella v1.23.0 i soffitti
+erano 0x3E0000 e 0x401000 (restavano 288 824 B). Prima
 della v1.23.0: immagine di 3 758 596 B, 16 277 B sotto il 90 % di 4 MiB. La v1.22.1 ha già usato la
 «prima riserva» (controller di Python a `-Os`, con la riduzione della tela
 spostata nel nucleo) e il codice freddo (editor naturale, cronologia di
@@ -211,7 +213,8 @@ Stato e progetto di ogni modalità in [APPLICATIONS_ARCHITECTURE.md](APPLICATION
 | Graph | Dual Screen G+G/GtoT, Graph to Table, FORMAT nello SKETCH (i comandi grafici di Run-Matrix sono completi dalla v1.13.0) (dettaglio in [GRAPH_PARITY.md](GRAPH_PARITY.md)) |
 | Table | Dual Screen T+G (LISTMEM con 999 elementi già sulla Plus; 255 sul Pico 2 W) |
 | Equation | **parità completata nella v1.12.0** ([EQUATION.md](EQUATION.md)); restano come estensioni: interfaccia per i sistemi di disequazioni; forme esatte di quozienti complessi (`1/(1+i)`) e delle radici cubiche |
-| Recursion, Conic Graphs, Dyna Graph | **Base dalla v1.17.0** (solo Plus): mancano bn/cn, an = f(n), fase (Recursion); BUILT-IN, Locus, memoria (Dyna); forme polari/parametriche, direttrice, asse, latus rectum, ZOOM (Conic) |
+| Recursion | **parità completata nella v1.24.0** sulla Plus ([RECURSION.md](RECURSION.md)); estensione: giudizio scritto della ragnatela; Dual Screen T+G in alto e in basso come Graph e Table |
+| Conic Graphs, Dyna Graph | **Base dalla v1.17.0** (solo Plus): mancano BUILT-IN, Locus, memoria (Dyna, v1.25.0); forme polari/parametriche, direttrice, asse, latus rectum, ZOOM (Conic) |
 | Financial | **Base dalla v1.17.0** (SMPL, CMPD, CASH, AMT, CNVT, DAYS): mancano Cost/Sell/Margin, Depreciation, Bond, grafici, 360 giorni |
 | Spreadsheet | **Base dalla v1.17.0**: mancano SEQ, SORT, CellIf/CellProd, formattazione condizionale, GRAPH/CALC dalle celle. Program: **Available dalla v1.21.0** (C, C++, C#, Java; capitolo 8 completo). eActivity: parità dalla v1.16.0 |
 | Geometry | **parità completata nella v1.19.0** sulla Plus ([GEOMETRY.md](GEOMETRY.md)); differenze inevitabili D1–D9 di [reports/ANALISI_FONTI_v1.19.0.md](reports/ANALISI_FONTI_v1.19.0.md) (grafica propria, tasti, casella anche con OPTN, Clr Constraint non tocca le costruzioni, sfondi `.pcpict`, STORE › STAT al posto di S-SHT) |
