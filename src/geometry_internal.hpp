@@ -3,6 +3,7 @@
 // vettori del piano, accesso alle forme dei genitori, intersezioni, aggiunta
 // degli oggetti con i limiti. Non e' un'interfaccia: usare geometry.hpp.
 #include "geometry.hpp"
+#include "geometry_analytic.hpp"
 #include <cmath>
 #include <string>
 #include <vector>
@@ -63,4 +64,33 @@ bool solverVar(const Object& o, std::size_t k) noexcept;
 inline std::size_t at(const State& s, Id id) { return static_cast<std::size_t>(indexOf(s, id)); }
 void removeReferences(State& s, const std::vector<char>& gone);      // blocchi, animazioni, tabella
 bool decodeObjects(State& t, const std::uint8_t* data, std::size_t size, bool withFile);
+
+// ---- v1.25.0: misure analitiche e Formule (geometry_measure.cpp) -----------------------
+// Testi: "2x-3y+6=0" (coefficienti interi se i dati sono razionali), "y=2x+1" o "x=3",
+// "x²+y²-2x+4y-4=0", "(1, 2)"; i numeri nel Number Format fmt.
+std::string linearText(double a, double b, double c, std::uint8_t fmt);
+std::string explicitText(double a, double b, double c, std::uint8_t fmt);
+std::string circleGeneralText(double xc, double yc, double r, std::uint8_t fmt);
+std::string pointText(double x, double y, std::uint8_t fmt);
+// Operandi come oggetti analitici (false se indefiniti o di un altro tipo). Le linee
+// sono le rette intere che le contengono (D13); arcs: anche gli archi (la loro circonferenza).
+bool opPoint(const State& s, Id id, ana::Pt& p);
+bool opLine(const State& s, Id id, ana::Line& l);
+bool opCircle(const State& s, Id id, ana::Circle& c, bool arcs);
+bool opTwoPoints(const State& s, const std::vector<Id>& ops, ana::Pt& a, ana::Pt& b);   // due punti o un segmento/vettore
+bool opTriangle(const State& s, const std::vector<Id>& ops, ana::Pt t[3]);              // tre punti o un poligono di 3 vertici
+struct PencilData {
+    Def def{Def::PencilLine};
+    double k{0};
+    ana::Pt p0;                 // fascio proprio
+    ana::Line base;             // fascio improprio
+    ana::Circle c1, c2;         // fascio di circonferenze
+};
+bool opPencil(const State& s, Id id, PencilData& p);
+bool pencilMemberText(const PencilData& p, double k, std::uint8_t fmt, std::string& text);
+bool pencilThrough(const PencilData& p, ana::Pt q, double& k);
+const char* positionName(ana::LinePos x) noexcept;
+const char* positionName(ana::PointPos x) noexcept;
+const char* positionName(ana::LineCirclePos x) noexcept;
+const char* positionName(ana::CirclesPos x) noexcept;
 } // namespace fx::geo::detail

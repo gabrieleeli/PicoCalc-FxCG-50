@@ -54,7 +54,8 @@ const MenuDef kMenus[] = {{kTFile, 2}, {kTEdit, 3}, {kTDraw, 3}, {kTConstruct, 3
 // Barra F1-F6 della schermata principale, della casella di misura e delle schermate.
 const FKeyPage kMainPage{{{"File", 0}, {"Edit", 1}, {"Draw", 2}, {"Constr", 3}, {"Transf", 4}, {"Anim", 5}}};
 const FKeyMenu kMainBar{&kMainPage, 1, nullptr};
-const FKeyPage kBoxPage{{{"TYPE", 10}, {"LOCK", 11}, {"PASTE", 12}, {"TABLE", 13}, {"LABEL", 14}, {"CLOSE", 15}}};
+// v1.25.0 (GA-69): F6 FORMULA al posto di CLOSE (la casella si chiude con OPTN)
+const FKeyPage kBoxPage{{{"TYPE", 10}, {"LOCK", 11}, {"PASTE", 12}, {"TABLE", 13}, {"LABEL", 14}, {"FORMULA", 15}}};
 const FKeyMenu kBoxBar{&kBoxPage, 1, nullptr};
 
 enum Ask : int { AskNone = 0, AskNgon, AskFunction, AskTransX, AskTransY, AskAngle, AskFactor, AskValue, AskFade, AskStorePict, AskRecallPict, AskList,
@@ -65,7 +66,6 @@ enum Confirm : int { ConfirmNone = 0, ConfirmNew, ConfirmOpen, ConfirmClearAll, 
 geo::State& st(Context& ctx) { return ctx.ws.geometry; }
 // La vista si mappa sempre sull'area intera: la casella di misura copre solo il fondo.
 int areaH(const View&) { return AreaH; }
-bool isYesNo(geo::MType t) { return t == geo::MType::Incidence || t == geo::MType::Tangency || t == geo::MType::Congruence; }
 // Passo del puntatore nel piano: un valore "rotondo" vicino a 6 pixel.
 double niceStep(double scale) {
     const double raw = 6.0 / scale;
@@ -759,7 +759,7 @@ void answer(Context& ctx, View& v, int tag) {
         geo::MSpec m;
         if (!currentSpec(ctx, v, m)) return;
         const auto nums = numbers(ctx, text);
-        const bool two = m.type == geo::MType::Coordinates || m.type == geo::MType::Components;
+        const bool two = geo::pairType(m.type);
         if (nums.size() != (two ? 2u : 1u)) throw MathError(two ? "Syntax ERROR: scrivere x,y" : "Syntax ERROR: un numero");
         if (m.type == geo::MType::RotationAngle || m.type == geo::MType::DilationScale) {
             before(ctx, v);
@@ -930,7 +930,7 @@ void boxKey(Context& ctx, View& v, const KeyEvent& ev) {
     if (n > 0) v.boxType = std::clamp(v.boxType, 0, n - 1);
     const int a = v.shell.fkeys.key(ev, false);
     if (ev.is(Key::Exit)) { v.box = BoxState::Shown; v.shell.fkeys.set(&kMainBar); return; }
-    if (ev.is(Key::Optn) || a == 15) { v.box = BoxState::Hidden; v.shell.fkeys.set(&kMainBar); return; }
+    if (ev.is(Key::Optn)) { v.box = BoxState::Hidden; v.shell.fkeys.set(&kMainBar); return; }
     if (n == 0) return;
     const geo::MSpec m = specs[static_cast<std::size_t>(v.boxType)];
     if (ev.is(Key::Left)) { v.boxType = (v.boxType + n - 1) % n; return; }
@@ -949,9 +949,9 @@ void boxKey(Context& ctx, View& v, const KeyEvent& ev) {
         startSolve(ctx, v, geo::prepareLock(s, m));
         return;
     case 12: {
-        if (m.type == geo::MType::Label || m.type == geo::MType::Equation || m.type == geo::MType::Expression) {
-            if (m.type != geo::MType::Equation) throw MathError("Argument ERROR: misura da incollare");
-        }
+        // v1.25.0 (GA-64): anche le misure di solo testo si incollano e si aggiornano; Equation
+        // resta un testo fisso, come nelle versioni precedenti
+        if (m.type == geo::MType::Label || m.type == geo::MType::Expression) throw MathError("Argument ERROR: misura da incollare");
         before(ctx, v);
         const double off = 10 / s.view.scale;
         if (m.type == geo::MType::Equation) geo::addText(s, v.px + off, v.py - off, geo::measureValueText(s, m, s.options.numFormat).substr(0, geo::MaxText));
@@ -965,6 +965,11 @@ void boxKey(Context& ctx, View& v, const KeyEvent& ev) {
         openTextForm(ctx, v, FormKind::Label, "Label", geo::find(s, v.sel[0])->label);
         return;
     }
+    case 15:                                   // v1.25.0 (GA-69): FORMULA
+        v.formulaSpec = m;
+        v.formulaFirst = 0;
+        v.screen = Screen::Formula;
+        return;
     default: break;
     }
     if (m.type == geo::MType::Label && (ev.is(Key::Exe) || ev.key == Key::Char)) {
@@ -978,8 +983,8 @@ void boxKey(Context& ctx, View& v, const KeyEvent& ev) {
         return;
     }
     if (ev.key == Key::Char || ev.is(Key::Exe)) {
-        if (m.type == geo::MType::Equation || m.type == geo::MType::Perimeter || isYesNo(m.type)) return;
-        v.shell.ask.open(std::string(geo::mtypeName(m.type)) + (m.type == geo::MType::Coordinates || m.type == geo::MType::Components ? " (x,y)=" : "="), AskValue,
+        if (!geo::writable(m.type)) return;
+        v.shell.ask.open(std::string(geo::mtypeName(m.type)) + (geo::pairType(m.type) ? " (x,y)=" : "="), AskValue,
                          ev.key == Key::Char ? ev.ch : 0);
     }
 }
@@ -1218,10 +1223,21 @@ void GeometryApp::key(Context& ctx, const KeyEvent& ev) {
     }
     switch (v.screen) {
     case Screen::Form: formKey(ctx, v, ev); return;
-    case Screen::Help:
-        if (ev.is(Key::Left) || ev.is(Key::Up)) v.helpPage = (v.helpPage + HelpPages - 1) % HelpPages;
-        else if (ev.is(Key::Right) || ev.is(Key::Down)) v.helpPage = (v.helpPage + 1) % HelpPages;
-        else if (ev.is(Key::Exit) || ev.is(Key::AC)) v.screen = Screen::Main;
+    case Screen::Help: {
+        // v1.25.0 (GA-71): F6 FORMUL apre l'indice delle formule, F1 KEYS torna ai tasti
+        int& page = v.helpFormulas ? v.formulaPage : v.helpPage;
+        const int pages = v.helpFormulas ? geo::FormulaPages : HelpPages;
+        if (ev.is(Key::Left) || ev.is(Key::Up)) page = (page + pages - 1) % pages;
+        else if (ev.is(Key::Right) || ev.is(Key::Down)) page = (page + 1) % pages;
+        else if (ev.is(Key::F6)) { v.helpFormulas = true; v.formulaPage = 0; }
+        else if (ev.is(Key::F1)) v.helpFormulas = false;
+        else if (ev.is(Key::Exit) || ev.is(Key::AC)) { v.screen = Screen::Main; v.helpFormulas = false; }
+        return;
+    }
+    case Screen::Formula:                      // v1.25.0 (GA-69): EXIT torna alla casella
+        if (ev.is(Key::Exit) || ev.is(Key::AC)) v.screen = Screen::Main;
+        else if (ev.is(Key::Up)) v.formulaFirst = std::max(0, v.formulaFirst - 1);
+        else if (ev.is(Key::Down)) ++v.formulaFirst;          // limitato dal disegno
         return;
     case Screen::Animations: {
         const int n = static_cast<int>(s.animations.size());
@@ -1359,6 +1375,7 @@ void GeometryApp::draw(Context& ctx, gfx::Canvas& c) {
     case Screen::Help: drawHelp(ctx, v, c); break;
     case Screen::Animations: drawAnimations(ctx, v, c); break;
     case Screen::Table: drawTable(ctx, v, c); break;
+    case Screen::Formula: drawFormula(ctx, v, c); break;
     case Screen::Form: {
         ui::clear(c);
         ctx.drawStatus(c, "GEOMETRY");
@@ -1393,7 +1410,8 @@ std::string GeometryApp::screenName() const {
     if (v.shell.ask.active()) return "ask";
     if (v.shell.confirm.active()) return "confirm";
     switch (v.screen) {
-    case Screen::Help: return "help";
+    case Screen::Help: return v.helpFormulas ? "formula-index" : "help";
+    case Screen::Formula: return "formula";
     case Screen::Form: return "form";
     case Screen::Animations: return "animations";
     case Screen::Table: return "table";

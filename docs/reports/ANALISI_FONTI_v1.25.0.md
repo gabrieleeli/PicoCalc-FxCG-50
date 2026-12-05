@@ -348,6 +348,22 @@ implicita», 24 `Bisector` «Asse», 25 `Centroid` «Baricentro», 26
 il punto». Bloccabili: 19, 29, 30, 34, 36, 37, 38 (più `Area` con tre punti,
 già bloccabile). Una misura ha al più **4** operandi (conciclici).
 
+Scelte della fase 5 (codice in `src/geometry_measure.cpp`):
+
+- nella casella i tipi nuovi vengono **dopo** quelli di prima (anche dopo
+  «Etichetta»), così le posizioni delle voci delle versioni precedenti non
+  cambiano;
+- di solo testo (niente `@n` né TABLE): 20, 21, 23, 24, 31, 35; Sì/No: 32,
+  33; coppie (x, y): 22, 25–28, 34, 39; 40 vale k (numero) con l'equazione
+  del membro tra parentesi; 39 su un fascio improprio è il testo
+  «Improprio (m=…)»;
+- 21 vale anche per due circonferenze (verifica del GA-28); 20, 21, 36, 37
+  vogliono circonferenze complete, 34 e 35 anche gli archi;
+- incollate: le equazioni (23, 24, 35) da sole, 20, 21, 31 come
+  «etichetta: testo», le altre come «etichetta=valore» con l'unità di
+  lunghezza (19, 29, 30, 37; 36 al quadrato);
+- valori scritti: 29, 30 > 0; 19, 37 ≥ 0; 34 chiede «x,y».
+
 ### 7.3 `.pcgeo` e sezione `0x0110` versione 3
 
 Stessa codifica della versione 2 (FILE_FORMATS.md) con tre differenze:

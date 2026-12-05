@@ -456,8 +456,7 @@ void drawMain(Context& ctx, View& v, gfx::Canvas& c) {
             const geo::MSpec& m = specs[static_cast<std::size_t>(std::clamp(v.boxType, 0, static_cast<int>(specs.size()) - 1))];
             const bool locked = geo::isLocked(s, m);
             v.boxLine = std::string(geo::mtypeName(m.type)) + ": " + geo::measureValueText(s, m, s.options.numFormat);
-            if (s.options.lengthUnit != 0 && (m.type == geo::MType::Distance || m.type == geo::MType::Radius || m.type == geo::MType::Circumference || m.type == geo::MType::Perimeter))
-                v.boxLine += std::string(" ") + geo::lengthUnitName(s.options.lengthUnit);
+            v.boxLine += geo::unitText(s, m.type);
             if (locked) v.boxLine += "  [bloccata]";
             // icona del tipo e lucchetto
             ui::text(c, 4, y + 5, "\xE2\x96\xBC", Accent, font::Face::Small);
@@ -478,9 +477,53 @@ void drawMain(Context& ctx, View& v, gfx::Canvas& c) {
     }
 }
 
+namespace {
+// Pagina di formule: titolo e righe a capo (v1.25.0, GA-69...GA-71).
+void drawFormulaLines(gfx::Canvas& c, const std::string& title, const std::vector<std::string>& lines, int& first) {
+    std::vector<std::string> rows;
+    for (const auto& l : lines) {
+        std::string part[4];
+        const std::size_t n = ui::wrapText(l, 48, part, 4);
+        for (std::size_t i = 0; i < n; ++i) rows.push_back((i ? "  " : "") + part[i]);
+    }
+    constexpr int RowH = 18;
+    const int visible = (ui::ContentBottom - ui::ContentTop - 30) / RowH;
+    first = std::clamp(first, 0, std::max(0, static_cast<int>(rows.size()) - visible));
+    c.rect(0, ui::ContentTop + 1, ui::ScreenW, 20, SelectSoft, true);
+    ui::textFit(c, 6, ui::ContentTop + 3, title, ui::ScreenW - 12, Ink);
+    for (int i = 0; i < visible && first + i < static_cast<int>(rows.size()); ++i) {
+        const bool last = first + i == static_cast<int>(rows.size()) - 1;
+        ui::textFit(c, 8, ui::ContentTop + 28 + i * RowH, rows[static_cast<std::size_t>(first + i)], ui::ScreenW - 16, last ? Accent : Ink, font::Face::Small);
+    }
+    if (static_cast<int>(rows.size()) > visible) ui::scrollBar(c, ui::ScreenW - 4, ui::ContentTop + 26, visible * RowH, static_cast<int>(rows.size()), visible, first);
+}
+} // namespace
+
+void drawFormula(Context& ctx, View& v, gfx::Canvas& c) {
+    ui::clear(c);
+    ctx.drawStatus(c, "GEOMETRY");
+    const geo::Formula f = geo::formulaOf(ctx.ws.geometry, v.formulaSpec);
+    drawFormulaLines(c, "Formula: " + f.title, f.lines, v.formulaFirst);
+    const char* keys[6] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+    ui::softKeys(c, keys);
+    v.header = "Formula: " + f.title;
+    v.boxLine = f.lines.empty() ? std::string() : f.lines.back();
+}
+
 void drawHelp(Context& ctx, View& v, gfx::Canvas& c) {
     ui::clear(c);
     ctx.drawStatus(c, "GEOMETRY");
+    if (v.helpFormulas) {
+        const geo::Formula f = geo::formulaIndex(v.formulaPage);
+        char title[64];
+        std::snprintf(title, sizeof title, "Formule %d/%d: %s", v.formulaPage + 1, geo::FormulaPages, f.title.c_str());
+        int first = 0;
+        drawFormulaLines(c, title, f.lines, first);
+        const char* keys[6] = {"KEYS", nullptr, nullptr, nullptr, nullptr, nullptr};
+        ui::softKeys(c, keys);
+        v.header = title;
+        return;
+    }
     int n = 0;
     const char* const* lines = helpLines(v.helpPage, n);
     c.rect(0, ui::ContentTop + 1, ui::ScreenW, 20, SelectSoft, true);
@@ -488,7 +531,7 @@ void drawHelp(Context& ctx, View& v, gfx::Canvas& c) {
     std::snprintf(title, sizeof title, "Key Help %d/%d", v.helpPage + 1, HelpPages);
     ui::text(c, 6, ui::ContentTop + 3, title, Ink);
     for (int i = 0; i < n; ++i) ui::text(c, 8, ui::ContentTop + 28 + i * 22, lines[i], i == 0 ? Accent : Ink, font::Face::Small);
-    const char* keys[6] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+    const char* keys[6] = {nullptr, nullptr, nullptr, nullptr, nullptr, "FORMUL"};
     ui::softKeys(c, keys);
     v.header = title;
 }

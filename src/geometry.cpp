@@ -658,7 +658,9 @@ std::string validate(const State& s, const Object& o) {
     case Def::FunctionX: ok = need(Kind::Function, np == 0, 0) && !o.text.empty() && o.text.size() <= MaxFormula; break;
     case Def::TextAt: ok = need(Kind::Text, np == 0, 2) && o.text.size() <= MaxText; break;
     case Def::MeasureAt: {
-        ok = need(Kind::Measure, np >= 1 && np <= 3, 2) && o.flag < static_cast<std::uint8_t>(MType::Label) && o.flag2 <= 1;
+        // v1.25.0: tipi fino a PencilThrough e fino a 4 operandi (Label ed Expression non si incollano)
+        ok = need(Kind::Measure, np >= 1 && np <= MaxMeasureOps, 2) && o.flag < static_cast<std::uint8_t>(MType::Count) &&
+             o.flag != static_cast<std::uint8_t>(MType::Label) && o.flag != static_cast<std::uint8_t>(MType::Expression) && o.flag2 <= 1;
         for (Id p : o.parents) ok = ok && kindIs(s, p, anyGeom);
         break;
     }

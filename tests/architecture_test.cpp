@@ -340,7 +340,7 @@ int main() {
             CHECK(g.status == AppStatus::Available && g.missing == nullptr && (g.services & service::StepTask) && (g.services & service::ModeCore));
             CHECK((g.data & data::Geometry) && (g.data & data::Lists) && (g.links & linkTo(AppId::Statistics)));
             for (const char* src : {"src/geometry.cpp", "src/geometry_build.cpp", "src/geometry_measure.cpp", "src/geometry_anim.cpp", "src/geometry_file.cpp",
-                                    "src/geometry_analytic.cpp"}) {      // v1.25.0
+                                    "src/geometry_analytic.cpp", "src/geometry_formula.cpp"}) {      // v1.25.0
                 const std::string code = codeOnly(readFile(src));
                 for (const char* f : {"apps.hpp", "gfx::", "app::", "Context& ", "ui::", "Workspace"})
                     ::testutil::report(code.find(f) == std::string::npos, "nucleo di Geometry senza interfaccia", src, 0, f);

@@ -57,7 +57,7 @@ struct Bytes {
     std::uint8_t u8() { return i < n ? p[i++] : 0; }
     double coord() { return (static_cast<int>(u8()) - 128) / 8.0; }
     Id pick(const State& s) { return s.objects.empty() ? NoId : s.objects[u8() % s.objects.size()].id; }
-    std::vector<Id> sel(const State& s) { std::vector<Id> v; const int k = 1 + u8() % 3; for (int j = 0; j < k; ++j) { const Id id = pick(s); if (id) v.push_back(id); } return v; }
+    std::vector<Id> sel(const State& s) { std::vector<Id> v; const int k = 1 + u8() % 4; /* v1.25.0: fino a 4 operandi */ for (int j = 0; j < k; ++j) { const Id id = pick(s); if (id) v.push_back(id); } return v; }
 };
 const char* const kFunctions[] = {"x^2", "sin(x)", "1/x", "sqrt(x)", "x^3-2x", "ln(x)", "abs(x)-1", "2"};
 // FXAI_GEO_TRACE=1: stampa i comandi e il blocco che non torna (per capire un crash).
@@ -119,11 +119,18 @@ void command(State& s, Bytes& b, std::vector<std::uint8_t>& undo) {
         for (std::size_t i = 0; i < s.objects.size(); ++i) if (s.objects[i].vars != before.objects[i].vars) bad("animazione: punti non rimessi");
         break;
     }
-    case 21: { const auto sel = b.sel(s); const auto specs = available(s, sel); if (!specs.empty()) addTableColumn(s, specs[b.u8() % specs.size()]); break; }
+    case 21: {
+        const auto sel = b.sel(s);
+        const auto specs = available(s, sel);
+        if (specs.empty()) break;
+        const MSpec& m = specs[b.u8() % specs.size()];
+        if (b.u8() & 1) addTableColumn(s, m); else addMeasureText(s, m, b.coord(), b.coord());   // v1.25.0: anche PASTE
+        break;
+    }
     case 22: { undo.clear(); encode(s, undo); break; }
     case 23: { if (undo.empty()) break; State t; if (!decode(t, undo.data(), undo.size())) bad("istantanea di Undo"); s = std::move(t); break; }
     case 24: { const Id id = b.pick(s); if (Object* o = find(s, id)) { o->hidden = !o->hidden; o->style.area = b.u8() % 8 == 7 ? NoArea : b.u8() % 7; } break; }
-    default: { const auto sel = b.sel(s); for (const auto& m : available(s, sel)) { (void)measure(s, m); (void)measureValueText(s, m, b.u8() % 21); } (void)fit(s, 320, 266); break; }
+    default: { const auto sel = b.sel(s); for (const auto& m : available(s, sel)) { (void)measure(s, m); (void)measureValueText(s, m, b.u8() % 21); (void)formulaOf(s, m); } (void)fit(s, 320, 266); break; }
     }
     if (solved)
         for (const auto& l : s.locks)

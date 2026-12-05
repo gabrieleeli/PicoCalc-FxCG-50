@@ -150,7 +150,7 @@ bool readBody(codec::Reader& r, State& t) {
         if (!readSpec(r, t, c.m)) return false;
         c.comp = r.u8();
         c.name = r.str(MaxLabel);
-        if (!r.ok || c.comp > 1 || c.m.type == MType::Label || c.m.type == MType::Equation || c.m.type == MType::Expression) return false;
+        if (!r.ok || c.comp > 1 || textType(c.m.type)) return false;
         t.columns.push_back(std::move(c));
     }
     t.tableRows = r.u16();

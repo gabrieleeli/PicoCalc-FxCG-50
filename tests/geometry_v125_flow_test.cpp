@@ -3,7 +3,8 @@
 // docs/reports/ANALISI_FONTI_v1.25.0.md (§3, colonna «vf») con l'id nel nome.
 // Fase 4: menu a schede (F3 Draw > Analytic, F4 Construct > Triangle e
 // Analytic), richieste con gli errori del motore, costruzioni legate, Undo,
-// animazione di k.
+// animazione di k. Fase 5: misure nuove nella casella (scrivere, LOCK, PASTE, TABLE),
+// F6 FORMULA e l'indice delle formule in Key Help.
 #include "app_rig.hpp"
 #include "geometry.hpp"
 #include "test_util.hpp"
@@ -285,12 +286,119 @@ void constructs(Rig& r) {
     T("GA-82 Delete del fascio: l'animazione se ne va", S(r).animations.empty() && ofDef(r, geo::Def::PencilLine).empty());
     r.closeError();
 }
+
+// ---------------------------------------------------------------- fase 5: casella e Formule
+void redraw(Rig& r) { r.fw.draw(board::graphics()); board::present(); }
+void measureBox(Rig& r) {
+    GeometryApp* g = fresh(r);
+    point(r, 0, 0);
+    point(r, 4, 0);
+    point(r, 0, 3);
+    r.key(pk::Break);
+    selectAt(r, 0, 0);
+    selectAt(r, 4, 0);
+    selectAt(r, 0, 3);
+    r.key(pk::F8);
+    redraw(r);
+    T("GA-49 tre punti: la casella parte dall'angolo", g->boxFocused() && g->boxText().find("Angolo") == 0);
+    for (int i = 0; i < 4; ++i) r.key(pk::Right);
+    redraw(r);
+    T("GA-51 baricentro nella casella", g->boxText() == "Baricentro: (1.33, 1)");
+    r.key(pk::F6);
+    redraw(r);
+    T("GA-69 F6 FORMULA: la schermata Formule", scr(r) == "formula" && g->headerText() == "Formula: Baricentro" && g->boxText() == "G = (4/3, 1) = (1.33, 1)");
+    r.key(pk::Esc);
+    T("GA-69 EXIT torna alla casella", scr(r) == "box" && g->boxFocused());
+    for (int i = 0; i < 6; ++i) r.key(pk::Right);
+    redraw(r);
+    T("GA-53 tipo del triangolo", g->boxText() == "Tipo: Scaleno rettangolo");
+    r.key(pk::F2);
+    T("GA-67 F2 LOCK su una misura in sola lettura", r.error() && err(r) == "Argument ERROR: misura non bloccabile");
+    r.closeError();
+    r.key(pk::F4);
+    T("GA-66 F4 TABLE su una misura di solo testo", r.error() && err(r) == "Argument ERROR: misura non numerica");
+    r.closeError();
+    r.key(pk::F3);
+    const geo::Object* pasted = S(r).objects.empty() ? nullptr : &S(r).objects.back();
+    T("GA-64 F3 PASTE del tipo", pasted && pasted->kind == geo::Kind::Measure && pasted->flag == static_cast<std::uint8_t>(geo::MType::TriangleType)
+      && geo::measureText(S(r), *pasted) == "Tipo: Scaleno rettangolo");
+    r.key(pk::Left);
+    r.key(pk::Left);
+    redraw(r);
+    T("GA-52 R circoscritto", g->boxText() == "R circoscr.: 2.50");
+    r.type("5");
+    T("GA-67 valore scritto", scr(r) == "ask");
+    r.key(pk::Enter);
+    r.settle();
+    redraw(r);
+    const auto pts = ofDef(r, geo::Def::Free);
+    T("GA-52 R = 5 e bloccato", pts.size() == 3 && geo::isLocked(S(r), geo::MSpec{geo::MType::Circumradius, pts}) && g->boxText().find("R circoscr.: 5  [bloccata]") == 0);
+    r.key(pk::F4);
+    T("GA-66 F4 TABLE di una misura numerica", !r.error() && S(r).columns.size() == 1);
+    r.key(pk::F8);
+    T("GA-69 OPTN chiude la casella", !g->boxFocused() && g->boxText().empty());
+    r.closeError();
+}
+void pencilBox(Rig& r) {
+    GeometryApp* g = fresh(r);
+    const geo::Id p0 = geo::addPoint(S(r), 1, 2);
+    const geo::Id pl = geo::construct(S(r), geo::Construct::PencilProper, {p0}, 0, 0, 3)[0];
+    geo::addPoint(S(r), 3, 4);
+    r.key(pk::Break);
+    selectAt(r, 0, -1);                                  // il fascio y = 3x - 1
+    r.key(pk::F8);
+    for (int i = 0; i < 5; ++i) r.key(pk::Right);
+    redraw(r);
+    T("GA-33 parametro k nella casella", g->boxText() == "Parametro k: 3");
+    r.type("2");
+    r.key(pk::Enter);
+    r.settle();
+    redraw(r);
+    T("GA-33 k scritto: 2", near(geo::find(S(r), pl)->vars[0], 2) && g->boxText().find("Parametro k: 2") == 0);
+    r.key(pk::Right);
+    redraw(r);
+    T("GA-36 centro del fascio", g->boxText() == "Centro fascio: (1, 2)");
+    r.key(pk::Esc);
+    selectAt(r, 3, 4);
+    r.key(pk::F8);
+    for (int i = 0; i < 2; ++i) r.key(pk::Right);
+    redraw(r);
+    T("GA-37 k per il punto", g->boxText() == "k per il punto: 1 (y=x+1)");
+    r.key(pk::F6);
+    redraw(r);
+    T("GA-69 Formula del membro per il punto", scr(r) == "formula" && g->boxText() == "k = 1:  y=x+1");
+    r.key(pk::Esc);
+    r.key(pk::F8);
+    r.closeError();
+}
+void keyHelp(Rig& r) {
+    GeometryApp* g = fresh(r);
+    menu(r, pk::F1, 0, 4);
+    redraw(r);
+    T("GA-71 Key Help: le pagine dei tasti restano", scr(r) == "help" && g->headerText() == "Key Help 1/3");
+    r.key(pk::F6);
+    redraw(r);
+    T("GA-71 F6 FORMUL: indice delle formule", scr(r) == "formula-index" && g->headerText() == "Formule 1/4: Punti e rette");
+    r.key(pk::Right);
+    redraw(r);
+    T("GA-71 pagina seguente", g->headerText() == "Formule 2/4: Triangoli");
+    r.key(pk::Left);
+    r.key(pk::Left);
+    redraw(r);
+    T("GA-71 pagina precedente (giro)", g->headerText() == "Formule 4/4: Fasci");
+    r.key(pk::F1);
+    redraw(r);
+    T("GA-71 F1 KEYS torna ai tasti", scr(r) == "help" && g->headerText() == "Key Help 1/3");
+    r.key(pk::Esc);
+    T("GA-71 EXIT", scr(r) == "main");
+}
 } // namespace
 
 int main() {
     board::init();
     auto r = std::make_unique<Rig>();
-    const std::pair<const char*, void (*)(Rig&)> groups[] = {{"tabs", tabs}, {"drawAnalytic", drawAnalytic}, {"constructs", constructs}};
+    const std::pair<const char*, void (*)(Rig&)> groups[] = {{"tabs", tabs}, {"drawAnalytic", drawAnalytic}, {"constructs", constructs},
+                                                                {"measureBox", measureBox}, {"pencilBox", pencilBox}, {"keyHelp", keyHelp}};
     for (const auto& gr : groups) {
         try { gr.second(*r); } catch (const std::exception& e) { ::testutil::report(false, gr.first, __FILE__, __LINE__, std::string("eccezione: ") + e.what()); }
         if (r->error()) { ::testutil::report(false, gr.first, __FILE__, __LINE__, "errore rimasto aperto: " + err(*r)); r->closeError(); }

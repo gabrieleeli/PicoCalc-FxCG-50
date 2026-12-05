@@ -134,10 +134,21 @@ struct Object {
 // ---- misure (casella di misura, 14-37...14-52) ----------------------------------------
 enum class MType : std::uint8_t {
     Coordinates = 0, Distance, Slope, Direction, Equation, Components, Radius, Circumference, Area, Perimeter,
-    Angle, Supplementary, Incidence, Tangency, Congruence, RotationAngle, DilationScale, Label, Expression, Count
+    Angle, Supplementary, Incidence, Tangency, Congruence, RotationAngle, DilationScale, Label, Expression,
+    // v1.25.0 (GA-25...GA-67): geometria analitica del piano; una misura ha al piu' 4 operandi
+    LineDistance, Position, Intersections, Midpoint, ImplicitEq, Bisector, Centroid, Circumcenter, Incenter, Orthocenter,
+    Circumradius, Inradius, TriangleType, Collinear, Concyclic, Center, GeneralEq, Power, CenterDistance, PencilParam,
+    PencilCenter, PencilThrough, Count
 };
+struct State;
+constexpr std::size_t MaxMeasureOps = 4;
 const char* mtypeName(MType t) noexcept;            // nome della casella ("Coordinate", "Lunghezza"...)
 bool lockable(MType t) noexcept;
+bool yesNoType(MType t) noexcept;                   // Si'/No (incidenza, tangenza, allineati...)
+bool textType(MType t) noexcept;                    // solo testo: niente @n ne' colonna della tabella
+bool pairType(MType t) noexcept;                    // due numeri (x, y)
+bool writable(MType t) noexcept;                    // si scrive un valore nella casella (M18)
+std::string unitText(const State& s, MType t);      // " cm", " cm²" secondo la Length Unit
 struct MSpec {
     MType type{MType::Coordinates};
     std::vector<Id> ops;
@@ -350,6 +361,19 @@ private:
     bool ok_{false}, failed_{false};
 };
 bool solve(State& s, const std::vector<Id>& pinned);                   // senza budget
+
+// ---- Formule (v1.25.0, GA-69...GA-71; geometry_formula.cpp) -----------------------------
+struct Formula {
+    std::string title;                 // "Distanza tra due punti"
+    std::vector<std::string> lines;    // formula generale, dati sostituiti, risultato
+};
+// Formula della misura con i numeri sostituiti (Number Format) e il risultato: esatto
+// (frazioni, radicali, multipli di π) se i dati sono razionali con denominatore <= 10000
+// e il motore esatto lo rappresenta, altrimenti decimale. Indefinita: "Undefined".
+Formula formulaOf(const State& s, const MSpec& m);
+// Indice delle formule (File > Key Help > F6 FORMUL), in sola lettura.
+constexpr int FormulaPages = 4;
+Formula formulaIndex(int page);
 
 // ---- animazioni -------------------------------------------------------------------
 // v1.25.0 (GA-34): point == path == un oggetto di un fascio anima il suo k (t0 = -3, t1 = 3).

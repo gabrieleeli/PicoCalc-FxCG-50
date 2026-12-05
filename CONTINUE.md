@@ -1,7 +1,16 @@
 # CONTINUE — punto di ripresa del progetto PicoCalc FX-CG50 AI
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
-Ultimo aggiornamento: **v1.24.0 — Recursion alla parità e migrazioni della
+
+> **v1.25.0 IN CORSO — geometria analitica del piano in Geometry (solo Plus).**
+> Branch **`ccr-ba5034d0-580kpo`** (base `main` = `215a08b`, v1.24.0, merge
+> della PR #8). Nessuna PR e nessun tag finché il proprietario non conferma.
+> Fatte le fasi **1, 2, 4 e 5 per le parti 1–5, 8 e 9** (istruzione del
+> proprietario); `VERSION` è ancora **1.24.0**. Il punto esatto di ripresa è
+> la §2 qui sotto; l'analisi è `docs/reports/ANALISI_FONTI_v1.25.0.md`
+> (voci GA-01…GA-84, decisioni D1–D15, formato `.pcgeo` v3 al §7).
+
+Ultimo rilascio chiuso: **v1.24.0 — Recursion alla parità e migrazioni della
 flash interna tolte** (solo Pimoroni Pico Plus 2 W), branch
 **`ccr-5c1a4710-kf17x9`** (base `main` = `1b280ee`, v1.23.0, merge della PR #7;
 i tag `v1.22.1`, `v1.23.0` e `v1.24.0` sono da creare dopo il merge con il
@@ -293,23 +302,70 @@ Graph, eActivity, Statistics (Plus), Geometry (Plus). Numeri in
 `docs/reports/SVILUPPO_v1.20.0.md` e `docs/BUILD_STATUS.md`. **Nessuna prova su
 hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
-## 2. Prossima sessione: v1.25.0 = Dyna Graph (5-42, solo Plus)
+## 2. Prossima sessione: finire la v1.25.0 (geometria analitica, solo Plus)
 
-1. `git fetch origin main`; branch di sessione da `main` (dopo il merge della
-   PR della v1.24.0; tag e release solo con la conferma del proprietario).
-2. `docs/reports/ANALISI_FONTI_v1.25.0.md` **prima del codice**: tabella della
-   sezione 5-42 (Dyna Graph) voce per voce per quello che manca alla Base della
-   v1.17.0 (BUILT-IN, Locus, Dynamic Graph Memory, …), con la regola: una
-   voce = un test, schermate nuove dal numero **318**, prove su hardware da
-   **HW-417**.
-3. **Budget**: nessun soffitto; restano 10 363 870 B al 90 % della partizione
-   (14 141 030 B). Il controllo in sola lettura della flash vecchia resta
-   attivo finché l'immagine è sotto 0x3E0000: superarlo è permesso, ma va
-   scritto nelle note di rilascio.
-4. Il Pico 2 W resta congelato: Dyna Graph è una modalità Base solo Plus;
-   `architecture_test` deve restare verde con le 23 modalità e l'immagine del
-   Pico 2 W uguale alla v1.24.0 salvo la versione e la data.
-5. Poi v1.26.0 Conic Graphs (ROADMAP).
+### 2.1 Stato del branch `ccr-ba5034d0-580kpo` (fine della sessione precedente)
+
+| Commit | Fase | Che cosa |
+|---|---|---|
+| `d8943cc` | 1 | `docs/reports/ANALISI_FONTI_v1.25.0.md`: voci GA-01…GA-84 (anche le rimandate), decisioni D1–D15, tolleranze, formato v3 |
+| `043b3fc` | 2 | nucleo puro `fx::geo::ana` (`include/geometry_analytic.hpp`, `src/geometry_analytic.cpp`): punti, rette, triangoli, circonferenze, tangenti, fasci, razionali, analizzatore delle equazioni; `tests/geometry_analytic_test.cpp` |
+| `dbe90b7` | 4 | `Def` 32–51 legate nel grafo (punti notevoli, piede, rapporto k, tangenti, Eulero, asse radicale, tangenti comuni, rette e circonferenze da equazione, fasci); F3 Draw › Analytic, F4 Construct › Triangle e Analytic; animazione di k; `.pcgeo` v3 (si scrive la versione minima); `tests/geometry_v125_flow_test.cpp` |
+| (fase 5) | 5 | `MType` 19–40 nella casella (GA-25…GA-67: distanze, posizioni, intersezioni, punto medio, equazioni implicita/generale, asse, punti notevoli, raggi, tipo, allineati, conciclici a 4 operandi, centro, potenza, distanza dei centri, k dei fasci); scrivere/LOCK, PASTE (testi che si aggiornano), TABLE, `@n`; schermata **Formule** (`src/geometry_formula.cpp`, F6 FORMULA nella casella, risultati esatti con `exact::Value`) e indice delle formule (Key Help › F6 FORMUL) |
+
+Test host verdi su entrambi i profili (Plus 89, Pico 2 W 55 invariato);
+`geometry_analytic_test` 396 controlli, `geometry_v125_flow_test` 78; ASan
+e UBSan puliti sulle quattro suite di Geometry. Il fuzzer `fuzz_geometry`
+esercita equazioni, costruzioni nuove, 4 operandi, PASTE e `formulaOf`; è
+stato provato solo con un driver casuale (16 000 ingressi, ASan + UBSan, senza
+errori): la campagna vera con libFuzzer manca (nel contenitore non c'è il
+runtime) ed è nella fase 6.
+
+### 2.2 Da fare, in quest'ordine
+
+1. **Fase 3 — coniche e luoghi (parti 6–7)**: estrarre la matematica di
+   `src/conic.cpp` in un modulo comune `src/conic_math.cpp` (forma generale
+   A x² + B xy + C y² + D x + E y + F = 0, rotazione θ = ½·atan2(B, A − C),
+   rami, vertici, fuochi, asintoti, eccentricità) usato da Conic Graphs e da
+   Geometry; test del nucleo come nella fase 2 (ANALISI §8, voci GA-72…GA-80,
+   GA-24 e GA-68). L'analizzatore `ana::analyze` dà già la `Quadric`.
+2. **Parti 6–7 nelle fasi 4 e 5**: Draw delle coniche (fuoco+direttrice,
+   vertice+fuoco, due fuochi + punto, 5 punti, da equazione), costruzioni
+   legate (fuochi, vertici, centro, assi, direttrici, asintoti), tangenti da
+   un punto a una conica (GA-24), intersezioni conica-retta e
+   conica-circonferenza, punto legato alla conica, Transform, Constr › Luogo
+   con riconoscimento (GA-79, GA-80), misure delle coniche (GA-74) e
+   punto/retta + conica nella casella (GA-68); nuove `Def` dalla 52 e
+   `MType` dalla 41 **nella stessa versione 3** del `.pcgeo` (nessun file v3
+   è ancora uscito); `docs/FILE_FORMATS.md` da aggiornare.
+3. **Fase 6 — cancello**: `tests/run_host_tests.sh --sanitize --tsan`;
+   fuzzing con libFuzzer di `fuzz_geometry` (parser `.pcgeo` v3 e
+   analizzatore) con `tools/fuzz/run_fuzz.sh`; schermate del simulatore dalla
+   **318** (casella con le misure nuove, Formule, indice, Draw › Analytic,
+   Construct › Triangle/Analytic); build dei firmware con le dimensioni
+   (Pico 2 W identica alla v1.24.0 salvo versione e data); tempo del disegno
+   con molti oggetti analitici.
+4. **Fase 7 — rilascio**: `VERSION` 1.25.0, `docs/GEOMETRY.md` (schede nuove,
+   misure, Formule, tolleranze), CHANGELOG, FEATURE_MATRIX,
+   `docs/HARDWARE_TEST_v1.25.0.md` (da **HW-417**),
+   `docs/reports/SVILUPPO_v1.25.0.md`, BUILD_STATUS.
+5. Push sul branch; PR e tag solo con la conferma del proprietario. Poi
+   Dyna Graph (5-42) e Conic Graphs (ROADMAP) slittano di una versione.
+
+### 2.3 Riferimenti rapidi del codice nuovo
+
+- Nucleo analitico: `include/geometry_analytic.hpp` (tolleranze `EpsYes` 1e-9,
+  `EpsDegenerate` 1e-12, `MaxDenominator` 10000, `MaxEquation` 128).
+- Grafo: `evalAnalytic` in `src/geometry.cpp`; costruzioni in
+  `src/geometry_build.cpp` (`construct`, `addLineEquation`…); file in
+  `src/geometry_file.cpp` (`requiredVersion`).
+- Misure: `analytic()` e `available()` in `src/geometry_measure.cpp`; testi e
+  operandi condivisi in `src/geometry_internal.hpp` (`linearText`,
+  `opTriangle`, `PencilData`…); tipi in `include/geometry.hpp`
+  (`yesNoType`, `textType`, `pairType`, `writable`, `unitText`).
+- Formule: `src/geometry_formula.cpp` (`formulaOf`, `formulaIndex`); disegno
+  in `src/apps/geometry_view.cpp` (`drawFormula`, `drawHelp`); schermate
+  `formula` e `formula-index` in `GeometryApp::screenName`.
 
 ## 3. Cosa è stato fatto nelle ultime sessioni (v1.15.0, v1.16.0, v1.17.0)
 

@@ -50,9 +50,8 @@ bool pathPoint(const State& s, const Animation& a, double t, double& x, double& 
 }
 void addTableColumn(State& s, const MSpec& m) {
     if (m.ops.empty()) fail("Argument ERROR: scegliere una misura nella casella");
-    const Measurement r = measure(s, m);
-    if (m.type == MType::Label || m.type == MType::Equation || r.yesNo) fail("Argument ERROR: misura non numerica");
-    const std::size_t add = (m.type == MType::Coordinates || m.type == MType::Components) ? 2 : 1;
+    if (textType(m.type) || yesNoType(m.type)) fail("Argument ERROR: misura non numerica");    // v1.25.0 (GA-66)
+    const std::size_t add = pairType(m.type) ? 2 : 1;
     if (s.columns.size() + add > MaxColumns) fail("Memory ERROR: al piu' 26 colonne");
     std::string base;
     for (Id id : m.ops) base += shortName(s, id);

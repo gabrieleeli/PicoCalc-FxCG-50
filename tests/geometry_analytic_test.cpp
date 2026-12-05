@@ -6,6 +6,7 @@
 // Fase 4: definizioni nuove nel grafo (legate, ricalcolo incrementale =
 // completo, indefinito e ritorno), Construct e Draw > Analytic, Undo con
 // l'istantanea, Delete a cascata, Transform, animazione di k, .pcgeo v2/v3, limiti.
+// Fase 5: misure nuove della casella (GA-25...GA-67) e Formule (GA-69...GA-71).
 #include "expression.hpp"
 #include "geometry.hpp"
 #include "geometry_analytic.hpp"
@@ -744,6 +745,213 @@ void editsAndFiles() {
     T("GA-84 limite degli oggetti: Memory ERROR, nulla cambia", unchangedOnError(full, [&] { geo::construct(full, geo::Construct::CommonTangents, {fc1, fc2}); })
       && errorOf([&] { geo::construct(full, geo::Construct::CommonTangents, {fc1, fc2}); }, &what) == 'M' && starts(what, "Memory ERROR"));
 }
+
+// ---------------------------------------------------------------- fase 5: misure (GA-25...GA-67)
+geo::Measurement M(const State& s, geo::MType t, std::vector<Id> ops) { return geo::measure(s, geo::MSpec{t, std::move(ops)}); }
+std::string MT(const State& s, geo::MType t, std::vector<Id> ops) { return geo::measureValueText(s, geo::MSpec{t, std::move(ops)}, s.options.numFormat); }
+bool offered(const State& s, std::vector<Id> sel, geo::MType t) {
+    const auto all = geo::available(s, sel);
+    return std::any_of(all.begin(), all.end(), [&](const geo::MSpec& m) { return m.type == t && m.ops == sel; });
+}
+void measures() {
+    using geo::MType;
+    State s;
+    s.options.numFormat = geo::FmtNorm;
+    // punti e rette
+    const Id a = geo::addPoint(s, 1, 2), b = geo::addPoint(s, 4, 6);
+    T("GA-44 distanza di due punti", near(M(s, MType::Distance, {a, b}).v[0], 5));
+    T("GA-45 pendenza di due punti", offered(s, {a, b}, MType::Slope) && near(M(s, MType::Slope, {a, b}).v[0], 4.0 / 3));
+    T("GA-46 equazione esplicita di due punti", offered(s, {a, b}, MType::Equation) && MT(s, MType::Equation, {a, b}) == "y=1.333333333x+0.6666666667");
+    T("GA-43 punto medio", offered(s, {a, b}, MType::Midpoint) && MT(s, MType::Midpoint, {a, b}) == "(2.5, 4)" && M(s, MType::Midpoint, {a, b}).count == 2);
+    T("GA-47 equazione implicita con interi", MT(s, MType::ImplicitEq, {a, b}) == "4x-3y+2=0");
+    T("GA-48 asse del segmento", MT(s, MType::Bisector, {a, b}) == "y=-0.75x+5.875");
+    const Id ab = geo::addLine(s, geo::Kind::Segment, a, b);
+    T("GA-43 punto medio del segmento", offered(s, {ab}, MType::Midpoint) && MT(s, MType::Midpoint, {ab}) == "(2.5, 4)");
+    T("GA-47 implicita del segmento (D13)", MT(s, MType::ImplicitEq, {ab}) == "4x-3y+2=0");
+    const Id v1 = geo::addPoint(s, 0, 7), v2 = geo::addPoint(s, 2, 7);
+    T("GA-46 retta orizzontale e verticale", MT(s, MType::Equation, {v1, v2}) == "y=0x+7" && MT(s, MType::ImplicitEq, {v1, v2}) == "y-7=0");
+    const Id w = geo::addPoint(s, 1, -3);
+    T("GA-45 verticale: pendenza indefinita", !M(s, MType::Slope, {a, w}).ok && MT(s, MType::Equation, {a, w}) == "x=1" && MT(s, MType::ImplicitEq, {a, w}) == "x-1=0");
+    // due rette (D13: rette intere)
+    const Id l1 = geo::addLineEquation(s, "y=2x+1"), l2 = geo::addLineEquation(s, "y=2x-3"), l3 = geo::addLineEquation(s, "y=-x/2+4");
+    const Id l4 = geo::addLineEquation(s, "2y=4x+2"), l5 = geo::addLineEquation(s, "y=x");
+    T("GA-40 parallele", offered(s, {l1, l2}, MType::Position) && MT(s, MType::Position, {l1, l2}) == "Parallele");
+    T("GA-40 perpendicolari", MT(s, MType::Position, {l1, l3}) == "Perpendicolari");
+    T("GA-40 coincidenti", MT(s, MType::Position, {l1, l4}) == "Coincidenti");
+    T("GA-40 incidenti", MT(s, MType::Position, {l1, l5}) == "Incidenti");
+    T("GA-41 intersezione", MT(s, MType::Intersections, {l1, l3}) == "(1.2, 3.4)");
+    T("GA-41 parallele: nessuna, coincidenti: infinite", MT(s, MType::Intersections, {l1, l2}) == "Nessuna" && MT(s, MType::Intersections, {l1, l4}) == "Infinite");
+    T("GA-39 distanza di rette parallele", near(M(s, MType::LineDistance, {l1, l2}).v[0], 4 / std::sqrt(5.0), 1e-12));
+    T("GA-39 non parallele: indefinita", !M(s, MType::LineDistance, {l1, l3}).ok && MT(s, MType::LineDistance, {l1, l3}) == "Undefined");
+    const Id p = geo::addPoint(s, 0, 5);
+    T("GA-38 distanza punto-retta", offered(s, {p, l1}, MType::LineDistance) && near(M(s, MType::LineDistance, {p, l1}).v[0], 4 / std::sqrt(5.0), 1e-12)
+      && near(M(s, MType::LineDistance, {l1, p}).v[0], 4 / std::sqrt(5.0), 1e-12));
+    // triangoli
+    State t;
+    t.options.numFormat = geo::FmtNorm;
+    const Id A = geo::addPoint(t, 0, 0), B = geo::addPoint(t, 4, 0), C = geo::addPoint(t, 0, 3);
+    T("GA-49 area con tre punti", offered(t, {A, B, C}, MType::Area) && near(M(t, MType::Area, {A, B, C}).v[0], 6));
+    T("GA-50 perimetro con tre punti", near(M(t, MType::Perimeter, {A, B, C}).v[0], 12));
+    T("GA-51 baricentro", MT(t, MType::Centroid, {A, B, C}) == "(1.333333333, 1)");
+    T("GA-51 circocentro", MT(t, MType::Circumcenter, {A, B, C}) == "(2, 1.5)");
+    T("GA-51 incentro", MT(t, MType::Incenter, {A, B, C}) == "(1, 1)");
+    T("GA-51 ortocentro", MT(t, MType::Orthocenter, {A, B, C}) == "(0, 0)");
+    T("GA-52 raggi circoscritto e inscritto", near(M(t, MType::Circumradius, {A, B, C}).v[0], 2.5) && near(M(t, MType::Inradius, {A, B, C}).v[0], 1));
+    T("GA-53 tipo", MT(t, MType::TriangleType, {A, B, C}) == "Scaleno rettangolo");
+    T("GA-54 non allineati", M(t, MType::Collinear, {A, B, C}).yesNo && MT(t, MType::Collinear, {A, B, C}) == "No");
+    const Id tri = geo::addPolygon(t, {A, B, C}, true);
+    T("GA-51 poligono di tre vertici", offered(t, {tri}, MType::Centroid) && MT(t, MType::Circumcenter, {tri}) == "(2, 1.5)" && MT(t, MType::TriangleType, {tri}) == "Scaleno rettangolo");
+    T("GA-56 area di Gauss coerente con Area", near(M(t, MType::Area, {tri}).v[0], 6) && near(std::abs(ana::polygonArea(std::vector<Pt>{{0, 0}, {4, 0}, {0, 3}}.data(), 3)), 6));
+    const Id D = geo::addPoint(t, 8, 0);
+    T("GA-54 allineati", MT(t, MType::Collinear, {A, B, D}) == "S\xC3\xAC" && !M(t, MType::Centroid, {A, B, D}).ok);
+    T("GA-53 degenere: indefinito", MT(t, MType::TriangleType, {A, B, D}) == "Undefined");
+    const Id E = geo::addPoint(t, 4, 3), F = geo::addPoint(t, 5, 5);
+    T("GA-55 conciclici (rettangolo)", offered(t, {A, B, E, C}, MType::Concyclic) && MT(t, MType::Concyclic, {A, B, E, C}) == "S\xC3\xAC");
+    T("GA-55 non conciclici", MT(t, MType::Concyclic, {A, B, F, C}) == "No");
+    // circonferenze
+    const Id c = geo::addCircleEquation(s, "(x-1)^2+(y-2)^2=25");
+    T("GA-57 centro", offered(s, {c}, MType::Center) && MT(s, MType::Center, {c}) == "(1, 2)");
+    T("GA-59 equazione generale", offered(s, {c}, MType::GeneralEq) && MT(s, MType::GeneralEq, {c}) == "x\xC2\xB2+y\xC2\xB2-2x-4y-20=0");
+    const Id out = geo::addPoint(s, 7, 10), on = geo::addPoint(s, 4, 6), in = geo::addPoint(s, 1, 3);
+    T("GA-60 esterno, sulla circonferenza, interno", MT(s, MType::Position, {out, c}) == "Esterno" && MT(s, MType::Position, {c, on}) == "Sulla circonferenza"
+      && MT(s, MType::Position, {in, c}) == "Interno");
+    T("GA-61 potenza", offered(s, {out, c}, MType::Power) && near(M(s, MType::Power, {out, c}).v[0], 75) && near(M(s, MType::Power, {in, c}).v[0], -24));
+    const Id hs = geo::addLineEquation(s, "y=2"), ht = geo::addLineEquation(s, "y=7"), he = geo::addLineEquation(s, "y=8");
+    T("GA-62 secante, tangente, esterna", MT(s, MType::Position, {hs, c}) == "Secante" && MT(s, MType::Position, {c, ht}) == "Tangente" && MT(s, MType::Position, {he, c}) == "Esterna");
+    T("GA-63 intersezioni retta-circonferenza", offered(s, {hs, c}, MType::Intersections) && MT(s, MType::Intersections, {hs, c}) == "(-4, 2) (6, 2)"
+      && MT(s, MType::Intersections, {ht, c}) == "(1, 7)" && MT(s, MType::Intersections, {he, c}) == "Nessuna");
+    const Id k1 = geo::addCircleEquation(s, "x^2+y^2=25"), k2 = geo::addCircleEquation(s, "(x-8)^2+y^2=25"), k3 = geo::addCircleEquation(s, "(x-10)^2+y^2=25");
+    const Id k4 = geo::addCircleEquation(s, "x^2+y^2=4");
+    T("GA-25 posizione di due circonferenze", MT(s, MType::Position, {k1, k2}) == "Secanti" && MT(s, MType::Position, {k1, k3}) == "Tangenti esterne"
+      && MT(s, MType::Position, {k1, k4}) == "Concentriche");
+    T("GA-26 distanza dei centri", offered(s, {k1, k2}, MType::CenterDistance) && near(M(s, MType::CenterDistance, {k1, k2}).v[0], 8));
+    const std::string xs = MT(s, MType::Intersections, {k1, k2});
+    T("GA-28 intersezioni di due circonferenze", xs == "(4, -3) (4, 3)" || xs == "(4, 3) (4, -3)");
+    // fasci
+    const Id p0 = geo::addPoint(s, 1, 2);
+    const Id pl = geo::construct(s, geo::Construct::PencilProper, {p0}, 0, 0, 3)[0];
+    const Id pi = geo::construct(s, geo::Construct::PencilImproper, {l1}, 0, 0, -3)[0];
+    const Id pc = geo::construct(s, geo::Construct::PencilCircles, {k1, k2}, 0, 0, 1)[0];
+    T("GA-33 parametro k", offered(s, {pl}, MType::PencilParam) && near(M(s, MType::PencilParam, {pl}).v[0], 3) && near(M(s, MType::PencilParam, {pc}).v[0], 1));
+    T("GA-35 equazione del membro", MT(s, MType::Equation, {pl}) == "y=3x-1" && MT(s, MType::GeneralEq, {pc}) == "x\xC2\xB2+y\xC2\xB2-8x+7=0");
+    T("GA-36 centro del fascio", MT(s, MType::PencilCenter, {pl}) == "(1, 2)" && MT(s, MType::PencilCenter, {pi}) == "Improprio (m=2)" && !offered(s, {pc}, MType::PencilCenter));
+    const Id q = geo::addPoint(s, 3, 4), q2 = geo::addPoint(s, 2, 0);
+    T("GA-37 k per il punto (proprio)", offered(s, {pl, q}, MType::PencilThrough) && near(M(s, MType::PencilThrough, {pl, q}).v[0], 1)
+      && MT(s, MType::PencilThrough, {q, pl}) == "1 (y=x+1)");
+    T("GA-37 k per il punto (improprio)", MT(s, MType::PencilThrough, {pi, p}) == "5 (y=2x+5)");
+    T("GA-37 k per il punto (circonferenze)", near(M(s, MType::PencilThrough, {pc, q2}).v[0], 21.0 / 11, 1e-12));
+    // GA-67 scrivere e bloccare
+    State e = s;
+    std::string what;
+    T("GA-67 misura in sola lettura: non bloccabile", errorOf([&] { geo::prepareLock(e, geo::MSpec{MType::Position, {l1, l2}}); }, &what) == 'M' && what == "Argument ERROR: misura non bloccabile");
+    T("GA-67 tipi bloccabili", geo::lockable(MType::LineDistance) && geo::lockable(MType::Circumradius) && geo::lockable(MType::Inradius) && geo::lockable(MType::Center)
+      && geo::lockable(MType::Power) && geo::lockable(MType::CenterDistance) && geo::lockable(MType::PencilParam) && !geo::lockable(MType::Midpoint) && !geo::lockable(MType::TriangleType));
+    geo::setValue(e, geo::MSpec{MType::PencilParam, {pl}}, 2);
+    Line ln;
+    T("GA-33 k scritto e bloccato", near(geo::find(e, pl)->vars[0], 2, 1e-9) && geo::isLocked(e, geo::MSpec{MType::PencilParam, {pl}}) && lineOf(e, pl, ln) && sameLine(ln, 2, -1, 0, 1e-6));
+    geo::setValue(e, geo::MSpec{MType::LineDistance, {p, l1}}, 1);
+    T("GA-38 distanza scritta: la figura si adatta", near(M(e, MType::LineDistance, {p, l1}).v[0], 1, 1e-9));
+    geo::setValue(e, geo::MSpec{MType::CenterDistance, {k1, k2}}, 10);
+    T("GA-26 distanza dei centri 10: tangenti esterne", near(M(e, MType::CenterDistance, {k1, k2}).v[0], 10, 1e-9) && MT(e, MType::Position, {k1, k2}) == "Tangenti esterne");
+    geo::setValue(e, geo::MSpec{MType::Center, {c}}, 3, 4);
+    T("GA-57 centro scritto (due residui)", MT(e, MType::Center, {c}) == "(3, 4)");
+    T("GA-52 raggio non positivo rifiutato", errorOf([&] { geo::setValue(t, geo::MSpec{MType::Circumradius, {A, B, C}}, 0); }) == 'M');
+    geo::setValue(t, geo::MSpec{MType::Circumradius, {A, B, C}}, 5);
+    T("GA-52 R circoscritto scritto", near(M(t, MType::Circumradius, {A, B, C}).v[0], 5, 1e-9));
+    geo::setValue(t, geo::MSpec{MType::Area, {A, B, C}}, 12);
+    T("GA-49 area di tre punti bloccata", near(M(t, MType::Area, {A, B, C}).v[0], 12, 1e-9) && near(M(t, MType::Circumradius, {A, B, C}).v[0], 5, 1e-9));
+    T("GA-67 blocchi nuovi: file v3", geo::requiredVersion(e) == 3 && roundTrip(e) && roundTrip(t));
+    // GA-64 PASTE: testi che si aggiornano, fino a 4 operandi
+    State g = s;
+    const Id m1 = geo::addMeasureText(g, geo::MSpec{MType::Position, {l1, l3}}, 0, 0);
+    const Id m2 = geo::addMeasureText(g, geo::MSpec{MType::GeneralEq, {c}}, 0, 1);
+    const Id m3 = geo::addMeasureText(g, geo::MSpec{MType::CenterDistance, {k1, k2}}, 0, 2);
+    T("GA-64 incollate: etichetta e testo", geo::measureText(g, *geo::find(g, m1)) == "Posizione: Perpendicolari" && geo::measureText(g, *geo::find(g, m2)) == "x\xC2\xB2+y\xC2\xB2-2x-4y-20=0"
+      && geo::measureText(g, *geo::find(g, m3)) == "Dist. centri=8");
+    State g4;                                   // (t ha i blocchi di sopra: i punti si sono mossi)
+    const Id A4 = geo::addPoint(g4, 0, 0), B4 = geo::addPoint(g4, 4, 0), C4 = geo::addPoint(g4, 0, 3), E4 = geo::addPoint(g4, 4, 3);
+    const Id m4 = geo::addMeasureText(g4, geo::MSpec{MType::Concyclic, {A4, B4, E4, C4}}, 0, 0);
+    T("GA-64 quattro operandi", geo::find(g4, m4)->parents.size() == 4 && geo::measureText(g4, *geo::find(g4, m4)) == "Conciclici=S\xC3\xAC" && roundTrip(g4) && geo::requiredVersion(g4) == 3);
+    geo::dragPoint(g4, E4, 6, 3);
+    T("GA-64 il testo si aggiorna", geo::measureText(g4, *geo::find(g4, m4)) == "Conciclici=No");
+    geo::remove(g4, {E4});
+    T("GA-64 Delete a cascata", !geo::find(g4, m4));
+    T("GA-64 Label ed Expression non si incollano", errorOf([&] { geo::addMeasureText(g, geo::MSpec{MType::Label, {a}}, 0, 0); }) == 'M');
+    s.options.lengthUnit = 1;
+    T("GA-64 unita' di lunghezza", geo::unitText(s, MType::LineDistance).size() > 1 && geo::unitText(s, MType::Power).find("\xC2\xB2") != std::string::npos
+      && geo::unitText(s, MType::Position).empty());
+    s.options.lengthUnit = 0;
+    // GA-65 @n nelle espressioni
+    const Id ex = geo::addExpression(g, 3, 3, "@" + std::to_string(geo::find(g, m3)->seq) + "*2");
+    T("GA-65 @n con una misura nuova", near(M(g, MType::Expression, {ex}).v[0], 16));
+    T("GA-65 la casella dell'espressione mostra il valore", MT(g, MType::Expression, {ex}) == "16");
+    const Id ex2 = geo::addExpression(g, 3, 4, "@" + std::to_string(geo::find(g, m1)->seq) + "+1");
+    T("GA-65 misura di solo testo in @n: indefinita", !M(g, MType::Expression, {ex2}).ok);
+    // GA-66 TABLE
+    State tb = s;
+    T("GA-66 solo testo: rifiutata", errorOf([&] { geo::addTableColumn(tb, geo::MSpec{MType::Position, {l1, l2}}); }, &what) == 'M' && what == "Argument ERROR: misura non numerica");
+    T("GA-66 Si'/No: rifiutata", errorOf([&] { geo::addTableColumn(tb, geo::MSpec{MType::Collinear, {a, b, p}}); }) == 'M');
+    geo::addTableColumn(tb, geo::MSpec{MType::Midpoint, {a, b}});
+    geo::addTableColumn(tb, geo::MSpec{MType::PencilParam, {pl}});
+    T("GA-66 coppia: due colonne, k: una", tb.columns.size() == 3 && tb.columns[0].comp == 0 && tb.columns[1].comp == 1);
+    T("GA-66 colonne nuove: file v3", geo::requiredVersion(tb) == 3 && roundTrip(tb));
+    // v2 senza oggetti nuovi
+    State old;
+    const Id o1 = geo::addPoint(old, 0, 0), o2 = geo::addPoint(old, 3, 4);
+    geo::addMeasureText(old, geo::MSpec{MType::Distance, {o1, o2}}, 0, 0);
+    T("GA-83 misure di prima: resta la versione 2", geo::requiredVersion(old) == 2);
+    geo::addMeasureText(old, geo::MSpec{MType::Midpoint, {o1, o2}}, 0, 1);
+    T("GA-83 misura nuova incollata: versione 3", geo::requiredVersion(old) == 3 && roundTrip(old));
+}
+
+// ---------------------------------------------------------------- fase 5: Formule (GA-69...GA-71)
+std::string last(const geo::Formula& f) { return f.lines.empty() ? std::string() : f.lines.back(); }
+bool has(const std::string& s, const char* part) { return s.find(part) != std::string::npos; }
+void formulas() {
+    using geo::MType;
+    State s;
+    s.options.numFormat = geo::FmtNorm;
+    const Id a = geo::addPoint(s, 1, 2), b = geo::addPoint(s, 4, 6), o = geo::addPoint(s, 0, 0), u = geo::addPoint(s, 1, 1);
+    geo::Formula f = geo::formulaOf(s, geo::MSpec{MType::Distance, {a, b}});
+    T("GA-69 distanza: formula, sostituzione, risultato", f.title == "Distanza tra due punti" && f.lines.size() == 3 && has(f.lines[0], "\xE2\x88\x9A((x\xE2\x82\x82-x\xE2\x82\x81)")
+      && has(f.lines[1], "(4-1)") && last(f) == "d = 5");
+    T("GA-70 radicale: \xE2\x88\x9A" "2", last(geo::formulaOf(s, geo::MSpec{MType::Distance, {o, u}})) == "d = \xE2\x88\x9A" "2 \xE2\x89\x88 1.414213562");
+    T("GA-70 frazione: pendenza 4/3", last(geo::formulaOf(s, geo::MSpec{MType::Slope, {a, b}})) == "m = 4/3 = 1.333333333");
+    T("GA-70 punto medio esatto", last(geo::formulaOf(s, geo::MSpec{MType::Midpoint, {a, b}})) == "M = (5/2, 4) = (2.5, 4)");
+    const Id A = geo::addPoint(s, 0, 0), B = geo::addPoint(s, 4, 0), C = geo::addPoint(s, 0, 3);
+    T("GA-70 area con il determinante", last(geo::formulaOf(s, geo::MSpec{MType::Area, {A, B, C}})) == "S = 6");
+    T("GA-70 R = abc/(4S) = 5/2", last(geo::formulaOf(s, geo::MSpec{MType::Circumradius, {A, B, C}})) == "R = 5/2 = 2.5");
+    T("GA-70 r = S/p = 1", last(geo::formulaOf(s, geo::MSpec{MType::Inradius, {A, B, C}})) == "r = 1");
+    T("GA-70 baricentro esatto", last(geo::formulaOf(s, geo::MSpec{MType::Centroid, {A, B, C}})) == "G = (4/3, 1) = (1.333333333, 1)");
+    T("GA-70 circocentro e ortocentro", last(geo::formulaOf(s, geo::MSpec{MType::Circumcenter, {A, B, C}})) == "O = (2, 3/2) = (2, 1.5)"
+      && last(geo::formulaOf(s, geo::MSpec{MType::Orthocenter, {A, B, C}})) == "H = (0, 0)");
+    const Id c = geo::addCircleEquation(s, "(x-1)^2+(y-2)^2=25");
+    T("GA-70 area del cerchio: 25\xCF\x80", has(last(geo::formulaOf(s, geo::MSpec{MType::Area, {c}})), "25\xCF\x80 \xE2\x89\x88 78.53981634"));
+    T("GA-69 equazione generale: \xCE\xB1, \xCE\xB2, \xCE\xB3", has(geo::formulaOf(s, geo::MSpec{MType::GeneralEq, {c}}).lines[1], "= -20") && last(geo::formulaOf(s, geo::MSpec{MType::GeneralEq, {c}})) == "x\xC2\xB2+y\xC2\xB2-2x-4y-20=0");
+    const Id l1 = geo::addLineEquation(s, "y=2x+1"), p = geo::addPoint(s, 0, 5), out = geo::addPoint(s, 7, 10);
+    T("GA-70 distanza punto-retta 4\xE2\x88\x9A" "5/5", has(last(geo::formulaOf(s, geo::MSpec{MType::LineDistance, {p, l1}})), "4\xE2\x88\x9A" "5/5 \xE2\x89\x88 1.788854382"));
+    T("GA-70 potenza 75", last(geo::formulaOf(s, geo::MSpec{MType::Power, {out, c}})) == "p = 75");
+    const Id l3 = geo::addLineEquation(s, "y=-x/2+4");
+    T("GA-70 intersezione con Cramer", last(geo::formulaOf(s, geo::MSpec{MType::Intersections, {l1, l3}})) == "(6/5, 17/5) = (1.2, 3.4)");
+    const Id pl = geo::construct(s, geo::Construct::PencilProper, {a}, 0, 0, 3)[0];
+    T("GA-69 k per il punto", last(geo::formulaOf(s, geo::MSpec{MType::PencilThrough, {pl, b}})) == "k = 4/3 = 1.333333333:  y=1.333333333x+0.6666666667");
+    // dati non razionali: solo il decimale
+    const Id r2 = geo::addPoint(s, std::sqrt(2.0), 0);
+    T("GA-70 dati irrazionali: decimale", last(geo::formulaOf(s, geo::MSpec{MType::Distance, {o, r2}})) == "d = 1.414213562");
+    s.options.numFormat = 2;
+    T("GA-70 Number Format nel decimale", last(geo::formulaOf(s, geo::MSpec{MType::Distance, {o, u}})) == "d = \xE2\x88\x9A" "2 \xE2\x89\x88 1.41");
+    T("GA-69 indefinita", last(geo::formulaOf(s, geo::MSpec{MType::LineDistance, {l1, l3}})) == "Undefined");
+    T("GA-69 Deg/Rad nella direzione", has(last(geo::formulaOf(s, geo::MSpec{MType::Direction, {geo::addLine(s, geo::Kind::Segment, o, u)}})), "45"));
+    // GA-71 indice
+    bool pages = true;
+    for (int i = 0; i < geo::FormulaPages; ++i) pages = pages && !geo::formulaIndex(i).title.empty() && geo::formulaIndex(i).lines.size() == 8;
+    T("GA-71 indice delle formule: quattro pagine", pages && geo::formulaIndex(0).title == "Punti e rette" && geo::formulaIndex(3).title == "Fasci" && geo::formulaIndex(9).title == "Fasci");
+    // ogni tipo di misura proposto ha una formula che termina con il valore della casella o un risultato
+    State all = s;
+    bool every = true;
+    for (const auto& o2 : all.objects) for (const auto& m : geo::available(all, {o2.id})) every = every && !geo::formulaOf(all, m).lines.empty();
+    T("GA-69 una formula per ogni misura proposta", every);
+}
 } // namespace
 
 int main() {
@@ -751,7 +959,8 @@ int main() {
                                                          {"pencils", pencils}, {"rationals", rationals}, {"analyzer", analyzer},
                                                          {"properties", properties}, {"triangleConstructs", triangleConstructs},
                                                          {"analyticConstructs", analyticConstructs}, {"drawAnalytic", drawAnalytic},
-                                                         {"pencilsAndAnimation", pencilsAndAnimation}, {"editsAndFiles", editsAndFiles}};
+                                                         {"pencilsAndAnimation", pencilsAndAnimation}, {"editsAndFiles", editsAndFiles},
+                                                         {"measures", measures}, {"formulas", formulas}};
     for (const auto& g : groups) {
         try { g.second(); } catch (const std::exception& e) { ::testutil::report(false, g.first, __FILE__, __LINE__, std::string("eccezione: ") + e.what()); }
     }

@@ -20,7 +20,7 @@ enum class Tool : std::uint8_t {
     ZoomBox, Pan, Scroll, Move, PlaceText, PlaceExpression,                // View, Edit, Option
     SlopePoint                                                             // v1.25.0: Draw > Analytic > Line Point-Slope
 };
-enum class Screen : std::uint8_t { Main, Help, Form, Animations, Table };
+enum class Screen : std::uint8_t { Main, Help, Form, Animations, Table, Formula };   // v1.25.0: Formula
 enum class FormKind : std::uint8_t { None, Setup, Window, Format, Animation, Text, Label, Expression };
 enum class BoxState : std::uint8_t { Hidden, Shown, Focused };
 enum class Job : std::uint8_t { None, Animate, Table, Solve };
@@ -81,6 +81,10 @@ struct View {
     // tabella e animazioni
     int tableRow{0}, tableCol{0}, tableFirst{0}, animRow{0};
     int helpPage{0};
+    // v1.25.0 (GA-69...GA-71): schermata Formule della casella e indice in Key Help
+    geo::MSpec formulaSpec;
+    int formulaPage{0}, formulaFirst{0};
+    bool helpFormulas{false};
     // sfondo e Store Picture
     pict::Image background;
     std::string backgroundPath;
@@ -106,6 +110,7 @@ void drawMain(Context& ctx, View& v, gfx::Canvas& c);
 void drawHelp(Context& ctx, View& v, gfx::Canvas& c);
 void drawAnimations(Context& ctx, View& v, gfx::Canvas& c);
 void drawTable(Context& ctx, View& v, gfx::Canvas& c);
+void drawFormula(Context& ctx, View& v, gfx::Canvas& c);     // v1.25.0
 const char* const* helpLines(int page, int& count) noexcept;
 constexpr int HelpPages = 3;
 } // namespace geoui

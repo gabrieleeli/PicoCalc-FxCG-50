@@ -250,7 +250,8 @@ Id addText(State& s, double x, double y, const std::string& text) {
     return id;
 }
 Id addMeasureText(State& s, const MSpec& m, double x, double y) {
-    if (m.type >= MType::Label || m.ops.empty() || m.ops.size() > 3) fail("Argument ERROR: misura da incollare");
+    if (m.type == MType::Label || m.type == MType::Expression || m.type >= MType::Count || m.ops.empty() || m.ops.size() > MaxMeasureOps)
+        fail("Argument ERROR: misura da incollare");
     std::vector<Id> parents = m.ops;
     Txn t(s);
     Object o;
