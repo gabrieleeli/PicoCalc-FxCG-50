@@ -14,7 +14,9 @@ differenze: [reports/SVILUPPO_v1.22.0.md](reports/SVILUPPO_v1.22.0.md).
   con le sottocartelle. Testo ASCII o UTF-8; si salvano con **CR+LF** come la
   calcolatrice; aprendo un file creato sul PC le tabulazioni diventano **due
   spazi**.
-- Alla prima apertura, se in `PICOCALC/PY` (flash interna o SD: la cartella
+- (v1.23.0) Uscendo dall'editor con la microSD estratta lo script modificato
+  resta in memoria, si riapre al ritorno e si salva quando la scheda torna.
+- Alla prima apertura, se in `PICOCALC/PY` (SD; fino alla v1.22.1 anche la flash interna: la cartella
   della v1.17.0–v1.21.0) ci sono script non ancora convertiti, la modalità
   propone **una volta** di copiarli in `CODE/PY` (Sì/No; gli originali restano).
 - Senza microSD l'elenco mostra «Inserire la scheda SD»; SD piena o protetta

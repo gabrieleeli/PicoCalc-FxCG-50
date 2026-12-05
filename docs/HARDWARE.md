@@ -78,6 +78,13 @@ in [HARDWARE_TEST_v1.8.0.md](HARDWARE_TEST_v1.8.0.md) e diagnostica SYSTEM → F
   A/B): [PICO_PLUS_2W.md](PICO_PLUS_2W.md#5-flash-partizioni-e-protezioni) e
   [STORAGE.md](STORAGE.md). Sul Pico 2 W il workspace resta negli ultimi 128 KB
   come nella v1.8.0; sulla Plus occupa 1 MB prima dell'ultimo settore.
+- **v1.23.0, Pimoroni Pico Plus 2 W**: il firmware occupa 0x000000–0xEFBFFF
+  (15 712 256 B), il settore diagnostico è a 0xEFC000, subito prima di
+  BTstack (0xEFD000); record del workspace (0xEFF000) e ultimo settore non si
+  muovono. Non c'è più LittleFS: tutti i file dell'utente vanno sulla microSD
+  (SPI0, pin sotto) e la flash tiene solo il record dello stato di lavoro. Il
+  LittleFS della v1.22.1 (0x401000) si legge una volta per copiarne i file
+  sulla scheda ([STORAGE.md](STORAGE.md#migrazione-dei-file-della-flash-interna-v1230)).
 - L'ultimo settore non viene mai scritto (erratum RP2350-E10).
 - Scrittura con `flash_safe_execute()` (interrupt disabilitati, core 1 fermo se
   attivo), dati copiati prima in un buffer di rimbalzo in SRAM, verifica della
@@ -93,7 +100,7 @@ limite, comandi grafici Draw…/Pict/PxlTest(, CATALOG, CAPTURE) sono **solo
 software**: pin, driver, periferiche, mappa della flash e script del linker
 restano quelli della v1.11.0. Le immagini di StoPict e le catture di CAPTURE
 (`PICOCALC/CAPT`) usano le stesse due memorie dei progetti GRAPH (microSD o
-LittleFS interno). PxlTest( legge la schermata di GRAPH ridisegnata nel
+LittleFS interno; v1.23.0: sulla Plus solo la microSD). PxlTest( legge la schermata di GRAPH ridisegnata nel
 framebuffer della scheda (nessuna periferica nuova).
 
 Le differenze sono nei limiti (`include/limits.hpp`):
@@ -129,7 +136,8 @@ Line con INS e ⌟, simboli ingegneristici, Simp, Base-N, comandi grafici) sono
 linker restano quelli della v1.9.0/v1.10.0 (verificati di nuovo sugli header
 del Pico SDK 2.2.0 e con gli `static_assert` di `board_config.hpp`). I CSV
 usano le stesse due memorie dei progetti GRAPH: la microSD su SPI0 e LittleFS
-nella partizione interna (≈ 11 MB sulla Plus, ≈ 1,9 MB sul Pico 2 W).
+nella partizione interna (≈ 1,9 MB sul Pico 2 W; sulla Plus ≈ 11 MB fino alla
+v1.22.1, dalla v1.23.0 solo la microSD).
 
 Le differenze sono nei limiti (`include/limits.hpp`):
 

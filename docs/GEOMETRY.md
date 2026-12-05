@@ -51,7 +51,7 @@ con MENU, SHIFT ' o EXIT a riposo senza selezione (la casella si apre con OPTN).
 | Voce | Uso |
 |---|---|
 | File › New | nuova costruzione (conferma se ce n'è una); le opzioni restano |
-| File › Open | elenco dei `.pcgeo` in `PICOCALC/GEOM` (microSD o flash interna, come scelto in SYSTEM); F1 nell'elenco = DELETE con conferma. Si aprono anche i file della v1.17.0 (formato 1), convertiti in punti e figure legate |
+| File › Open | elenco dei `.pcgeo` in `PICOCALC/GEOM` (microSD; fino alla v1.22.1 anche la flash interna, come scelto in SYSTEM); F1 nell'elenco = DELETE con conferma. Si aprono anche i file della v1.17.0 (formato 1), convertiti in punti e figure legate |
 | File › Save as | nome fino a 8 caratteri, sovrascrittura con conferma |
 | File › Key Help | tre schermate di aiuto sui tasti |
 | File › Option | Number Format (Fix0–9, Sci1–10, Norm; iniziale Fix2), Angle (Deg, Rad), Length Unit (Off, mm, cm, m, km, inch, feet, yard, mile), Grid (Off, On a punti, Line), Grid Space (0,01–1000), Axes (Off, On, Scale) |

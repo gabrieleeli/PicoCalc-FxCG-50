@@ -31,6 +31,11 @@ PICOCALC/LIB/<LING>/<libreria>   librerie installate (LIBRARIES.md)
   linguaggio della cartella e delle sottocartelle (al più 64 file).
 - In Java la classe `public` sta nel file con il suo nome
   (`Rubrica.java` → `public class Rubrica`), come vuole `javac`.
+- (v1.23.0) Uscendo dall'editor con la microSD estratta il testo non si perde:
+  resta in memoria, si riapre tornando in Program e si salva da solo quando la
+  scheda torna (prima il salvataggio fallito era ignorato). I `.pcprog` della
+  v1.17.0 si cercano solo sulla SD: quelli della flash interna ci arrivano con
+  la copia dei file della flash della v1.23.0.
 - La flash interna tiene solo le impostazioni, i file recenti con la riga e
   la colonna e la posizione del cursore (record del workspace, sezione
   `0x010A` versione 3). **Senza microSD** Program mostra «Inserire la scheda

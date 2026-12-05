@@ -390,3 +390,17 @@ cartelle), alimentazione tolta durante la copia, SD assente al primo avvio,
 SD piena e protetta, SD estratta durante il salvataggio di un file, tempi
 dell'autosalvataggio e dell'apertura delle modalità, DIAG (MEM, SD, INT),
 ritorno alla v1.22.1: `docs/HARDWARE_TEST_v1.23.0.md`.
+
+## 11. Aggiornamenti durante lo sviluppo
+
+Questa analisi è stata scritta prima del codice (commit `f95edda`). Durante
+lo sviluppo sono cambiate o si sono aggiunte queste scelte (dettagli ed
+errori con i loro test in [SVILUPPO_v1.23.0.md](SVILUPPO_v1.23.0.md)):
+
+| # | Che cosa | Perché |
+|---|---|---|
+| D18 | il settore diagnostico nuovo (0xEFC000) è l'**ultimo blocco** del LittleFS della v1.22.1 (0x401000–0xEFCFFF): DIAG non lo scrive (FLS «rimandata») finché la migrazione non ha liberato l'area | la prova FLS avrebbe potuto cancellare un blocco di file non ancora copiato |
+| D19 | §6.2 passi 2 e 3: «uguale» e la verifica della copia sono **byte per byte**, non per CRC-32 | errore E5: i file che finiscono con il loro CRC-32 hanno tutti il CRC 0x2144DF1C, e con un seme il CRC dipende solo dalla lunghezza |
+| D20 | EXIT dalla schermata FLASH disarma l'avvio automatico solo se la microSD c'era; senza scheda resta armato | chi chiude l'avviso senza SD si aspetta che la copia parta quando la inserisce |
+| D21 | elenco atteso della fixture della v1.22.1 con **SHA-256** | stesso motivo di D19 |
+| D22 | simulatore: `flashcopy`, `flashdir`, `reboot`, `slow` | schermate della migrazione (284–295) dal firmware vero |

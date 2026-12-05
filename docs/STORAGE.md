@@ -1,6 +1,37 @@
-# Memorizzazione: flash interna e microSD (v1.9.0, v1.11.0, v1.12.0, v1.13.0, v1.15.0, v1.17.0, v1.20.0)
+# Memorizzazione: flash interna e microSD (v1.9.0, v1.11.0, v1.12.0, v1.13.0, v1.15.0, v1.17.0, v1.20.0, v1.23.0)
 
-Il firmware usa tre memorie con ruoli diversi.
+## Che cosa va dove (v1.23.0, Pimoroni Pico Plus 2 W)
+
+| Dove | Che cosa | Modulo |
+|---|---|---|
+| **microSD** (unico archivio dei file) | **ogni file** che l'utente salva, apre, importa o esporta: progetti `.pcgraph`, immagini `.pcpict`, `.bmp` e catture (`PICOCALC/PICT`, `PICOCALC/CAPT`), CSV di liste e matrici, documenti `.pceact` con le cartelle, `.pcsheet`, `.pcgeo`, `.pcplot`, i file delle modalità della v1.17.0 (`.pcdyna`, `.pcrecur`, `.pcconic`, `.pcfin`, `.pclink`), programmi e librerie (`PICOCALC/CODE`, `LIB`), il rapporto della migrazione `PICOCALC/FLASHMIG.txt` | `file_store`, `fatfs_store`, `sd_card`, `sd_spi_pico.cpp`, `csv_io`, `typed_files`, `code_store` |
+| **flash interna, record del workspace** (0xEFF000, 1 MiB, A/B con CRC: invariato) | lo **stato di lavoro**, veloce e disponibile anche senza SD: impostazioni e SET UP, variabili, Ans, MatAns/ListAns, cronologia di Run-Matrix, liste e matrici in memoria, funzioni Y=/r=/parametriche e Setup di Graph, V-Window e memorie grafiche, SKETCH, Table, coefficienti di EQUATION, 3D Graph, stato di Statistics, Geometry, eActivity e delle altre modalità, conversazioni AI, preferenze di CONVERSION, l'esito della migrazione (sezione `0x0001`) | `storage.hpp/.cpp`, `workspace.cpp`, `workspace_sections.cpp` |
+| flash interna, **LittleFS della v1.9.0–v1.22.1** (0x401000, sola lettura) | i file che la v1.22.1 aveva salvato nella flash, finché non sono copiati sulla microSD (§ [Migrazione dei file della flash interna](#migrazione-dei-file-della-flash-interna-v1230)); poi l'area è libera | `legacy_fs.cpp`, `flash_migration.cpp` |
+
+Regole (verificate da `architecture_test` e `storage_split_test`):
+- **nessuna** lettura o scrittura dello stato di lavoro passa dalla SD:
+  autosalvataggio, apertura delle modalità (quelle che non mostrano un elenco
+  di file), cronologia di Run-Matrix e disegno fanno 0 operazioni sulla
+  scheda; `storage.cpp`, `workspace.cpp`, `workspace_sections.cpp` e
+  `Firmware::saveNow()` non usano un file system;
+- **nessun** file dell'utente resta nella flash interna: `userFiles()`
+  (`src/apps/widgets.cpp`) restituisce solo la microSD, `Platform::internalFiles()`
+  vale `nullptr`, il firmware non contiene il file system che scrive LittleFS
+  (`flash_fs.cpp` escluso, `lfs.c` compilato con `LFS_READONLY`: `lfs_format`,
+  `lfs_file_write`, `lfs_remove`, `lfs_mkdir` vietati nella mappa del linker);
+- senza microSD, con la scheda piena o protetta, ogni apertura o salvataggio
+  mostra «microSD assente: inserire la microSD», «microSD piena: liberare
+  spazio», «errore di lettura/scrittura della microSD (scheda estratta o
+  protetta in scrittura?)» (Program e Python: «SD in sola lettura
+  (protezione)»); le modalità restano usabili con lo stato del record. Un file
+  aperto quando la SD viene estratta (documento di eActivity, editor di
+  Program e Python) resta in memoria e si salva da solo quando la scheda torna;
+  si scarta solo con il «No» della conferma.
+
+Raspberry Pi Pico 2 W (congelato): tutto come nella v1.22.1 (tabella sotto,
+SYSTEM › «Archivio file» = microSD o Flash interna).
+
+### Fino alla v1.22.1 (e sul Pico 2 W)
 
 | Memoria | Contenuto | Modulo |
 |---|---|---|
@@ -14,7 +45,36 @@ Flash interna, su LittleFS: le due memorie hanno la stessa interfaccia
 `files::FileSystem` e lo stesso salvataggio atomico, quindi GRAPH le usa allo
 stesso modo.
 
-## Mappa della flash (v1.9.0)
+## Mappa della flash (v1.23.0)
+
+| Area | Pimoroni Pico Plus 2 W (16 MB), **v1.23.0** | Raspberry Pi Pico 2 W (4 MB), invariata |
+|---|---|---|
+| Firmware | **0x000000–0xEFBFFF (15 712 256 B)** | 0x000000–0x1FFFFF (2 MB) |
+| Settore diagnostico | **0xEFC000** (4 KB, subito prima di BTstack) | 0x200000 (4 KB) |
+| LittleFS | nessuno (file sulla microSD); quello della v1.22.1 resta a 0x401000–0xEFCFFF finché la migrazione non è finita, in sola lettura | 0x201000–0x3DDFFF (≈ 1,9 MB) |
+| BTstack (riservato) | 0xEFD000 (8 KB) | 0x3DE000 (8 KB) |
+| Record del workspace | 0xEFF000–0xFFEFFF (1 MB, 2 × 512 KB) | 0x3E0000–0x3FFFFF (128 KB) |
+| Ultimo settore | 0xFFF000: mai scritto | 0x3FF000: mai scritto dai nuovi salvataggi |
+
+Partizione e soffitti (`cmake/fxai_board.cmake`, `include/board_config.hpp`
+con i `static_assert`, `board_profile_test`, `cmake/check_firmware_size.cmake`):
+- la partizione del firmware arriva al settore diagnostico; il **budget resta
+  il 90 %** della partizione: margine 1 571 226 B, budget **14 141 030 B**;
+- finché le migrazioni esistono l'immagine non deve raggiungere le aree che
+  leggono, perché l'aggiornamento via UF2 scrive i settori dell'immagine e
+  cancellerebbe quei dati: **< 0x3E0000** (4 063 232 B, il record della
+  v1.8.0) e **≤ 0x401000** (4 198 400 B, il LittleFS della v1.22.1). La
+  build fallisce oltre; la versione che dovrà superarli toglierà la
+  migrazione relativa e lo scriverà nelle note di rilascio. Nella v1.23.0
+  l'immagine è di 3 774 076 B (restano 289 156 B al primo soffitto);
+- l'ultimo blocco del LittleFS vecchio (0xEFC000) è il settore diagnostico
+  nuovo: DIAG lo scrive (prova FLS) solo quando la migrazione è finita o
+  l'area è libera; prima mostra «FLS prova rimandata»;
+- UF2 della Plus su un Pico 2 W (chip da 4 MB): il LittleFS vecchio e il suo
+  superblocco sono oltre il chip, quindi le regioni sono spente (nulla si
+  legge né si cancella), come il record e il settore diagnostico.
+
+## Mappa della flash (v1.9.0–v1.22.1)
 
 Partizioni calcolate da `cmake/fxai_board.cmake` e verificate da
 `board_config.hpp` (`static_assert`) e da `board_profile_test`:
@@ -47,6 +107,12 @@ firmware della Plus ma oltre l'immagine) ce n'è uno valido, il workspace viene
 importato una volta, in sola lettura, e salvato nel nuovo archivio al primo
 autosalvataggio (toast "Dati della v1.8.0 importati"). Un record nuovo non
 viene mai sostituito da quello vecchio (`board_profile_test`).
+**v1.23.0**: con la partizione nuova l'area è ancora dentro il firmware e
+sopra l'immagine (3,77 MB < 3,875 MB), quindi l'importazione resta corretta.
+Smetterà di essere possibile quando l'immagine raggiungerà 0x3E0000
+(4 063 232 B): la build ora fallisce prima (soffitto sopra), e quella versione
+dovrà togliere l'importazione e dire nelle note che chi è ancora alla v1.8.0
+passa prima da una versione ≤ v1.23.0.
 
 **Scritture sicure con la PSRAM.** Flash e PSRAM condividono il bus QMI: ogni
 erase/program passa da `flash_safe_execute()`, i dati vengono copiati in un
@@ -62,6 +128,93 @@ disattivate, perché gli indirizzi oltre i 4 MB ricadrebbero sul firmware e sui
 dati del Pico 2 W. Il workspace non viene salvato ("Salvataggio non
 disponibile"), l'avvio indica l'UF2 da installare e i dati già presenti
 restano intatti. Un ID non riconosciuto lascia la mappa della build.
+
+## Migrazione dei file della flash interna (v1.23.0)
+
+Solo Pimoroni Pico Plus 2 W. Codice: `src/legacy_fs.cpp` (lettore in sola
+lettura), `src/flash_migration.cpp` (copia a passi), `src/apps/flash_migration_view.cpp`
+(SYSTEM › F3 FLASH); progetto e decisioni in
+[reports/ANALISI_FONTI_v1.23.0.md](reports/ANALISI_FONTI_v1.23.0.md) §6, §8.
+
+La v1.23.0 si installa con un'immagine sotto i 4 MiB: l'aggiornamento via UF2
+non tocca il LittleFS della v1.22.1 a 0x401000. Al primo avvio:
+
+1. il LittleFS si **monta in sola lettura**, al vecchio indirizzo e con la
+   vecchia geometria (2 812 blocchi da 4 KB, pagine da 256 byte, cache 512
+   byte); **mai `lfs_format`** (la funzione non è nell'immagine). Blocchi 0 e
+   1 cancellati → nulla da copiare; montaggio fallito con dati presenti →
+   «LittleFS illeggibile», nessuna formattazione;
+2. il **piano** elenca file e cartelle (anche vuote, anche oltre i tre
+   livelli di `EACT`); i salvataggi interrotti della v1.22.1 si risolvono
+   senza scrivere con le regole di `files::recover`: `X.tmp` + `X.bak` senza
+   `X` vale come `X` (il `.tmp` era verificato), `X.bak` senza `X` vale come
+   `X`, `X.tmp` da solo si ignora, i `.tmp`/`.bak` non si copiano;
+3. il **confronto** con la SD è **byte per byte**: assente → si copia; uguale
+   → si salta; diverso → **conflitto**, il file della SD non si tocca.
+   (Il CRC-32 non basta: i file che finiscono con il loro CRC-32, come i
+   `.pcpict`, hanno tutti il CRC 0x2144DF1C, e con un seme il CRC dipende solo
+   dalla lunghezza; errore E5 di [SVILUPPO_v1.23.0](reports/SVILUPPO_v1.23.0.md));
+4. la **copia** va a blocchi da 4 KB (StepTask, AC la interrompe):
+   `percorso.tmp`, chiusura, rilettura dalla SD **confrontata byte per byte**
+   con il file riletto dalla flash, rinomina; mai sopra un file esistente;
+5. con almeno un conflitto **tutti** i file della flash vanno anche in
+   `PICOCALC/FLASHOLD/` (o `FLASHOL1`…`FLASHOL9` se `FLASHOLD` contiene già
+   file diversi) con la stessa struttura e gli stessi nomi: **nessun file si
+   rinomina**, quindi le righe immagine dei `.pceact`, le strisce, gli sfondi
+   di Picture Plot e Geometry e le PICT dei `.pcgraph` restano validi sia
+   nella cartella principale (dove valgono i file della SD) sia nella copia
+   (dove valgono quelli della flash). eActivity mostra alla radice la voce
+   **`[FLASHOLD]`**: entrando, la sessione vede la copia come `PICOCALC`
+   (anche dalle strisce), quindi i documenti ritrovano le loro immagini;
+6. il **rapporto** `PICOCALC/FLASHMIG.txt` elenca copiati, uguali, conflitti,
+   illeggibili e cartelle;
+7. solo quando tutto è verificato il **record** riceve la sezione `0x0001`
+   (sotto) e si salva subito; i riferimenti del record a file in conflitto si
+   sistemano (il nome del file aperto di Graph, Spreadsheet, Geometry, Picture
+   Plot ed eActivity si toglie, così SAVE chiede un nome; i percorsi
+   dell'overlay e dello sfondo di Graph passano nella copia);
+8. infine si **invalida il superblocco** (cancellazione dei blocchi 0 e 1,
+   con una regione di due settori: il resto del LittleFS è una regione di sola
+   lettura).
+
+| Evento | Effetto |
+|---|---|
+| Corrente tolta prima del record | al riavvio la copia riprende: i file già copiati sono uguali e si saltano, un `.tmp` incompleto si toglie; nessun doppione (`flash_migration_test`: ogni operazione della SD e ogni n byte) |
+| Corrente tolta tra record e superblocco | il LittleFS è ancora valido: la migrazione trova tutto uguale e finisce subito |
+| SD assente all'avvio | «Storage ERROR: inserire la microSD per copiare N file della flash interna (restano intatti)»; il firmware controlla il card detect ogni 2 s nel menu principale e la copia parte quando la scheda c'è |
+| SD piena (prima o durante) | «microSD piena: servono N KB, liberi M KB» o «microSD piena: liberare spazio»; nessun file parziale |
+| SD protetta in scrittura | «microSD protetta in scrittura: togliere la protezione» |
+| SD estratta a metà | «microSD assente»; il `.tmp` si toglie alla ripresa |
+| AC | «Break»; si riprende con F1 o al riavvio |
+| File illeggibili | si copiano gli altri; la migrazione finisce solo con F3 CONCLUDI (conferma), altrimenti resta in sospeso |
+| EXIT dalla schermata con la SD inserita | nessun avvio automatico finché la scheda non viene tolta e reinserita; SYSTEM › F3 in ogni momento |
+
+Finché la migrazione è in sospeso i file della flash restano intatti e si
+leggono in sola lettura nella schermata FLASH (F2 FILE: percorso e byte); le
+modalità usano solo la microSD (decisione D8).
+
+**Sezione `0x0001` «Archivio» (record v12, versione 1, solo Plus)**: `u8` 1 =
+migrazione finita, `u32` copiati, `u32` uguali, `u32` conflitti, `u32`
+illeggibili lasciati su conferma, `u32` cartelle, `u16` + nome della cartella
+dei conflitti (≤ 8 caratteri `files::validName`, vuoto = nessuna), `u32` CRC
+dell'elenco (percorsi, dimensioni, CRC dei contenuti). Scritta solo quando una
+migrazione è finita; le versioni ≤ v1.22.1 la conservano intatta.
+
+**Ritorno alla v1.22.1 dopo la migrazione.** La v1.22.1 legge il record (la
+sezione `0x0001` sconosciuta si conserva; il byte dell'archivio vale microSD,
+quindi i file si cercano sulla SD, dove ci sono tutti). Alla prima operazione
+sulla flash interna (SYSTEM › «Archivio file» = Flash interna, o DIAG `INT`)
+trova il superblocco invalidato e **formatta un LittleFS vuoto**: nella flash
+non c'era più nulla da perdere. Se poi si salvano file nuovi nella flash e si
+torna alla v1.23.0, il superblocco è di nuovo valido e quei file si copiano
+come la prima volta.
+
+**Limite: aggiornamento diretto oltre i 4 MiB.** Il codice di LittleFS serve
+ormai solo a questa migrazione e resta finché l'immagine sta sotto 0x401000.
+Chi passa da una versione ≤ v1.22.1 **direttamente** a una versione con
+l'immagine oltre i 4 MiB perde i file della flash interna (l'UF2 li
+sovrascrive): deve passare prima da questa versione (o da una successiva che
+abbia ancora la migrazione).
 
 ## Workspace in flash
 
@@ -444,7 +597,8 @@ Tipi, cartelle, intestazione e regole dei nomi: [FILE_FORMATS.md](FILE_FORMATS.m
 
 `include/csv_io.hpp`: cartella `PICOCALC/CSV`, nomi di 1–8 caratteri
 `A-Z a-z 0-9 _ -` con estensione `.csv`, sulla memoria scelta in SYSTEM
-(microSD o flash interna, stessa interfaccia `files::FileSystem`).
+(microSD o flash interna, stessa interfaccia `files::FileSystem`; v1.23.0:
+sulla Pimoroni Pico Plus 2 W sempre la microSD).
 
 | Regola | Dettaglio |
 |---|---|
@@ -468,7 +622,12 @@ grafiche, SKETCH, chat)". Se manca la memoria per serializzarlo compare
 "Memory ERROR: salvataggio non riuscito" (prima della v1.9.0 l'eccezione
 usciva dal ciclo principale).
 
-## LittleFS sulla flash interna (v1.9.0)
+## LittleFS sulla flash interna (v1.9.0; v1.23.0: solo Pico 2 W)
+
+**v1.23.0**: sulla Pimoroni Pico Plus 2 W `LittleFsFileSystem` non è più
+nel firmware (resta nei test sull'host, che scrivono le immagini della
+v1.22.1); il LittleFS vecchio si legge solo con il lettore della migrazione
+(sopra). Sul Pico 2 W tutto come prima.
 
 `fx::files::LittleFsFileSystem` implementa `files::FileSystem` su LittleFS
 v2.11.3 (blocchi da 4 KB, programmazione a pagine da 256 byte, cache 512 byte,
@@ -612,6 +771,12 @@ scrittura atomica di 64 KB con verifica CRC e velocità, lettura e confronto
 byte per byte, salvataggio e rilettura di un progetto `.pcgraph`, rimozione
 della cartella di prova `PICOCALC/DIAG`; poi i tempi di GRAPH. Ogni riga è
 mostrata sullo schermo e stampata sulla seriale USB come `[DIAG] OK|FAIL ...`.
+**v1.23.0 (Plus)**: la riga `INT` non scrive più nella flash: monta il
+LittleFS della v1.22.1 in sola lettura e dice quanti file contiene e lo stato
+della migrazione (in sospeso, finita, area libera); la prova `FLS` del settore
+diagnostico (0xEFC000) è rimandata finché quel settore è l'ultimo blocco del
+LittleFS vecchio; il gruppo MEM mostra il settore diagnostico, il workspace e
+l'area della flash della v1.22.1.
 
 ## Immagini disco sul PC
 
@@ -634,6 +799,10 @@ mostrata sullo schermo e stampata sulla seriale USB come `[DIAG] OK|FAIL ...`.
 | `sd_fatfs_test` | protocollo SD con schede simulate SDHC, SDv2 e SDv1 (CSD v1/v2, token, busy), formattazione FAT, nomi lunghi, salvataggio atomico, estrazione e reinserimento, scheda assente; scheda non formattata, scheda spenta e riaccesa tra due operazioni, errori di lettura permanenti e transitori, scritture rifiutate; dimensioni 0…300 000 byte ai bordi di settore e cluster, cartelle annidate, 150 file in una cartella, rinomina di sole maiuscole, nomi non validi, scheda piena con il file precedente intatto (302 controlli) |
 | `graph_app_test` | progetti dal file manager: NEW, OPEN, SAVE, SAVE AS, RENAME, DELETE, scheda assente, scheda piena, ciclo completo 12.4 su `RamFileSystem` e sull'intera pila GraphApp → FatFs → protocollo SD → scheda simulata (con riavvio del firmware e scheda spenta/riaccesa), scheda non formattata, SYSTEM > DIAG |
 | `sd_interop_test` | il codice del firmware scrive immagini FAT16, FAT32 ed exFAT create da `mkfs.fat`/`mkfs.exfat`; `fsck.fat`/`fsck.exfat` le trovano pulite; `mtools` rilegge i file byte per byte e scrive file (anche con nomi lunghi) che il firmware legge (41 controlli; saltato se gli strumenti non sono installati) |
+| `flash_migration_test` (v1.23.0, Plus) | migrazione sul modello NOR: copia completa con le cartelle, ripetuta senza doppioni, conflitti e `FLASHOLD`/`FLASHOL1`, cartella che sulla SD è un file, corrente tolta a ogni operazione e dopo n byte, record e superblocco interrotti, SD assente/piena/protetta/estratta, immagine da 1 MB, LittleFS vuoto, mai formattato, corrotto, `.tmp`/`.bak`, riferimenti del record, sezione `0x0001`, verifica che rifiuta un `.tmp` diverso con lo stesso CRC (E5), eActivity nella cartella dei conflitti con la sua immagine |
+| `flash_migration_v1221_test` (v1.23.0, Plus) | la flash **reale** della v1.22.1 (fixture `littlefs_v1_22_1_plus.inc`) e il suo record: copia identica (SHA-256), i formati si riaprono, primo avvio dal firmware simulato |
+| `legacy_readonly_test` (v1.23.0, Plus) | il lettore compilato con `LFS_READONLY` come nel firmware legge la stessa fixture senza scrivere |
+| `storage_split_test` (v1.23.0, Plus) | 0 operazioni sulla SD per autosalvataggio, apertura delle modalità e cronologia; salvataggio e riapertura di ogni tipo dalla SD; SD assente, piena, protetta; file aperto con la SD estratta (E1) |
 
 ### Blocco della versione 8 (v1.12.0)
 
