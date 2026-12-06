@@ -1,4 +1,4 @@
-# Roadmap — dopo la v1.25.0 (v1.26.0 in corso)
+# Roadmap — dopo la v1.26.0
 
 **Piano dalla v1.17.0** ([reports/ANALISI_FONTI_v1.17.0.md](reports/ANALISI_FONTI_v1.17.0.md)):
 la v1.17.0 è la **base di tutte le modalità** (ogni modalità del registro si
@@ -24,8 +24,8 @@ budget, relay, documentazione) e un solo commit su `main`.
 | v1.23.0 | **file dell'utente sulla microSD** (fatta) | tutti i file dell'utente sulla microSD, la flash interna solo per il record dello stato di lavoro; partizione del firmware fino a 0xEFC000 (budget 90 % = 14 141 030 B, soffitti 0x3E0000 e 0x401000 finché ci sono le migrazioni); copia dei file della flash della v1.22.1 sulla scheda con i conflitti in `PICOCALC/FLASHOLD`, [reports/ANALISI_FONTI_v1.23.0.md](reports/ANALISI_FONTI_v1.23.0.md) | Plus |
 | v1.24.0 | **Recursion** (5-45…5-49, fatta) e **migrazioni della flash interna tolte** | tre successioni an bn cn, tipi an = f(n), an+1, an+2, origine a0/a1, tabella a passi con Σ, GPH-CON/PLT, PHASE, WEB a linee con il giudizio di convergenza, TRACE/ZOOM/SKETCH, Dual Screen T+G, VARS › RECURSION; Recursion **Available**. Niente più copia del LittleFS della v1.22.1 né importazione della v1.8.0: nessun soffitto, budget del 90 % unico limite; avviso in sola lettura per chi salta la v1.23.0, [reports/ANALISI_FONTI_v1.24.0.md](reports/ANALISI_FONTI_v1.24.0.md) | Plus |
 | v1.25.0 | **geometria analitica del piano in Geometry** (fatta, PR #9 unita in `5f6a30a`, tag da creare; scelta del proprietario al posto di Dyna Graph) | punti notevoli, rette e circonferenze da equazione, tangenti, due circonferenze, fasci, coniche con gli elementi legati, luoghi riconosciuti, 32 misure nuove, Formule con i risultati esatti, `.pcgeo` v3; modulo comune delle coniche `fx::conicmath` (anche per Conic Graphs), [reports/ANALISI_FONTI_v1.25.0.md](reports/ANALISI_FONTI_v1.25.0.md) | Plus |
-| **v1.26.0** | **Dyna Graph** (5-42…5-44, in corso) | BUILT-IN, Locus, Dynamic Graph Memory, Stop&Go, Y=Draw Speed, DrawDyna → Available | Plus |
-| v1.27.0 | Conic Graphs (5-50) | forme polari e parametriche, direttrice, asse, latus rectum, ZOOM (sul modulo comune della v1.25.0) | Plus |
+| v1.26.0 | **Dyna Graph** (5-42…5-44, fatta sul branch `claude/charming-lamport-o8enbn`, PR e tag da confermare) | lista condivisa con Graph (Y=, r=, Param) con la selezione propria, BUILT-IN, VAR/SEL/SET/SPEED, Stop&Go, Cont/Stop, AC con il menu della velocità, Locus, Y=Draw Speed, Fade I/O, Dynamic Graph Memory e DYNA MEM, D SelOn/D Var/…/DrawDyna anche nel CATALOG, `.pcdyna` e sezione `0x0105` v2; Dyna Graph **Available**, [reports/ANALISI_FONTI_v1.26.0.md](reports/ANALISI_FONTI_v1.26.0.md) | Plus |
+| **v1.27.0** | **Conic Graphs** (5-50, la prossima) | forme polari e parametriche, direttrice, asse, latus rectum, ZOOM (sul modulo comune della v1.25.0) | Plus |
 | v1.28.0 | Financial (cap. 7) | Cost/Sell/Margin, Depreciation, Bond, grafici, 360 giorni | Plus |
 | v1.29.0 | Spreadsheet (cap. 9) | SEQ, SORT, CellIf/CellProd, formattazione condizionale, GRAPH e CALC dalle celle | Plus |
 | v1.30.0 | Picture Plot (cap. 15) | fotogrammi, AXTRANS, Plot List, Fade I/O | Plus |
@@ -51,7 +51,17 @@ della flash interna ([reports/SVILUPPO_v1.24.0.md](reports/SVILUPPO_v1.24.0.md))
 La **v1.25.0** porta in Geometry la geometria analitica completa del piano
 ([reports/SVILUPPO_v1.25.0.md](reports/SVILUPPO_v1.25.0.md)): le versioni
 successive **scalano di uno** (Dyna Graph v1.26.0 … chiusura v1.33.0). La
-prossima è **Dyna Graph** (v1.26.0), in corso sul branch `claude/charming-lamport-o8enbn` (base `main` = `5f6a30a`, v1.25.0 unita con la PR #9; il tag `v1.25.0` non esiste ancora).
+**v1.26.0** porta Dyna Graph alla parità ed è Available
+([reports/SVILUPPO_v1.26.0.md](reports/SVILUPPO_v1.26.0.md)), sul branch
+`claude/charming-lamport-o8enbn` (base `main` = `5f6a30a`; PR e tag in attesa
+della conferma del proprietario; il tag `v1.25.0` non esiste ancora). La
+prossima è **Conic Graphs** (v1.27.0) sul modulo comune `fx::conicmath`.
+
+**Budget della Plus nella v1.26.0**: immagine di **3 985 560 B** (+34 856 B
+sulla v1.25.0), restano **10 155 470 B** nel budget del 90 %; il controllo in
+sola lettura del record della v1.8.0 resta attivo per altri **77 672 B**
+(riga 0x3E0000, non un soffitto: chi salta la v1.23.0 deve comunque passare
+prima dalla v1.23.0).
 
 **Budget della Plus dalla v1.24.0**: la partizione arriva a 0xEFC000 e
 l'**unico limite** è il budget del 90 % (**14 141 030 B**): la v1.24.0 non
@@ -218,7 +228,8 @@ Stato e progetto di ogni modalità in [APPLICATIONS_ARCHITECTURE.md](APPLICATION
 | Table | Dual Screen T+G (LISTMEM con 999 elementi già sulla Plus; 255 sul Pico 2 W) |
 | Equation | **parità completata nella v1.12.0** ([EQUATION.md](EQUATION.md)); restano come estensioni: interfaccia per i sistemi di disequazioni; forme esatte di quozienti complessi (`1/(1+i)`) e delle radici cubiche |
 | Recursion | **parità completata nella v1.24.0** sulla Plus ([RECURSION.md](RECURSION.md)); estensione: giudizio scritto della ragnatela; Dual Screen T+G in alto e in basso come Graph e Table |
-| Conic Graphs, Dyna Graph | **Base dalla v1.17.0** (solo Plus): mancano BUILT-IN, Locus, memoria (Dyna, v1.26.0); forme polari/parametriche, direttrice, asse, latus rectum, ZOOM (Conic, v1.27.0) |
+| Dyna Graph | **parità completata nella v1.26.0** sulla Plus ([DYNA_GRAPH.md](DYNA_GRAPH.md)); differenze inevitabili D1–D7 di [reports/ANALISI_FONTI_v1.26.0.md](reports/ANALISI_FONTI_v1.26.0.md) (schermo, tasti, al più 100 grafici, pause a tempo, DYNA MEM nel record e nel `.pcdyna`, lettere R T X Y E I non coefficienti) |
+| Conic Graphs | **Base dalla v1.17.0** (solo Plus): mancano forme polari/parametriche, direttrice, asse, latus rectum, ZOOM (v1.27.0) |
 | Financial | **Base dalla v1.17.0** (SMPL, CMPD, CASH, AMT, CNVT, DAYS): mancano Cost/Sell/Margin, Depreciation, Bond, grafici, 360 giorni |
 | Spreadsheet | **Base dalla v1.17.0**: mancano SEQ, SORT, CellIf/CellProd, formattazione condizionale, GRAPH/CALC dalle celle. Program: **Available dalla v1.21.0** (C, C++, C#, Java; capitolo 8 completo). eActivity: parità dalla v1.16.0 |
 | Geometry | **parità completata nella v1.19.0** sulla Plus ([GEOMETRY.md](GEOMETRY.md)); differenze inevitabili D1–D9 di [reports/ANALISI_FONTI_v1.19.0.md](reports/ANALISI_FONTI_v1.19.0.md) (grafica propria, tasti, casella anche con OPTN, Clr Constraint non tocca le costruzioni, sfondi `.pcpict`, STORE › STAT al posto di S-SHT) |

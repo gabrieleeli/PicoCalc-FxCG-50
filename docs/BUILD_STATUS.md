@@ -1,7 +1,52 @@
-# Build status — v1.25.0 (geometria analitica completa del piano in Geometry sulla Plus; Raspberry Pi Pico 2 W congelato)
+# Build status — v1.26.0 (Dyna Graph alla parità sulla Plus; Raspberry Pi Pico 2 W congelato)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.25.0" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.26.0" descrivono le build delle versioni precedenti.
+
+## v1.26.0 — branch `claude/charming-lamport-o8enbn`
+
+Build pulite con `scripts/build.sh --clean --board <scheda>` (Release, `-O2`
+con gli stessi elenchi `-Os` della v1.25.0), Pico SDK 2.2.0,
+`gcc-arm-none-eabi` 13.2.1. Novità solo sulla Plus
+([reports/SVILUPPO_v1.26.0.md](reports/SVILUPPO_v1.26.0.md)): Dyna Graph alla
+parità con le sezioni 5-42…5-44 (Available), comandi di Dyna nel CATALOG,
+`.pcdyna` e sezione `0x0105` versione 2, BUILT-IN di Graph corretto (E1).
+**Nessuna prova su hardware.**
+
+> **Raspberry Pi Pico 2 W congelato**: 1 957 784 byte, **identico alla
+> v1.25.0** salvo la versione: **4 byte** diversi, la cifra «5» → «6» nelle quattro stringhe di «1.25.0» (la data coincide perché la build di riferimento della v1.25.0, da `5f6a30a`, è dello stesso giorno); mappa del linker con 235 oggetti e
+> simboli esclusi (come la v1.25.0: nessun sorgente nuovo), nessuno
+> nell'immagine, e i **6 119 simboli di `arm-none-eabi-nm` agli stessi
+> indirizzi** della v1.25.0; con `VERSION` ancora 1.25.0 l'immagine era
+> identica byte per byte (stesso SHA-256 dell'UF2, `b5868b6d…`) alla build di
+> riferimento della v1.25.0 (`5f6a30a`). 55/55 test; le 322 schermate degli
+> script della v1.25.0 identiche pixel per pixel tra i simulatori compilati
+> da `5f6a30a` e da questo codice (con `VERSION` 1.26.0 la 295 cambia solo nella cifra della versione).
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (7 971 840 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 916 288 byte) |
+| Partizione | 0x000000–0xEFBFFF (15 712 256 B), settore diagnostico 0xEFC000, BTstack 0xEFD000, record 0xEFF000 (invariati) | 2 MB, invariata |
+| Immagine flash | **3 985 560 byte** (`__flash_binary_end` = `0x103CD098`) = 25 % della partizione; budget 90 % = 14 141 030 B: restano **10 155 470 B**; nessun soffitto; righe informative: il controllo in sola lettura del record della v1.8.0 resta attivo per altri **77 672 B** (0x3E0000), quello del superblocco del LittleFS per altri 212 840 B (0x401000); **+34 856 byte** sulla v1.25.0 (3 950 704 B: controller e nucleo di Dyna Graph, comandi, DYNA MEM) | **1 957 784 byte** (`0x101DDF98`), come la v1.25.0 |
+| Mappa del linker | le stesse 10 voci vietate, nessuna nell'immagine | 235 esclusi, nessuno nell'immagine |
+| RAM statica | `__end__` = `0x2004CEB8`, **+200 B** (317 112 B di `.data/.bss`): l'oggetto `firmware` contiene il Workspace, che ora ha la Dynamic Graph Memory nello stato di Dyna | invariata (`0x2004A8CC`) |
+| Heap SRAM | 176 456 byte (−200) | 186 164 byte |
+| Frame di stack | massimo invariato `conicmath::recognize` **4 576 B**; il più grande nuovo `DynaGraphApp::key` **1 352 B** (poi `loadWindow` 1 072 B e `startDraw` 512 B); lo stack del core 0 è di 32 KB con MSPLIM | invariati |
+| Warning | **nessuno** del compilatore | nessuno |
+| SHA-256 dell'UF2 locale | `f184c10fbd4db5a9ec99b36f8d16eb307d3a9b7e2f0ed11ac72144717ec866ec` | `219e9445870376a024a0e1f53fb5419430d202da344c697147b24acaf0fdc752` |
+
+### Test
+
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | **96/96**: 90 suite C++ con **42 497** controlli (nuove: `dyna_test` 366, `dyna_flow_test` 117; `architecture_test` 3 950), `mem_pools_smoke`, `python_modules_test`, `link_tool_test`, `libraries_index_test`, `recursion_reference_py`, **`dyna_reference_py`** (riferimento Python indipendente di Dyna Graph) | **55/55**: 54 suite con gli stessi controlli della v1.25.0 salvo `architecture_test` 2 699 (la voce Dyna non è più tra le Base attese) |
+| AddressSanitizer + UBSan bloccante (`--sanitize`) | **96/96** sul codice finale (nessun rapporto dei sanitizer nel log; il primo giro, con la build partita prima di un'ultima modifica a `calc_library.cpp`, aveva 95/96) | **55/55** sul codice finale |
+| ThreadSanitizer (`--tsan`) | superato (`mem_pools_tsan`) | superato |
+| Relay AI (Python, `unittest`) | 15/15 | — |
+| Fuzzing (≥ 300 s per harness nuovo o toccato) | **`fuzz_dyna`** (sezione v1/v2, `.pcdyna` v1/v2, sequenze di comandi, disegno a passi) 209 550 esecuzioni (316 s) dopo la correzione dell'harness (E3: il primo giro, 220 358 esecuzioni, aveva 3 casi di un letterale esadecimale oltre 64 bit, ora fixture); `fuzz_modes` 2 044 705 (305 s), `fuzz_workspace` 2 015 005 (302 s), `fuzz_typedfile` 78 576 787 (306 s), `fuzz_ui` 20 916 (313 s), `fuzz_eactivity` 1 933 (294 s, con la build del firmware in parallelo) e 553 (310 s), e con i soli documenti 8 667 106 (302 s). **Nessun crash, timeout o artefatto** | — |
+| Compatibilità | sezione `0x0105` v1 e `.pcdyna` v1 della v1.17.0 letti (la funzione propria si adotta); la v1.25.0 conserva la sezione v2 (`dyna_test` `sectionV1V2`, `fileV1V2`) | record della v1.25.0 come prima |
+| Simulatore (`tools/sim_compare.py`) | **337 identiche a `docs/screenshots`: 318 identiche alla v1.25.0, 14 nuove (340–353, `dyna_v126.txt`), 5 rifatte per un cambiamento voluto (105: DYNA MEM in MEMORY; 128: Dyna senza il triangolo di Base; 131–132: Dyna alla parità, con `base_v117.txt` adattato; 295: la versione 1.26.0)** | 322 schermate degli script della v1.25.0 (simulatori compilati da `5f6a30a` e da questo codice): 321 identiche, la 295 diversa solo nella cifra della versione (con `VERSION` 1.25.0 identiche tutte e 322) |
+| Tempo del fotogramma (PC, `dyna_flow_test`) | calcolo di un grafico Y= 0,151 ms (High 0,113 ms), r= 0,019 ms, Param 0,076 ms; disegno con un grafico 0,034 ms, con **Locus di 100 grafici 1,452 ms** | — |
 
 ## v1.25.0 — branch `claude/happy-cray-ux0q5d`
 

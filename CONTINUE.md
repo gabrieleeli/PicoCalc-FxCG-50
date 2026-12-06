@@ -2,11 +2,11 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
-> **v1.26.0 IN CORSO — Dyna Graph alla parità (5-42…5-44) → Available.**
-> Branch **`claude/charming-lamport-o8enbn`**, base `main` = `5f6a30a`
-> (v1.25.0, merge della PR #9). Un commit per fase, push a ogni fase; nessuna
-> PR e nessun tag senza la conferma del proprietario. Il punto di ripresa è la
-> §2 qui sotto.
+> **v1.26.0 FATTA — Dyna Graph alla parità (5-42…5-44), Available.**
+> Branch **`claude/charming-lamport-o8enbn`** (fasi 0–5, base `main` =
+> `5f6a30a`), **non ancora unita**: PR verso `main` e tag `v1.26.0` solo con
+> la conferma del proprietario. Prossima: **Conic Graphs v1.27.0** sul modulo
+> comune `fx::conicmath`. Il punto di ripresa è la §2 qui sotto.
 
 Ultimo rilascio chiuso: **v1.25.0 — geometria analitica completa del piano in
 Geometry** (solo Pimoroni Pico Plus 2 W), unita in `main` con la PR #9
@@ -248,6 +248,21 @@ lettura della flash vecchia). Schermate nuove dalla **340**.
 
 ## 1. Stato attuale
 
+**v1.26.0** (sopra la v1.25.0, branch `claude/charming-lamport-o8enbn`): sulla
+**Pimoroni Pico Plus 2 W** Dyna Graph è alla parità con le sezioni 5-42…5-44
+ed è **Available**: lista Y1–Y20 condivisa con Graph con la selezione
+propria, BUILT-IN, VAR (SEL, SET, SPEED con Stop&Go), disegno a passi con la
+cache dei grafici (Cont, Stop, AC con il menu della velocità e STORE),
+Locus, Y=Draw Speed, sfondo con Fade I/O, Dynamic Graph Memory e DYNA MEM,
+comandi D SelOn/D SelOff/D Var/Y=Type/r=Type/ParamType/LocusOn/LocusOff/
+Y=DrawSpeedNorm/High/DrawDyna (anche nel CATALOG), striscia di eActivity;
+`.pcdyna` e sezione `0x0105` v2. Correzione E1 (BUILT-IN di Graph, solo
+Plus). Copertura DG 40/40; Plus 3 985 560 B (+34 856), Pico 2 W 1 957 784 B
+identico alla v1.25.0 salvo i 4 byte della versione. Rapporti:
+`docs/reports/ANALISI_FONTI_v1.26.0.md`, `docs/reports/SVILUPPO_v1.26.0.md`;
+guida `docs/DYNA_GRAPH.md`; collaudo `docs/HARDWARE_TEST_v1.26.0.md`
+(HW-441…HW-462, nessuna prova fisica).
+
 **v1.25.0** (sopra la v1.24.0): sulla **Pimoroni Pico Plus 2 W** Geometry fa
 la **geometria analitica completa del piano**: Draw › Analytic (punto da
 coordinate, rette e circonferenze da equazione con il motore unico, retta per
@@ -332,7 +347,7 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.1 Stato del branch `claude/charming-lamport-o8enbn` (v1.26.0 in corso)
+### 2.1 Stato del branch `claude/charming-lamport-o8enbn` (v1.26.0 fatta)
 
 Base `main` = `5f6a30a` (v1.25.0, merge della PR #9). Build di riferimento
 della v1.25.0 delle due schede in un worktree separato (fase 0), per i
@@ -347,7 +362,7 @@ BUILD_STATUS della v1.25.0). Fonte del manuale: PDF ufficiale v3.60
 | 2 | nucleo puro `fx::dyna`, `dyna_test`, `tests/dyna_reference.py` | fatta |
 | 3 | controller e integrazioni, `dyna_flow_test`, Dyna → Available | fatta |
 | 4 | cancello | fatta |
-| 5 | chiusura: VERSION 1.26.0, documentazione | da fare (prossima) |
+| 5 | chiusura: VERSION 1.26.0, documentazione | fatta |
 
 Fase 2 (nucleo): `include/dyna.hpp` e `src/dyna.cpp` riscritti (BUILT-IN,
 `frameValues`, `Sequence` Cont/Stop/Stop&Go, `FrameTask` con Y=Draw Speed
@@ -414,14 +429,15 @@ calcolo di un grafico Y= 0,151 ms (High 0,113), r= 0,019, Param 0,076;
 disegno con un grafico 0,034 ms, con Locus di 100 grafici 1,452 ms. Relay
 15/15.
 
-**Punto di ripresa (fase 5)**: `VERSION` 1.26.0 (poi ricompilare il Pico 2 W
-e verificare che cambino solo i byte della versione e della data, e la
-schermata 295 del Pico 2 W solo nella cifra); documenti (le bozze di questa
-sessione non sono nel commit della fase 4: se mancano, si riscrivono con i
-numeri qui sopra): `docs/DYNA_GRAPH.md`,
-`docs/HARDWARE_TEST_v1.26.0.md` (HW-441…HW-462), `docs/reports/SVILUPPO_v1.26.0.md`
-(§7–§9), `docs/releases/v1.26.0.md`, CHANGELOG (segnaposti ⟨…⟩),
-FEATURE_MATRIX, ROADMAP, FILE_FORMATS, STORAGE; da fare BUILD_STATUS.
+Fase 5 (chiusura): `VERSION` 1.26.0; Pico 2 W ricompilato: 4 byte diversi
+dalla v1.25.0 (la cifra «5» → «6» nelle quattro stringhe della versione),
+6 119 simboli agli stessi indirizzi, 322 schermate degli script della v1.25.0
+identiche salvo la cifra della versione nella 295; Plus 3 985 560 B, la 295
+rifatta (versione 1.26.0), 337 schermate identiche; test 96/96 e 55/55.
+Documenti: `docs/DYNA_GRAPH.md`, `docs/HARDWARE_TEST_v1.26.0.md`,
+`docs/reports/SVILUPPO_v1.26.0.md`, `docs/releases/v1.26.0.md`, CHANGELOG,
+BUILD_STATUS, FEATURE_MATRIX, ROADMAP, FILE_FORMATS, STORAGE (sezione
+`0x0105` v2), README.
 
 La v1.25.0 (branch `claude/happy-cray-ux0q5d`, fasi 1–7) è unita in `main`
 con la PR #9. Cancello della v1.25.0: test Plus 93/93 e Pico 2 W 55/55, anche
@@ -432,15 +448,18 @@ nuove 318–339.
 ### 2.2 Da fare, in quest'ordine
 
 1. **Con la conferma del proprietario**: il tag `v1.25.0` con il workflow
-   `release.yml` (azione «publish», note in `docs/releases/v1.25.0.md`).
-2. **v1.26.0 — Dyna Graph (5-42…5-44)**: le fasi della tabella §2.1;
-   schermate dalla **340**, prove su hardware dalla **HW-441**. Il Locus di
-   Dyna Graph è la traccia dei grafici al variare del coefficiente, non il
-   luogo di Geometry.
-3. **Collaudo fisico** appena c'è la PicoCalc: HW-417…HW-440 (v1.25.0), in
-   particolare i tempi del ridisegno con 20 coniche e 10 luoghi sul
-   Cortex-M33 (HW-440) e la leggibilità della schermata Formule (HW-431).
-4. Poi Conic Graphs (v1.27.0) sul modulo comune `fx::conicmath`.
+   `release.yml` (azione «publish», note in `docs/releases/v1.25.0.md`); poi
+   la PR di `claude/charming-lamport-o8enbn` verso `main` e il tag `v1.26.0`
+   (note in `docs/releases/v1.26.0.md`).
+2. **v1.27.0 — Conic Graphs (5-50)** sul modulo comune `fx::conicmath`
+   della v1.25.0: forme polari e parametriche, direttrice, asse, latus
+   rectum, ZOOM; tabella di parità prima del codice; schermate dalla **354**,
+   prove su hardware dalla **HW-463**; il Pico 2 W resta congelato.
+3. **Collaudo fisico** appena c'è la PicoCalc: HW-417…HW-440 (v1.25.0) e
+   HW-441…HW-462 (v1.26.0), in particolare la fluidità dell'animazione e del
+   Locus con 100 grafici sul Cortex-M33 (HW-456, HW-457), i tempi del
+   ridisegno con 20 coniche e 10 luoghi (HW-440) e la schermata Formule
+   (HW-431).
 
 ### 2.3 Riferimenti rapidi del codice della v1.25.0
 
