@@ -41,7 +41,11 @@ MenuList optnRoot() {
             {"NUMERIC  Abs Int Frac Rnd", "sub:NUM"}, {"ANGLE  \xC2\xB0 \xCA\xB3 \xE1\xB5\x8D \xC2\xB0\xE2\x80\xB2\xE2\x80\xB3 Pol Rec", "sub:ANGLE"},
             {"ESYM  m \xC2\xB5 n p f k M G T P E ENG", "sub:ESYM"}, {"PICTURE  StoPict RclPict", "sub:PICT"},
             {"FUNCMEM  STORE RECALL fn SEE", "sub:FM"}, {"LOGIC  And Or Not Xor", "sub:LOGIC"}, {"CAPTURE  RclCapt", "sub:CAPT"},
+#if FXAI_MODE_FINANCIAL
+            {"FINANCE  Smpl Cmpd Cash Amt Bond", "sub:FIN"}, {"SKETCH  Cls Plot Graph Draw", "sub:SKETCH"},
+#else
             {"TVM  Smpl Cmpd Cash Amt Cnvt", "sub:TVM"}, {"SKETCH  Cls Plot Graph Draw", "sub:SKETCH"},
+#endif
             {"RELAZIONI  = \xE2\x89\xA0 < > \xE2\x89\xA5 \xE2\x89\xA4", "sub:REL"}, {"RISULTATO  S\xE2\x87\x94" "D ab/c \xE2\x96\xB6" "DMS", "sub:RES"},
 #if FXAI_SERVICE_PHYSCONST
             {"BASE-N  d~o LOGIC DISPLAY", "sub:BASEN"}, {"CONST  \xCF\x80 e c h m\xE2\x82\x91 N\xE2\x82\x90 au", "sub:CONST"}};
@@ -138,6 +142,21 @@ MenuList optnSub(Context& ctx, const std::string& name) {
     if (name == "LOGIC") return fnItems({{"And", "sym:and"}, {"Or", "sym:or"}, {"Not", "sym:not"}, {"Xor", "sym:xor"}});
     if (name == "CAPT") return fnItems({{"RclCapt", "sketch:RclCapt "}, {"\xE2\x96\xB6 Cattura lo schermo (SHIFT 7)", "sub:CAPTURE"}});
     if (name == "CAPTURE") return numbered("Capture ", "capture:", 20);
+#if FXAI_MODE_FINANCIAL
+    // v1.28.0: OPTN › FINANCE a due livelli come la fx-CG50 (1-29, 8-53).
+    if (name == "FIN") return fnItems({{"SIMPLE  SI SFV", "sub:FINSMPL"}, {"COMPND  n I% PV PMT FV", "sub:FINCMPD"},
+        {"CASH  NPV IRR PBP NFV", "sub:FINCASH"}, {"AMORTZN  BAL INT PRN Î£INT Î£PRN", "sub:FINAMT"}, {"CONVERT  EFF APR", "sub:FINCNVT"},
+        {"COST  Cost Sell Margin", "sub:FINCOST"}, {"DAYS  PRD", "sub:FINDAYS"}, {"BOND  PRC YLD", "sub:FINBOND"}});
+    if (name == "FINSMPL") return fnItems({{"SI", "fn:smpl_si"}, {"SFV", "fn:smpl_sfv"}});
+    if (name == "FINCMPD") return fnItems({{"n", "fn:cmpd_n"}, {"I%", "fn:cmpd_i"}, {"PV", "fn:cmpd_pv"}, {"PMT", "fn:cmpd_pmt"}, {"FV", "fn:cmpd_fv"}});
+    if (name == "FINCASH") return fnItems({{"NPV", "fn:cash_npv"}, {"IRR", "fn:cash_irr"}, {"PBP", "fn:cash_pbp"}, {"NFV", "fn:cash_nfv"}});
+    if (name == "FINAMT") return fnItems({{"BAL", "fn:amt_bal"}, {"INT", "fn:amt_int"}, {"PRN", "fn:amt_prn"}, {"Î£INT", "fn:amt_sint"},
+        {"Î£PRN", "fn:amt_sprn"}});
+    if (name == "FINCNVT") return fnItems({{"EFF", "fn:cnvt_eff"}, {"APR", "fn:cnvt_apr"}});
+    if (name == "FINCOST") return fnItems({{"Cost", "fn:fin_cost"}, {"Sell", "fn:fin_sell"}, {"Margin", "fn:fin_margin"}});
+    if (name == "FINDAYS") return fnItems({{"PRD", "fn:days_prd"}});
+    if (name == "FINBOND") return fnItems({{"PRC", "fn:bond_prc"}, {"YLD", "fn:bond_yld"}});
+#endif
     if (name == "TVM") return fnItems({{"Smpl_SI(", "fn:smpl_si"}, {"Smpl_SFV(", "fn:smpl_sfv"}, {"Cmpd_PV(", "fn:cmpd_pv"},
         {"Cmpd_FV(", "fn:cmpd_fv"}, {"Cmpd_PMT(", "fn:cmpd_pmt"}, {"Cmpd_n(", "fn:cmpd_n"}, {"Cmpd_I%(", "fn:cmpd_i"},
         {"Cash_NPV(", "fn:cash_npv"}, {"Cash_IRR(", "fn:cash_irr"}, {"Cash_PBP(", "fn:cash_pbp"}, {"Cash_NFV(", "fn:cash_nfv"},
@@ -193,7 +212,11 @@ MenuList varsRoot() {
     return {{"A~Z, r, \xCE\xB8  variabili", "sub:VAZ"}, {"Ans  PreAns", "sub:VANS"}, {"V-WIN  finestra Graph", "sub:VWIN"},
             {"FACTOR  Xfct Yfct", "sub:VFACT"}, {"STAT  n \xEE\x80\x81 \xCF\x83x a b r", "sub:VSTAT"}, {"GRAPH  Y r Xt Yt X", "sub:VGRAPH"},
             {"DYNA  Start End Pitch", "sub:VDYNA"}, {"TABLE  Start End Pitch Result", "sub:VTABLE"},
+#if FXAI_MODE_FINANCIAL
+            {"RECURSION  an+1 a0 R Start", "sub:VREC"}, {"EQUATION  SimRes PlyRes", "sub:VEQ"}, {"FINANCE  n I% PV PMT FV", "sub:VTVM"},
+#else
             {"RECURSION  an+1 a0 R Start", "sub:VREC"}, {"EQUATION  SimRes PlyRes", "sub:VEQ"}, {"TVM  n I% PV PMT FV", "sub:VTVM"},
+#endif
             {"Str  Str 1-20", "sub:VSTR"}};
 }
 MenuList varsSub(Context& ctx, const std::string& name) {

@@ -6,6 +6,9 @@
 // parentheses take an implicit-product argument (sin 2x = sin(2x)).
 #include "expression.hpp"
 #include "calc_library.hpp"
+#if FXAI_MODE_FINANCIAL
+#include "financial.hpp"
+#endif
 #include "limits.hpp"
 #include "math_engine.hpp"
 #if FXAI_SERVICE_PHYSCONST
@@ -70,8 +73,15 @@ constexpr FnInfo kFunctions[] = {
     {"poisson_cd",2,2,false},{"invpoisson_cd",2,2,false},{"geo_pd",2,2,false},{"geo_cd",2,2,false},{"invgeo_cd",2,2,false},
     {"hypergeo_pd",4,4,false},{"hypergeo_cd",4,4,false},{"invhypergeo_cd",4,4,false},
     {"x_hat",1,1,false},{"y_hat",1,1,false},{"s_dev",1,2,false},{"stat_var",1,2,false},
+#if FXAI_MODE_FINANCIAL
+    // v1.28.0 (Plus): P/Y e C/Y facoltativi (= 12, manuale 8-49); Bond_PRC e Bond_YLD (8-50).
+    {"smpl_si",3,3,false},{"smpl_sfv",3,3,false},{"cmpd_pv",4,6,false},{"cmpd_fv",4,6,false},{"cmpd_pmt",4,6,false},
+    {"cmpd_n",4,6,false},{"cmpd_i",4,6,false},{"bond_prc",9,9,false},{"bond_yld",9,9,false},{"cash_npv",2,2,false},
+#else
     {"smpl_si",3,3,false},{"smpl_sfv",3,3,false},{"cmpd_pv",6,6,false},{"cmpd_fv",6,6,false},{"cmpd_pmt",6,6,false},
-    {"cmpd_n",6,6,false},{"cmpd_i",6,6,false},{"cash_npv",2,2,false},{"cash_irr",1,1,false},{"cash_pbp",2,2,false},
+    {"cmpd_n",6,6,false},{"cmpd_i",6,6,false},{"cash_npv",2,2,false},
+#endif
+    {"cash_irr",1,1,false},{"cash_pbp",2,2,false},
     {"cash_nfv",2,2,false},{"amt_bal",7,7,false},{"amt_int",7,7,false},{"amt_prn",7,7,false},{"amt_sint",7,7,false},
     {"amt_sprn",7,7,false},{"cnvt_eff",2,2,false},{"cnvt_apr",2,2,false},{"fin_cost",2,2,false},{"fin_sell",2,2,false},
     {"fin_margin",2,2,false},{"days_prd",6,6,false},{"pxl_test",2,2,false},{"convert",3,3,false},
@@ -91,6 +101,9 @@ bool isCollectionFunction(const std::string& f,std::size_t argCount){
         "solve_n","f_min","f_max","pol","rec","ran_list","ran_samp","s_dev","stat_var","cash_npv","cash_irr","cash_pbp",
         "cash_nfv","invnorm_cd","x_hat"};
     for(const char* n:names)if(f==n)return true;
+#if FXAI_MODE_FINANCIAL
+    if(f=="bond_prc")return true;                       // v1.28.0: {PRC, INT, CST} in List Ans (8-50)
+#endif
     if(argCount==3&&(f=="randint"||f=="rannorm"||f=="ranbin"))return true;
     if(argCount==2&&(f=="binomial_pd"||f=="binomial_cd"))return true;
     return argCount==1&&(f=="sum"||f=="prod"||f=="min"||f=="max");
@@ -1706,6 +1719,54 @@ template<typename T> FXAI_NOINLINE double convertNode(const ast::Node& n,Env& en
     return calclib::convertUnit(v,*unit(*n.children[1]),*unit(*n.children[2]));
 #endif
 }
+#if FXAI_MODE_FINANCIAL
+// v1.28.0 (Plus): funzioni di OPTN › FINANCE che leggono il SET UP di Financial
+// (Date Mode per Smpl_ e Days_Prd, Payment per Cmpd_ e Amt_, Periods/YR. e
+// Date Mode per Bond_YLD) e Cmpd_… che salva argomenti e risultato nelle
+// variabili TVM (manuale 8-48...8-50). Lo stesso nucleo fx::fin della modalita'.
+bool isFinanceFunction(const std::string& f){
+    return f=="smpl_si"||f=="smpl_sfv"||f.compare(0,5,"cmpd_")==0||f.compare(0,4,"amt_")==0||f=="days_prd"||f=="bond_yld";
+}
+ServiceResolver::FinanceSetup financeSetupOf(const Env& env){return env.ctx.services?env.ctx.services->financeSetup():ServiceResolver::FinanceSetup{};}
+template<typename T> FXAI_NOINLINE double financeFunction(const ast::Node& n,Env& env){
+    const std::string& f=n.text;
+    const std::size_t count=n.children.size();
+    double v[MaxCallArguments]{};
+    for(std::size_t i=0;i<count;++i){
+        if(!n.children[i])throw SyntaxError("Syntax ERROR: argomento mancante");
+        v[i]=asReal<T>(evalNode<T>(*n.children[i],env),f.c_str());
+    }
+    env.at=&n;
+    const ServiceResolver::FinanceSetup set=financeSetupOf(env);
+    if(f=="smpl_si"||f=="smpl_sfv"){
+        const fin::SimpleResult r=fin::simple(v[0],v[1],v[2],set.days360);
+        return f=="smpl_si"?r.si:r.sfv;
+    }
+    if(f=="days_prd")return static_cast<double>(fin::daysBetween(calclib::dateArg(v[0],v[1],v[2]),calclib::dateArg(v[3],v[4],v[5]),set.days360));
+    if(f=="bond_yld")return fin::bondYield(calclib::dateArg(v[0],v[1],v[2]),calclib::dateArg(v[3],v[4],v[5]),v[6],v[7],v[8],set.semi,set.days360);
+    if(f.compare(0,4,"amt_")==0){
+        if(count!=7)throw SyntaxError("Argument ERROR: "+f+" numero di argomenti errato");
+        fin::Tvm t;
+        t.i=v[2];t.pv=v[3];t.pmt=v[4];t.py=v[5];t.cy=v[6];
+        const fin::AmortResult r=fin::amortization(v[0],v[1],t,set.begin);
+        return f=="amt_bal"?r.bal:f=="amt_int"?r.interest:f=="amt_prn"?r.principal:f=="amt_sint"?r.sumInterest:r.sumPrincipal;
+    }
+    // Cmpd_n(I%,PV,PMT,FV[,P/Y,C/Y]), Cmpd_I%(n,PV,...), Cmpd_PV(n,I%,PMT,FV...), Cmpd_PMT(n,I%,PV,FV...), Cmpd_FV(n,I%,PV,PMT...)
+    if(count==5)throw SyntaxError("Argument ERROR: "+f+": P/Y e C/Y insieme");
+    static const char* const names[]={"cmpd_n","cmpd_i","cmpd_pv","cmpd_pmt","cmpd_fv"};
+    int unknown=0;
+    while(unknown<5&&f!=names[unknown])++unknown;
+    if(unknown==5)throw SyntaxError("Syntax ERROR: funzione sconosciuta "+f);
+    double tv[7]={0,0,0,0,0,count>4?v[4]:12.0,count>5?v[5]:12.0};
+    for(int k=0,j=0;k<5;++k)if(k!=unknown)tv[k]=v[j++];
+    fin::Tvm t;
+    t.n=tv[0];t.i=tv[1];t.pv=tv[2];t.pmt=tv[3];t.fv=tv[4];t.py=tv[5];t.cy=tv[6];
+    const double r=fin::solve(static_cast<fin::TvmVar>(unknown),t,set.begin);
+    tv[unknown]=r;
+    if(env.ctx.services)env.ctx.services->storeTvm(tv);
+    return r;
+}
+#endif
 template<typename T> FXAI_NOINLINE T callFunction(const ast::Node& n,Env& env){
     if(env.ctx.integerBase){
         // Base-N: solo Not (complemento a uno), Neg (complemento a due) e Abs.
@@ -1727,6 +1788,9 @@ template<typename T> FXAI_NOINLINE T callFunction(const ast::Node& n,Env& env){
     // Funzioni che leggono il contesto: Rnd (SET UP Display), t( (dati di
     // Statistics), PxlTest( (schermata del grafico), ŷ( (regressione).
     if(n.text=="num_rnd"||n.text=="prob_t"||n.text=="pxl_test"||n.text=="y_hat")return contextFunction<T>(n,env);
+#if FXAI_MODE_FINANCIAL
+    if(isFinanceFunction(n.text))return fromReal<T>(financeFunction<T>(n,env));
+#endif
     T args[MaxCallArguments]{};
     for(std::size_t i=0;i<count;++i){
         if(!n.children[i])throw SyntaxError("Syntax ERROR: argomento mancante");
@@ -2978,6 +3042,9 @@ private:
         const std::size_t count=a.size();
         const bool random=isRandomFunction(f)&&(count==3||f=="ran_list"||f=="ran_samp");
         const bool numeric=random||f=="pol"||f=="rec"||f.compare(0,5,"cash_")==0||f=="invnorm_cd"||f=="x_hat"||f=="s_dev"||f=="stat_var"||
+#if FXAI_MODE_FINANCIAL
+                           f=="bond_prc"||
+#endif
                            ((f=="binomial_pd"||f=="binomial_cd")&&count==2);
         if(!numeric&&!((f=="mean"||f=="median")&&count==2))return false;
         if constexpr(std::is_same_v<D,ExactDomain>){if(numeric)throw NoExactForm{};}
@@ -3033,6 +3100,19 @@ private:
             out=scalarOf(D::fromDouble(r));
             return true;
         }
+#if FXAI_MODE_FINANCIAL
+        if(f=="bond_prc"){
+            // v1.28.0: Bond_PRC(MM1,DD1,YYYY1,MM2,DD2,YYYY2,RDV,CPN,YLD) = {PRC, INT, CST} (8-50).
+            if constexpr(std::is_same_v<D,ExactDomain>)throw NoExactForm{};
+            if(count!=9)throw SyntaxError("Argument ERROR: Bond_PRC numero di argomenti errato");
+            double v[9];
+            for(std::size_t i=0;i<9;++i)v[i]=realOf(a[i],"Bond_PRC");
+            const ServiceResolver::FinanceSetup set=financeSetupOf(env);
+            const fin::BondPrice p=fin::bondPrice(calclib::dateArg(v[0],v[1],v[2]),calclib::dateArg(v[3],v[4],v[5]),v[6],v[7],v[8],set.semi,set.days360);
+            out=listFromDoubles({p.prc,p.accrued,p.cst});
+            return true;
+        }
+#endif
         if(f=="invnorm_cd"){
             // InvNormCD(["L"|"R"|"C",] area[, σ, μ]): "C" da' i due estremi simmetrici.
             const ast::Node* first=n.children[0].get();

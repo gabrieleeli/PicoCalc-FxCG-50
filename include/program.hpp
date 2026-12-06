@@ -137,6 +137,10 @@ public:
     virtual std::string calcExact(const std::string& expression, const std::vector<std::pair<std::string, double>>& locals) {
         (void)expression; (void)locals; return {};
     }
+#if FXAI_MODE_FINANCIAL
+    // v1.28.0: SET UP di Financial (Date Mode, Periods/YR.) per bondPrc/bondYld della libreria fx.
+    virtual void financeSetup(bool& days360, bool& semi) { days360 = false; semi = false; }
+#endif
     virtual double getVariable(char letter) { (void)letter; return 0; }   // A-Z, r (='r'), theta (='@'), Ans (='$')
     virtual double getAnswer() { return 0; }                            // Ans
     virtual void setPlotColor(int color) { (void)color; }               // colore dei comandi grafici (GraphColor)
@@ -224,6 +228,9 @@ public:
     std::string calcExact(const std::string& expression, const std::vector<std::pair<std::string, double>>& locals) override;
     double getVariable(char letter) override;
     void setVariable(char letter, double value) override;
+#if FXAI_MODE_FINANCIAL
+    void financeSetup(bool& days360, bool& semi) override;
+#endif
     double getAnswer() override;
     void setPlotColor(int color) override;
     double getListItem(int list, int index) override;

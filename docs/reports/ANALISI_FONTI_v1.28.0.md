@@ -275,17 +275,17 @@ manuale inglese e sulla calcolatrice (§10).
 
 | Voce | Pag. | Comportamento atteso | v1.27.0 | Test |
 |---|---|---|---|---|
-| FN-88 | 7-20, 1-29, 8-53 | Run-Matrix **OPTN › FINANCE** a due livelli: SIMPLE (SI, SFV), COMPND (n, I%, PV, PMT, FV), CASH (NPV, IRR, PBP, NFV), AMORTZN (BAL, INT, PRN, ΣINT, ΣPRN), CONVERT (EFF, APR), COST (Cost, Sell, Margin), DAYS (PRD), BOND (PRC, YLD) | P (TVM a un livello, senza BOND) | `run_matrix_v112_test` `optnFinance` (sezione Plus) |
+| FN-88 | 7-20, 1-29, 8-53 | Run-Matrix **OPTN › FINANCE** a due livelli: SIMPLE (SI, SFV), COMPND (n, I%, PV, PMT, FV), CASH (NPV, IRR, PBP, NFV), AMORTZN (BAL, INT, PRN, ΣINT, ΣPRN), CONVERT (EFF, APR), COST (Cost, Sell, Margin), DAYS (PRD), BOND (PRC, YLD) | P (TVM a un livello, senza BOND) | `financial_flow_test` `optnFinance` |
 | FN-89 | 7-20, 8-48 | **Smpl_SI**, **Smpl_SFV** con Date Mode (X1) | P (solo 365) | `financial_test` `manualSimpleFunctions`, `functionsDateMode` |
 | FN-90 | 8-49 | **Cmpd_n/I%/PV/PMT/FV** con P/Y e C/Y facoltativi (= 12), Payment del SET UP, argomenti e risultato salvati nelle variabili n, I%, PV, PMT, FV, P/Y, C/Y; le altre funzioni non toccano le variabili | P | `financial_test` `functionsCompoundStore` |
 | FN-91 | 8-49 | **Cash_NPV/IRR/PBP/NFV**(I%, Csh) con Csh lista (`{…}` o `List n`) | F | `financial_test` `functionsCash` |
 | FN-92 | 8-49, 8-50 | **Amt_BAL/INT/PRN/ΣINT/ΣPRN**(PM1, PM2, I%, PV, PMT, P/Y, C/Y) con Payment | P (sempre End) | `financial_test` `functionsAmortization` |
 | FN-93 | 8-50 | **Cnvt_EFF/APR**, **Cost/Sell/Margin**, **Days_Prd** (con Date Mode) | P | `financial_test` `functionsOthers` |
 | FN-94 | 8-50 | **Bond_PRC**(MM1, DD1, YYYY1, MM2, DD2, YYYY2, RDV, CPN, YLD) = lista {PRC, INT, CST}; **Bond_YLD**(…, PRC); con Date Mode e Periods/YR. | M | `financial_test` `functionsBond` |
-| FN-95 | 8-48, 8-56 | Comandi **DateMode365**, **DateMode360**, **PmtBgn**, **PmtEnd**, **PeriodsAnnual**, **PeriodsSemi** in Run-Matrix (riga di comando) e nei programmi (comando grafico/`fx.command`): cambiano il SET UP di Financial, non aprono il grafico | M | `financial_test` `setupCommands`; `program_flow_test` (C) |
-| FN-96 | 8-65 | **CATALOG**: tutte le funzioni e i comandi di FN-88…FN-95 (Bond_PRC(, Bond_YLD(, DateMode365…, PeriodsSemi) | P | `run_matrix_v112_test` `catalogFinance` |
-| FN-97 | 1-32 | **VARS › FINANCE**: n, I%, PV, PMT, FV, P/Y, C/Y (prima «TVM») | P (nome TVM) | `run_matrix_v112_test` `varsFinance` |
-| FN-98 | 8-48 | Program (libreria `fx`, Q17): `cost`, `sell`, `margin`, `bondPrc`, `bondYld`, `dateMode`, `pmtBegin`, `periodsSemi` (nei quattro linguaggi con la grafia di ognuno) e `calc("Bond_PRC(…)")` | M | `program_flow_test` `fxFinanceV128` |
+| FN-95 | 8-48, 8-56 | Comandi **DateMode365**, **DateMode360**, **PmtBgn**, **PmtEnd**, **PeriodsAnnual**, **PeriodsSemi** in Run-Matrix (riga di comando) e nei programmi (comando grafico/`fx.command`): cambiano il SET UP di Financial, non aprono il grafico | M | `financial_test` `setupCommands`; `financial_flow_test` `setupCommandsKeys` |
+| FN-96 | 8-65 | **CATALOG**: tutte le funzioni e i comandi di FN-88…FN-95 (Bond_PRC(, Bond_YLD(, DateMode365…, PeriodsSemi) | P | `financial_flow_test` `catalogFinance` |
+| FN-97 | 1-32 | **VARS › FINANCE**: n, I%, PV, PMT, FV, P/Y, C/Y (prima «TVM») | P (nome TVM) | `financial_flow_test` `varsFinance` |
+| FN-98 | 8-48 | Program (libreria `fx`, Q17): `cost`, `sell`, `margin`, `bondPrc`, `bondYld`, `dateMode`, `pmtBegin`, `periodsSemi` (nei quattro linguaggi con la grafia di ognuno) e `calc("Bond_PRC(…)")` | M | `financial_flow_test` `fxFinanceV128` |
 
 ### 4.13 Integrazioni, file, record, errori
 
@@ -293,7 +293,7 @@ manuale inglese e sulla calcolatrice (§10).
 |---|---|---|---|---|
 | FN-99 | 10-17 | Striscia **«Financial»** di eActivity: porta i dati della modalità (sezione) e riapre **la schermata del risultato** dell'ultimo calcolo (pagina e calcolo nella sezione), o l'inserimento se non c'è un risultato | P (apre Compound) | `financial_flow_test` `stripReopensResult` |
 | FN-100 | 11-4 | **MEMORY**: voce **«FINANCE»** («Dati in modalità Financial»), sempre in elenco con lo stato, cancellabile (valori iniziali e SET UP iniziale; le variabili TVM restano, sono di VARS) | M | `financial_flow_test` `memoryFinanceItem` |
-| FN-101 | 13-6 (Q18) | **`.pcfin` v2** (tutte le pagine, il SET UP, la pagina e il calcolo; con le variabili TVM); i **v1** si aprono (la lista dei flussi va in List 1 se vuota, Q19); i più nuovi rifiutati | P | `financial_test` `fileV1V2`; `typed_files_test`; `fuzz_financial` |
+| FN-101 | 13-6 (Q18) | **`.pcfin` v2** (tutte le pagine, il SET UP, la pagina e il calcolo; con le variabili TVM); i **v1** si aprono (la lista dei flussi va in List 1 se vuota, Q19); i più nuovi rifiutati | P | `financial_test` `fileV1V2`; `base_flow_test` (OPTN FILE SAVE·AS); `fuzz_financial` |
 | FN-102 | (Q18) | Sezione del record **`0x010B` v2** (la v1 si legge); tornando alla v1.27.0 la v2 resta conservata e isolata (Financial riparte dai valori iniziali), ritornando alla v1.28.0 si rilegge intatta | P | `financial_test` `sectionV1V2`; `workspace_v117_test`; `fuzz_modes`, `fuzz_workspace` |
 | FN-103 | α-1, α-12 | Catalogo degli errori della modalità: «Math ERROR» (FN-32, FN-39, FN-55, FN-87), «Argument ERROR» (FN-41, FN-49, FN-57, FN-61, FN-62, FN-74, FN-87), «Syntax ERROR» di un campo, «Data ERROR» dei file e delle sezioni (FN-101/102): dopo l'errore il modulo resta com'era | P | `financial_flow_test` `errorsCatalogue` |
 | FN-104 | — | Registro: Financial **Available**, `missing` vuoto, descrizione nuova; servizi (GraphCore per il disegno, Files) e dati (Lists, Pictures) | P | `apps_init_test`, `base_modes_test`, `architecture_test` |

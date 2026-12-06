@@ -302,6 +302,19 @@ int Workspace::pixelTest(int row, int column) const { return pixelProbe ? pixelP
 std::string Workspace::functionMemory(int n) const {
     return n >= 1 && static_cast<std::size_t>(n) <= functionMemories.size() ? functionMemories[static_cast<std::size_t>(n - 1)] : std::string();
 }
+#if FXAI_MODE_FINANCIAL
+ServiceResolver::FinanceSetup Workspace::financeSetup() const {
+    FinanceSetup f;
+    f.begin = financial.set.begin; f.days360 = financial.set.days360; f.semi = financial.set.semi;
+    return f;
+}
+// Il valutatore riceve il workspace come risolutore costante: le variabili TVM
+// sono dati del workspace che Cmpd_… cambia di proposito (8-49), come Ans.
+void Workspace::storeTvm(const double v[7]) const {
+    ModeVariables& m = const_cast<Workspace*>(this)->modeVars;
+    m.tvmN = v[0]; m.tvmI = v[1]; m.tvmPV = v[2]; m.tvmPMT = v[3]; m.tvmFV = v[4]; m.tvmPY = v[5]; m.tvmCY = v[6];
+}
+#endif
 bool Workspace::storeSystemVariable(const std::string& n, double v) {
     if (!std::isfinite(v)) throw MathError("Math ERROR: valore non finito");
     // V-Window: stessi controlli di GRAPH (Range ERROR).

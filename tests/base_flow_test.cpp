@@ -187,25 +187,27 @@ void conics(std::unique_ptr<testrig::Rig>& r) {
     CHECK(r->ws().conic.model() == conic::Model::R5 && r->ws().conic.get('R') == 3);
 }
 
+// v1.28.0: Financial alla parita' (il flusso completo e' in financial_flow_test).
 void financial(std::unique_ptr<testrig::Rig>& r) {
     r->type("c");
     CHECK(r->fw.apps().activeId() == AppId::Financial && screen<FinancialApp>(*r) == "menu");
-    r->key(pk::Down); r->key(pk::Enter);                                    // Compound Interest
-    CHECK(screen<FinancialApp>(*r) == "compound");
+    r->key(pk::F2);                                                         // COMPND
+    CHECK(screen<FinancialApp>(*r) == "input" && r->ws().financial.page == fin::Page::Compound);
     r->enter("12"); r->enter("5"); r->enter("-1000"); r->enter("0");       // EXE passa al campo seguente
     r->key(pk::Down); r->enter("1"); r->enter("1");                         // P/Y, C/Y
     r->key(pk::F5);                                                         // FV
-    CHECK(!r->error() && std::abs(r->ws().modeVars.tvmFV - 1795.856326) < 1e-5);
-    r->key(pk::F6);                                                         // -> Ans
+    CHECK(!r->error() && screen<FinancialApp>(*r) == "result" && std::abs(r->ws().modeVars.tvmFV - 1795.856326) < 1e-5);
+    r->key(pk::F8); r->key(pk::Enter);                                      // OPTN -> Ans
     CHECK(std::abs(r->ws().memory.answer() - 1795.856326) < 1e-5);
-    r->key(pk::F10);                                                        // SET UP: Payment BGN
+    r->key(pk::F10); r->key(pk::Left); r->key(pk::F6);                      // SET UP: Payment BEGIN
     CHECK(r->ws().financial.set.begin);
-    r->key(pk::Esc);
-    r->key(pk::Down); r->key(pk::Enter);                                    // Cash Flow
-    r->key(pk::F1);
-    CHECK(!r->error());
-    r->key(pk::Esc);
-    r->key(pk::F5); r->key(pk::F2); r->enter("MUTUO");
+    r->key(pk::Esc); r->key(pk::Esc);                                       // risultato -> inserimento -> menu
+    CHECK(screen<FinancialApp>(*r) == "menu");
+    r->ws().setList(0, {-1000, 300, 400, 500});
+    r->key(pk::F3); r->key(pk::F1);                                         // Cash Flow, NPV di List 1
+    CHECK(!r->error() && screen<FinancialApp>(*r) == "result");
+    r->key(pk::Esc); r->key(pk::Esc);
+    r->key(pk::F8); r->key(pk::Down); r->key(pk::Enter); r->enter("MUTUO");  // OPTN FILE SAVE-AS
     CHECK(fileExists("PICOCALC/FIN/MUTUO.pcfin"));
     r->home();
     reboot(r);

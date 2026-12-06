@@ -509,6 +509,9 @@ const Name kNames[] = {
     {"stat_maxy", "maxY"}, {"reg_a", "a"}, {"reg_b", "b"}, {"reg_c", "c"}, {"reg_d", "d"}, {"reg_e", "e"}, {"reg_r", "r"},
     {"reg_r2", "r\xC2\xB2"}, {"reg_mse", "MSe"}, {"stat_q1", "Q1"}, {"stat_q3", "Q3"}, {"stat_med", "Med"}, {"stat_mod", "Mod"},
     {"stat_hstart", "H-Start"}, {"stat_hpitch", "H-pitch"},
+#if FXAI_MODE_FINANCIAL
+    {"bond_prc", "Bond_PRC"}, {"bond_yld", "Bond_YLD"},          // v1.28.0
+#endif
 #if FXAI_BOARD_PICO_PLUS_2W
     // v1.24.0: VARS › RECURSION › FORMULA e Result.
     {"rec_an2", "an+2"}, {"rec_bn", "bn"}, {"rec_bn1", "bn+1"}, {"rec_bn2", "bn+2"}, {"rec_cn", "cn"}, {"rec_cn1", "cn+1"},
@@ -565,6 +568,11 @@ const CatalogEntry kCatalog[] = {
     {"Tangent", "Tangent "}, {"Text", "Text "}, {"tPD(", "t_pd("}, {"Trn", "Trn("}, {"UnitV(", "UnitV("}, {"Var(", "stat_var("},
     {"Vct", "Vct "}, {"Vertical", "Vertical "}, {"ViewWindow", "ViewWindow "}, {"Xnor", "xnor"}, {"Xor", "xor"},
     {"\xEE\x80\x80(", "x_hat("}, {"\xC5\xB7(", "y_hat("}, {"\xCE\x94List", "dlist("}, {"\xCE\xA3(", "sum("}, {"\xE2\x88\xAB(", "integral("},
+#if FXAI_MODE_FINANCIAL
+    // v1.28.0: funzioni e comandi di Financial (8-50, 8-65), in coda: il CATALOG li ordina.
+    {"Bond_PRC(", "bond_prc("}, {"Bond_YLD(", "bond_yld("}, {"DateMode365", "DateMode365"}, {"DateMode360", "DateMode360"},
+    {"PmtBgn", "PmtBgn"}, {"PmtEnd", "PmtEnd"}, {"PeriodsAnnual", "PeriodsAnnual"}, {"PeriodsSemi", "PeriodsSemi"},
+#endif
 #if FXAI_MODE_DYNAGRAPH
     // v1.26.0: i comandi di Dyna Graph (5-44), in coda: il CATALOG li ordina.
     {"D SelOff", "D SelOff "}, {"D SelOn", "D SelOn "}, {"D Var", "D Var "}, {"LocusOff", "LocusOff"}, {"LocusOn", "LocusOn"},

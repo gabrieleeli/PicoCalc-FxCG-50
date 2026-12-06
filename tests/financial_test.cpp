@@ -8,8 +8,11 @@
 // con numpy-financial e QuantLib) e dagli esempi stampati nel manuale (§1.1).
 #include "financial.hpp"
 #include "expression.hpp"
+#include "graph_commands.hpp"
 #include "mode_codec.hpp"
+#include "run_matrix.hpp"
 #include "test_util.hpp"
+#include "workspace.hpp"
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -534,6 +537,82 @@ void fileV1V2() {
     const auto bp = fin::encodeFile(badPy);
     CHECK(!fin::decodeFile(bp.data(), bp.size(), e));
 }
+// ---------------------------------------------------------------- FN-88…FN-95 funzioni di Run-Matrix
+double num(Workspace& w, const std::string& t) { runCalculation(w, t); return w.history.back().value.real(); }
+std::string failText(Workspace& w, const std::string& t) {
+    try { runCalculation(w, t); } catch (const std::exception& e) { return e.what(); }
+    return "(nessun errore)";
+}
+void manualSimpleFunctions() {
+    Workspace w;
+    CHECK(num(w, "smpl_si(730,5,300)") == -30);                                       // 7-20 (X1)
+    CHECK(num(w, "smpl_sfv(730,5,300)") == -330);
+}
+void functionsDateMode() {
+    Workspace w;
+    w.financial.set.days360 = true;
+    CHECK(near(num(w, "smpl_si(360,10,-1000)"), 100));
+    CHECK(num(w, "days_prd(1,31,2023,3,31,2023)") == 60);
+    w.financial.set.days360 = false;
+    CHECK(near(num(w, "smpl_si(360,10,-1000)"), 100 * 360.0 / 365));
+    CHECK(num(w, "days_prd(1,31,2023,3,31,2023)") == 59);
+}
+void functionsCompoundStore() {
+    Workspace w;
+    const double fv = num(w, "cmpd_fv(12,5,-1000,0)");                               // P/Y e C/Y omessi: 12
+    CHECK(near(fv, 1000 * std::pow(1 + 5.0 / 1200, 12), 1e-12));
+    const ModeVariables& m = w.modeVars;
+    CHECK(m.tvmN == 12 && m.tvmI == 5 && m.tvmPV == -1000 && m.tvmPMT == 0 && m.tvmFV == fv && m.tvmPY == 12 && m.tvmCY == 12);
+    CHECK(near(num(w, "cmpd_i(10,-100,0,162.8894627,1,1)"), 5, 1e-8) && w.modeVars.tvmPY == 1 && w.modeVars.tvmI == w.history.back().value.real());
+    w.financial.set.begin = true;                                                    // Payment del SET UP
+    CHECK(near(num(w, "cmpd_pmt(360,6,100000,0)"), fin::solve(fin::TvmVar::PMT, tvm(360, 6, 100000, 0, 0), true), 1e-12));
+    const double before = w.modeVars.tvmN;
+    (void)num(w, "amt_bal(1,12,6,100000,-599.55,12,12)");                             // le altre funzioni non salvano
+    CHECK(w.modeVars.tvmN == before);
+    CHECK(starts(failText(w, "cmpd_fv(12,5,-1000,0,12)"), "Argument ERROR"));        // P/Y senza C/Y
+}
+void functionsCash() {
+    Workspace w;
+    CHECK(near(num(w, "cash_npv(10,{-1000,300,400,500})"), -1000 + 300 / 1.1 + 400 / 1.21 + 500 / 1.331, 1e-12));
+    runCalculation(w, "{-1000,300,400,500}->List 2");
+    CHECK(near(num(w, "cash_irr(List 2)"), kFinCash[0].irr, 1e-9));
+    CHECK(near(num(w, "cash_pbp(5,List 2)"), kFinCash[1].pbp, 1e-12) && near(num(w, "cash_nfv(5,List 2)"), kFinCash[1].nfv, 1e-12));
+}
+void functionsAmortization() {
+    Workspace w;
+    CHECK(near(num(w, "amt_int(1,1,6,100000,-599.5505251527569,12,12)"), -500, 1e-9));
+    w.financial.set.begin = true;
+    CHECK(num(w, "amt_int(1,1,6,100000,-596.57,12,12)") == 0);                         // BGN: INT1 = 0
+    CHECK(near(num(w, "amt_sprn(5,9,6,100000,-596.5676867191611,12,12)"), kFinAmort[4].sprn, 1e-9));
+}
+void functionsOthers() {
+    Workspace w;
+    CHECK(near(num(w, "cnvt_eff(4,12)"), 12.550881, 1e-6) && near(num(w, "cnvt_apr(4,12.550881)"), 12, 1e-6));
+    CHECK(num(w, "fin_cost(2000,15)") == 1700 && near(num(w, "fin_sell(1700,15)"), 2000, 1e-12) && near(num(w, "fin_margin(1700,2000)"), 15, 1e-12));
+    CHECK(num(w, "days_prd(1,1,1901,12,31,2099)") == 72683);                          // campo 1901-2099 (7-14)
+    CHECK(starts(failText(w, "days_prd(2,30,2021,3,1,2021)"), "Argument ERROR"));
+    CHECK(starts(failText(w, "fin_sell(10,100)"), "Math ERROR"));
+}
+void functionsBond() {
+    Workspace w;
+    runCalculation(w, "bond_prc(1,1,2009,1,1,2012,100,3,2.456148579)");
+    const CalcValue& l = w.matrices.listAns;
+    CHECK(l.type == ValueType::List && l.re.size() == 3 && std::abs(l.re[0] - -101.5545715) < 5e-8 && l.re[1] == 0 && l.re[2] == l.re[0]);
+    CHECK(near(num(w, "bond_yld(1,1,2009,1,1,2012,100,3,-101.55457149295282)"), 2.456148579, 1e-9));
+    w.financial.set.semi = true;                                                     // Periods/YR. del SET UP
+    runCalculation(w, "bond_prc(3,15,2026,9,15,2031,100,4.5,5)");
+    CHECK(near(w.matrices.listAns.re[0], fin::bondPrice(D(2026, 3, 15), D(2031, 9, 15), 100, 4.5, 5, true, false).prc, 1e-12));
+    CHECK(starts(failText(w, "bond_prc(1,1,2009,1,1,2012,100,3)"), "Argument ERROR"));
+}
+void setupCommands() {
+    Workspace w;
+    for (const char* c : {"DateMode360", "PmtBgn", "PeriodsSemi"}) { CHECK(graphcmd::isCommand(c) && !graphcmd::opensGraph(c)); runCalculation(w, c); }
+    CHECK(w.financial.set.days360 && w.financial.set.begin && w.financial.set.semi);
+    for (const char* c : {"DateMode365", "PmtEnd", "PeriodsAnnual"}) runCalculation(w, c);
+    CHECK(!w.financial.set.days360 && !w.financial.set.begin && !w.financial.set.semi);
+    CHECK(starts(failText(w, "PmtBgn 1"), "Syntax ERROR") && !w.financial.set.begin);
+    CHECK(w.history.back().command);
+}
 } // namespace
 
 int main() {
@@ -593,5 +672,13 @@ int main() {
     bondErrors();
     sectionV1V2();
     fileV1V2();
+    manualSimpleFunctions();
+    functionsDateMode();
+    functionsCompoundStore();
+    functionsCash();
+    functionsAmortization();
+    functionsOthers();
+    functionsBond();
+    setupCommands();
     return testutil::finish("financial_test");
 }

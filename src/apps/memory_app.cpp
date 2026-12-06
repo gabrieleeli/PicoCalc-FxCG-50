@@ -12,7 +12,16 @@ using namespace ui::theme;
 namespace {
 // v1.14.0: i dati del 3D Graph come nel Memory Manager della fx-CG50 (3DGRAPH,
 // 3DGMEM n, 3DVWIN_n): funzioni, V-Window e Setup; 3D G-Mem 1-20; 3D V-Win 1-6.
-#if FXAI_MODE_DYNAGRAPH && FXAI_MODE_CONICGRAPHS
+#if FXAI_MODE_DYNAGRAPH && FXAI_MODE_CONICGRAPHS && FXAI_MODE_FINANCIAL
+// v1.28.0: FINANCE, i dati di Financial (manuale 11-4: «Dati in modalità Financial»).
+const char* kItems[] = {"Storia Run-Matrix", "Variabili A-Z e Ans", "Liste 1-26 e sottonomi", "Funzioni Graph", "Coefficienti Equation",
+                        "Conversazioni AI", "3D Graph (funzioni)", "Matrici e vettori", "3D G-Mem 1-20", "3D V-Win 1-6", "DYNA MEM", "CONICS",
+                        "FINANCE"};
+constexpr int ItemCount = 13;
+constexpr int RowH = 17;
+#elif FXAI_MODE_FINANCIAL
+#error "Financial senza Dyna e Conic Graphs: la voce FINANCE di MEMORY e' la tredicesima"
+#elif FXAI_MODE_DYNAGRAPH && FXAI_MODE_CONICGRAPHS
 // v1.27.0: CONICS, le impostazioni di Conic Graphs (manuale 13-5: «Dati di impostazione Conics»).
 const char* kItems[] = {"Storia Run-Matrix", "Variabili A-Z e Ans", "Liste 1-26 e sottonomi", "Funzioni Graph", "Coefficienti Equation",
                         "Conversazioni AI", "3D Graph (funzioni)", "Matrici e vettori", "3D G-Mem 1-20", "3D V-Win 1-6", "DYNA MEM", "CONICS"};
@@ -132,6 +141,9 @@ void MemoryApp::key(Context& ctx, const KeyEvent& ev) {
 #if FXAI_MODE_CONICGRAPHS   // (la voce 11 c'e' con Dyna e Conic, entrambe della Plus)
             case 11: conic::reset(ws.conic); break;            // i .pcconic sulla SD restano
 #endif
+#if FXAI_MODE_FINANCIAL
+            case 12: fin::reset(ws.financial); break;          // SET UP e pagine; le variabili TVM sono di VARS
+#endif
             default: break;
             }
             ctx.markDirty();
@@ -212,6 +224,14 @@ void MemoryApp::draw(Context& ctx, gfx::Canvas& c) {
         conic::State d;
         conic::reset(d);
         std::snprintf(counts[11], 40, "%s", ws.conic == d ? "valori iniziali" : conic::kindName(ws.conic.kind));
+    }
+#endif
+#if FXAI_MODE_FINANCIAL
+    {
+        fin::State d;
+        fin::reset(d);
+        static const char* const pages[] = {"menu", "Simple", "Compound", "Cash Flow", "Amortization", "Conversion", "Cost", "Days", "Depreciation", "Bond"};
+        std::snprintf(counts[12], 40, "%s", ws.financial == d ? "valori iniziali" : pages[static_cast<int>(ws.financial.page) % 10]);
     }
 #endif
     int defined = 0; for (const auto& m : ws.matrices.mat) defined += m.empty() ? 0 : 1;

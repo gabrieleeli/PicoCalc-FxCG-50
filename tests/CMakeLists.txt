@@ -96,7 +96,7 @@ endif()
 # v1.28.0: Financial alla parita' del capitolo 7 (nucleo con il riferimento Python
 # indipendente, solo Pimoroni Pico Plus 2 W)
 if("FXAI_MODE_FINANCIAL=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
-  list(APPEND FXAI_TESTS financial_test)
+  list(APPEND FXAI_TESTS financial_test financial_flow_test)
 endif()
 # v1.18.0: Statistics alla parita' del capitolo 6 (flusso dell'interfaccia, solo Pimoroni Pico Plus 2 W)
 if("FXAI_SERVICE_STATFULL=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
