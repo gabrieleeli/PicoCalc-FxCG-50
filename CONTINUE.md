@@ -2,14 +2,16 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
-> **v1.25.0 CHIUSA — in attesa della conferma del proprietario per la PR e il
-> tag.** Branch **`claude/happy-cray-ux0q5d`** (base `main` = `215a08b`,
-> v1.24.0, merge della PR #8; contiene il lavoro della prima sessione, branch
-> `ccr-ba5034d0-580kpo`). Fasi 1–7 fatte, `VERSION` **1.25.0**. Nessuna PR e
-> nessun tag senza la conferma. Il punto di ripresa è la §2 qui sotto.
+> **v1.26.0 IN CORSO — Dyna Graph alla parità (5-42…5-44) → Available.**
+> Branch **`claude/charming-lamport-o8enbn`**, base `main` = `5f6a30a`
+> (v1.25.0, merge della PR #9). Un commit per fase, push a ogni fase; nessuna
+> PR e nessun tag senza la conferma del proprietario. Il punto di ripresa è la
+> §2 qui sotto.
 
 Ultimo rilascio chiuso: **v1.25.0 — geometria analitica completa del piano in
-Geometry** (solo Pimoroni Pico Plus 2 W), branch **`claude/happy-cray-ux0q5d`**.
+Geometry** (solo Pimoroni Pico Plus 2 W), unita in `main` con la PR #9
+(`5f6a30a`); il tag `v1.25.0` **non esiste ancora** (lo crea il proprietario
+con `.github/workflows/release.yml`, azione «publish», quando lo conferma).
 Rapporti: `docs/reports/ANALISI_FONTI_v1.25.0.md` (voci GA-01…GA-84, decisioni
 D1–D15, tolleranze, formato `.pcgeo` v3), `docs/reports/SVILUPPO_v1.25.0.md`
 (che cosa cambia, copertura GA 84/84, decisioni D16–D26, errori E1–E4 con i
@@ -107,8 +109,8 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.22.1 | integrazione dei branch mai uniti: **Graph e Table alla parità (cap. 5)** con Dual Screen G+G, Graph to Table, T+G, FORMAT nello SKETCH; **CONVERSION completo**; **catalogo delle costanti** | **fatta** (PR #6 unita) |
 | v1.23.0 | **tutti i file dell'utente sulla microSD**, flash interna solo per il record; partizione del firmware fino a 0xEFC000; copia dei file del LittleFS della v1.22.1 sulla SD | **fatta** (PR #7 unita) |
 | v1.24.0 | **Recursion** (5-45…5-49) alla parità → **Available**; **migrazioni della flash interna tolte** (nessun soffitto; avviso in sola lettura per chi salta la v1.23.0) | **fatta** (PR #8 unita) |
-| v1.25.0 | **geometria analitica completa del piano in Geometry** (scelta del proprietario al posto di Dyna Graph): punti notevoli, rette e circonferenze da equazione, tangenti, fasci, coniche, luoghi, Formule | **fatta** (branch `claude/happy-cray-ux0q5d`, PR da aprire con la conferma) |
-| **v1.26.0** | **Dyna Graph** (5-42): BUILT-IN, Locus, Dynamic Graph Memory | **PROSSIMA** |
+| v1.25.0 | **geometria analitica completa del piano in Geometry** (scelta del proprietario al posto di Dyna Graph): punti notevoli, rette e circonferenze da equazione, tangenti, fasci, coniche, luoghi, Formule | **fatta** (PR #9 unita, `5f6a30a`; tag da creare con la conferma) |
+| **v1.26.0** | **Dyna Graph** (5-42…5-44): BUILT-IN, Locus, Dynamic Graph Memory → Available | **IN CORSO** (branch `claude/charming-lamport-o8enbn`) |
 | v1.27.0… | Conic Graphs (sul modulo comune `fx::conicmath` della v1.25.0), Financial, Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
@@ -330,41 +332,38 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.1 Stato del branch `claude/happy-cray-ux0q5d` (v1.25.0 chiusa)
+### 2.1 Stato del branch `claude/charming-lamport-o8enbn` (v1.26.0 in corso)
 
-| Commit | Fase | Che cosa |
+Base `main` = `5f6a30a` (v1.25.0, merge della PR #9). Build di riferimento
+della v1.25.0 delle due schede in un worktree separato (fase 0), per i
+confronti finali.
+
+| Fase | Che cosa | Stato |
 |---|---|---|
-| `d8943cc` | 1 | `docs/reports/ANALISI_FONTI_v1.25.0.md`: voci GA-01…GA-84, decisioni D1–D15, tolleranze, formato v3 |
-| `043b3fc` | 2 | nucleo puro `fx::geo::ana` e `geometry_analytic_test` |
-| `dbe90b7` | 4 (parti 1–5) | `Def` 32–51 legate, Draw › Analytic, Construct › Triangle e Analytic, animazione di k, `.pcgeo` v3 |
-| `c123142`, `59c812c` | 5 (parti 1–5, 8, 9) | `MType` 19–40, Formule e indice; CONTINUE.md |
-| `3cf3e22` | 3 (parti 6–7) | modulo comune `fx::conicmath`, `conic_math_test` |
-| `11b0fe5` | 4 (parti 6–7) | `Def` 52–64, `Kind` Conic e Locus, Draw › Conic, Construct › Conic |
-| `c9b77a5` | 5 (parti 6–7) | `MType` 41–50, Formule delle coniche e dei luoghi |
-| `2c22a21` | 6 | cancello; correzioni E1–E4 (Jacobiana centrale del risolutore, tolleranze dei testi delle coniche, finestra delle schede, residuo del luogo) |
-| fase 7 | 7 | `VERSION` 1.25.0, schermata 295, documentazione, note di rilascio `docs/releases/v1.25.0.md` |
+| 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero, build di riferimento | fatta |
+| 1 | `docs/reports/ANALISI_FONTI_v1.26.0.md`: tabella DG, decisioni Q, differenze D | da fare |
+| 2 | nucleo puro `fx::dyna`, `dyna_test`, `tests/dyna_reference.py` | da fare |
+| 3 | controller e integrazioni, `dyna_flow_test`, Dyna → Available | da fare |
+| 4 | cancello | da fare |
+| 5 | chiusura: VERSION 1.26.0, documentazione | da fare |
 
-Cancello: test Plus 93/93 e Pico 2 W 55/55, anche con ASan/UBSan e TSan;
-libFuzzer ≥ 300 s su `fuzz_geometry` (due giri), `fuzz_modes`,
-`fuzz_workspace`, `fuzz_typedfile`, `fuzz_ui` senza artefatti; simulatore
-con le schermate vecchie identiche e le nuove 318–339; Pico 2 W identico alla
-v1.24.0 salvo la versione.
+La v1.25.0 (branch `claude/happy-cray-ux0q5d`, fasi 1–7) è unita in `main`
+con la PR #9. Cancello della v1.25.0: test Plus 93/93 e Pico 2 W 55/55, anche
+con ASan/UBSan e TSan; libFuzzer ≥ 300 s su `fuzz_geometry`, `fuzz_modes`,
+`fuzz_workspace`, `fuzz_typedfile`, `fuzz_ui` senza artefatti; schermate
+nuove 318–339.
 
 ### 2.2 Da fare, in quest'ordine
 
-1. **Con la conferma del proprietario**: PR di `claude/happy-cray-ux0q5d`
-   verso `main` (un commit «PicoCalc FxCG-50 v1.25.0: geometria analitica del
-   piano» se si unisce con lo squash), poi il tag `v1.25.0` con il workflow
+1. **Con la conferma del proprietario**: il tag `v1.25.0` con il workflow
    `release.yml` (azione «publish», note in `docs/releases/v1.25.0.md`).
-2. **Collaudo fisico** appena c'è la PicoCalc: HW-417…HW-440, in particolare
-   i tempi del ridisegno con 20 coniche e 10 luoghi sul Cortex-M33 (HW-440: sul
-   PC 1,1 ms per fotogramma) e la leggibilità della schermata Formule (HW-431).
-3. **v1.26.0 — Dyna Graph (5-42)**: analisi `ANALISI_FONTI_v1.26.0.md` con la
-   tabella di parità prima del codice (BUILT-IN, Locus, Dynamic Graph
-   Memory); schermate dalla **340**, prove su hardware dalla **HW-441**. Il
-   Locus di Dyna Graph è un'altra cosa dal luogo di Geometry (è la traccia di
-   un grafico al variare del coefficiente), ma può riusare
-   `conicmath::recognize` se serve riconoscere la curva.
+2. **v1.26.0 — Dyna Graph (5-42…5-44)**: le fasi della tabella §2.1;
+   schermate dalla **340**, prove su hardware dalla **HW-441**. Il Locus di
+   Dyna Graph è la traccia dei grafici al variare del coefficiente, non il
+   luogo di Geometry.
+3. **Collaudo fisico** appena c'è la PicoCalc: HW-417…HW-440 (v1.25.0), in
+   particolare i tempi del ridisegno con 20 coniche e 10 luoghi sul
+   Cortex-M33 (HW-440) e la leggibilità della schermata Formule (HW-431).
 4. Poi Conic Graphs (v1.27.0) sul modulo comune `fx::conicmath`.
 
 ### 2.3 Riferimenti rapidi del codice della v1.25.0

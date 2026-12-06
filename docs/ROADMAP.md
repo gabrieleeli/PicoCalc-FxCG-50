@@ -1,4 +1,4 @@
-# Roadmap — dopo la v1.25.0
+# Roadmap — dopo la v1.25.0 (v1.26.0 in corso)
 
 **Piano dalla v1.17.0** ([reports/ANALISI_FONTI_v1.17.0.md](reports/ANALISI_FONTI_v1.17.0.md)):
 la v1.17.0 è la **base di tutte le modalità** (ogni modalità del registro si
@@ -23,8 +23,8 @@ budget, relay, documentazione) e un solo commit su `main`.
 | v1.22.1 | **Graph e Table** (cap. 5, fatta) e integrazione dei branch mai uniti | Dual Screen G+G, Graph to Table e T+G, FORMAT nello SKETCH, suffissi, immagini a due livelli e cartelle, E1–E6 (dal branch della v1.18.0); **CONVERSION completo** e **catalogo delle costanti** (dai branch della v1.14.0), [reports/ANALISI_FONTI_v1.22.1.md](reports/ANALISI_FONTI_v1.22.1.md) | Plus |
 | v1.23.0 | **file dell'utente sulla microSD** (fatta) | tutti i file dell'utente sulla microSD, la flash interna solo per il record dello stato di lavoro; partizione del firmware fino a 0xEFC000 (budget 90 % = 14 141 030 B, soffitti 0x3E0000 e 0x401000 finché ci sono le migrazioni); copia dei file della flash della v1.22.1 sulla scheda con i conflitti in `PICOCALC/FLASHOLD`, [reports/ANALISI_FONTI_v1.23.0.md](reports/ANALISI_FONTI_v1.23.0.md) | Plus |
 | v1.24.0 | **Recursion** (5-45…5-49, fatta) e **migrazioni della flash interna tolte** | tre successioni an bn cn, tipi an = f(n), an+1, an+2, origine a0/a1, tabella a passi con Σ, GPH-CON/PLT, PHASE, WEB a linee con il giudizio di convergenza, TRACE/ZOOM/SKETCH, Dual Screen T+G, VARS › RECURSION; Recursion **Available**. Niente più copia del LittleFS della v1.22.1 né importazione della v1.8.0: nessun soffitto, budget del 90 % unico limite; avviso in sola lettura per chi salta la v1.23.0, [reports/ANALISI_FONTI_v1.24.0.md](reports/ANALISI_FONTI_v1.24.0.md) | Plus |
-| v1.25.0 | **geometria analitica del piano in Geometry** (fatta, scelta del proprietario al posto di Dyna Graph) | punti notevoli, rette e circonferenze da equazione, tangenti, due circonferenze, fasci, coniche con gli elementi legati, luoghi riconosciuti, 32 misure nuove, Formule con i risultati esatti, `.pcgeo` v3; modulo comune delle coniche `fx::conicmath` (anche per Conic Graphs), [reports/ANALISI_FONTI_v1.25.0.md](reports/ANALISI_FONTI_v1.25.0.md) | Plus |
-| **v1.26.0** | **Dyna Graph** (5-42) | BUILT-IN, Locus, Dynamic Graph Memory | Plus |
+| v1.25.0 | **geometria analitica del piano in Geometry** (fatta, PR #9 unita in `5f6a30a`, tag da creare; scelta del proprietario al posto di Dyna Graph) | punti notevoli, rette e circonferenze da equazione, tangenti, due circonferenze, fasci, coniche con gli elementi legati, luoghi riconosciuti, 32 misure nuove, Formule con i risultati esatti, `.pcgeo` v3; modulo comune delle coniche `fx::conicmath` (anche per Conic Graphs), [reports/ANALISI_FONTI_v1.25.0.md](reports/ANALISI_FONTI_v1.25.0.md) | Plus |
+| **v1.26.0** | **Dyna Graph** (5-42…5-44, in corso) | BUILT-IN, Locus, Dynamic Graph Memory, Stop&Go, Y=Draw Speed, DrawDyna → Available | Plus |
 | v1.27.0 | Conic Graphs (5-50) | forme polari e parametriche, direttrice, asse, latus rectum, ZOOM (sul modulo comune della v1.25.0) | Plus |
 | v1.28.0 | Financial (cap. 7) | Cost/Sell/Margin, Depreciation, Bond, grafici, 360 giorni | Plus |
 | v1.29.0 | Spreadsheet (cap. 9) | SEQ, SORT, CellIf/CellProd, formattazione condizionale, GRAPH e CALC dalle celle | Plus |
@@ -51,7 +51,7 @@ della flash interna ([reports/SVILUPPO_v1.24.0.md](reports/SVILUPPO_v1.24.0.md))
 La **v1.25.0** porta in Geometry la geometria analitica completa del piano
 ([reports/SVILUPPO_v1.25.0.md](reports/SVILUPPO_v1.25.0.md)): le versioni
 successive **scalano di uno** (Dyna Graph v1.26.0 … chiusura v1.33.0). La
-prossima è **Dyna Graph** (v1.26.0).
+prossima è **Dyna Graph** (v1.26.0), in corso sul branch `claude/charming-lamport-o8enbn` (base `main` = `5f6a30a`, v1.25.0 unita con la PR #9; il tag `v1.25.0` non esiste ancora).
 
 **Budget della Plus dalla v1.24.0**: la partizione arriva a 0xEFC000 e
 l'**unico limite** è il budget del 90 % (**14 141 030 B**): la v1.24.0 non
