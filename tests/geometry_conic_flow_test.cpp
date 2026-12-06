@@ -3,7 +3,8 @@
 // di docs/reports/ANALISI_FONTI_v1.25.0.md §3.8 con l'id nel nome. Fase 4:
 // schede F3 Draw > Conic e F4 Construct > Conic, equazione con gli errori del
 // motore, conica dai punti scelti con EXE o dalla selezione, elementi legati,
-// tangente col puntatore, luogo, Undo e disegno.
+// tangente col puntatore, luogo, Undo e disegno. Fase 5: casella OPTN della conica,
+// del punto con la conica e del luogo, F2/F3/F4, scrivere un valore, F6 FORMULA.
 #include "app_rig.hpp"
 #include "conic_math.hpp"
 #include "geometry.hpp"
@@ -210,6 +211,13 @@ void locus(Rig& r) {
     T("GA-80 riconosciuto: circonferenza (1.5, 2), r = 1", L && geo::locusFit(*L, fit) && fit.kind == cm::FitKind::Circle && near(fit.c.x, 1.5) && near(fit.r, 1));
     redraw(r);
     T("GA-79 il disegno del luogo non da' errori", !r.error());
+    r.key(pk::Break);
+    exeAt(r, 0.5, 2);                                    // sul luogo, lontano dalla circonferenza
+    r.key(pk::F8);
+    redraw(r);
+    T("GA-80 casella del luogo: equazione riconosciuta", g->selection().size() == 1 && g->boxText() == "Equazione: (x-1.50)\xC2\xB2+(y-2)\xC2\xB2=1");
+    r.key(pk::F8);
+    r.key(pk::Break);
     menu(r, pk::F2, 0, 1);
     T("GA-82 Undo toglie il luogo", S(r).objects.size() == n0);
     menu(r, pk::F2, 0, 1);
@@ -227,12 +235,76 @@ void locus(Rig& r) {
     T("GA-82 DEL del motore: luogo cancellato a cascata", !r.error() && ofDef(r, geo::Def::Locus).empty() && !geo::find(S(r), p));
     r.closeError();
 }
+
+// ---------------------------------------------------------------- fase 5: casella OPTN e Formule
+void conicBox(Rig& r) {
+    GeometryApp* g = fresh(r);
+    menu(r, pk::F3, 3, 6);
+    enterMath(r, "9x^2+25y^2=225");
+    const geo::Id el = lastOf(r, geo::Def::ConicEq)->id;
+    r.key(pk::Break);
+    exeAt(r, 5, 0);
+    r.key(pk::F8);
+    redraw(r);
+    T("GA-74 la casella della conica parte dall'equazione canonica", g->boxFocused() && g->boxText() == "Equazione: x\xC2\xB2/25+y\xC2\xB2/9=1");
+    r.key(pk::Right);
+    r.key(pk::Right);
+    redraw(r);
+    T("GA-74 tipo dal discriminante", g->boxText() == "Tipo conica: Ellisse (B\xC2\xB2-4AC<0)");
+    r.key(pk::F2);
+    T("GA-67 F2 LOCK del tipo: Argument ERROR", r.error() && err(r) == "Argument ERROR: misura non bloccabile");
+    r.closeError();
+    r.key(pk::F4);
+    T("GA-66 F4 TABLE del tipo: Argument ERROR", r.error() && err(r) == "Argument ERROR: misura non numerica");
+    r.closeError();
+    r.key(pk::F6);
+    redraw(r);
+    T("GA-69 F6 FORMULA del tipo", scr(r) == "formula" && g->headerText() == "Formula: Tipo di conica" && g->boxText() == "Ellisse (B\xC2\xB2-4AC<0)");
+    r.key(pk::Esc);
+    for (int i = 0; i < 3; ++i) r.key(pk::Right);
+    redraw(r);
+    T("GA-74 fuochi nella casella", g->boxText() == "Fuochi: (-4, 0) (4, 0)");
+    r.key(pk::F3);
+    const geo::Object* pasted = &S(r).objects.back();
+    T("GA-64 F3 PASTE dei fuochi", pasted->kind == geo::Kind::Measure && geo::measureText(S(r), *pasted) == "Fuochi: (-4, 0) (4, 0)");
+    for (int i = 0; i < 3; ++i) r.key(pk::Right);
+    redraw(r);
+    T("GA-74 semiasse a", g->boxText() == "Semiasse a: 5");
+    r.type("6");
+    T("GA-67 valore scritto", scr(r) == "ask");
+    r.key(pk::Enter);
+    r.settle();
+    redraw(r);
+    T("GA-67 a = 6 e bloccato (coefficienti della conica scritta)", geo::isLocked(S(r), geo::MSpec{geo::MType::SemiAxisA, {el}}) && g->boxText().find("Semiasse a: 6  [bloccata]") == 0);
+    T("GA-64 il testo incollato si aggiorna", geo::measureText(S(r), *geo::find(S(r), pasted->id)) != "Fuochi: (-4, 0) (4, 0)");
+    r.key(pk::F4);
+    T("GA-66 F4 TABLE del semiasse", !r.error() && S(r).columns.size() == 1);
+    r.key(pk::F8);
+    // punto e conica
+    menu(r, pk::F3, 0, 1);
+    exeAt(r, 1, 1);
+    r.key(pk::Esc);
+    r.key(pk::Break);
+    exeAt(r, 1, 1);
+    exeAt(r, 6, 0);
+    r.key(pk::F8);
+    r.key(pk::Right);
+    redraw(r);
+    T("GA-68 punto e conica: posizione", g->selection().size() == 2 && g->boxText() == "Posizione: Interno");
+    r.key(pk::F6);
+    redraw(r);
+    T("GA-69 formula della posizione", scr(r) == "formula" && g->boxText() == "Interno");
+    r.key(pk::Esc);
+    r.key(pk::F8);
+    r.closeError();
+}
 } // namespace
 
 int main() {
     board::init();
     auto r = std::make_unique<Rig>();
-    const std::pair<const char*, void (*)(Rig&)> groups[] = {{"tabs", tabs}, {"drawConic", drawConic}, {"constructConic", constructConic}, {"locus", locus}};
+    const std::pair<const char*, void (*)(Rig&)> groups[] = {{"tabs", tabs}, {"drawConic", drawConic}, {"constructConic", constructConic}, {"locus", locus},
+                                                             {"conicBox", conicBox}};
     for (const auto& gr : groups) {
         try { gr.second(*r); } catch (const std::exception& e) { ::testutil::report(false, gr.first, __FILE__, __LINE__, std::string("eccezione: ") + e.what()); }
         if (r->error()) { ::testutil::report(false, gr.first, __FILE__, __LINE__, "errore rimasto aperto: " + err(*r)); r->closeError(); }

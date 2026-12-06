@@ -259,6 +259,109 @@ Formula circleFormula(Builder& b, MType t, const ana::Circle& c, const Object& o
     default: return b.undefined();
     }
 }
+// ---- coniche e luoghi (v1.25.0 parti 6-8: GA-68, GA-74, GA-80) -----------------------------
+namespace cm = fx::conicmath;
+// Valore del primo membro dell'equazione generale (coefficienti come nella casella).
+double quadricAt(const double k[6], ana::Pt p) { return k[0] * p.x * p.x + k[1] * p.x * p.y + k[2] * p.y * p.y + k[3] * p.x + k[4] * p.y + k[5]; }
+Formula conicFormula(Builder& b, MType t, const Object& o, const std::string& value) {
+    const State& s = b.state();
+    cm::Canonical c;
+    cm::Quadric q;
+    if (!conicOf(o, c) || !opQuadric(s, o.id, q)) return b.undefined();
+    const bool par = c.type == cm::Type::Parabola, hyp = c.type == cm::Type::Hyperbola;
+    // a, b, c esatti se uno dei modi di ottenerli lo e' (b = √(a² ∓ c²), c = √(a² ± b²))
+    const Q a = num(c.a), a2 = sq(a), c0 = num(cm::focalDistance(c));
+    Q bb = num(c.b);
+    if (!bb.ex && !par) { const Q alt = root(hyp ? sq(c0) - a2 : a2 - sq(c0)); if (alt.ex) bb = alt; }
+    const Q b2 = sq(bb);
+    Q cf = par ? half(num(c.p)) : root(hyp ? a2 + b2 : a2 - b2);               // semidistanza focale
+    if (!cf.ex && c0.ex) cf = c0;
+    const double phi = par ? wrapPi(c.phi) : wrapPi(2 * c.phi) / 2;
+    auto data = [&] {
+        if (par) b.line("V = " + b.pt({c.x, c.y}) + ",  p = " + b.n(c.p) + ",  asse: \xCF\x86 = " + b.angle(phi));
+        else b.line("C = " + b.pt({c.x, c.y}) + ",  a = " + b.r(a) + ",  b = " + b.r(bb) + ",  \xCF\x86 = " + b.angle(phi));
+    };
+    switch (t) {
+    case MType::Equation:
+        if (par) b.line("Y\xC2\xB2 = 2pX  (X lungo l'asse dal vertice);  y = ax\xC2\xB2+bx+c con a = \xC2\xB1" "1/(2p)");
+        else b.line(std::string("X\xC2\xB2/a\xC2\xB2 ") + (hyp ? "-" : "+") + " Y\xC2\xB2/b\xC2\xB2 = 1  (X, Y lungo gli assi dal centro)");
+        data();
+        return b.done(value);
+    case MType::GeneralEq:
+        b.line("Ax\xC2\xB2 + Bxy + Cy\xC2\xB2 + Dx + Ey + F = 0");
+        if (o.def == Def::ConicEq) b.line("coefficienti dell'equazione scritta");
+        else { b.line("forma canonica ruotata di \xCF\x86 e traslata, sviluppata"); data(); }
+        return b.done(value);
+    case MType::ConicType: {
+        double k[6];
+        if (!niceQuadric(q, k)) return b.undefined();
+        b.line("\xCE\x94 = B\xC2\xB2 - 4AC  (< 0 ellisse, = 0 parabola, > 0 iperbole)");
+        const Q A = num(k[0]), B = num(k[1]), C = num(k[2]);
+        b.line("\xCE\x94 = " + b.p(k[1]) + "\xC2\xB2 - 4\xC2\xB7" + b.p(k[0]) + "\xC2\xB7" + b.p(k[2]) + " = " + b.r(sq(B) - num(4) * A * C));
+        return b.done(value);
+    }
+    case MType::Center: {
+        ana::Pt f[4];
+        const int n = cm::foci(c, f);
+        b.line("C = centro di simmetria = (F\xE2\x82\x81 + F\xE2\x82\x82)/2");
+        if (n == 2) b.line("F\xE2\x82\x81 = " + b.pt(f[0]) + ",  F\xE2\x82\x82 = " + b.pt(f[1]));
+        return b.done("C = " + b.rpt(num(c.x), num(c.y)));
+    }
+    case MType::Vertices:
+        b.line(par ? "V: sull'asse, a met\xC3\xA0 tra fuoco e direttrice" : hyp ? "V = C \xC2\xB1 a\xC2\xB7u  (u lungo l'asse focale)" : "V = C \xC2\xB1 a\xC2\xB7u,  C \xC2\xB1 b\xC2\xB7v  (u lungo l'asse focale)");
+        data();
+        return b.done(value);
+    case MType::Foci:
+        if (par) { b.line("F = V + (p/2)\xC2\xB7u"); b.line("p/2 = " + b.r(cf)); }
+        else {
+            b.line(std::string("c = \xE2\x88\x9A(a\xC2\xB2 ") + (hyp ? "+" : "-") + " b\xC2\xB2),  F = C \xC2\xB1 c\xC2\xB7u");
+            b.line("c = \xE2\x88\x9A(" + b.r(a2) + (hyp ? " + " : " - ") + b.r(b2) + ") = " + b.r(cf));
+        }
+        return b.done(value);
+    case MType::Directrices:
+        if (par) { b.line("d: X = -p/2  (perpendicolare all'asse, opposta al fuoco)"); b.line("p/2 = " + b.r(cf)); }
+        else { b.line("d: X = \xC2\xB1" "a\xC2\xB2/c  (perpendicolari all'asse focale)"); b.line("a\xC2\xB2/c = " + b.r(a2 / cf)); }
+        return b.done(value);
+    case MType::Axes:
+        b.line(par ? "asse: per V e F" : "asse focale per C con direzione \xCF\x86;  l'altro perpendicolare");
+        data();
+        return b.done(value);
+    case MType::SemiAxisA:
+        b.line(hyp ? "||PF\xE2\x82\x81| - |PF\xE2\x82\x82|| = 2a  (semiasse trasverso)" : "|PF\xE2\x82\x81| + |PF\xE2\x82\x82| = 2a  (semiasse maggiore)");
+        return b.done("a = " + b.r(a));
+    case MType::SemiAxisB:
+        b.line(hyp ? "b = \xE2\x88\x9A(c\xC2\xB2 - a\xC2\xB2)" : "b = \xE2\x88\x9A(a\xC2\xB2 - c\xC2\xB2)");
+        b.line(hyp ? "b = \xE2\x88\x9A(" + b.r(sq(cf)) + " - " + b.r(a2) + ")" : "b = \xE2\x88\x9A(" + b.r(a2) + " - " + b.r(sq(cf)) + ")");
+        return b.done("b = " + b.r(bb));
+    case MType::Eccentricity:
+        if (par) { b.line("e = |PF|/d(P, d) = 1"); return b.done("e = 1"); }
+        b.line("e = c/a  (ellisse < 1, iperbole > 1)");
+        b.line("e = " + b.r(cf) + "/" + b.r(a));
+        return b.done("e = " + b.r(cf / a));
+    case MType::Asymptotes:
+        b.line("Y = \xC2\xB1(b/a)X  (assi: y - y\xE2\x82\x80 = \xC2\xB1(b/a)(x - x\xE2\x82\x80))");
+        b.line("b/a = " + b.r(bb / a));
+        return b.done(value);
+    case MType::ConicParam:
+        if (par) { b.line("p = distanza fuoco-direttrice = 2|VF|"); return b.done("p = " + b.r(num(c.p))); }
+        b.line("p = b\xC2\xB2/a  (semilato retto)");
+        b.line("p = " + b.r(b2) + "/" + b.r(a));
+        return b.done("p = " + b.r(b2 / a));
+    case MType::Area:
+        b.line("S = \xCF\x80" "ab");
+        b.line("S = \xCF\x80\xC2\xB7" + b.r(a) + "\xC2\xB7" + b.r(bb));
+        return b.done("S = " + b.r(piTimes(a * bb)));
+    default: return b.undefined();
+    }
+}
+Formula locusFormula(Builder& b, const Object& o, const std::string& value) {
+    cm::Fit f;
+    if (!locusFit(o, f)) return b.undefined();
+    b.line("luogo: " + std::to_string(LocusSamples) + " campioni del punto dipendente");
+    b.line("regressione: retta, circonferenza, conica (minimi quadrati)");
+    b.line("residuo massimo = " + b.n(f.residual) + "  (tolleranza 1E-06)");
+    return b.done(value);
+}
 const char* titleOf(MType t) {
     switch (t) {
     case MType::Coordinates: return "Coordinate del punto";
@@ -302,6 +405,16 @@ const char* titleOf(MType t) {
     case MType::PencilParam: return "Parametro del fascio";
     case MType::PencilCenter: return "Centro del fascio";
     case MType::PencilThrough: return "Membro del fascio per un punto";
+    case MType::ConicType: return "Tipo di conica";
+    case MType::Vertices: return "Vertici";
+    case MType::Foci: return "Fuochi";
+    case MType::Directrices: return "Direttrici";
+    case MType::Axes: return "Assi di simmetria";
+    case MType::SemiAxisA: return "Semiasse a";
+    case MType::SemiAxisB: return "Semiasse b";
+    case MType::Eccentricity: return "Eccentricit\xC3\xA0";
+    case MType::Asymptotes: return "Asintoti";
+    case MType::ConicParam: return "Parametro p";
     default: return "Formula";
     }
 }
@@ -327,6 +440,19 @@ Formula formulaOf(const State& s, const MSpec& m) {
     auto twoCircles = [&] { return ops.size() == 2 && opCircle(s, ops[0], c1, false) && opCircle(s, ops[1], c2, false); };
     auto twoLines = [&] { return ops.size() == 2 && opLine(s, ops[0], l1) && opLine(s, ops[1], l2); };
     if (!meas.ok && m.type != MType::Slope) return b.undefined();
+    // v1.25.0 parti 6-8: una conica o un luogo da solo
+    if (ops.size() == 1 && first->kind == Kind::Locus && m.type != MType::Label) return locusFormula(b, *first, value);
+    if (ops.size() == 1 && first->kind == Kind::Conic && m.type != MType::Label) return conicFormula(b, m.type, *first, value);
+    cm::Canonical k1;
+    cm::Quadric qk;
+    double kq[6]{};
+    auto withConic = [&](auto&& other) {
+        if (ops.size() != 2) return false;
+        for (std::size_t i = 0; i < 2; ++i)
+            if (opConic(s, ops[i], k1) && opQuadric(s, ops[i], qk) && niceQuadric(qk, kq) && other(ops[1 - i])) return true;
+        return false;
+    };
+    auto conicText = [&] { return quadricText(qk, b.fmt()); };
     switch (m.type) {
     case MType::Coordinates:
         b.line("P = (x, y)");
@@ -428,6 +554,14 @@ Formula formulaOf(const State& s, const MSpec& m) {
             b.line("d(C, retta) = |axC+byC+c|/" + std::string(kRoot) + "(a" + kSq + "+b" + kSq + ") vs r");
             const Q a = num(l.a), bb = num(l.b);
             b.line("d = " + b.r(absQ(a * num(c1.x) + bb * num(c1.y) + num(l.c)) / root(sq(a) + sq(bb))) + ",  r = " + b.r(root(num(c1.r * c1.r))));
+        } else if (withConic([&](Id id) { return opPoint(s, id, p); })) {           // GA-68
+            ana::Pt f[2];
+            const int nf = cm::foci(k1, f);
+            b.line("f(x, y) = " + conicText());
+            b.line("f(P) = " + b.n(quadricAt(kq, p)) + (nf > 0 ? ",  f(F) = " + b.n(quadricAt(kq, f[0])) + "  (stesso segno: interno)" : std::string()));
+        } else if (withConic([&](Id id) { return opLine(s, id, l1); })) {
+            b.line("{ " + lineName(b, niceLine(l1)) + " ;  " + conicText() + " }");
+            b.line("sostituzione: 2\xC2\xB0 grado, \xCE\x94 > 0 secante, = 0 tangente, < 0 esterna");
         } else if (twoCircles()) {
             b.line("d = |C₁C₂| vs r₁+r₂ e |r₁-r₂|");
             b.line("d = " + b.n(std::hypot(c2.x - c1.x, c2.y - c1.y)) + ",  r₁+r₂ = " + b.n(c1.r + c2.r) + ",  |r₁-r₂| = " +
@@ -448,6 +582,12 @@ Formula formulaOf(const State& s, const MSpec& m) {
         } else if (twoCircles()) {
             b.line("{ " + circleGeneralText(c1.x, c1.y, c1.r, b.fmt()) + " ;  " + circleGeneralText(c2.x, c2.y, c2.r, b.fmt()) + " }");
             b.line("sottrazione: asse radicale, poi retta-circonferenza");
+        } else if (withConic([&](Id id) { return opLine(s, id, l1); })) {          // GA-68
+            b.line("{ " + lineName(b, niceLine(l1)) + " ;  " + conicText() + " }");
+            b.line("sostituzione: equazione di 2\xC2\xB0 grado");
+        } else if (withConic([&](Id id) { return opCircle(s, id, c1, false); })) {
+            b.line("{ " + circleGeneralText(c1.x, c1.y, c1.r, b.fmt()) + " ;  " + conicText() + " }");
+            b.line("x = xC + r cos \xCE\xB8, y = yC + r sin \xCE\xB8: equazione di 4\xC2\xB0 grado in tan(\xCE\xB8/2)");
         } else return b.undefined();
         return b.done(value);
     }
@@ -546,6 +686,18 @@ Formula formulaIndex(int page) {
         {"Fasci", "proprio: y - y₀ = k(x - x₀)", "improprio: y = mx + k  (x = k)", "circonferenze: f₁ + k·f₂ = 0",
          "k = -1: asse radicale", "k per P: f₁(P) + k·f₂(P) = 0", "tangenti da P: T = C + r·rot(±α)(P-C)/|PC|",
          "tangenti comuni: d(C₁, t) = r₁, d(C₂, t) = r₂", "cos θ = (u·v)/(|u||v|)"},
+        // v1.25.0 parti 6-7
+        {"Parabola", "y = ax² + bx + c  (asse verticale)", "V = (-b/(2a), -Δ/(4a)),  Δ = b² - 4ac",
+         "F = (-b/(2a), (1-Δ)/(4a))", "direttrice: y = -(1+Δ)/(4a)", "fuoco e direttrice: |PF| = d(P, d)",
+         "p = d(F, d) = 1/(2|a|)", "Y² = 2pX  (X lungo l'asse dal vertice)", "e = 1"},
+        {"Ellisse e iperbole", "ellisse: x²/a² + y²/b² = 1,  c² = a² - b²", "iperbole: x²/a² - y²/b² = 1,  c² = a² + b²",
+         "fuochi (±c, 0);  vertici (±a, 0), (0, ±b)", "e = c/a  (ellisse < 1, iperbole > 1)",
+         "direttrici: x = ±a²/c;  asintoti: y = ±(b/a)x", "ellisse: |PF₁| + |PF₂| = 2a",
+         "iperbole: ||PF₁| - |PF₂|| = 2a;  xy = k equilatera", "S = πab;  p = b²/a"},
+        {"Coniche e luoghi", "Ax² + Bxy + Cy² + Dx + Ey + F = 0", "B² - 4AC < 0 ellisse, = 0 parabola, > 0 iperbole",
+         "rotazione degli assi: tan 2θ = B/(A - C)", "per 5 punti (mai 4 allineati): una sola conica",
+         "tangente in P₀: la polare di P₀", "retta-conica: Δ > 0 secante, = 0 tangente, < 0 esterna",
+         "luogo: 241 campioni del punto dipendente", "riconosciuto se il residuo è ≤ 1E-06"},
     };
     Formula f;
     const int pg = std::clamp(page, 0, FormulaPages - 1);

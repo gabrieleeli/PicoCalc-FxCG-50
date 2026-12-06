@@ -364,6 +364,49 @@ Scelte della fase 5 (codice in `src/geometry_measure.cpp`):
   lunghezza (19, 29, 30, 37; 36 al quadrato);
 - valori scritti: 29, 30 > 0; 19, 37 ≥ 0; 34 chiede «x,y».
 
+#### 7.2.1 Misure delle coniche e dei luoghi (fase 5 delle parti 6–8)
+
+41 `ConicType` «Tipo conica», 42 `Vertices` «Vertici», 43 `Foci`
+«Fuochi», 44 `Directrices` «Direttrici», 45 `Axes` «Assi», 46 `SemiAxisA`
+«Semiasse a», 47 `SemiAxisB` «Semiasse b», 48 `Eccentricity`
+«Eccentricità», 49 `Asymptotes` «Asintoti», 50 `ConicParam` «Parametro p»
+(nella stessa versione 3 del `.pcgeo`). Valgono anche per coniche e luoghi i
+tipi di prima `Equation` (forma canonica), `GeneralEq`, `Center`, `Area`
+(ellisse), `Incidence`, `Position` e `Intersections`.
+
+- **Una conica**: Equazione, Eq. generale, Tipo, Centro (non per la
+  parabola), Vertici, Fuochi, Direttrici (non per la circonferenza), Assi,
+  Semiassi a e b (non per la parabola), Eccentricità, Asintoti (solo
+  iperbole), Parametro p, Area (solo ellisse), Etichetta: le voci dipendono
+  dal tipo attuale; una conica indefinita le mostra tutte («Undefined»).
+- **Testi**: canonica con gli assi paralleli agli assi cartesiani
+  `(x-1)²/9+(y-2)²/4=1`, parabola `y=ax²+bx+c` / `x=ay²+by+c`, iperbole
+  equilatera `(x-x₀)(y-y₀)=k`; ruotata `X²/a²+Y²/b²=1, φ=30°` (φ nell'unità
+  delle Option); generale con interi primi tra loro se i coefficienti sono
+  razionali (i coefficienti scritti per Conic Equation); tipo «Ellisse
+  (B²-4AC<0)»; punti separati da spazi, rette (`explicitText`) da «; ».
+- **Sola lettura** (testo: niente `@n` né TABLE): 41–45 e 49. **Bloccabili e
+  scrivibili**: 46, 47, 50 (> 0) e 48 (≥ 0), più `Center` e `Area` come per la
+  circonferenza; i sei coefficienti di `ConicEq` diventano variabili del
+  risolutore (come a, b, c di `LineEq`). Unità di lunghezza su 46, 47, 50.
+- **Punto + conica** (GA-68): Incidenza (distanza al primo ordine con segno,
+  negativa dentro; F2 LOCK porta il punto sulla conica) e Posizione
+  «Interno / Sulla conica / Esterno» (interno = regione del fuoco). La
+  **potenza** resta della sola circonferenza: per una conica non c'è una
+  potenza intrinseca (il valore dell'equazione dipende dalla normalizzazione).
+- **Retta + conica**: Posizione «Secante / Tangente / Esterna» e
+  Intersezioni lungo la retta (D13: le linee valgono come rette intere).
+  **Circonferenza + conica**: Intersezioni (al più 4, ordinate sulla
+  circonferenza; «Infinite» se la conica è la stessa circonferenza).
+- **Luogo** (GA-80): Equazione, Eq. generale e Tipo della curva riconosciuta
+  (retta, circonferenza, conica, punto), altrimenti «Equazione non
+  riconosciuta» / «Non riconosciuto»; i termini sotto `LocusTol` = 1e-9
+  (relativa alla scala) valgono zero (rumore della regressione).
+- **Formule**: formula generale, dati e risultato esatto quando a, b, c sono
+  razionali o radicali (b = √(c² − a²), c dalla distanza focale); per punto e
+  conica f(P) e f(F) con i coefficienti della casella. Indice: tre pagine nuove
+  (Parabola, Ellisse e iperbole, Coniche e luoghi): `FormulaPages` = 7.
+
 ### 7.3 `.pcgeo` e sezione `0x0110` versione 3
 
 Stessa codifica della versione 2 (FILE_FORMATS.md) con tre differenze:

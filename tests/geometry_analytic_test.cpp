@@ -945,7 +945,9 @@ void formulas() {
     // GA-71 indice
     bool pages = true;
     for (int i = 0; i < geo::FormulaPages; ++i) pages = pages && !geo::formulaIndex(i).title.empty() && geo::formulaIndex(i).lines.size() == 8;
-    T("GA-71 indice delle formule: quattro pagine", pages && geo::formulaIndex(0).title == "Punti e rette" && geo::formulaIndex(3).title == "Fasci" && geo::formulaIndex(9).title == "Fasci");
+    // v1.25.0 parti 6-7: tre pagine delle coniche e dei luoghi dopo i Fasci
+    T("GA-71 indice delle formule: sette pagine", pages && geo::FormulaPages == 7 && geo::formulaIndex(0).title == "Punti e rette" &&
+      geo::formulaIndex(3).title == "Fasci" && geo::formulaIndex(4).title == "Parabola" && geo::formulaIndex(9).title == "Coniche e luoghi");
     // ogni tipo di misura proposto ha una formula che termina con il valore della casella o un risultato
     State all = s;
     bool every = true;

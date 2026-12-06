@@ -378,14 +378,14 @@ void keyHelp(Rig& r) {
     T("GA-71 Key Help: le pagine dei tasti restano", scr(r) == "help" && g->headerText() == "Key Help 1/3");
     r.key(pk::F6);
     redraw(r);
-    T("GA-71 F6 FORMUL: indice delle formule", scr(r) == "formula-index" && g->headerText() == "Formule 1/4: Punti e rette");
+    T("GA-71 F6 FORMUL: indice delle formule", scr(r) == "formula-index" && g->headerText() == "Formule 1/7: Punti e rette");
     r.key(pk::Right);
     redraw(r);
-    T("GA-71 pagina seguente", g->headerText() == "Formule 2/4: Triangoli");
+    T("GA-71 pagina seguente", g->headerText() == "Formule 2/7: Triangoli");
     r.key(pk::Left);
     r.key(pk::Left);
     redraw(r);
-    T("GA-71 pagina precedente (giro)", g->headerText() == "Formule 4/4: Fasci");
+    T("GA-71 pagina precedente (giro)", g->headerText() == "Formule 7/7: Coniche e luoghi");
     r.key(pk::F1);
     redraw(r);
     T("GA-71 F1 KEYS torna ai tasti", scr(r) == "help" && g->headerText() == "Key Help 1/3");

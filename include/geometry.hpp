@@ -155,7 +155,10 @@ enum class MType : std::uint8_t {
     // v1.25.0 (GA-25...GA-67): geometria analitica del piano; una misura ha al piu' 4 operandi
     LineDistance, Position, Intersections, Midpoint, ImplicitEq, Bisector, Centroid, Circumcenter, Incenter, Orthocenter,
     Circumradius, Inradius, TriangleType, Collinear, Concyclic, Center, GeneralEq, Power, CenterDistance, PencilParam,
-    PencilCenter, PencilThrough, Count
+    PencilCenter, PencilThrough,
+    // v1.25.0 parti 6-8 (GA-68, GA-74, GA-80): coniche e luoghi; Equation (canonica), GeneralEq, Center,
+    // Area (ellisse), Incidence, Position e Intersections valgono anche per coniche e luoghi
+    ConicType, Vertices, Foci, Directrices, Axes, SemiAxisA, SemiAxisB, Eccentricity, Asymptotes, ConicParam, Count
 };
 struct State;
 constexpr std::size_t MaxMeasureOps = 4;
@@ -409,7 +412,7 @@ struct Formula {
 // e il motore esatto lo rappresenta, altrimenti decimale. Indefinita: "Undefined".
 Formula formulaOf(const State& s, const MSpec& m);
 // Indice delle formule (File > Key Help > F6 FORMUL), in sola lettura.
-constexpr int FormulaPages = 4;
+constexpr int FormulaPages = 7;           // v1.25.0 parti 6-7: Parabola, Ellisse e iperbole, Coniche e luoghi
 Formula formulaIndex(int page);
 
 // ---- animazioni -------------------------------------------------------------------

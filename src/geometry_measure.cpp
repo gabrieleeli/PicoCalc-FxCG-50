@@ -54,6 +54,16 @@ const char* mtypeName(MType t) noexcept {
     case MType::PencilParam: return "Parametro k";
     case MType::PencilCenter: return "Centro fascio";
     case MType::PencilThrough: return "k per il punto";
+    case MType::ConicType: return "Tipo conica";
+    case MType::Vertices: return "Vertici";
+    case MType::Foci: return "Fuochi";
+    case MType::Directrices: return "Direttrici";
+    case MType::Axes: return "Assi";
+    case MType::SemiAxisA: return "Semiasse a";
+    case MType::SemiAxisB: return "Semiasse b";
+    case MType::Eccentricity: return "Eccentricit\xC3\xA0";
+    case MType::Asymptotes: return "Asintoti";
+    case MType::ConicParam: return "Parametro p";
     default: return "?";
     }
 }
@@ -62,7 +72,8 @@ bool lockable(MType t) noexcept {
     case MType::Coordinates: case MType::Distance: case MType::Slope: case MType::Direction: case MType::Components: case MType::Radius:
     case MType::Circumference: case MType::Area: case MType::Angle: case MType::Supplementary: case MType::Incidence: case MType::Tangency:
     case MType::Congruence: case MType::LineDistance: case MType::Circumradius: case MType::Inradius: case MType::Center:
-    case MType::Power: case MType::CenterDistance: case MType::PencilParam: return true;
+    case MType::Power: case MType::CenterDistance: case MType::PencilParam:
+    case MType::SemiAxisA: case MType::SemiAxisB: case MType::Eccentricity: case MType::ConicParam: return true;
     default: return false;
     }
 }
@@ -72,7 +83,8 @@ bool yesNoType(MType t) noexcept {
 bool textType(MType t) noexcept {
     switch (t) {
     case MType::Equation: case MType::Label: case MType::Expression: case MType::Position: case MType::Intersections:
-    case MType::ImplicitEq: case MType::Bisector: case MType::TriangleType: case MType::GeneralEq: return true;
+    case MType::ImplicitEq: case MType::Bisector: case MType::TriangleType: case MType::GeneralEq:
+    case MType::ConicType: case MType::Vertices: case MType::Foci: case MType::Directrices: case MType::Axes: case MType::Asymptotes: return true;
     default: return false;
     }
 }
@@ -91,7 +103,8 @@ std::string unitText(const State& s, MType t) {
     const std::string u = std::string(" ") + lengthUnitName(s.options.lengthUnit);
     switch (t) {
     case MType::Distance: case MType::Radius: case MType::Circumference: case MType::Perimeter: case MType::LineDistance:
-    case MType::Circumradius: case MType::Inradius: case MType::CenterDistance: return u;
+    case MType::Circumradius: case MType::Inradius: case MType::CenterDistance:
+    case MType::SemiAxisA: case MType::SemiAxisB: case MType::ConicParam: return u;
     case MType::Area: case MType::Power: return u + "\xC2\xB2";
     default: return {};
     }
@@ -245,6 +258,155 @@ const char* positionName(ana::CirclesPos x) noexcept {
     }
     return "";
 }
+
+// ---- coniche e luoghi (v1.25.0 parti 6-8: GA-68, GA-74, GA-80) ------------------------------
+namespace cm = fx::conicmath;
+bool opConic(const State& s, Id id, cm::Canonical& c) {
+    const Object* x = find(s, id);
+    return x && conicOf(*x, c);
+}
+bool opQuadric(const State& s, Id id, cm::Quadric& q) {
+    const Object* x = find(s, id);
+    cm::Canonical c;
+    if (!x || !conicOf(*x, c)) return false;
+    if (x->def == Def::ConicEq && x->vars.size() == 6) { q = {x->vars[0], x->vars[1], x->vars[2], x->vars[3], x->vars[4], x->vars[5]}; return true; }
+    q = cm::general(c);
+    return true;
+}
+namespace {
+bool equilateral(const cm::Canonical& c) noexcept { return c.type == cm::Type::Hyperbola && std::abs(c.a - c.b) <= 1e-9 * c.a; }
+constexpr double EpsAxis = 1e-9;                     // asse parallelo a un asse cartesiano (radianti)
+// "x²", "(x-1)²", "(y+2)²"; "x", "(x-1)" senza il quadrato
+std::string shifted(const char* v, double c, double scale, std::uint8_t fmt, bool square, double tol = 1e-12) {
+    std::string t = v;
+    if (std::abs(c) > tol * scale) t = "(" + t + (c > 0 ? "-" : "+") + formatNumber(std::abs(c), fmt) + ")";
+    return square ? t + "\xC2\xB2" : t;
+}
+std::string over(const std::string& t, double d, std::uint8_t fmt) {
+    return std::abs(d - 1) <= 1e-12 ? t : t + "/" + formatNumber(d, fmt);
+}
+std::string angleText(const Options& o, double rad, std::uint8_t fmt) {
+    return formatNumber(fromRadians(o, rad), fmt) + (o.angle == 0 ? "\xC2\xB0" : "");
+}
+} // namespace
+const char* conicTypeName(const cm::Canonical& c) noexcept {
+    switch (c.type) {
+    case cm::Type::Ellipse: return cm::isCircle(c) ? "Circonferenza" : "Ellisse";
+    case cm::Type::Parabola: return "Parabola";
+    case cm::Type::Hyperbola: return equilateral(c) ? "Iperbole equilatera" : "Iperbole";
+    }
+    return "";
+}
+bool niceQuadric(const cm::Quadric& q, double k[6], double tol) {
+    k[0] = q.A; k[1] = q.B; k[2] = q.C; k[3] = q.D; k[4] = q.E; k[5] = q.F;
+    double big = 0;
+    for (int i = 0; i < 6; ++i) { if (!std::isfinite(k[i])) return false; big = std::max(big, std::abs(k[i])); }
+    if (big == 0) return false;
+    double first = 0;
+    for (int i = 0; i < 6; ++i) {
+        if (std::abs(k[i]) <= tol * big) k[i] = 0;
+        if (first == 0) first = k[i];
+    }
+    for (int i = 0; i < 6; ++i) k[i] /= first;
+    std::int64_t n[6];
+    if (ana::integerCoefficients(k, 6, n)) for (int i = 0; i < 6; ++i) k[i] = static_cast<double>(n[i]);
+    return true;
+}
+std::string quadricText(const cm::Quadric& q, std::uint8_t fmt, double tol) {
+    double k[6];
+    if (!niceQuadric(q, k, tol)) return "Undefined";
+    static const char* const kVar[6] = {"x\xC2\xB2", "xy", "y\xC2\xB2", "x", "y", ""};
+    double top = 0;
+    for (double v : k) top = std::max(top, std::abs(v));
+    std::string out;
+    for (int i = 0; i < 6; ++i) term(out, k[i], kVar[i], fmt, 1e-12 * top);
+    return out + "=0";
+}
+std::string conicCanonicalText(const Options& o, const cm::Canonical& c, std::uint8_t fmt, double tol) {
+    if (!cm::valid(c)) return "Undefined";
+    const double sc = cm::scale(c), sp = std::sin(c.phi), cp = std::cos(c.phi);
+    const bool alongX = std::abs(sp) <= std::max(EpsAxis, tol), alongY = std::abs(cp) <= std::max(EpsAxis, tol);
+    auto X = [&](bool sq) { return shifted("x", c.x, sc, fmt, sq, tol); };
+    auto Y = [&](bool sq) { return shifted("y", c.y, sc, fmt, sq, tol); };
+    const double a2 = c.a * c.a, b2 = c.b * c.b;
+    switch (c.type) {
+    case cm::Type::Ellipse:
+        if (cm::isCircle(c)) return X(true) + "+" + Y(true) + "=" + formatNumber(a2, fmt);
+        if (alongX) return over(X(true), a2, fmt) + "+" + over(Y(true), b2, fmt) + "=1";
+        if (alongY) return over(X(true), b2, fmt) + "+" + over(Y(true), a2, fmt) + "=1";
+        return over("X\xC2\xB2", a2, fmt) + "+" + over("Y\xC2\xB2", b2, fmt) + "=1, \xCF\x86=" + angleText(o, wrapPi(2 * c.phi) / 2, fmt);
+    case cm::Type::Hyperbola:
+        if (alongX) return over(X(true), a2, fmt) + "-" + over(Y(true), b2, fmt) + "=1";
+        if (alongY) return over(Y(true), a2, fmt) + "-" + over(X(true), b2, fmt) + "=1";
+        if (equilateral(c) && std::abs(std::cos(2 * c.phi)) <= std::max(EpsAxis, tol))
+            return X(false) + Y(false) + "=" + formatNumber((std::sin(2 * c.phi) > 0 ? 0.5 : -0.5) * a2, fmt);
+        return over("X\xC2\xB2", a2, fmt) + "-" + over("Y\xC2\xB2", b2, fmt) + "=1, \xCF\x86=" + angleText(o, wrapPi(2 * c.phi) / 2, fmt);
+    case cm::Type::Parabola: {
+        if (alongX || alongY) {
+            // asse verticale: y = a x² + b x + c; orizzontale: x = a y² + b y + c
+            const double k = (alongY ? sp : cp) > 0 ? 1 / (2 * c.p) : -1 / (2 * c.p);
+            const double h = alongY ? c.x : c.y, v = alongY ? c.y : c.x;
+            std::string out;
+            const double b = -2 * k * h, cc = k * h * h + v;
+            const double eps = tol * std::max({std::abs(k), std::abs(b), std::abs(cc)});
+            term(out, k, alongY ? "x\xC2\xB2" : "y\xC2\xB2", fmt, eps);
+            term(out, b, alongY ? "x" : "y", fmt, eps);
+            term(out, cc, "", fmt, eps);
+            return (alongY ? "y=" : "x=") + out;
+        }
+        return "Y\xC2\xB2=" + formatNumber(2 * c.p, fmt) + "X, \xCF\x86=" + angleText(o, wrapPi(c.phi), fmt);
+    }
+    }
+    return "Undefined";
+}
+std::string linesText(const cm::Line* l, int n, std::uint8_t fmt) {
+    std::string out;
+    for (int i = 0; i < n; ++i) out += (i ? "; " : "") + explicitText(l[i].a, l[i].b, l[i].c, fmt);
+    return n > 0 ? out : std::string("Nessuna");
+}
+std::string pointsText(const cm::Pt* p, int n, std::uint8_t fmt) {
+    std::string out;
+    for (int i = 0; i < n; ++i) out += (i ? " " : "") + pointText(p[i].x, p[i].y, fmt);
+    return n > 0 ? out : std::string("Nessuno");
+}
+std::string locusEquationText(const Options& o, const cm::Fit& f, bool general, std::uint8_t fmt) {
+    switch (f.kind) {
+    case cm::FitKind::Point: return "Punto " + pointText(f.c.x, f.c.y, fmt);
+    case cm::FitKind::Line: return general ? linearText(f.line.a, f.line.b, f.line.c, fmt) : explicitText(f.line.a, f.line.b, f.line.c, fmt);
+    case cm::FitKind::Circle: {
+        if (general) return circleGeneralText(f.c.x, f.c.y, f.r, fmt);
+        const double sc = scaleOf({f.c.x, f.c.y, f.r});
+        return shifted("x", f.c.x, sc, fmt, true, LocusTol) + "+" + shifted("y", f.c.y, sc, fmt, true, LocusTol) + "=" + formatNumber(f.r * f.r, fmt);
+    }
+    case cm::FitKind::Conic: return general ? quadricText(f.q, fmt, LocusTol) : conicCanonicalText(o, f.canon, fmt, LocusTol);
+    default: return "Equazione non riconosciuta";
+    }
+}
+std::string locusTypeText(const cm::Fit& f) {
+    switch (f.kind) {
+    case cm::FitKind::Point: return "Punto";
+    case cm::FitKind::Line: return "Retta";
+    case cm::FitKind::Circle: return "Circonferenza";
+    case cm::FitKind::Conic: return conicTypeName(f.canon);
+    default: return "Non riconosciuto";
+    }
+}
+const char* positionName(cm::LinePos x) noexcept {
+    switch (x) {
+    case cm::LinePos::Secant: return "Secante";
+    case cm::LinePos::Tangent: return "Tangente";
+    case cm::LinePos::External: return "Esterna";
+    }
+    return "";
+}
+const char* positionName(cm::PointPos x) noexcept {
+    switch (x) {
+    case cm::PointPos::Inside: return "Interno";
+    case cm::PointPos::On: return "Sulla conica";
+    case cm::PointPos::Outside: return "Esterno";
+    }
+    return "";
+}
 } // namespace detail
 
 namespace {
@@ -335,6 +497,12 @@ bool signedDistance(const State& s, Id point, Id curve, double& d) {
     if (lineOf(s, curve, a, dv)) { d = cross(dv, q - a) / norm(dv); return true; }
     if (roundOf(s, curve, cc, r)) { d = norm(q - cc) - r; return true; }
     if (c->kind == Kind::Function) { double y; if (!evalFunction(s, *c, q.x, y)) return false; d = q.y - y; return true; }
+    cm::Canonical k;
+    if (conicOf(*c, k)) {                                  // v1.25.0 (GA-68): negativa dentro la conica
+        d = cm::distance(k, {q.x, q.y});
+        if (cm::position(k, cm::Pt{q.x, q.y}) == cm::PointPos::Inside) d = -d;
+        return std::isfinite(d);
+    }
     return false;
 }
 // Trasformazione di cui `image` e' l'immagine di `src` (RotationAngle, DilationScale).
@@ -388,7 +556,14 @@ bool analytic(const State& s, const MSpec& m, double v[2], int& n, bool& yes, st
     ana::Pt p, q, t[3];
     ana::Line l1, l2;
     ana::Circle c1, c2;
+    cm::Canonical k1;
     auto pair = [&](ana::Pt x) { v[0] = x.x; v[1] = x.y; n = 2; return true; };
+    auto lineConic = [&] { return ops.size() == 2 && ((opLine(s, ops[0], l1) && opConic(s, ops[1], k1)) || (opLine(s, ops[1], l1) && opConic(s, ops[0], k1))); };
+    auto circleConic = [&] {
+        return ops.size() == 2 && ((opCircle(s, ops[0], c1, false) && opConic(s, ops[1], k1)) || (opCircle(s, ops[1], c1, false) && opConic(s, ops[0], k1)));
+    };
+    const Object* only = ops.size() == 1 ? find(s, ops[0]) : nullptr;
+    const bool locus = only && only->kind == Kind::Locus;
     // (punto, altro) in un ordine qualunque: i = indice del punto
     auto pointAnd = [&](auto&& other) {
         if (ops.size() != 2) return false;
@@ -407,13 +582,15 @@ bool analytic(const State& s, const MSpec& m, double v[2], int& n, bool& yes, st
         else if ((opLine(s, ops[0], l1) && opCircle(s, ops[1], c1, false)) || (opLine(s, ops[1], l1) && opCircle(s, ops[0], c1, false)))
             text = positionName(ana::position(l1, c1));
         else if (opCircle(s, ops[0], c1, false) && opCircle(s, ops[1], c2, false)) text = positionName(ana::position(c1, c2));
+        else if (pointAnd([&](Id id) { return opConic(s, id, k1); })) text = positionName(cm::position(k1, p));      // GA-68
+        else if (lineConic()) text = positionName(cm::position(k1, l1));
         else return false;
         return true;
     }
     case MType::Intersections: {
         n = 0;
         if (ops.size() != 2) return false;
-        ana::Pt x[2];
+        ana::Pt x[4];
         int cnt = 0;
         if (opLine(s, ops[0], l1) && opLine(s, ops[1], l2)) {
             const ana::LinePos lp = ana::position(l1, l2, scaleOfOps(s, ops));
@@ -424,9 +601,19 @@ bool analytic(const State& s, const MSpec& m, double v[2], int& n, bool& yes, st
         } else if (opCircle(s, ops[0], c1, false) && opCircle(s, ops[1], c2, false)) {
             if (ana::position(c1, c2) == ana::CirclesPos::Coincident) { text = "Infinite"; return true; }
             cnt = ana::intersect(c1, c2, x);
+        } else if (lineConic()) {                                                    // GA-68: lungo la retta
+            const ana::Pt p0 = cm::lineFoot({k1.x, k1.y}, l1), d = cm::lineDirection(l1);
+            double t[2];
+            cnt = cm::intersectLine(k1, p0, d, t);
+            for (int i = 0; i < cnt; ++i) x[i] = {p0.x + t[i] * d.x, p0.y + t[i] * d.y};
+        } else if (circleConic()) {                                                  // sulla circonferenza
+            if (cm::isCircle(k1) && ana::distance({k1.x, k1.y}, {c1.x, c1.y}) <= ana::EpsYes * scaleOfOps(s, ops) &&
+                std::abs(k1.a - c1.r) <= ana::EpsYes * scaleOfOps(s, ops)) { text = "Infinite"; return true; }
+            double ang[4];
+            cnt = cm::intersectCircle(k1, {c1.x, c1.y}, c1.r, ang);
+            for (int i = 0; i < cnt; ++i) x[i] = {c1.x + c1.r * std::cos(ang[i]), c1.y + c1.r * std::sin(ang[i])};
         } else return false;
-        text = cnt == 0 ? "Nessuna" : pointText(x[0].x, x[0].y, fmt);
-        if (cnt == 2) text += " " + pointText(x[1].x, x[1].y, fmt);
+        text = cnt == 0 ? "Nessuna" : pointsText(x, cnt, fmt);
         return true;
     }
     case MType::Midpoint:
@@ -478,12 +665,18 @@ bool analytic(const State& s, const MSpec& m, double v[2], int& n, bool& yes, st
         return true;
     }
     case MType::Center:
+        if (ops.size() == 1 && opConic(s, ops[0], k1)) return k1.type != cm::Type::Parabola && pair(cm::center(k1));
         return ops.size() == 1 && opCircle(s, ops[0], c1, true) && pair(ana::Pt{c1.x, c1.y});
-    case MType::GeneralEq:
+    case MType::GeneralEq: {
         n = 0;
+        cm::Quadric qq;
+        cm::Fit fit;
+        if (locus) { if (!locusFit(*only, fit)) return false; text = locusEquationText(s.options, fit, true, fmt); return true; }
+        if (ops.size() == 1 && opQuadric(s, ops[0], qq)) { text = quadricText(qq, fmt); return true; }
         if (ops.size() != 1 || !opCircle(s, ops[0], c1, true)) return false;
         text = circleGeneralText(c1.x, c1.y, c1.r, fmt);
         return true;
+    }
     case MType::Power:
         if (!pointAnd([&](Id id) { return opCircle(s, id, c1, false); })) return false;
         v[0] = ana::power(p, c1);
@@ -514,6 +707,45 @@ bool analytic(const State& s, const MSpec& m, double v[2], int& n, bool& yes, st
         if (!pointAnd([&](Id id) { return opPencil(s, id, pd); })) return false;
         return pencilThrough(pd, p, v[0]) && pencilMemberText(pd, v[0], fmt, text);
     }
+    // ---- v1.25.0 parti 6-7 (GA-74, GA-80): una conica o un luogo
+    case MType::ConicType: {
+        n = 0;
+        cm::Fit fit;
+        if (locus) { if (!locusFit(*only, fit)) return false; text = locusTypeText(fit); return true; }
+        cm::Quadric qq;
+        if (!only || !opConic(s, ops[0], k1) || !opQuadric(s, ops[0], qq)) return false;
+        v[0] = cm::discriminant(cm::normalizedQuadric(qq));
+        text = std::string(conicTypeName(k1)) + (k1.type == cm::Type::Ellipse ? " (B\xC2\xB2-4AC<0)" : k1.type == cm::Type::Parabola ? " (B\xC2\xB2-4AC=0)" : " (B\xC2\xB2-4AC>0)");
+        return true;
+    }
+    case MType::Vertices: case MType::Foci: {
+        n = 0;
+        ana::Pt f[4];
+        if (!only || !opConic(s, ops[0], k1)) return false;
+        const int cnt = m.type == MType::Vertices ? cm::vertices(k1, f) : cm::foci(k1, f);
+        text = pointsText(f, cnt, fmt);
+        return cnt > 0;
+    }
+    case MType::Directrices: case MType::Axes: case MType::Asymptotes: {
+        n = 0;
+        ana::Line ln[2];
+        if (!only || !opConic(s, ops[0], k1)) return false;
+        const int cnt = m.type == MType::Directrices ? cm::directrices(k1, ln) : m.type == MType::Axes ? cm::axes(k1, ln) : cm::asymptotes(k1, ln);
+        text = linesText(ln, cnt, fmt);
+        return cnt > 0;
+    }
+    case MType::SemiAxisA: case MType::SemiAxisB:
+        if (!only || !opConic(s, ops[0], k1) || k1.type == cm::Type::Parabola) return false;
+        v[0] = m.type == MType::SemiAxisA ? k1.a : k1.b;
+        return true;
+    case MType::Eccentricity:
+        if (!only || !opConic(s, ops[0], k1)) return false;
+        v[0] = cm::eccentricity(k1);
+        return std::isfinite(v[0]);
+    case MType::ConicParam:
+        if (!only || !opConic(s, ops[0], k1)) return false;
+        v[0] = cm::semiLatusRectum(k1);
+        return std::isfinite(v[0]);
     default: return false;
     }
 }
@@ -567,6 +799,8 @@ bool raw(const State& s, const MSpec& m, double v[2], int& n, bool& yes, std::st
             const Object* x = o(s, ops[0]);
             if (!x || !x->g.ok) return false;
             if (x->kind == Kind::Circle) { v[0] = m.type == MType::Area ? Pi * x->g.a[2] * x->g.a[2] : TwoPi * x->g.a[2]; return true; }
+            cm::Canonical c;                                      // v1.25.0 (GA-74): area dell'ellisse
+            if (x->kind == Kind::Conic) return m.type == MType::Area && conicOf(*x, c) && cm::area(c, v[0]);
             if (x->kind != Kind::Polygon || !polyVertices(s, *x, pts)) return false;
         } else if (ops.size() == 3 && k(s, ops[0]) == Kind::Point) {
             ana::Pt t[3];                                         // v1.25.0 (GA-49, GA-50): tre punti
@@ -662,6 +896,25 @@ std::vector<MSpec> available(const State& s, const std::vector<Id>& sel) {
         case Kind::Polygon: add(MType::Area, {id}); add(MType::Perimeter, {id}); break;
         case Kind::Function: add(MType::Equation, {id}); break;
         case Kind::Expression: add(MType::Expression, {id}); break;
+        case Kind::Conic: {
+            // v1.25.0 (GA-74): le voci che hanno senso per il tipo attuale (tutte se indefinita)
+            cm::Canonical c;
+            const bool def = conicOf(*o(s, id), c);
+            const bool par = def && c.type == cm::Type::Parabola;
+            for (MType t : {MType::Equation, MType::GeneralEq, MType::ConicType}) add(t, {id});
+            if (!par) add(MType::Center, {id});
+            add(MType::Vertices, {id});
+            add(MType::Foci, {id});
+            if (!def || !cm::isCircle(c)) add(MType::Directrices, {id});
+            add(MType::Axes, {id});
+            if (!par) { add(MType::SemiAxisA, {id}); add(MType::SemiAxisB, {id}); }
+            add(MType::Eccentricity, {id});
+            if (!def || c.type == cm::Type::Hyperbola) add(MType::Asymptotes, {id});
+            add(MType::ConicParam, {id});
+            if (!def || c.type == cm::Type::Ellipse) add(MType::Area, {id});
+            break;
+        }
+        case Kind::Locus: for (MType t : {MType::Equation, MType::GeneralEq, MType::ConicType}) add(t, {id}); break;   // GA-80
         default: break;
         }
         if (k(s, id) != Kind::Function && k(s, id) != Kind::Expression && k(s, id) != Kind::Transform && k(s, id) != Kind::Count) add(MType::Label, {id});
@@ -706,6 +959,13 @@ std::vector<MSpec> available(const State& s, const std::vector<Id>& sel) {
         add(MType::Supplementary, sel);
         if (isSegK(k(s, sel[0])) && isSegK(k(s, sel[1]))) add(MType::Congruence, sel);
         for (MType t : {MType::Position, MType::Intersections, MType::LineDistance}) add(t, sel);
+        return out;
+    }
+    // v1.25.0 (GA-68): punto, linea o circonferenza con una conica
+    if (n == 2 && others.size() == 1 && k(s, others[0]) == Kind::Conic) {
+        if (pts.size() == 1) { add(MType::Incidence, sel); add(MType::Position, sel); }
+        else if (lines.size() == 1) { add(MType::Position, sel); add(MType::Intersections, sel); }
+        else if (rounds.size() == 1 && isCircle(rounds[0])) add(MType::Intersections, sel);
         return out;
     }
     if (n == 2 && pts.size() == 1 && (lines.size() + rounds.size() + funcs.size()) == 1) {
@@ -803,6 +1063,14 @@ Measurement measure(const State& s, const MSpec& m) {
             r.text = square("x", a[0]) + "+" + square("y", a[1]) + "=" + num(a[2] * a[2]);
         } else if (first->kind == Kind::Function) {
             r.text = "y=" + first->text;
+        } else if (first->kind == Kind::Conic) {               // v1.25.0 (GA-74): forma canonica
+            cm::Canonical c;
+            if (!conicOf(*first, c)) { r.ok = false; return r; }
+            r.text = conicCanonicalText(s.options, c, fmt);
+        } else if (first->kind == Kind::Locus) {               // v1.25.0 (GA-80): luogo riconosciuto
+            cm::Fit f;
+            if (!locusFit(*first, f)) { r.ok = false; return r; }
+            r.text = locusEquationText(s.options, f, false, fmt);
         } else r.ok = false;
     }
     return r;
@@ -974,7 +1242,8 @@ Lock prepareValue(const State& s, const MSpec& m, double v0, double v1) {
         fail("Math ERROR: valore non positivo");
     if ((m.type == MType::Angle || m.type == MType::Supplementary) && !(l.v[0] >= 0 && l.v[0] <= Pi)) fail("Math ERROR: angolo da 0 a 180");
     if ((m.type == MType::Circumradius || m.type == MType::Inradius) && !(l.v[0] > 0)) fail("Math ERROR: valore non positivo");
-    if ((m.type == MType::LineDistance || m.type == MType::CenterDistance) && !(l.v[0] >= 0)) fail("Math ERROR: valore negativo");
+    if ((m.type == MType::LineDistance || m.type == MType::CenterDistance || m.type == MType::Eccentricity) && !(l.v[0] >= 0)) fail("Math ERROR: valore negativo");
+    if ((m.type == MType::SemiAxisA || m.type == MType::SemiAxisB || m.type == MType::ConicParam) && !(l.v[0] > 0)) fail("Math ERROR: valore non positivo");
     if (s.locks.size() >= MaxLocks && !isLocked(s, m)) fail("Memory ERROR: oltre 64 blocchi");
     return l;
 }

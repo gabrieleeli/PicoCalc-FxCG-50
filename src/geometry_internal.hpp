@@ -111,4 +111,27 @@ bool conicPoint(const Object& conic, double t, double& x, double& y) noexcept;
 bool conicProject(const Object& conic, double x, double y, double& t) noexcept;
 double conicDistance(const Object& conic, double x, double y) noexcept;
 double locusDistance(const Object& locus, double x, double y) noexcept;   // ai segmenti tra i campioni
+// ---- v1.25.0 parti 6-8: misure delle coniche e dei luoghi (geometry_measure.cpp) ----------
+bool opConic(const State& s, Id id, conicmath::Canonical& c);
+// Coefficienti A..F: quelli scritti (Conic Equation) o quelli della forma canonica.
+bool opQuadric(const State& s, Id id, conicmath::Quadric& q);
+// "Ellisse", "Circonferenza", "Parabola", "Iperbole", "Iperbole equilatera".
+const char* conicTypeName(const conicmath::Canonical& c) noexcept;
+// "4x²+9y²-36=0" (interi primi tra loro se i coefficienti sono razionali, altrimenti il
+// primo coefficiente vale 1).
+std::string quadricText(const conicmath::Quadric& q, std::uint8_t fmt, double tol = 1e-12);
+bool niceQuadric(const conicmath::Quadric& q, double k[6], double tol = 1e-12);    // i coefficienti di quadricText
+// Equazione canonica: assi paralleli agli assi cartesiani "(x-1)²/9+(y-2)²/4=1",
+// "y=ax²+bx+c", "xy=k"; ruotata "X²/9+Y²/4=1, φ=30°" (X, Y lungo gli assi dal centro).
+std::string conicCanonicalText(const Options& o, const conicmath::Canonical& c, std::uint8_t fmt, double tol = 1e-12);
+std::string linesText(const conicmath::Line* l, int n, std::uint8_t fmt);    // "x=-4; x=4"
+std::string pointsText(const conicmath::Pt* p, int n, std::uint8_t fmt);     // "(-3, 0) (3, 0)"
+// Luogo riconosciuto (GA-80): equazione (canonica o generale) e tipo; altrimenti
+// "Equazione non riconosciuta" / "Non riconosciuto". I termini sotto LocusTol (relativa alla
+// scala: rumore della regressione) valgono zero.
+constexpr double LocusTol = 1e-9;
+std::string locusEquationText(const Options& o, const conicmath::Fit& f, bool general, std::uint8_t fmt);
+std::string locusTypeText(const conicmath::Fit& f);
+const char* positionName(conicmath::LinePos x) noexcept;     // Secante, Tangente, Esterna
+const char* positionName(conicmath::PointPos x) noexcept;    // Interno, Sulla conica, Esterno
 } // namespace fx::geo::detail

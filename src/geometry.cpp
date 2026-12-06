@@ -264,6 +264,7 @@ bool solverVar(const Object& o, std::size_t k) noexcept {
     case Def::PointSlope: return o.flag == 0 && k == 0;
     case Def::LineEq: case Def::CircleEq: return k < 3;
     case Def::PencilLine: case Def::PencilParallel: case Def::PencilCircle: return k == 0;
+    case Def::ConicEq: return k < 6;                 // v1.25.0 parti 6-8: A..F della conica scritta
     default: return false;
     }
 }
