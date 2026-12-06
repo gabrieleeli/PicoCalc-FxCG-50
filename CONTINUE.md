@@ -2,14 +2,18 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
+> **v1.28.0 IN CORSO — Financial alla parità (capitolo 7), solo sulla
+> Pimoroni Pico Plus 2 W.** Branch **`claude/bold-planck-gk3piw`** (base
+> `main` = `800b325`, merge della PR #11 della v1.27.0). Il punto di ripresa
+> è la §2.0. PR e tag solo con la conferma del proprietario.
+>
 > **v1.27.0 FATTA — Conic Graphs alla parità (5-48/5-49, 5-59…5-61, Modify
 > 5-36…5-38), Available, solo sulla Pimoroni Pico Plus 2 W.** Branch
-> **`claude/eloquent-meitner-ykb4h4`** (fasi 0–5, base `main` = `af59b99`);
-> **PR e tag `v1.27.0` non ancora fatti**: solo con la conferma del
-> proprietario. Prossima: **Financial v1.28.0**. Il punto di ripresa è la §2.
-> Fonte della v1.27.0: Guida dell'utilizzatore fx-CG50 in italiano (software
-> 3.00), letta dalla storia di git (`b527364`) solo come descrizione del
-> comportamento, mai di nuovo nell'albero.
+> `claude/eloquent-meitner-ykb4h4`, **unita in `main` con la PR #11**
+> (`800b325`); **tag `v1.27.0` non ancora pubblicato** (solo con la conferma
+> del proprietario). Fonte: Guida dell'utilizzatore fx-CG50 in italiano
+> (software 3.00), letta dalla storia di git (`b527364`) solo come
+> descrizione del comportamento, mai di nuovo nell'albero.
 >
 > **v1.26.0 FATTA — Dyna Graph alla parità (5-42…5-44), Available.**
 > Branch `claude/charming-lamport-o8enbn`, unita in `main` con la **PR #10**;
@@ -117,8 +121,9 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.24.0 | **Recursion** (5-45…5-49) alla parità → **Available**; **migrazioni della flash interna tolte** (nessun soffitto; avviso in sola lettura per chi salta la v1.23.0) | **fatta** (PR #8 unita) |
 | v1.25.0 | **geometria analitica completa del piano in Geometry** (scelta del proprietario al posto di Dyna Graph): punti notevoli, rette e circonferenze da equazione, tangenti, fasci, coniche, luoghi, Formule | **fatta** (PR #9 unita, `5f6a30a`, tag `v1.25.0`) |
 | v1.26.0 | **Dyna Graph** (5-42…5-44): BUILT-IN, Locus, Dynamic Graph Memory → Available | **fatta** (PR #10 unita, `9f24db2`, tag `v1.26.0`) |
-| **v1.27.0** | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38) sul modulo comune `fx::conicmath`: RECT, POL, PARAM, MODIFY, FORMAT, G-SOLVE per tipo → Available | **IN CORSO** (branch `claude/eloquent-meitner-ykb4h4`) |
-| v1.28.0… | Financial, Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
+| v1.27.0 | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38) sul modulo comune `fx::conicmath`: RECT, POL, PARAM, MODIFY, FORMAT, G-SOLVE per tipo → Available | **fatta** (PR #11 unita, `800b325`; tag da fare) |
+| **v1.28.0** | **Financial** (cap. 7): nove pagine, SET UP (Payment, Date Mode, Periods/YR., Graph Color), GRAPH e TRACE, Cost/Sell/Margin, Depreciation, Bond, anno di 360 giorni, funzioni di Run-Matrix e Program → Available | **IN CORSO** (branch `claude/bold-planck-gk3piw`) |
+| v1.29.0… | Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
 (niente codice, grafica o testi copiati da Casio); `ANALISI_FONTI_v<ver>.md`
@@ -369,7 +374,36 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.0 Stato del branch `claude/eloquent-meitner-ykb4h4` (v1.27.0 fatta)
+### 2.0 Stato del branch `claude/bold-planck-gk3piw` (v1.28.0, Financial)
+
+Obiettivo: **Financial alla parità completa** con la fx-CG50 (capitolo 7
+«Calcoli finanziari») → Available, solo sulla Pimoroni Pico Plus 2 W; Pico 2 W
+congelato (immagine identica alla v1.27.0 salvo i byte della versione,
+`architecture_test` invariato). Base `main` = `800b325` (merge della PR #11,
+v1.27.0). Fonte: Guida dell'utilizzatore fx-CG50 in italiano (software
+3.00), capitolo 7 (PDF 274–293), 8-48…8-50 (PDF 341–343), 1-29/1-32 (OPTN e
+VARS › FINANCE), Setup 1-3x, MEMORY 13-x, errori α-x; letta dalla storia di
+git (`b527364`) solo come descrizione del comportamento, **mai ricommittata**.
+Il manuale inglese v3.60 non è scaricabile da questo ambiente (casio.co.uk
+risponde 403 ai client automatici): le voci dubbie sono segnate in
+ANALISI_FONTI_v1.28.0.
+
+Build di riferimento della v1.27.0 (fase 0) nel worktree separato
+`/home/user/ref127` (`800b325`): Plus **4 029 132 B** (come BUILD_STATUS della
+v1.27.0; 34 100 B alla riga informativa 0x3E0000, non un soffitto), Pico 2 W
+**1 957 784 B** (SHA-256 dell'UF2 `b99a1a79…`), entrambe senza warning del
+compilatore.
+
+| Fase | Che cosa | Stato |
+|---|---|---|
+| 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero (v1.27.0 unita con la PR #11, tag non pubblicato), build di riferimento | fatta |
+| 1 | `docs/reports/ANALISI_FONTI_v1.28.0.md`: tabella FN, decisioni Q, differenze D, tolleranze | da fare |
+| 2 | nucleo puro `fx::fin`, `financial_test`, `tests/financial_reference.py --check` | da fare |
+| 3 | controller `src/apps/financial_app.cpp`, integrazioni, `financial_flow_test`, Financial **Available** | da fare |
+| 4 | cancello | da fare |
+| 5 | chiusura: `VERSION` 1.28.0 e documentazione | da fare |
+
+### 2.0bis Stato del branch `claude/eloquent-meitner-ykb4h4` (v1.27.0 fatta, unita con la PR #11)
 
 Obiettivo: **Conic Graphs alla parità completa** con la fx-CG50 → Available,
 solo sulla Pimoroni Pico Plus 2 W (Pico 2 W congelato: immagine identica
@@ -506,13 +540,12 @@ nuove 318–339.
 
 1. Fatto: tag e release `v1.25.0`; PR #10 unita in `main`, tag e release
    `v1.26.0` (note in `docs/releases/v1.26.0.md`) con `release.yml`.
-2. **v1.27.0 — Conic Graphs**: fatta (§2.0) sul branch
-   `claude/eloquent-meitner-ykb4h4`. **Da fare con la conferma del
-   proprietario**: PR verso `main`, poi tag e release `v1.27.0` con
-   `release.yml` (note in `docs/releases/v1.27.0.md`).
-3. **v1.28.0 — Financial** (cap. 7): tabella di parità prima del codice;
-   schermate dalla **376**, prove su hardware dalla **HW-485**; il Pico 2 W
-   resta congelato.
+2. **v1.27.0 — Conic Graphs**: fatta (§2.0bis), **unita in `main` con la
+   PR #11** (`800b325`). **Da fare con la conferma del proprietario**: tag e
+   release `v1.27.0` con `release.yml` (note in `docs/releases/v1.27.0.md`).
+3. **v1.28.0 — Financial** (cap. 7): in corso (§2.0) sul branch
+   `claude/bold-planck-gk3piw`; schermate dalla **376**, prove su hardware
+   dalla **HW-485**; il Pico 2 W resta congelato.
 4. **Collaudo fisico** appena c'è la PicoCalc: HW-417…HW-440 (v1.25.0),
    HW-441…HW-462 (v1.26.0) e HW-463…HW-484 (v1.27.0: leggibilità delle
    formule a due livelli e delle icone, HW-465; tempo del disegno, HW-469), in particolare la fluidità dell'animazione e del

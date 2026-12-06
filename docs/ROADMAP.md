@@ -1,4 +1,4 @@
-# Roadmap — dopo la v1.27.0
+# Roadmap — dopo la v1.27.0 (v1.28.0 in corso)
 
 **Piano dalla v1.17.0** ([reports/ANALISI_FONTI_v1.17.0.md](reports/ANALISI_FONTI_v1.17.0.md)):
 la v1.17.0 è la **base di tutte le modalità** (ogni modalità del registro si
@@ -25,8 +25,8 @@ budget, relay, documentazione) e un solo commit su `main`.
 | v1.24.0 | **Recursion** (5-45…5-49, fatta) e **migrazioni della flash interna tolte** | tre successioni an bn cn, tipi an = f(n), an+1, an+2, origine a0/a1, tabella a passi con Σ, GPH-CON/PLT, PHASE, WEB a linee con il giudizio di convergenza, TRACE/ZOOM/SKETCH, Dual Screen T+G, VARS › RECURSION; Recursion **Available**. Niente più copia del LittleFS della v1.22.1 né importazione della v1.8.0: nessun soffitto, budget del 90 % unico limite; avviso in sola lettura per chi salta la v1.23.0, [reports/ANALISI_FONTI_v1.24.0.md](reports/ANALISI_FONTI_v1.24.0.md) | Plus |
 | v1.25.0 | **geometria analitica del piano in Geometry** (fatta, PR #9 unita in `5f6a30a`, tag `v1.25.0`; scelta del proprietario al posto di Dyna Graph) | punti notevoli, rette e circonferenze da equazione, tangenti, due circonferenze, fasci, coniche con gli elementi legati, luoghi riconosciuti, 32 misure nuove, Formule con i risultati esatti, `.pcgeo` v3; modulo comune delle coniche `fx::conicmath` (anche per Conic Graphs), [reports/ANALISI_FONTI_v1.25.0.md](reports/ANALISI_FONTI_v1.25.0.md) | Plus |
 | v1.26.0 | **Dyna Graph** (5-42…5-44, fatta, PR #10 dal branch `claude/charming-lamport-o8enbn`, tag `v1.26.0`) | lista condivisa con Graph (Y=, r=, Param) con la selezione propria, BUILT-IN, VAR/SEL/SET/SPEED, Stop&Go, Cont/Stop, AC con il menu della velocità, Locus, Y=Draw Speed, Fade I/O, Dynamic Graph Memory e DYNA MEM, D SelOn/D Var/…/DrawDyna anche nel CATALOG, `.pcdyna` e sezione `0x0105` v2; Dyna Graph **Available**, [reports/ANALISI_FONTI_v1.26.0.md](reports/ANALISI_FONTI_v1.26.0.md) | Plus |
-| v1.27.0 | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38; fatta sul branch `claude/eloquent-meitner-ykb4h4`, PR e tag con la conferma del proprietario) | RECT (9 modelli), POL e PARAM con tutti i modelli delle liste, coefficienti con le condizioni, MODIFY, FORMAT, G-SOLVE per tipo (anche sulle forme POL e PARAM), TRACE, ZOOM, SKETCH, PAN, V-Window e Setup condivisi, strisce di eActivity, voce CONICS in MEMORY, `.pcconic` e sezione `0x0108` v2 (sul modulo comune `fx::conicmath` della v1.25.0) → Available, [reports/ANALISI_FONTI_v1.27.0.md](reports/ANALISI_FONTI_v1.27.0.md) | Plus |
-| **v1.28.0** | **Financial** (cap. 7, la prossima) | Cost/Sell/Margin, Depreciation, Bond, grafici, 360 giorni | Plus |
+| v1.27.0 | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38; fatta, PR #11 dal branch `claude/eloquent-meitner-ykb4h4` unita in `800b325`, tag con la conferma del proprietario) | RECT (9 modelli), POL e PARAM con tutti i modelli delle liste, coefficienti con le condizioni, MODIFY, FORMAT, G-SOLVE per tipo (anche sulle forme POL e PARAM), TRACE, ZOOM, SKETCH, PAN, V-Window e Setup condivisi, strisce di eActivity, voce CONICS in MEMORY, `.pcconic` e sezione `0x0108` v2 (sul modulo comune `fx::conicmath` della v1.25.0) → Available, [reports/ANALISI_FONTI_v1.27.0.md](reports/ANALISI_FONTI_v1.27.0.md) | Plus |
+| **v1.28.0** | **Financial** (cap. 7, in corso sul branch `claude/bold-planck-gk3piw`) | Cost/Sell/Margin, Depreciation, Bond, GRAPH e TRACE, Date Mode 360, Periods/YR., Graph Color, funzioni Bond_PRC/Bond_YLD e comandi di SET UP in Run-Matrix e Program → Available | Plus |
 | v1.29.0 | Spreadsheet (cap. 9) | SEQ, SORT, CellIf/CellProd, formattazione condizionale, GRAPH e CALC dalle celle | Plus |
 | v1.30.0 | Picture Plot (cap. 15) | fotogrammi, AXTRANS, Plot List, Fade I/O | Plus |
 | v1.31.0 | Memory, System e Link (cap. 11–13) | Link: più file, immagini dello schermo | Plus |
@@ -57,8 +57,9 @@ successive **scalano di uno** (Dyna Graph v1.26.0 … chiusura v1.33.0). La
 PR #10 e pubblicata con il tag `v1.26.0`. La
 **v1.27.0** porta Conic Graphs alla parità ed è Available
 ([reports/SVILUPPO_v1.27.0.md](reports/SVILUPPO_v1.27.0.md)), sul branch
-`claude/eloquent-meitner-ykb4h4` (base `main` = `af59b99`). La prossima è
-**Financial** (v1.28.0).
+`claude/eloquent-meitner-ykb4h4` (base `main` = `af59b99`), unita con la
+PR #11 (`800b325`). **Financial** (v1.28.0) è in corso sul branch
+`claude/bold-planck-gk3piw`.
 
 **Budget della Plus nella v1.27.0**: immagine di **4 029 132 B** (+43 572 B
 sulla v1.26.0), restano **10 111 898 B** nel budget del 90 %; il controllo in
