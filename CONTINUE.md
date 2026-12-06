@@ -383,7 +383,7 @@ compilatore.
 | Fase | Che cosa | Stato |
 |---|---|---|
 | 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero, build di riferimento | fatta |
-| 1 | `docs/reports/ANALISI_FONTI_v1.27.0.md`: tabella CG-01…, liste dei modelli con le fonti, decisioni Q, differenze D | da fare |
+| 1 | `docs/reports/ANALISI_FONTI_v1.27.0.md`: 30 modelli (9 RECT, 15 POL, 6 PARAM) con fonte e certezza, tabella CG-01…CG-75, decisioni Q1–Q21, differenze D1–D8 | fatta; **in attesa della conferma** dei modelli incerti (§2.4 e §10: P1, P3, L13–L15, L4/L9, parabola polare, condizioni di L5–L7) prima della fase 2 |
 | 2 | nucleo puro (`fx::conic` sopra `fx::conicmath`), un test per voce, riferimento Python | da fare |
 | 3 | controller e integrazioni dietro `FXAI_MODE_CONICGRAPHS`, Conic → Available | da fare |
 | 4 | cancello: test due profili anche `--sanitize --tsan`, fuzzing ≥ 300 s, simulatore (nuove dalla 354), firmware, relay 15/15 | da fare |
