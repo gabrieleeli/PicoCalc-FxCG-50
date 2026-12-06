@@ -3,6 +3,7 @@
 // della casella di misura, delle anteprime degli strumenti e delle schermate
 // Key Help, Edit Animation e tabella. Grafica propria del progetto.
 #include "apps.hpp"
+#include "conic_math.hpp"
 #include "font_renderer.hpp"
 #include "geometry.hpp"
 #include "geometry_ui.hpp"
@@ -125,6 +126,67 @@ struct Painter {
             have = true;
         }
     }
+    // v1.25.0 (GA-72): conica campionata nella finestra visibile, senza allocazioni.
+    // Ellisse: un giro; iperbole: i due rami C ± a cosh s u + b sinh s v; parabola:
+    // V + (p t²/2) u + p t v; |s| e |t| fino a uscire dal cerchio che contiene la finestra.
+    void conic(const geo::Object& o, std::uint16_t col, bool sel) {
+        conicmath::Canonical k;
+        if (!geo::conicOf(o, k)) return;
+        double x0, y0, x1, y1;
+        geo::toPlane(s.view, ui::ScreenW, AreaH, 0, bottom - AreaTop, x0, y0);
+        geo::toPlane(s.view, ui::ScreenW, AreaH, ui::ScreenW, 0, x1, y1);
+        double R = 0;
+        for (double cx : {x0, x1}) for (double cy : {y0, y1}) R = std::max(R, std::hypot(cx - k.x, cy - k.y));
+        R += 2 / s.view.scale;
+        const double ux = std::cos(k.phi), uy = std::sin(k.phi);
+        const int n = static_cast<int>(std::clamp(4.0 * R * s.view.scale / 3.0, 48.0, 1440.0));
+        auto polyline = [&](double t0, double t1, int steps, auto&& at) {
+            double px = 0, py = 0;
+            for (int i = 0; i <= steps; ++i) {
+                double u, v;
+                at(t0 + (t1 - t0) * i / steps, u, v);
+                double sx, sy;
+                map(k.x + u * ux - v * uy, k.y + u * uy + v * ux, sx, sy);
+                if (i > 0) line(px, py, sx, sy, col, o.style.lineStyle, sel);
+                px = sx; py = sy;
+            }
+        };
+        switch (k.type) {
+        case conicmath::Type::Ellipse: {
+            const int m = static_cast<int>(std::clamp(k.a * s.view.scale * 2 * M_PI / 3.0, 24.0, 1440.0));
+            polyline(0, 2 * M_PI, m, [&](double t, double& u, double& v) { u = k.a * std::cos(t); v = k.b * std::sin(t); });
+            break;
+        }
+        case conicmath::Type::Hyperbola: {
+            const double S = std::acosh(std::max(1.0, R / k.a)) + 0.01;
+            for (double side : {1.0, -1.0})
+                polyline(-S, S, n, [&](double t, double& u, double& v) { u = side * k.a * std::cosh(t); v = k.b * std::sinh(t); });
+            break;
+        }
+        case conicmath::Type::Parabola: {
+            const double T = std::min(R / k.p, std::sqrt(2 * R / k.p)) + 0.01;
+            polyline(-T, T, n, [&](double t, double& u, double& v) { u = k.p * t * t / 2; v = k.p * t; });
+            break;
+        }
+        }
+    }
+    // v1.25.0 (GA-79): luogo dai campioni della cache; si interrompe dove il punto e'
+    // indefinito e sui salti troppo lunghi (rami all'infinito).
+    void locus(const geo::Object& o, std::uint16_t col, bool sel) {
+        const conicmath::Pt* pts;
+        const std::size_t n = geo::locusSamples(o, pts);
+        const double jump = 4.0 * (ui::ScreenW + AreaH);
+        bool have = false;
+        double px = 0, py = 0;
+        for (std::size_t i = 0; i < n; ++i) {
+            if (!std::isfinite(pts[i].x) || !std::isfinite(pts[i].y)) { have = false; continue; }
+            double sx, sy;
+            map(pts[i].x, pts[i].y, sx, sy);
+            if (have && std::hypot(sx - px, sy - py) < jump) line(px, py, sx, sy, col, o.style.lineStyle, sel);
+            px = sx; py = sy;
+            have = true;
+        }
+    }
     void fill(const geo::Object& o) {
         if (o.style.area == geo::NoArea) return;
         const std::uint16_t col = gfx::Canvas::blend(paletteColor(o.style.area), Bg, o.style.paint ? 70 : 140);
@@ -194,6 +256,14 @@ std::string toolPrompt(const View& v) {
     case Tool::Scroll: return "SCROLL: frecce, EXIT finisce";
     case Tool::Move: return "MOVE: frecce, EXE posa, AC annulla";
     case Tool::SlopePoint: return "Line Point-Slope: punto (EXE)";
+    case Tool::ConicPoints: {                        // v1.25.0: Draw > Conic
+        static const char* const vf[] = {"vertice", "fuoco"};
+        static const char* const foci[] = {"primo fuoco", "secondo fuoco", "punto della curva"};
+        const char* what = v.conicBy == geo::ConicBy::VertexFocus ? vf[std::min<std::size_t>(k, 1)]
+                         : v.conicBy == geo::ConicBy::FivePoints ? nullptr : foci[std::min<std::size_t>(k, 2)];
+        if (!what) return "Conic 5 Points: punto " + std::to_string(k + 1);
+        return std::string(v.conicBy == geo::ConicBy::VertexFocus ? "Parabola: " : v.conicBy == geo::ConicBy::EllipseFoci ? "Ellipse: " : "Hyperbola: ") + what;
+    }
     default: return {};
     }
 }
@@ -330,6 +400,8 @@ void drawMain(Context& ctx, View& v, gfx::Canvas& c) {
         case geo::Kind::Circle: p.fill(o); p.round(o, col, sel); break;
         case geo::Kind::Arc: p.round(o, col, sel); break;
         case geo::Kind::Function: p.function(o, col, sel); break;
+        case geo::Kind::Conic: p.conic(o, col, sel); break;
+        case geo::Kind::Locus: p.locus(o, col, sel); break;
         case geo::Kind::Point: {
             double sx, sy;
             p.map(o.g.a[0], o.g.a[1], sx, sy);

@@ -24,7 +24,7 @@ void addAnimation(State& s, Id point, Id path, bool replace) {
         s.animations.push_back(a);
         return;
     }
-    if (!p || !c || p->kind != Kind::Point || !isCurve(c->kind)) fail("Argument ERROR: selezionare un punto e un segmento, una retta, una circonferenza, un arco o una funzione");
+    if (!p || !c || p->kind != Kind::Point || !isCurve(c->kind)) fail("Argument ERROR: selezionare un punto e un segmento, una retta, una circonferenza, un arco, una funzione o una conica");
     if (!(p->def == Def::Free || (p->def == Def::On && p->parents[0] == path))) fail("Argument ERROR: il punto deve essere libero o sul percorso");
     if (isAncestor(s, point, path)) fail("Argument ERROR: il punto definisce il percorso");
     if (replace) s.animations.clear();
@@ -32,6 +32,7 @@ void addAnimation(State& s, Id point, Id path, bool replace) {
     a.point = point;
     a.path = path;
     if (c->kind == Kind::Function) { a.t0 = -5; a.t1 = 5; }
+    if (c->kind == Kind::Conic && c->g.ok && c->g.a[5] == 1) { a.t0 = -3; a.t1 = 3; }     // v1.25.0: parabola (parametro reale)
     auto it = std::find_if(s.animations.begin(), s.animations.end(), [&](const Animation& x) { return x.point == point; });
     if (it != s.animations.end()) { *it = a; return; }
     if (s.animations.size() >= MaxAnimations) fail("Memory ERROR: oltre 16 animazioni");
@@ -46,7 +47,9 @@ void setTrace(State& s, const std::vector<Id>& points) {
 bool pathPoint(const State& s, const Animation& a, double t, double& x, double& y) {
     const Object* c = find(s, a.path);
     if (!c || !c->g.ok) return false;
-    return curvePoint(s, a.path, c->kind == Kind::Circle ? TwoPi * t : t, x, y);
+    // circonferenza, ellisse e iperbole: t in [0, 1] e' un giro (v1.25.0, GA-77)
+    const bool turn = c->kind == Kind::Circle || (c->kind == Kind::Conic && c->g.a[5] != 1);
+    return curvePoint(s, a.path, turn ? TwoPi * t : t, x, y);
 }
 void addTableColumn(State& s, const MSpec& m) {
     if (m.ops.empty()) fail("Argument ERROR: scegliere una misura nella casella");

@@ -18,7 +18,8 @@ enum class Tool : std::uint8_t {
     None, Point, Line, Circle, Arc, Semicircle, Arc3, Box, Polygon,       // Draw e Draw Spec
     Tangent, AnglePosition, Axis, Vector, Center,                          // Construct e Transform
     ZoomBox, Pan, Scroll, Move, PlaceText, PlaceExpression,                // View, Edit, Option
-    SlopePoint                                                             // v1.25.0: Draw > Analytic > Line Point-Slope
+    SlopePoint,                                                            // v1.25.0: Draw > Analytic > Line Point-Slope
+    ConicPoints                                                            // v1.25.0: Draw > Conic (punti scelti con EXE)
 };
 enum class Screen : std::uint8_t { Main, Help, Form, Animations, Table, Formula };   // v1.25.0: Formula
 enum class FormKind : std::uint8_t { None, Setup, Window, Format, Animation, Text, Label, Expression };
@@ -48,6 +49,7 @@ struct View {
     geo::TType ttype{geo::TType::Reflection};
     double tp0{0}, tp1{0};
     geo::Construct pending{geo::Construct::RatioPoint};   // v1.25.0: costruzione che aspetta k
+    geo::ConicBy conicBy{geo::ConicBy::VertexFocus};      // v1.25.0: Draw > Conic in corso
     std::vector<geo::Id> picks;                  // punti scelti dallo strumento
     std::vector<geo::Id> created;                // punti creati dallo strumento (tolti con EXIT)
     bool corner{false};

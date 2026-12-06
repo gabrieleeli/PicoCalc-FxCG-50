@@ -9,6 +9,8 @@
 //    invarianti: ordine topologico, definizioni coerenti, geometria finita,
 //    ricalcolo incrementale = completo, andata e ritorno identica, residui dei
 //    blocchi entro la tolleranza dopo un valore accettato.
+// v1.25.0 parti 6-7: anche coniche (Draw > Conic, equazioni scritte e byte
+// casuali per l'analizzatore delle equazioni), elementi legati e luoghi.
 #include "geometry.hpp"
 #include "step_task.hpp"
 #include <cmath>
@@ -78,14 +80,30 @@ void command(State& s, Bytes& b, std::vector<std::uint8_t>& undo) {
     case 8: {
         // v1.25.0: anche Draw > Analytic (equazioni, punto-pendenza, tre punti)
         static const char* const kEquations[] = {"2x+3y=6", "y=2x-1", "x=3", "x^2+y^2=4", "(x-1)^2+(y+2)^2=9", "x^2+y=1", "2x+*y", "x^2+y^2+4=0"};
+        static const char* const kConics[] = {"x^2/25+y^2/9=1", "5x^2-6xy+5y^2=8", "xy=1", "y=x^2-4x+3", "x^2-y^2=0", "x^2+y^2+1=0", "x^2-4y^2+2x=3", "y^2=-8x"};
         const std::uint8_t w = b.u8();
+        if (w % 8 == 4) {                                  // v1.25.0: coniche
+            const std::uint8_t k = b.u8();
+            if (k % 3 == 0) addConicEquation(s, kConics[b.u8() % 8]);
+            else if (k % 3 == 1) { std::vector<Id> v; const int n = 2 + b.u8() % 4; for (int j = 0; j < n; ++j) v.push_back(b.pick(s)); addConic(s, static_cast<ConicBy>(b.u8() % 5), v); }
+            else {                                         // byte casuali all'analizzatore delle equazioni
+                static const char kAlphabet[] = "xy0123456789+-*/^()=. ";
+                std::string e;
+                const int n = 1 + b.u8() % 24;
+                for (int j = 0; j < n; ++j) e += kAlphabet[b.u8() % (sizeof kAlphabet - 1)];
+                const std::uint8_t which = b.u8() % 3;
+                if (which == 0) addConicEquation(s, e); else if (which == 1) addLineEquation(s, e); else addCircleEquation(s, e);
+            }
+            break;
+        }
         if (w % 4 == 0) addFunction(s, kFunctions[b.u8() % 8]);
         else if (w % 4 == 1) { const char* e = kEquations[b.u8() % 8]; if (b.u8() & 1) addLineEquation(s, e); else addCircleEquation(s, e); }
         else if (w % 4 == 2) addLineSlope(s, b.pick(s), b.coord(), b.u8() % 5 == 0);
         else { const double xy[6] = {b.coord(), b.coord(), b.coord(), b.coord(), b.coord(), b.coord()}; addCircle3(s, xy); }
         break;
     }
-    case 9: { const Construct c = static_cast<Construct>(b.u8() % 26); construct(s, c, b.sel(s), b.coord(), b.coord(), b.coord()); break; }
+    // v1.25.0: anche la scheda Conic e Locus
+    case 9: { const Construct c = static_cast<Construct>(b.u8() % 33); construct(s, c, b.sel(s), b.coord(), b.coord(), b.coord()); break; }
     case 10: { const TType t = static_cast<TType>(b.u8() % 6); const auto sel = b.sel(s); transform(s, t, sel, b.pick(s), b.coord() * 10, b.coord() / 4); break; }
     case 11: remove(s, {b.pick(s)}); break;
     case 12: { const Id p = b.pick(s); dragPoint(s, p, b.coord(), b.coord()); solved = true; break; }

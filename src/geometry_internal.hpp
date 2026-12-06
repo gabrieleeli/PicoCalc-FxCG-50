@@ -3,6 +3,7 @@
 // vettori del piano, accesso alle forme dei genitori, intersezioni, aggiunta
 // degli oggetti con i limiti. Non e' un'interfaccia: usare geometry.hpp.
 #include "geometry.hpp"
+#include "conic_math.hpp"
 #include "geometry_analytic.hpp"
 #include <cmath>
 #include <string>
@@ -93,4 +94,21 @@ const char* positionName(ana::LinePos x) noexcept;
 const char* positionName(ana::PointPos x) noexcept;
 const char* positionName(ana::LineCirclePos x) noexcept;
 const char* positionName(ana::CirclesPos x) noexcept;
+// ---- v1.25.0 parti 6-7: coniche e luoghi nel grafo (geometry_conic.cpp) -------------------
+// Forma della conica (Shape, vedi geometry.hpp) dalla canonica: false se non valida o fuori scala.
+bool setConic(Shape& g, const conicmath::Canonical& c) noexcept;
+// Definizioni calcolate da evalConic: 52-64 e TangentPoint/TangentFrom con una conica.
+bool usesConic(const State& s, const Object& o) noexcept;
+bool evalConic(State& s, Object& o);
+// Intersezioni di una conica con una linea (ordinate lungo la linea, al piu' 2) o con una
+// circonferenza/arco (ordinate sulla circonferenza, al piu' 4). Due coniche: 0.
+int conicIntersections(const State& s, const Object& a, const Object& b, V2 out[4]);
+// Tangente alla conica nel punto P (Def::Tangent): nel punto della conica piu' vicino a P
+// (P gia' legato alla conica: il suo parametro).
+bool conicTangent(const State& s, const Object& conic, const Object& point, Shape& g);
+bool conicImage(const Object& src, const Shape& t, Shape& g);     // ImageCurve di una conica
+bool conicPoint(const Object& conic, double t, double& x, double& y) noexcept;
+bool conicProject(const Object& conic, double x, double y, double& t) noexcept;
+double conicDistance(const Object& conic, double x, double y) noexcept;
+double locusDistance(const Object& locus, double x, double y) noexcept;   // ai segmenti tra i campioni
 } // namespace fx::geo::detail

@@ -86,7 +86,7 @@ bool readBody(codec::Reader& r, State& t) {
         if (np > MaxVertices) return false;
         for (std::size_t k = 0; k < np; ++k) { const Id p = r.u16(); if (p == NoId || p >= o.id) return false; o.parents.push_back(p); }
         const std::size_t nv = r.u8();
-        if (nv > 4) return false;
+        if (nv > 6) return false;                                          // v1.25.0: ConicEq ha 6 scalari
         for (std::size_t k = 0; k < nv; ++k) o.vars.push_back(r.f64());
         o.label = r.str(MaxLabel);
         o.text = r.str(MaxFormula);
@@ -247,7 +247,7 @@ bool migrate(const std::vector<OldObject>& objs, const View& view, State& t) {
 std::uint8_t requiredVersion(const State& s) noexcept {
     auto newSpec = [](const MSpec& m) { return m.type > MType::Expression || m.ops.size() > 3; };
     for (const Object& o : s.objects) {
-        if (o.def >= Def::Centroid) return 3;
+        if (o.def >= Def::Centroid || o.kind >= Kind::Conic) return 3;      // v1.25.0: anche ImageCurve di una conica
         if (o.def == Def::MeasureAt && (o.flag > static_cast<std::uint8_t>(MType::Expression) || o.parents.size() > 3)) return 3;
     }
     for (const Lock& l : s.locks) if (newSpec(l.m)) return 3;

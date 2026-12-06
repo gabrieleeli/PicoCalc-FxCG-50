@@ -32,6 +32,9 @@ const char* const kDrawAnalytic[] = {"Point (x,y)", "Line Equation", "Line Point
 const char* const kTriangle[] = {"Centroid", "Circumcenter", "Circumcircle", "Incenter", "Incircle", "Orthocenter", "Altitude", "Median", "Euler Line"};
 const char* const kConstrAnalytic[] = {"Nine-Point Circ", "Perp Foot", "Ratio Point", "Tangents", "Radical Axis", "Common Tangent", "Line Pencil",
                                        "Parallel Pencil", "Circle Pencil"};
+// v1.25.0 parti 6-7: coniche e luoghi (ANALISI_FONTI_v1.25.0 §9)
+const char* const kDrawConic[] = {"Parab Foc+Dir", "Parab Vert+Foc", "Ellipse 2 Foci", "Hyperbola 2 Foci", "Conic 5 Points", "Conic Equation"};
+const char* const kConstrConic[] = {"Foci", "Vertices", "Center", "Axes", "Directrices", "Asymptotes", "Locus"};
 const char* const kTransform[] = {"Reflection", "Translation", "Trans(Sel Vec)", "Rotation", "Dilation", "Symmetry"};
 const char* const kAnimate[] = {"Add Animation", "Replace Animation", "Trace", "Edit Animation", "Go (once)", "Go (repeat)", "Add Table", "Display Table"};
 const char* const kStore[] = {"LIST", "STAT"};
@@ -41,15 +44,16 @@ const char* const kFormats[] = {"Fix0", "Fix1", "Fix2", "Fix3", "Fix4", "Fix5", 
 template <std::size_t N> constexpr int count(const char* const (&)[N]) { return static_cast<int>(N); }
 const Tab kTFile[] = {{"File", kFile, count(kFile)}, {"View", kView, count(kView)}};
 const Tab kTEdit[] = {{"Edit", kEdit, count(kEdit)}, {"Option", kOption, count(kOption)}, {"Properties", kProps, count(kProps)}};
-const Tab kTDraw[] = {{"Draw", kDraw, count(kDraw)}, {"Draw Spec", kDrawSpec, count(kDrawSpec)}, {"Analytic", kDrawAnalytic, count(kDrawAnalytic)}};
+const Tab kTDraw[] = {{"Draw", kDraw, count(kDraw)}, {"Draw Spec", kDrawSpec, count(kDrawSpec)}, {"Analytic", kDrawAnalytic, count(kDrawAnalytic)},
+                      {"Conic", kDrawConic, count(kDrawConic)}};
 const Tab kTConstruct[] = {{"Construct", kConstruct, count(kConstruct)}, {"Triangle", kTriangle, count(kTriangle)},
-                           {"Analytic", kConstrAnalytic, count(kConstrAnalytic)}};
+                           {"Analytic", kConstrAnalytic, count(kConstrAnalytic)}, {"Conic", kConstrConic, count(kConstrConic)}};
 const Tab kTTransform[] = {{"Transform", kTransform, count(kTransform)}};
 const Tab kTAnimate[] = {{"Animate", kAnimate, count(kAnimate)}};
 const Tab kTFormats[] = {{"Number Format", kFormats, count(kFormats)}};
 const Tab kTStore[] = {{"STORE", kStore, count(kStore)}};
 const Tab kTDelete[] = {{"DELETE", kDelete, count(kDelete)}};
-const MenuDef kMenus[] = {{kTFile, 2}, {kTEdit, 3}, {kTDraw, 3}, {kTConstruct, 3}, {kTTransform, 1}, {kTAnimate, 1}, {kTFormats, 1}, {nullptr, 0}, {kTStore, 1}, {kTDelete, 1}};
+const MenuDef kMenus[] = {{kTFile, 2}, {kTEdit, 3}, {kTDraw, 4}, {kTConstruct, 4}, {kTTransform, 1}, {kTAnimate, 1}, {kTFormats, 1}, {nullptr, 0}, {kTStore, 1}, {kTDelete, 1}};
 
 // Barra F1-F6 della schermata principale, della casella di misura e delle schermate.
 const FKeyPage kMainPage{{{"File", 0}, {"Edit", 1}, {"Draw", 2}, {"Constr", 3}, {"Transf", 4}, {"Anim", 5}}};
@@ -60,7 +64,8 @@ const FKeyMenu kBoxBar{&kBoxPage, 1, nullptr};
 
 enum Ask : int { AskNone = 0, AskNgon, AskFunction, AskTransX, AskTransY, AskAngle, AskFactor, AskValue, AskFade, AskStorePict, AskRecallPict, AskList,
                  // v1.25.0: Draw > Analytic e Construct con un numero
-                 AskPointXY, AskLineEq, AskSlope, AskCircleEq, AskCircle3, AskConstructK };
+                 AskPointXY, AskLineEq, AskSlope, AskCircleEq, AskCircle3, AskConstructK,
+                 AskConicEq };                                   // v1.25.0 parte 6
 enum Confirm : int { ConfirmNone = 0, ConfirmNew, ConfirmOpen, ConfirmClearAll, ConfirmDeleteFile, ConfirmDelAnimations, ConfirmDelTable };
 
 geo::State& st(Context& ctx) { return ctx.ws.geometry; }
@@ -134,7 +139,7 @@ geo::Id hitKind(Context& ctx, const View& v, bool (*pred)(geo::Kind)) {
 }
 bool isLineK(geo::Kind k) { return geo::isLineLike(k); }
 bool isVectorK(geo::Kind k) { return k == geo::Kind::Vector; }
-bool isTangentK(geo::Kind k) { return k == geo::Kind::Circle || k == geo::Kind::Arc || k == geo::Kind::Function; }
+bool isTangentK(geo::Kind k) { return k == geo::Kind::Circle || k == geo::Kind::Arc || k == geo::Kind::Function || k == geo::Kind::Conic; }
 std::vector<geo::MSpec> boxSpecs(Context& ctx, const View& v) { return geo::available(st(ctx), v.sel); }
 bool currentSpec(Context& ctx, const View& v, geo::MSpec& m) {
     const auto all = boxSpecs(ctx, v);
@@ -371,7 +376,32 @@ void constructChosen(Context& ctx, View& v, geo::Construct c) {
     changed(ctx, v);
     (void)made;
 }
+// v1.25.0 (GA-72): punti richiesti da Draw > Conic (il fuoco e la direttrice si selezionano prima)
+std::size_t conicPicks(geo::ConicBy by) noexcept {
+    switch (by) {
+    case geo::ConicBy::EllipseFoci: case geo::ConicBy::HyperbolaFoci: return 3;
+    case geo::ConicBy::FivePoints: return 5;
+    default: return 2;
+    }
+}
 void drawChosen(Context& ctx, View& v, int tab, int item) {
+    if (tab == 3) {                                   // v1.25.0: Draw > Conic
+        geo::State& s = st(ctx);
+        endTool(ctx, v, true);
+        if (item == 5) { v.shell.ask.open("Conica:", AskConicEq); return; }
+        const auto by = static_cast<geo::ConicBy>(item);
+        // con la selezione giusta la conica nasce subito, altrimenti si scelgono i punti con EXE
+        if (v.sel.size() == conicPicks(by) || by == geo::ConicBy::FocusDirectrix) {
+            before(ctx, v);
+            geo::addConic(s, by, v.sel);
+            v.sel.clear();
+            changed(ctx, v);
+            return;
+        }
+        v.conicBy = by;
+        startTool(ctx, v, Tool::ConicPoints);
+        return;
+    }
     if (tab == 2) {                                   // v1.25.0: Draw > Analytic
         geo::State& s = st(ctx);
         endTool(ctx, v, true);
@@ -612,7 +642,8 @@ void menuAction(Context& ctx, View& v, int menu, int tab, int item) {
     case MenuDraw: drawChosen(ctx, v, tab, item); return;
     case MenuConstruct: {
         // schede: Construct (0-7), Triangle (Centroid...), Analytic (NinePoint...)
-        const int base = tab == 0 ? 0 : tab == 1 ? static_cast<int>(geo::Construct::Centroid) : static_cast<int>(geo::Construct::NinePoint);
+        const int base = tab == 0 ? 0 : tab == 1 ? static_cast<int>(geo::Construct::Centroid)
+                       : tab == 2 ? static_cast<int>(geo::Construct::NinePoint) : static_cast<int>(geo::Construct::ConicFoci);
         constructChosen(ctx, v, static_cast<geo::Construct>(base + item));
         return;
     }
@@ -693,11 +724,13 @@ void answer(Context& ctx, View& v, int tag) {
         changed(ctx, v);
         return;
     }
-    case AskLineEq: case AskCircleEq: {
+    case AskLineEq: case AskCircleEq: case AskConicEq: {
         const geo::State keep = s;                 // l'analisi non crea nulla se fallisce
         before(ctx, v);
         try {
-            if (tag == AskLineEq) geo::addLineEquation(s, text); else geo::addCircleEquation(s, text);
+            if (tag == AskLineEq) geo::addLineEquation(s, text);
+            else if (tag == AskCircleEq) geo::addCircleEquation(s, text);
+            else geo::addConicEquation(s, text);
         } catch (...) {
             s = keep;
             throw;
@@ -1013,6 +1046,7 @@ void toolExe(Context& ctx, View& v) {
     case Tool::Circle: if (addPick(2)) { geo::addCircle(s, v.picks[0], v.picks[1]); done(); } return;
     case Tool::Semicircle: if (addPick(2)) { geo::addSemicircle(s, v.picks[0], v.picks[1]); done(); } return;
     case Tool::Arc3: if (addPick(3)) { geo::addArc3(s, v.picks[0], v.picks[1], v.picks[2]); done(); } return;
+    case Tool::ConicPoints: if (addPick(conicPicks(v.conicBy))) { geo::addConic(s, v.conicBy, v.picks); done(); } return;   // v1.25.0
     case Tool::Arc:
         if (v.picks.size() < 2) { (void)addPick(3); return; }
         geo::addArc(s, v.picks[0], v.picks[1], v.px, v.py);
@@ -1039,7 +1073,7 @@ void toolExe(Context& ctx, View& v) {
         geo::Id curve = geo::NoId;
         for (geo::Id id : v.sel) if (const geo::Object* o = geo::find(s, id)) if (isTangentK(o->kind)) curve = id;
         if (curve == geo::NoId) curve = hitKind(ctx, v, isTangentK);
-        if (curve == geo::NoId) throw MathError("Argument ERROR: Select Curve (circonferenza, arco o funzione)");
+        if (curve == geo::NoId) throw MathError("Argument ERROR: Select Curve (circonferenza, arco, funzione o conica)");
         before(ctx, v);
         geo::construct(s, geo::Construct::Tangent, {curve}, v.px, v.py);
         endTool(ctx, v, false);
@@ -1439,6 +1473,7 @@ std::string GeometryApp::screenName() const {
     case Tool::PlaceText: return "place-text";
     case Tool::PlaceExpression: return "place-expression";
     case Tool::SlopePoint: return "slope-point";
+    case Tool::ConicPoints: return "conic-points";
     default: return "main";
     }
 }

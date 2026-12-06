@@ -22,6 +22,8 @@
 #include <string>
 #include <vector>
 
+namespace fx::conicmath { struct Pt; struct Canonical; struct Fit; }
+
 namespace fx::geo {
 
 using Id = std::uint16_t;
@@ -52,7 +54,8 @@ constexpr double EpsCoincident = 1e-12;            // |AB| <= eps*s: punti coinc
 constexpr double EpsYesNo = 1e-9;                  // incidenza, tangenza, congruenza
 constexpr double EpsSolve = 1e-10;                 // residuo del risolutore dei blocchi
 
-enum class Kind : std::uint8_t { Point = 0, Segment, Line, Ray, Vector, Circle, Arc, Polygon, Function, Text, Measure, Expression, Transform, Count };
+// v1.25.0: Conic (13) e Locus (14), solo nel formato 3.
+enum class Kind : std::uint8_t { Point = 0, Segment, Line, Ray, Vector, Circle, Arc, Polygon, Function, Text, Measure, Expression, Transform, Conic, Locus, Count };
 enum class Def : std::uint8_t {
     // punti
     Free = 0, On, Midpoint, Intersection, Image, RectVertex, SquareVertex, IsoApex, NgonVertex, ArcEnd,
@@ -74,6 +77,15 @@ enum class Def : std::uint8_t {
     EulerLine, RadicalAxis, CommonTangent, TangentFrom, PointSlope, LineEq, PencilLine, PencilParallel,
     // Circonferenze: tre vertici; CircleEq vars {xc, yc, r}; PencilCircle {2 circonferenze} vars {k}.
     Circumcircle, Incircle, NinePoint, CircleEq, PencilCircle,
+    // v1.25.0 parti 6-7 (ANALISI_FONTI_v1.25.0 §7.1), valori 52-64. Coniche: ConicFD {fuoco, direttrice};
+    // ConicVF {vertice, fuoco}; EllipseFoci e HyperbolaFoci {F1, F2, P}; Conic5 {5 punti};
+    // ConicEq vars {A, B, C, D, E, F}. Elementi legati (genitore: la conica): ConicFocus (flag 0-1),
+    // ConicVertex (flag 0-3), ConicCenter (punti); ConicAxis, ConicDirectrix, ConicAsymptote (rette,
+    // flag 0-1). Luogo {punto motore legato a un percorso, punto dipendente}.
+    // Le coniche entrano anche in On, Intersection (flag 0-3 con una circonferenza), Tangent,
+    // TangentPoint, TangentFrom (ramo) e ImageCurve.
+    ConicFD, ConicVF, EllipseFoci, HyperbolaFoci, Conic5, ConicEq,
+    ConicFocus, ConicVertex, ConicCenter, ConicAxis, ConicDirectrix, ConicAsymptote, Locus,
     Count
 };
 const char* kindName(Kind k) noexcept;             // "Punto", "Segmento"...
@@ -98,11 +110,15 @@ struct Style {
 // Circle: centro a0, a1, raggio a2, angolo del punto che la definisce a3.
 // Arc: centro, raggio, angolo iniziale a3, ampiezza a4 (> 0 antiorario, < 0 orario).
 // Transform: la mappa affine x' = a0 x + a1 y + a4, y' = a2 x + a3 y + a5.
+// v1.25.0 Conic: forma canonica (conic_math.hpp) centro/vertice a0, a1, asse focale a2,
+// a (p per la parabola) a3, b a4, tipo a5 (0 ellisse, 1 parabola, 2 iperbole).
+// Locus: a0, a1 il primo campione definito; i campioni nella cache dell'oggetto.
 struct Shape {
     bool ok{false};
     double a[6]{};
 };
 struct FunctionCache;                               // albero dell'espressione di f(x) (geometry.cpp)
+struct LocusCache;                                  // v1.25.0: campioni e riconoscimento del luogo (geometry_conic.cpp)
 
 struct Object {
     Id id{NoId};
@@ -128,6 +144,7 @@ struct Object {
     // ---- cache di esecuzione (non salvata, non confrontata)
     Shape g;
     std::shared_ptr<FunctionCache> fn;
+    std::shared_ptr<const LocusCache> locus;    // v1.25.0: rifatta (mai modificata) a ogni ricalcolo
     bool sameData(const Object& o) const noexcept;
 };
 
@@ -234,7 +251,7 @@ const Object* find(const State& s, Id id) noexcept;
 Object* find(State& s, Id id) noexcept;
 bool defined(const State& s, Id id) noexcept;
 bool isLineLike(Kind k) noexcept;                   // Segment, Line, Ray, Vector
-bool isCurve(Kind k) noexcept;                      // linee, Circle, Arc, Function
+bool isCurve(Kind k) noexcept;                      // linee, Circle, Arc, Function, Conic (v1.25.0)
 // Ricalcolo: tutto, oppure solo gli oggetti cambiati e i loro discendenti. Restituisce
 // il numero di oggetti valutati (C09).
 std::size_t recompute(State& s);
@@ -274,6 +291,23 @@ Id addCircle3(State& s, Id a, Id b, Id c);                         // Def::Circu
 Id addCircle3(State& s, const double xy[6]);                       // crea i tre punti liberi e la circonferenza
 bool evalFunction(const State& s, const Object& f, double x, double& y);
 void setFunction(State& s, Id f, const std::string& expression);
+// ---- Draw > Conic (v1.25.0, GA-72; geometry_conic.cpp) ------------------------------------
+// FocusDirectrix {fuoco, direttrice}; VertexFocus {vertice, fuoco}; EllipseFoci e HyperbolaFoci
+// {F1, F2, P}; FivePoints {cinque punti}. La conica resta legata ai genitori; indefinita alla
+// creazione: Math ERROR e nulla si crea.
+enum class ConicBy : std::uint8_t { FocusDirectrix, VertexFocus, EllipseFoci, HyperbolaFoci, FivePoints };
+Id addConic(State& s, ConicBy by, const std::vector<Id>& selection);
+// Equazione canonica o generale A x² + B xy + C y² + D x + E y + F = 0 (anche ruotata e
+// traslata) letta con l'analizzatore unico: Syntax ERROR, o Math ERROR se degenere/immaginaria.
+Id addConicEquation(State& s, const std::string& equation);
+constexpr std::size_t LocusSamples = 241;           // campioni di un luogo (parametro uniforme)
+// Conica definita (forma canonica); false se l'oggetto non e' una conica definita.
+bool conicOf(const Object& o, conicmath::Canonical& out) noexcept;
+// Campioni del luogo (NaN dove il punto dipendente e' indefinito) e riconoscimento (GA-80).
+std::size_t locusSamples(const Object& o, const conicmath::Pt*& pts) noexcept;
+bool locusFit(const Object& o, conicmath::Fit& out) noexcept;
+// Intervallo del parametro del punto motore sul suo percorso (luoghi, GA-79).
+bool locusRange(const State& s, Id motor, double& t0, double& t1) noexcept;
 
 // ---- Construct (14-22...14-26) ---------------------------------------------------------
 enum class Construct : std::uint8_t {
@@ -282,7 +316,10 @@ enum class Construct : std::uint8_t {
     // opposto, tre punti con il vertice per primo, o il triangolo e un suo vertice)
     Centroid, Circumcenter, Circumcircle, Incenter, Incircle, Orthocenter, Altitude, Median, EulerLine,
     // v1.25.0: scheda Analytic (k: rapporto AP/PB, parametro dei fasci)
-    NinePoint, Foot, RatioPoint, TangentsFrom, RadicalAxis, CommonTangents, PencilProper, PencilImproper, PencilCircles
+    NinePoint, Foot, RatioPoint, TangentsFrom, RadicalAxis, CommonTangents, PencilProper, PencilImproper, PencilCircles,
+    // v1.25.0 parti 6-7: scheda Conic (una conica; Locus: il punto motore legato a un percorso e il
+    // punto dipendente). Tangent, TangentsFrom e Intersection accettano anche le coniche.
+    ConicFoci, ConicVertices, ConicCenter, ConicAxes, ConicDirectrices, ConicAsymptotes, Locus
 };
 // Selezione nell'ordine in cui e' stata fatta; (x, y) e' il puntatore (Tangent, Attached Angle).
 // Una costruzione nuova con il risultato indefinito alla creazione e' un Math ERROR (nulla si
@@ -418,7 +455,7 @@ bool fit(State& s, int w, int h);                // Zoom to Fit (V06): false se 
 void setWindow(View& v, int w, double xmin, double xmax, double ymid);   // V-Window (V09)
 
 // ---- stato, sezione 0x0110 e file .pcgeo -------------------------------------------------
-// v1.25.0: versione 3 (definizioni 32-51, misure 19-40 con 1-4 operandi, animazioni di k).
+// v1.25.0: versione 3 (definizioni 32-64, Conic e Locus, misure 19-40 con 1-4 operandi, animazioni di k).
 // Si scrive la versione minima che rappresenta lo stato (D9): 2 senza nulla di nuovo.
 constexpr std::uint8_t FormatVersion = 3;
 std::uint8_t requiredVersion(const State& s) noexcept;

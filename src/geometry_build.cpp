@@ -2,6 +2,7 @@
 // cancellazione, Clr Constraint, ordine di disegno e spostamenti. Ogni
 // operazione ha la garanzia forte: con un errore lo stato resta quello di prima.
 #include "geometry.hpp"
+#include "conic_math.hpp"
 #include "expression.hpp"
 #include "geometry_analytic.hpp"
 #include "geometry_internal.hpp"
@@ -356,6 +357,63 @@ Id addCircle3(State& s, const double xy[6]) {
     return id;
 }
 
+// ---- Draw > Conic (v1.25.0, GA-72) ------------------------------------------------------
+Id addConic(State& s, ConicBy by, const std::vector<Id>& sel) {
+    for (Id id : sel) (void)obj(s, id);
+    std::vector<Id> parents;
+    Def def = Def::ConicFD;
+    const char* undefined = "Math ERROR: conica indefinita";
+    auto points = [&](std::size_t n, const char* what) {
+        if (sel.size() != n) fail(what);
+        for (Id id : sel) if (!isPoint(s, id)) fail(what);
+        for (std::size_t i = 0; i < n; ++i) for (std::size_t j = i + 1; j < n; ++j) if (sel[i] == sel[j]) fail("Math ERROR: punti coincidenti");
+        parents = sel;
+    };
+    switch (by) {
+    case ConicBy::FocusDirectrix: {
+        if (sel.size() != 2) fail("Argument ERROR: selezionare il fuoco e la direttrice");
+        const bool firstPoint = isPoint(s, sel[0]);
+        const Id f = firstPoint ? sel[0] : sel[1], d = firstPoint ? sel[1] : sel[0];
+        if (!isPoint(s, f) || !isLineLike(kindOf(s, d))) fail("Argument ERROR: selezionare il fuoco e la direttrice");
+        parents = {f, d};
+        def = Def::ConicFD;
+        undefined = "Math ERROR: il fuoco e' sulla direttrice";
+        break;
+    }
+    case ConicBy::VertexFocus:
+        points(2, "Argument ERROR: selezionare il vertice e il fuoco");
+        requireDistinct(s, sel[0], sel[1]);
+        def = Def::ConicVF;
+        break;
+    case ConicBy::EllipseFoci:
+        points(3, "Argument ERROR: selezionare i due fuochi e un punto");
+        def = Def::EllipseFoci;
+        undefined = "Math ERROR: il punto e' sul segmento dei fuochi";
+        break;
+    case ConicBy::HyperbolaFoci:
+        points(3, "Argument ERROR: selezionare i due fuochi e un punto");
+        requireDistinct(s, sel[0], sel[1]);
+        def = Def::HyperbolaFoci;
+        undefined = "Math ERROR: iperbole indefinita (punto sull'asse o sulla retta dei fuochi)";
+        break;
+    case ConicBy::FivePoints:
+        points(5, "Argument ERROR: selezionare cinque punti");
+        def = Def::Conic5;
+        undefined = "Math ERROR: conica degenere o non unica (punti allineati)";
+        break;
+    }
+    // parents con id crescenti? no: l'ordine dei genitori ha un significato (fuoco, vertice...)
+    return addAnalytic(s, Kind::Conic, def, parents, {}, 0, undefined);
+}
+Id addConicEquation(State& s, const std::string& equation) {
+    checkEquation(equation);
+    const ana::Quadric q = ana::analyze(equation);            // Syntax ERROR / Math ERROR: nulla si crea
+    if (q.A == 0 && q.B == 0 && q.C == 0) fail("Math ERROR: equazione di primo grado (non e' una conica)");
+    conicmath::Canonical c;
+    if (!conicmath::canonical(q, c)) fail("Math ERROR: conica degenere o immaginaria");
+    return addAnalytic(s, Kind::Conic, Def::ConicEq, {}, {q.A, q.B, q.C, q.D, q.E, q.F}, 0, "Math ERROR: conica indefinita");
+}
+
 // ---- Construct ------------------------------------------------------------------------
 namespace {
 // Vertici di un triangolo: tre punti (nell'ordine di selezione) o un poligono di tre vertici.
@@ -383,8 +441,8 @@ std::vector<Id> construct(State& s, Construct c, const std::vector<Id>& sel, dou
     auto isPt = [](Kind k) { return k == Kind::Point; };
     auto isLn = [](Kind k) { return isLineLike(k); };
     auto isSeg = [](Kind k) { return k == Kind::Segment || k == Kind::Vector; };
-    auto isCut = [](Kind k) { return isLineLike(k) || k == Kind::Circle || k == Kind::Arc; };
-    auto isTan = [](Kind k) { return k == Kind::Circle || k == Kind::Arc || k == Kind::Function; };
+    auto isCut = [](Kind k) { return isLineLike(k) || k == Kind::Circle || k == Kind::Arc || k == Kind::Conic; };
+    auto isTan = [](Kind k) { return k == Kind::Circle || k == Kind::Arc || k == Kind::Function || k == Kind::Conic; };
     Txn t(s);
     std::vector<Id> out;
     switch (c) {
@@ -403,11 +461,15 @@ std::vector<Id> construct(State& s, Construct c, const std::vector<Id>& sel, dou
         break;
     }
     case Construct::Intersection: {
-        if (sel.size() != 2 || count(isCut) != 2) fail("Argument ERROR: selezionare due linee, circonferenze o archi");
+        if (sel.size() != 2 || count(isCut) != 2) fail("Argument ERROR: selezionare due linee, circonferenze, archi o coniche");
         const Id a = std::min(sel[0], sel[1]), b = std::max(sel[0], sel[1]);
         const bool twoLines = isLineLike(kindOf(s, a)) && isLineLike(kindOf(s, b));
+        // v1.25.0: conica e linea 2 punti, conica e circonferenza/arco 4; due coniche no
+        const bool ca = kindOf(s, a) == Kind::Conic, cb = kindOf(s, b) == Kind::Conic;
+        if (ca && cb) fail("Argument ERROR: intersezione di due coniche non disponibile");
+        const bool four = (ca && !isLineLike(kindOf(s, b))) || (cb && !isLineLike(kindOf(s, a)));
         bool any = false;
-        for (std::uint8_t k = 0; k < (twoLines ? 1 : 2); ++k) {
+        for (std::uint8_t k = 0; k < (twoLines ? 1 : four ? 4 : 2); ++k) {
             Object p = point(Def::Intersection, {a, b}, {});
             p.flag = k;
             const Id id = addLabeledPoint(s, std::move(p), 0);
@@ -425,7 +487,7 @@ std::vector<Id> construct(State& s, Construct c, const std::vector<Id>& sel, dou
     }
     case Construct::Tangent: {
         const Id cu = pick(isTan);
-        if (cu == NoId || sel.size() > 2 || count(isTan) != 1 || (sel.size() == 2 && count(isPt) != 1)) fail("Argument ERROR: selezionare una circonferenza, un arco o una funzione");
+        if (cu == NoId || sel.size() > 2 || count(isTan) != 1 || (sel.size() == 2 && count(isPt) != 1)) fail("Argument ERROR: selezionare una circonferenza, un arco, una funzione o una conica");
         Id p = pick(isPt);
         if (p != NoId) {
             // il punto scelto deve stare sulla curva: se e' gia' legato a lei lo si usa
@@ -533,8 +595,8 @@ std::vector<Id> construct(State& s, Construct c, const std::vector<Id>& sel, dou
         break;
     }
     case Construct::TangentsFrom: {
-        auto isCirc = [](Kind kk) { return kk == Kind::Circle; };
-        if (sel.size() != 2 || count(isCirc) != 1 || count(isPt) != 1) fail("Argument ERROR: selezionare una circonferenza e un punto");
+        auto isCirc = [](Kind kk) { return kk == Kind::Circle || kk == Kind::Conic; };     // v1.25.0: anche una conica (GA-24)
+        if (sel.size() != 2 || count(isCirc) != 1 || count(isPt) != 1) fail("Argument ERROR: selezionare una circonferenza (o una conica) e un punto");
         const Id ci = pick(isCirc), p = pick(isPt);
         bool any = false;
         for (std::uint8_t br = 0; br < 2; ++br) {
@@ -546,7 +608,7 @@ std::vector<Id> construct(State& s, Construct c, const std::vector<Id>& sel, dou
             out.push_back(addShape(s, Kind::Line, Def::TangentFrom, {ci, p}, br, 0));
             any = any || defined(s, out.back());
         }
-        if (!any) fail("Math ERROR: il punto e' interno alla circonferenza");
+        if (!any) fail(kindOf(s, ci) == Kind::Conic ? "Math ERROR: nessuna tangente da questo punto" : "Math ERROR: il punto e' interno alla circonferenza");
         break;
     }
     case Construct::RadicalAxis: case Construct::CommonTangents: case Construct::PencilCircles: {
@@ -591,6 +653,54 @@ std::vector<Id> construct(State& s, Construct c, const std::vector<Id>& sel, dou
         if (!defined(s, out.back())) fail("Math ERROR: retta del fascio indefinita");
         break;
     }
+    // ---- v1.25.0 parti 6-7: elementi legati della conica (GA-75) e luogo (GA-79)
+    case Construct::ConicFoci: case Construct::ConicVertices: case Construct::ConicCenter:
+    case Construct::ConicAxes: case Construct::ConicDirectrices: case Construct::ConicAsymptotes: {
+        if (sel.size() != 1 || kindOf(s, sel[0]) != Kind::Conic) fail("Argument ERROR: selezionare una conica");
+        conicmath::Canonical cn;
+        if (!conicOf(obj(s, sel[0]), cn)) fail("Math ERROR: conica indefinita");
+        conicmath::Pt pts[4];
+        conicmath::Line lines[2];
+        int n = 0;
+        Def def = Def::ConicFocus;
+        bool points = true;
+        switch (c) {
+        case Construct::ConicFoci: n = conicmath::foci(cn, pts); def = Def::ConicFocus; break;
+        case Construct::ConicVertices: n = conicmath::vertices(cn, pts); def = Def::ConicVertex; break;
+        case Construct::ConicCenter:
+            if (cn.type == conicmath::Type::Parabola) fail("Math ERROR: la parabola non ha centro");
+            n = 1; def = Def::ConicCenter; break;
+        case Construct::ConicAxes: n = conicmath::axes(cn, lines); def = Def::ConicAxis; points = false; break;
+        case Construct::ConicDirectrices:
+            n = conicmath::directrices(cn, lines); def = Def::ConicDirectrix; points = false;
+            if (n == 0) fail("Math ERROR: la circonferenza non ha direttrici");
+            break;
+        default:
+            n = conicmath::asymptotes(cn, lines); def = Def::ConicAsymptote; points = false;
+            if (n == 0) fail("Math ERROR: solo l'iperbole ha asintoti");
+            break;
+        }
+        for (int k = 0; k < n; ++k) {
+            if (points) {
+                Object p = point(def, {sel[0]}, {});
+                p.flag = static_cast<std::uint8_t>(k);
+                out.push_back(addLabeledPoint(s, std::move(p), 0));
+            } else out.push_back(addShape(s, Kind::Line, def, {sel[0]}, static_cast<std::uint8_t>(k), 0));
+        }
+        break;
+    }
+    case Construct::Locus: {
+        if (sel.size() != 2 || count(isPt) != 2) fail("Argument ERROR: selezionare il punto motore (su un percorso) e il punto del luogo");
+        Id m = sel[0], d = sel[1];
+        if (obj(s, m).def != Def::On && obj(s, d).def == Def::On && isAncestor(s, d, m)) std::swap(m, d);   // ordine indifferente
+        if (obj(s, m).def != Def::On) fail("Argument ERROR: il punto motore deve stare su un percorso (Point on Object)");
+        if (m == d || !isAncestor(s, m, d)) fail("Argument ERROR: il punto del luogo non dipende dal punto motore");
+        for (Id id : descendants(s, {m}))
+            if (kindOf(s, id) == Kind::Locus && isAncestor(s, id, d)) fail("Argument ERROR: luogo di un luogo non disponibile");
+        out.push_back(addShape(s, Kind::Locus, Def::Locus, {m, d}, 0, 0));
+        if (!defined(s, out.back())) fail("Math ERROR: luogo indefinito");
+        break;
+    }
     }
     t.commit();
     return out;
@@ -633,7 +743,7 @@ std::vector<Id> transform(State& s, TType tt, const std::vector<Id>& sel, Id ref
     for (Id id : sel) {
         const Object& o = obj(s, id);
         if (o.kind == Kind::Function) continue;
-        if (o.kind == Kind::Text || o.kind == Kind::Measure || o.kind == Kind::Expression || o.kind == Kind::Transform) continue;
+        if (o.kind == Kind::Text || o.kind == Kind::Measure || o.kind == Kind::Expression || o.kind == Kind::Transform || o.kind == Kind::Locus) continue;
         onlyFunctions = false;
         mark[at(s, id)] = 1;
         if (o.kind == Kind::Polygon && o.figure != 0)
@@ -677,7 +787,7 @@ std::vector<Id> transform(State& s, TType tt, const std::vector<Id>& sel, Id ref
             for (Id p : src.parents) o.parents.push_back(imageOf(p));
             o.flag = src.flag;
             if (tt == TType::Reflection && (src.def == Def::ArcCSE || src.def == Def::Semicircle)) o.flag ^= 1;
-        } else if (isLineLike(src.kind) || src.kind == Kind::Circle || src.kind == Kind::Arc) {
+        } else if (isLineLike(src.kind) || src.kind == Kind::Circle || src.kind == Kind::Arc || src.kind == Kind::Conic) {   // v1.25.0: coniche (GA-78)
             o.def = Def::ImageCurve;
             o.parents = {src.id, tid};
         } else continue;
@@ -921,6 +1031,14 @@ bool translate(State& s, const std::vector<Id>& sel, double dx, double dy) {
         // v1.25.0: retta e circonferenza da equazione (c' = c - a dx - b dy; centro + (dx, dy))
         else if (o && o->def == Def::LineEq) { o->vars[2] -= o->vars[0] * dx + o->vars[1] * dy; moved.push_back(id); }
         else if (o && o->def == Def::CircleEq) { o->vars[0] += dx; o->vars[1] += dy; moved.push_back(id); }
+        else if (o && o->def == Def::ConicEq) {                // v1.25.0: x -> x - dx, y -> y - dy
+            auto& v = o->vars;
+            const double A = v[0], B = v[1], C = v[2], D = v[3], E = v[4];
+            v[3] = D - 2 * A * dx - B * dy;
+            v[4] = E - B * dx - 2 * C * dy;
+            v[5] += A * dx * dx + B * dx * dy + C * dy * dy - D * dx - E * dy;
+            moved.push_back(id);
+        }
     }
     if (moved.empty()) return false;
     for (Id id : moved) {

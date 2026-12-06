@@ -35,6 +35,8 @@ const char* kindName(Kind k) noexcept {
     case Kind::Measure: return "Misura";
     case Kind::Expression: return "Espressione";
     case Kind::Transform: return "Trasformazione";
+    case Kind::Conic: return "Conica";
+    case Kind::Locus: return "Luogo";
     default: return "?";
     }
 }
@@ -60,6 +62,19 @@ const char* defName(Def d) noexcept {
     case Def::NinePoint: return "Nove punti";
     case Def::CircleEq: return "Circonferenza da equazione";
     case Def::PencilCircle: return "Fascio di circonferenze";
+    case Def::ConicFD: return "Parabola da fuoco e direttrice";
+    case Def::ConicVF: return "Parabola da vertice e fuoco";
+    case Def::EllipseFoci: return "Ellisse da due fuochi e un punto";
+    case Def::HyperbolaFoci: return "Iperbole da due fuochi e un punto";
+    case Def::Conic5: return "Conica per cinque punti";
+    case Def::ConicEq: return "Conica da equazione";
+    case Def::ConicFocus: return "Fuoco";
+    case Def::ConicVertex: return "Vertice";
+    case Def::ConicCenter: return "Centro";
+    case Def::ConicAxis: return "Asse";
+    case Def::ConicDirectrix: return "Direttrice";
+    case Def::ConicAsymptote: return "Asintoto";
+    case Def::Locus: return "Luogo";
     default: return "";
     }
 }
@@ -69,7 +84,7 @@ const char* lengthUnitName(std::uint8_t u) noexcept {
     return u < LengthUnitCount ? n[u] : "Off";
 }
 bool isLineLike(Kind k) noexcept { return k == Kind::Segment || k == Kind::Line || k == Kind::Ray || k == Kind::Vector; }
-bool isCurve(Kind k) noexcept { return isLineLike(k) || k == Kind::Circle || k == Kind::Arc || k == Kind::Function; }
+bool isCurve(Kind k) noexcept { return isLineLike(k) || k == Kind::Circle || k == Kind::Arc || k == Kind::Function || k == Kind::Conic; }
 
 bool Object::sameData(const Object& o) const noexcept {
     return id == o.id && kind == o.kind && def == o.def && flag == o.flag && flag2 == o.flag2 && parents == o.parents && vars == o.vars &&
@@ -382,6 +397,10 @@ bool evalShape(State& s, Object& o) {
     case Def::Intersection: {
         const Object* c1 = find(s, o.parents[0]);
         const Object* c2 = find(s, o.parents[1]);
+        if (c1 && c2 && (c1->kind == Kind::Conic || c2->kind == Kind::Conic)) {     // v1.25.0
+            V2 four[4];
+            return o.flag < conicIntersections(s, *c1, *c2, four) && setPoint(g, four[o.flag]);
+        }
         Curve k1, k2;
         if (!c1 || !c2 || !curveOf(s, *c1, k1) || !curveOf(s, *c2, k2)) return false;
         V2 pts[2];
@@ -441,6 +460,7 @@ bool evalShape(State& s, Object& o) {
     case Def::Tangent: {
         const Object* cu = find(s, o.parents[0]);
         if (!cu || !cu->g.ok || !pointParent(s, o, 1, p)) return false;
+        if (cu->kind == Kind::Conic) { const Object* po = find(s, o.parents[1]); return po && conicTangent(s, *cu, *po, g); }
         if (cu->kind == Kind::Function) {
             double y0, y1, y2;
             const double h = 1e-6 * std::max(1.0, std::abs(p.x));
@@ -456,6 +476,7 @@ bool evalShape(State& s, Object& o) {
         const Shape* t = shapeOf(s, o.parents[1]);
         if (!src || !src->g.ok || !t) return false;
         const auto& q = src->g.a;
+        if (src->kind == Kind::Conic) return conicImage(*src, *t, g);                 // v1.25.0
         if (isLineLike(src->kind)) return setLine(g, apply(*t, {q[0], q[1]}), apply(*t, {q[2], q[3]}));
         const double det = t->a[0] * t->a[3] - t->a[1] * t->a[2];
         const double k = std::sqrt(std::abs(det));
@@ -530,7 +551,7 @@ bool evalShape(State& s, Object& o) {
         g.a[4] = c.x - (m00 * c.x + m01 * c.y); g.a[5] = c.y - (m10 * c.x + m11 * c.y);
         return true;
     }
-    default: return evalAnalytic(s, o);
+    default: return usesConic(s, o) ? evalConic(s, o) : evalAnalytic(s, o);
     }
 }
 } // namespace
@@ -600,9 +621,11 @@ bool isLineK(Kind k) { return isLineLike(k); }
 bool isSegOrVec(Kind k) { return k == Kind::Segment || k == Kind::Vector; }
 bool isRound(Kind k) { return k == Kind::Circle || k == Kind::Arc; }
 bool isCircleK(Kind k) { return k == Kind::Circle; }
-bool isCutting(Kind k) { return isLineLike(k) || isRound(k); }
+bool isCutting(Kind k) { return isLineLike(k) || isRound(k) || k == Kind::Conic; }
+bool isConicK(Kind k) { return k == Kind::Conic; }
+bool isCircleOrConic(Kind k) { return k == Kind::Circle || k == Kind::Conic; }
 bool isCurveK(Kind k) { return isCurve(k); }
-bool isTangentCurve(Kind k) { return isRound(k) || k == Kind::Function; }
+bool isTangentCurve(Kind k) { return isRound(k) || k == Kind::Function || k == Kind::Conic; }
 bool isTransformK(Kind k) { return k == Kind::Transform; }
 bool isMeasureK(Kind k) { return k == Kind::Measure; }
 bool isVectorK(Kind k) { return k == Kind::Vector; }
@@ -629,7 +652,14 @@ std::string validate(const State& s, const Object& o) {
     case Def::Free: ok = need(Kind::Point, np == 0, 2); break;
     case Def::On: ok = need(Kind::Point, parentsAre({isCurveK}), 1); break;
     case Def::Midpoint: ok = need(Kind::Point, parentsAre({isPointK, isPointK}) || parentsAre({isSegOrVec}), 0); break;
-    case Def::Intersection: ok = need(Kind::Point, parentsAre({isCutting, isCutting}), 0) && o.flag <= 1 && o.parents[0] != o.parents[1]; break;
+    case Def::Intersection: {
+        // v1.25.0: una conica con una linea (2 punti) o con una circonferenza/arco (4); non due coniche
+        ok = need(Kind::Point, parentsAre({isCutting, isCutting}), 0) && o.parents[0] != o.parents[1];
+        if (!ok) break;
+        const bool k0 = kindIs(s, o.parents[0], isConicK), k1 = kindIs(s, o.parents[1], isConicK);
+        ok = !(k0 && k1) && o.flag <= ((k0 && kindIs(s, o.parents[1], isRound)) || (k1 && kindIs(s, o.parents[0], isRound)) ? 3 : 1);
+        break;
+    }
     case Def::Image: ok = need(Kind::Point, parentsAre({isPointK, isTransformK}), 0); break;
     case Def::RectVertex: ok = o.flag2 == 0 ? need(Kind::Point, parentsAre({isPointK, isPointK}), 1)
                                             : o.flag2 == 1 && need(Kind::Point, parentsAre({isPointK, isPointK, isPointK}), 0); break;
@@ -643,7 +673,7 @@ std::string validate(const State& s, const Object& o) {
     case Def::Tangent: ok = need(Kind::Line, parentsAre({isTangentCurve, isPointK}), 0); break;
     case Def::ImageCurve: {
         const Object* src = np == 2 ? find(s, o.parents[0]) : nullptr;
-        ok = src && src->kind == o.kind && (isLineLike(o.kind) || isRound(o.kind)) && kindIs(s, o.parents[1], isTransformK) && nv == 0;
+        ok = src && src->kind == o.kind && (isLineLike(o.kind) || isRound(o.kind) || o.kind == Kind::Conic) && kindIs(s, o.parents[1], isTransformK) && nv == 0;
         break;
     }
     case Def::CircleCP: ok = need(Kind::Circle, parentsAre({isPointK, isPointK}), 0) && o.parents[0] != o.parents[1]; break;
@@ -680,11 +710,11 @@ std::string validate(const State& s, const Object& o) {
         ok = need(Kind::Point, parentsAre({isPointK, isPointK, isPointK}), 0); break;
     case Def::Foot: ok = need(Kind::Point, parentsAre({isLineK, isPointK}) || parentsAre({isPointK, isPointK, isPointK}), 0); break;
     case Def::RatioPoint: ok = need(Kind::Point, parentsAre({isPointK, isPointK}) || parentsAre({isSegOrVec}), 1); break;
-    case Def::TangentPoint: ok = need(Kind::Point, parentsAre({isCircleK, isPointK}), 0) && o.flag <= 1; break;
+    case Def::TangentPoint: ok = need(Kind::Point, parentsAre({isCircleOrConic, isPointK}), 0) && o.flag <= 1; break;
     case Def::EulerLine: ok = need(Kind::Line, parentsAre({isPointK, isPointK, isPointK}), 0); break;
     case Def::RadicalAxis: ok = need(Kind::Line, parentsAre({isCircleK, isCircleK}), 0) && o.parents[0] != o.parents[1]; break;
     case Def::CommonTangent: ok = need(Kind::Line, parentsAre({isCircleK, isCircleK}), 0) && o.parents[0] != o.parents[1] && o.flag <= 3; break;
-    case Def::TangentFrom: ok = need(Kind::Line, parentsAre({isCircleK, isPointK}), 0) && o.flag <= 1; break;
+    case Def::TangentFrom: ok = need(Kind::Line, parentsAre({isCircleOrConic, isPointK}), 0) && o.flag <= 1; break;
     case Def::PointSlope: ok = need(Kind::Line, parentsAre({isPointK}), 1) && o.flag <= 1; break;
     case Def::LineEq: ok = need(Kind::Line, np == 0, 3) && (o.vars[0] != 0 || o.vars[1] != 0); break;
     case Def::PencilLine: ok = need(Kind::Line, parentsAre({isPointK}), 1); break;
@@ -693,6 +723,22 @@ std::string validate(const State& s, const Object& o) {
         ok = need(Kind::Circle, parentsAre({isPointK, isPointK, isPointK}), 0); break;
     case Def::CircleEq: ok = need(Kind::Circle, np == 0, 3); break;
     case Def::PencilCircle: ok = need(Kind::Circle, parentsAre({isCircleK, isCircleK}), 1) && o.parents[0] != o.parents[1]; break;
+    // v1.25.0 parti 6-7
+    case Def::ConicFD: ok = need(Kind::Conic, parentsAre({isPointK, isLineK}), 0); break;
+    case Def::ConicVF: ok = need(Kind::Conic, parentsAre({isPointK, isPointK}), 0) && o.parents[0] != o.parents[1]; break;
+    case Def::EllipseFoci: case Def::HyperbolaFoci: ok = need(Kind::Conic, parentsAre({isPointK, isPointK, isPointK}), 0); break;
+    case Def::Conic5: ok = need(Kind::Conic, parentsAre({isPointK, isPointK, isPointK, isPointK, isPointK}), 0); break;
+    case Def::ConicEq: ok = need(Kind::Conic, np == 0, 6); break;
+    case Def::ConicFocus: ok = need(Kind::Point, parentsAre({isConicK}), 0) && o.flag <= 1; break;
+    case Def::ConicVertex: ok = need(Kind::Point, parentsAre({isConicK}), 0) && o.flag <= 3; break;
+    case Def::ConicCenter: ok = need(Kind::Point, parentsAre({isConicK}), 0); break;
+    case Def::ConicAxis: case Def::ConicDirectrix: case Def::ConicAsymptote: ok = need(Kind::Line, parentsAre({isConicK}), 0) && o.flag <= 1; break;
+    case Def::Locus: {
+        // motore: un punto legato a un percorso; il punto dipendente viene dopo
+        const Object* m = np == 2 ? find(s, o.parents[0]) : nullptr;
+        ok = need(Kind::Locus, m && m->kind == Kind::Point && m->def == Def::On && kindIs(s, o.parents[1], isPointK), 0) && o.parents[0] < o.parents[1];
+        break;
+    }
     default: ok = false;
     }
     return ok ? std::string() : std::string("Argument ERROR: definizione non valida");
@@ -726,6 +772,7 @@ bool curvePoint(const State& s, Id curve, double t, double& x, double& y) {
     else if (o->kind == Kind::Circle) p = V2{a[0], a[1]} + a[2] * dir(a[3] + t);
     else if (o->kind == Kind::Arc) p = V2{a[0], a[1]} + a[2] * dir(a[3] + t * a[4]);
     else if (o->kind == Kind::Function) { double fy; if (!evalFunction(s, *o, t, fy)) return false; p = {t, fy}; }
+    else if (o->kind == Kind::Conic) { if (!conicPoint(*o, t, p.x, p.y)) return false; }   // v1.25.0 (GA-77)
     else return false;
     x = p.x; y = p.y;
     return std::isfinite(x) && std::isfinite(y);
@@ -751,6 +798,8 @@ bool project(const State& s, Id curve, double x, double y, double& t, double& px
         t = sw > 0 ? u / sw : 0;
     } else if (o->kind == Kind::Function) {
         t = x;
+    } else if (o->kind == Kind::Conic) {
+        if (!conicProject(*o, x, y, t)) return false;
     } else return false;
     return curvePoint(s, curve, t, px, py);
 }
@@ -777,6 +826,7 @@ double distToCurve(const State& s, const Object& o, V2 q) {
         if (!evalFunction(s, o, q.x, y)) return HUGE_VAL;
         return std::abs(y - q.y);
     }
+    if (o.kind == Kind::Conic) return conicDistance(o, q.x, q.y);
     return HUGE_VAL;
 }
 bool insidePolygon(const State& s, const Object& o, V2 q) {
@@ -813,6 +863,10 @@ Id hitTest(const State& s, double x, double y, double tol, bool pointsOnly) {
     if (best != NoId || pointsOnly) return best;
     best = hitCurve(s, x, y, tol);
     if (best != NoId) return best;
+    double bestL = tol;                                          // v1.25.0: luoghi
+    for (const auto& o : s.objects)
+        if (!o.hidden && o.g.ok && o.kind == Kind::Locus) { const double d = locusDistance(o, x, y); if (d <= bestL) { bestL = d; best = o.id; } }
+    if (best != NoId) return best;
     for (auto it = s.objects.rbegin(); it != s.objects.rend(); ++it)
         if (!it->hidden && it->g.ok && it->kind == Kind::Polygon && insidePolygon(s, *it, {x, y})) return it->id;
     return NoId;
@@ -846,6 +900,23 @@ bool fit(State& s, int w, int h) {
         case Kind::Point: case Kind::Text: case Kind::Measure: case Kind::Expression: add({a[0], a[1]}); break;
         case Kind::Segment: case Kind::Line: case Kind::Ray: case Kind::Vector: add({a[0], a[1]}); add({a[2], a[3]}); break;
         case Kind::Circle: case Kind::Arc: add({a[0] - a[2], a[1] - a[2]}); add({a[0] + a[2], a[1] + a[2]}); break;
+        case Kind::Conic: {                                    // v1.25.0: centro (vertice), fuochi, vertici
+            conicmath::Canonical c;
+            if (!conicOf(o, c)) break;
+            conicmath::Pt q[4];
+            const int nv = conicmath::vertices(c, q);
+            for (int i = 0; i < nv; ++i) add({q[i].x, q[i].y});
+            const int nf = conicmath::foci(c, q);
+            for (int i = 0; i < nf; ++i) add({q[i].x, q[i].y});
+            if (c.type == conicmath::Type::Parabola) for (double tt : {-2.0, 2.0}) { conicmath::Pt e; if (conicmath::point(c, tt, e)) add({e.x, e.y}); }
+            break;
+        }
+        case Kind::Locus: {
+            const conicmath::Pt* p;
+            const std::size_t n = locusSamples(o, p);
+            for (std::size_t i = 0; i < n; ++i) if (std::isfinite(p[i].x) && std::isfinite(p[i].y)) add({p[i].x, p[i].y});
+            break;
+        }
         default: break;       // poligoni (dai vertici), funzioni escluse (V06), trasformazioni
         }
     }
