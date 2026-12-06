@@ -37,12 +37,17 @@ key UP
 shot 130_spreadsheet_circular.png
 key MENU
 # ---- DYNA GRAPH: la funzione e l'animazione (sulla V-Window di Graph)
+# v1.26.0: Dyna Graph alla parita' (lista Dynamic Func condivisa con Graph,
+# BUILT-IN, VAR, DYNA): 131-132 rifatte.
 type 6
 shot 131_dyna_form.png
-key F1
+key F5
+type 1
+key F4
+key F6
 wait 1500
 shot 132_dyna_animation.png
-key AC
+key EXIT
 key EXIT
 key MENU
 # ---- RECURSION: an+1 = 0.5an+1, tabella e ragnatela

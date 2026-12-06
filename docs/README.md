@@ -1,9 +1,14 @@
 # Documentazione
 
-## Documenti attuali (v1.25.0)
+## Documenti attuali (v1.26.0)
 
 | Documento | Contenuto |
 |---|---|
+| [reports/ANALISI_FONTI_v1.26.0.md](reports/ANALISI_FONTI_v1.26.0.md) | v1.26.0: Dyna Graph (5-42…5-44), voci DG-01…DG-40 (lista e menu, VAR e intervallo, disegno, Setup e Locus, Dynamic Graph Memory, integrazioni), decisioni Q1–Q14, differenze D1–D7, tolleranze |
+| [reports/SVILUPPO_v1.26.0.md](reports/SVILUPPO_v1.26.0.md) | v1.26.0: che cosa cambia e dove, copertura DG-01…DG-40 con i test, decisioni Q15–Q21, errori E1–E3 con i test, tempo del fotogramma, firmware e memoria, cancello |
+| [DYNA_GRAPH.md](DYNA_GRAPH.md) | v1.26.0 (Plus): guida di Dyna Graph alla parità: lista, VAR, disegno, Setup e Locus, Dynamic Graph Memory e file, comandi, differenze |
+| [HARDWARE_TEST_v1.26.0.md](HARDWARE_TEST_v1.26.0.md) | collaudo della v1.26.0: aggiornamento, Pico 2 W invariato, lista e VAR, disegno, Locus e fluidità con 100 grafici, Dynamic Graph Memory e file, comandi ed eActivity (HW-441…HW-462) |
+| [releases/v1.26.0.md](releases/v1.26.0.md) | note di rilascio della v1.26.0 |
 | [reports/ANALISI_FONTI_v1.25.0.md](reports/ANALISI_FONTI_v1.25.0.md) | v1.25.0: geometria analitica del piano in Geometry, voci GA-01…GA-84 (punti e rette, triangoli, oggetti da un dato numerico, tangenti, due circonferenze, fasci, coniche, luoghi, misure, Formule), formule del nucleo, analizzatore delle equazioni, casi degeneri e tolleranze, formato `.pcgeo` v3, modulo comune delle coniche, decisioni D1–D15 |
 | [reports/SVILUPPO_v1.25.0.md](reports/SVILUPPO_v1.25.0.md) | v1.25.0: che cosa cambia e dove, copertura GA-01…GA-84 con i test, decisioni D16–D26, errori E1–E4 con i test, tempo del disegno, firmware e memoria, cancello |
 | [GEOMETRY.md](GEOMETRY.md) | v1.25.0 (Plus): guida completa di Geometry con Draw › Analytic e Conic, Construct › Triangle, Analytic, Conic e Locus, misure della geometria analitica, Formule e indice, esempi da scuola, tolleranze |
@@ -43,7 +48,7 @@
 | [reports/ANALISI_FONTI_v1.17.0.md](reports/ANALISI_FONTI_v1.17.0.md) | v1.17.0: fonti, fondamenta riusate, stato Base, casi d'inizializzazione C1–C7 e controlli K1–K6, progetto delle dieci modalità Base e del record v12, domande e risposte prima del codice |
 | [reports/SVILUPPO_v1.17.0.md](reports/SVILUPPO_v1.17.0.md) | v1.17.0: fase 1 (inizializzazione di tutte le modalità, errori trovati), fase 2 (dieci modalità Base, cosa manca alla parità), differenze, test, fuzzing, simulatore, firmware e flash per modalità, cancello |
 | [HARDWARE_TEST_v1.17.0.md](HARDWARE_TEST_v1.17.0.md) | collaudo della v1.17.0: segni Base, ogni modalità sul dispositivo, Python (coroutine, MSPLIM, AC), Link sulla USB con il PC, record v11 → v12 e ritorno, solo SRAM, Pico 2 W invariato (HW-220…HW-245) |
-| [SPREADSHEET.md](SPREADSHEET.md) · [DYNA_GRAPH.md](DYNA_GRAPH.md) · [RECURSION.md](RECURSION.md) · [CONIC_GRAPHS.md](CONIC_GRAPHS.md) · [FINANCIAL.md](FINANCIAL.md) | guide delle modalità Base della v1.17.0 (Pimoroni Pico Plus 2 W): tasti, barre F1–F6, file, limiti, cosa manca alla parità |
+| [SPREADSHEET.md](SPREADSHEET.md) · [RECURSION.md](RECURSION.md) · [CONIC_GRAPHS.md](CONIC_GRAPHS.md) · [FINANCIAL.md](FINANCIAL.md) | guide delle modalità Base della v1.17.0 (Pimoroni Pico Plus 2 W): tasti, barre F1–F6, file, limiti, cosa manca alla parità |
 | [LINK.md](LINK.md) · [PICTURE_PLOT.md](PICTURE_PLOT.md) · [PYTHON.md](PYTHON.md) | guide delle altre modalità Base (Link con `tools/picocalc_link.py`, Picture Plot) e di Python con MicroPython (alla parità dalla v1.22.0) |
 | [EACTIVITY.md](EACTIVITY.md) | guida di eActivity (v1.16.0): tasti della PicoCalc, elenco dei file, righe, barre, strisce, memorie e limiti per scheda |
 | [reports/ANALISI_FONTI_v1.16.0.md](reports/ANALISI_FONTI_v1.16.0.md) | M2: capitolo 10 del manuale, progetto (documento, strisce, espressioni nel testo, memorie per file), tabella di parità E01–E56 scritta prima del codice, differenze previste |

@@ -1,4 +1,18 @@
-# Feature matrix — v1.25.0
+# Feature matrix — v1.26.0
+
+La v1.26.0, **solo sulla Pimoroni Pico Plus 2 W**, porta **Dyna Graph** alla
+parità con le sezioni 5-42…5-44 ed è **Available**: lista delle relazioni
+condivisa con Graph (Y=, r=, Param, colori, stili) con la selezione propria,
+BUILT-IN, VAR con SEL/SET/SPEED, Stop&Go, Cont e Stop (10 disegni), AC con il
+menu della velocità, Locus, Y=Draw Speed, sfondo con Fade I/O, Dynamic Graph
+Memory (STORE, RECALL, DYNA MEM in MEMORY), comandi D SelOn/D SelOff/D Var/
+LocusOn/…/DrawDyna anche nel CATALOG, striscia di eActivity sul disegno;
+`.pcdyna` e sezione `0x0105` versione 2
+([reports/ANALISI_FONTI_v1.26.0.md](reports/ANALISI_FONTI_v1.26.0.md),
+[reports/SVILUPPO_v1.26.0.md](reports/SVILUPPO_v1.26.0.md),
+[DYNA_GRAPH.md](DYNA_GRAPH.md)). Il **Raspberry Pi Pico 2 W resta
+congelato**: immagine della v1.25.0 salvo la versione e la data. Nessuna voce
+è provata su hardware ([HARDWARE_TEST_v1.26.0.md](HARDWARE_TEST_v1.26.0.md)).
 
 La v1.25.0, **solo sulla Pimoroni Pico Plus 2 W**, porta in **Geometry** la
 **geometria analitica del piano** di una scuola superiore: punti notevoli del
@@ -396,7 +410,11 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | 3D Graph: rotazione con i tasti e ROTATE (due giri, AC), ZOOM IN/OUT/VIEW-X/Y/Z/ORIGINAL, SKETCH, PICTURE, CAPTURE, TRACE (Next/Back, coordinate), G-Solve CROSS / INTSECT / RELATION (NOT FOUND, INFINITE) | TESTED ON SIMULATOR | `graph3d_v114_test` (geometria analitica e modalità); screenshot 93–98 |
 | 3D Graph: z-buffer condiviso in PSRAM (pittore senza PSRAM), taglio esatto al box, calcolo progressivo con AC, Memory ERROR senza memoria trattenuta, cache dell'immagine per TRACE | TESTED ON SIMULATOR | `graph3d_v114_test`, `graph3d_test`, `oom_test`, `limits_smoke`; fuzzing `tools/fuzz/fuzz_graph3d.cpp` |
 | Spreadsheet (v1.17.0, Base, solo Plus): griglia A1…Z999 con larghezze, numeri, testi e formule `=` con riferimenti relativi/assoluti e intervalli, ricalcolo automatico a passi (AC → Break), Circular ERROR, EDIT › COPY/CUT/PASTE/FILL/CLEAR su blocchi, LIST › colonna ↔ List, file `.pcsheet` | TESTED ON SIMULATOR | `base_modes_test`, `base_flow_test`, `fuzz_sheet`; screenshot 129, 130; [SPREADSHEET.md](SPREADSHEET.md) |
-| Dyna Graph (v1.17.0, Base, solo Plus): funzione con un coefficiente variabile, Start/End/Pitch, animazione sulla V-Window di Graph con tre velocità, Stop/Repeat, AC; variabili VARS › DYNA della v1.13.0 | TESTED ON SIMULATOR | screenshot 131, 132; [DYNA_GRAPH.md](DYNA_GRAPH.md) |
+| Dyna Graph (v1.26.0, **Available**, solo Plus): lista Y1–Y20 condivisa con Graph (Y=, r=, Param, FORMAT colore e stile) con la selezione propria (SELECT, «Invalid graph type», «No item is selected», «Too Many Functions»), DELETE, TYPE, scrittura, BUILT-IN (7 tipi), RECALL (DG-01…DG-08) | TESTED ON SIMULATOR | `dyna_test`, `dyna_flow_test`; screenshot 131, 340, 341, 350; [DYNA_GRAPH.md](DYNA_GRAPH.md) |
+| Dyna Graph: VAR con i coefficienti (variabili A–Z), SEL della Dynamic Var, «No Variable», SET Start/End/Pitch (Argument ERROR, Range ERROR oltre 100 grafici), SPEED Stop&Go/Slow/Normal/Fast con pause 600/300/150 ms (DG-09…DG-15) | TESTED ON SIMULATOR | `dyna_test` (riferimento Python `tests/dyna_reference.py`), `dyna_flow_test`; screenshot 342–344 |
+| Dyna Graph: DYNA a passi con la cache dei grafici, Cont, Stop (10 disegni), Stop&Go (EXE, → + ← −), AC = Break e menu della velocità, EXIT, valore e funzione sullo schermo, colore e stile della riga, r= e Param su Tθ, coefficiente legato solo nel calcolo, punti non definiti (DG-16…DG-27) | TESTED ON SIMULATOR | `dyna_test`, `dyna_flow_test` (con il tempo del fotogramma); screenshot 132, 345, 346 |
+| Dyna Graph: SET UP (Dynamic Type, Locus, Y=Draw Speed e le voci di Graph), Locus, Y=Draw Speed High, V-Window di Graph (INITIAL, TRIG, STANDRD), sfondo e Fade I/O (DG-28…DG-32) | TESTED ON SIMULATOR | `dyna_test`, `dyna_flow_test`; screenshot 348, 349 |
+| Dyna Graph: Dynamic Graph Memory (STORE con conferma, RECALL, DYNA MEM in MEMORY), VARS › DYNA, comandi D SelOn/D SelOff/D Var/Y=Type/r=Type/ParamType/LocusOn/LocusOff/Y=DrawSpeedNorm/High/DrawDyna (Run-Matrix, programmi, CATALOG), striscia di eActivity, `.pcdyna` e sezione `0x0105` v2 con la lettura della v1 (DG-33…DG-40) | TESTED ON SIMULATOR | `dyna_test`, `dyna_flow_test`, `base_flow_test`, `workspace_v117_test`; fuzzing `fuzz_dyna`, `fuzz_modes`, `fuzz_workspace`; screenshot 347, 351–353 |
 | Recursion (v1.24.0, **Available**, solo Plus): tipi an = f(n), an+1, an+2 con tre successioni an, bn, cn e le formule di ogni tipo; n.an··; SEL+S (SELECT, STYLE, COLOR); DELETE; Syntax ERROR per i termini non ammessi (RC-01…RC-08) | TESTED ON SIMULATOR | `recursion_test`, `recursion_flow_test`; screenshot 297–299, 313, 315; [RECURSION.md](RECURSION.md) |
 | Recursion: SET (Start < End ≤ 999, origine a0/a1, termini iniziali, anStr…cnStr), SET UP (ΣDisplay, Dual Screen, Draw Type), tabella a passi con le colonne Σ, AC = Break, cursore, FORMULA, DEL (RC-09…RC-16) | TESTED ON SIMULATOR | `recursion_test` (riferimento Python, 20 casi), `recursion_flow_test`; screenshot 133, 134, 300–302, 314, 316 |
 | Recursion: GPH-CON, GPH-PLT (an / Σan), PHASE con due e tre successioni e le somme, TRACE, ZOOM (BOX, FACTOR, IN, OUT, AUTO, ORIG, + −), V-WIN, SKETCH, pan, G⇔T, Dual Screen T+G; G-Solve assente come nel manuale (RC-17…RC-19, RC-24…RC-32) | TESTED ON SIMULATOR | `recursion_flow_test`; screenshot 303–305, 308–310 |

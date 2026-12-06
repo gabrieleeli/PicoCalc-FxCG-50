@@ -28,7 +28,12 @@ constexpr StripInfo kStrips[StripKindCount] = {
     {StripKind::VectorEditor, "Vector Editor", AppId::RunMatrix, bit(p::Matrices)},
     {StripKind::SimulEquation, "Simul Equation", AppId::Equation, bit(p::Equation)},
     {StripKind::PolyEquation, "Poly Equation", AppId::Equation, bit(p::Equation)},
+#if FXAI_MODE_DYNAGRAPH
+    // v1.26.0: lo stato di Dyna e la parte Graph (la funzione e' una riga Y1-Y20, la V-Window di Graph)
+    {StripKind::DynamicGraph, "Dynamic Graph", AppId::DynaGraph, static_cast<std::uint8_t>(ModePart | bit(p::Graph))},
+#else
     {StripKind::DynamicGraph, "Dynamic Graph", AppId::DynaGraph, FXAI_MODE_DYNAGRAPH ? ModePart : 0},
+#endif
     {StripKind::Financial, "Financial", AppId::Financial, FXAI_MODE_FINANCIAL ? ModePart : 0},
     {StripKind::SpreadSheet, "SpreadSheet", AppId::Spreadsheet, FXAI_MODE_SPREADSHEET ? ModePart : 0},
     {StripKind::EConTop, "E-CON Top", AppId::ECon4, 0},

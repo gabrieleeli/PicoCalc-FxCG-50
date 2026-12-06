@@ -562,6 +562,12 @@ const CatalogEntry kCatalog[] = {
     {"Tangent", "Tangent "}, {"Text", "Text "}, {"tPD(", "t_pd("}, {"Trn", "Trn("}, {"UnitV(", "UnitV("}, {"Var(", "stat_var("},
     {"Vct", "Vct "}, {"Vertical", "Vertical "}, {"ViewWindow", "ViewWindow "}, {"Xnor", "xnor"}, {"Xor", "xor"},
     {"\xEE\x80\x80(", "x_hat("}, {"\xC5\xB7(", "y_hat("}, {"\xCE\x94List", "dlist("}, {"\xCE\xA3(", "sum("}, {"\xE2\x88\xAB(", "integral("},
+#if FXAI_MODE_DYNAGRAPH
+    // v1.26.0: i comandi di Dyna Graph (5-44), in coda: il CATALOG li ordina.
+    {"D SelOff", "D SelOff "}, {"D SelOn", "D SelOn "}, {"D Var", "D Var "}, {"LocusOff", "LocusOff"}, {"LocusOn", "LocusOn"},
+    {"ParamType", "ParamType"}, {"r=Type", "r=Type"}, {"Y=DrawSpeedHigh", "Y=DrawSpeedHigh"}, {"Y=DrawSpeedNorm", "Y=DrawSpeedNorm"},
+    {"Y=Type", "Y=Type"},
+#endif
     {nullptr, nullptr},
 };
 } // namespace

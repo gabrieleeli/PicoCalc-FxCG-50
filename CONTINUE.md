@@ -2,14 +2,16 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
-> **v1.25.0 CHIUSA — in attesa della conferma del proprietario per la PR e il
-> tag.** Branch **`claude/happy-cray-ux0q5d`** (base `main` = `215a08b`,
-> v1.24.0, merge della PR #8; contiene il lavoro della prima sessione, branch
-> `ccr-ba5034d0-580kpo`). Fasi 1–7 fatte, `VERSION` **1.25.0**. Nessuna PR e
-> nessun tag senza la conferma. Il punto di ripresa è la §2 qui sotto.
+> **v1.26.0 FATTA — Dyna Graph alla parità (5-42…5-44), Available.**
+> Branch **`claude/charming-lamport-o8enbn`** (fasi 0–5, base `main` =
+> `5f6a30a`), unita in `main` con la **PR #10**; tag e release `v1.26.0`
+> pubblicati con `.github/workflows/release.yml` (azione «publish») su
+> conferma del proprietario. Prossima: **Conic Graphs v1.27.0** sul modulo
+> comune `fx::conicmath`. Il punto di ripresa è la §2 qui sotto.
 
 Ultimo rilascio chiuso: **v1.25.0 — geometria analitica completa del piano in
-Geometry** (solo Pimoroni Pico Plus 2 W), branch **`claude/happy-cray-ux0q5d`**.
+Geometry** (solo Pimoroni Pico Plus 2 W), unita in `main` con la PR #9
+(`5f6a30a`), tag e release `v1.25.0` pubblicati il 6 dicembre 2026.
 Rapporti: `docs/reports/ANALISI_FONTI_v1.25.0.md` (voci GA-01…GA-84, decisioni
 D1–D15, tolleranze, formato `.pcgeo` v3), `docs/reports/SVILUPPO_v1.25.0.md`
 (che cosa cambia, copertura GA 84/84, decisioni D16–D26, errori E1–E4 con i
@@ -107,8 +109,8 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.22.1 | integrazione dei branch mai uniti: **Graph e Table alla parità (cap. 5)** con Dual Screen G+G, Graph to Table, T+G, FORMAT nello SKETCH; **CONVERSION completo**; **catalogo delle costanti** | **fatta** (PR #6 unita) |
 | v1.23.0 | **tutti i file dell'utente sulla microSD**, flash interna solo per il record; partizione del firmware fino a 0xEFC000; copia dei file del LittleFS della v1.22.1 sulla SD | **fatta** (PR #7 unita) |
 | v1.24.0 | **Recursion** (5-45…5-49) alla parità → **Available**; **migrazioni della flash interna tolte** (nessun soffitto; avviso in sola lettura per chi salta la v1.23.0) | **fatta** (PR #8 unita) |
-| v1.25.0 | **geometria analitica completa del piano in Geometry** (scelta del proprietario al posto di Dyna Graph): punti notevoli, rette e circonferenze da equazione, tangenti, fasci, coniche, luoghi, Formule | **fatta** (branch `claude/happy-cray-ux0q5d`, PR da aprire con la conferma) |
-| **v1.26.0** | **Dyna Graph** (5-42): BUILT-IN, Locus, Dynamic Graph Memory | **PROSSIMA** |
+| v1.25.0 | **geometria analitica completa del piano in Geometry** (scelta del proprietario al posto di Dyna Graph): punti notevoli, rette e circonferenze da equazione, tangenti, fasci, coniche, luoghi, Formule | **fatta** (PR #9 unita, `5f6a30a`; tag da creare con la conferma) |
+| **v1.26.0** | **Dyna Graph** (5-42…5-44): BUILT-IN, Locus, Dynamic Graph Memory → Available | **IN CORSO** (branch `claude/charming-lamport-o8enbn`) |
 | v1.27.0… | Conic Graphs (sul modulo comune `fx::conicmath` della v1.25.0), Financial, Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
@@ -246,6 +248,21 @@ lettura della flash vecchia). Schermate nuove dalla **340**.
 
 ## 1. Stato attuale
 
+**v1.26.0** (sopra la v1.25.0, branch `claude/charming-lamport-o8enbn`): sulla
+**Pimoroni Pico Plus 2 W** Dyna Graph è alla parità con le sezioni 5-42…5-44
+ed è **Available**: lista Y1–Y20 condivisa con Graph con la selezione
+propria, BUILT-IN, VAR (SEL, SET, SPEED con Stop&Go), disegno a passi con la
+cache dei grafici (Cont, Stop, AC con il menu della velocità e STORE),
+Locus, Y=Draw Speed, sfondo con Fade I/O, Dynamic Graph Memory e DYNA MEM,
+comandi D SelOn/D SelOff/D Var/Y=Type/r=Type/ParamType/LocusOn/LocusOff/
+Y=DrawSpeedNorm/High/DrawDyna (anche nel CATALOG), striscia di eActivity;
+`.pcdyna` e sezione `0x0105` v2. Correzione E1 (BUILT-IN di Graph, solo
+Plus). Copertura DG 40/40; Plus 3 985 560 B (+34 856), Pico 2 W 1 957 784 B
+identico alla v1.25.0 salvo i 4 byte della versione. Rapporti:
+`docs/reports/ANALISI_FONTI_v1.26.0.md`, `docs/reports/SVILUPPO_v1.26.0.md`;
+guida `docs/DYNA_GRAPH.md`; collaudo `docs/HARDWARE_TEST_v1.26.0.md`
+(HW-441…HW-462, nessuna prova fisica).
+
 **v1.25.0** (sopra la v1.24.0): sulla **Pimoroni Pico Plus 2 W** Geometry fa
 la **geometria analitica completa del piano**: Draw › Analytic (punto da
 coordinate, rette e circonferenze da equazione con il motore unico, retta per
@@ -330,42 +347,117 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.1 Stato del branch `claude/happy-cray-ux0q5d` (v1.25.0 chiusa)
+### 2.1 Stato del branch `claude/charming-lamport-o8enbn` (v1.26.0 fatta)
 
-| Commit | Fase | Che cosa |
+Base `main` = `5f6a30a` (v1.25.0, merge della PR #9). Build di riferimento
+della v1.25.0 delle due schede in un worktree separato (fase 0), per i
+confronti finali: Plus **3 950 704 B**, Pico 2 W **1 957 784 B** (come
+BUILD_STATUS della v1.25.0). Fonte del manuale: PDF ufficiale v3.60
+(`fx-CG50_Soft_v360_EN.pdf` da casio.com), §5-42…5-45 alle pp. 183–186.
+
+| Fase | Che cosa | Stato |
 |---|---|---|
-| `d8943cc` | 1 | `docs/reports/ANALISI_FONTI_v1.25.0.md`: voci GA-01…GA-84, decisioni D1–D15, tolleranze, formato v3 |
-| `043b3fc` | 2 | nucleo puro `fx::geo::ana` e `geometry_analytic_test` |
-| `dbe90b7` | 4 (parti 1–5) | `Def` 32–51 legate, Draw › Analytic, Construct › Triangle e Analytic, animazione di k, `.pcgeo` v3 |
-| `c123142`, `59c812c` | 5 (parti 1–5, 8, 9) | `MType` 19–40, Formule e indice; CONTINUE.md |
-| `3cf3e22` | 3 (parti 6–7) | modulo comune `fx::conicmath`, `conic_math_test` |
-| `11b0fe5` | 4 (parti 6–7) | `Def` 52–64, `Kind` Conic e Locus, Draw › Conic, Construct › Conic |
-| `c9b77a5` | 5 (parti 6–7) | `MType` 41–50, Formule delle coniche e dei luoghi |
-| `2c22a21` | 6 | cancello; correzioni E1–E4 (Jacobiana centrale del risolutore, tolleranze dei testi delle coniche, finestra delle schede, residuo del luogo) |
-| fase 7 | 7 | `VERSION` 1.25.0, schermata 295, documentazione, note di rilascio `docs/releases/v1.25.0.md` |
+| 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero, build di riferimento | fatta |
+| 1 | `docs/reports/ANALISI_FONTI_v1.26.0.md`: tabella DG-01…DG-40, decisioni Q1–Q14, differenze D1–D6 | fatta |
+| 2 | nucleo puro `fx::dyna`, `dyna_test`, `tests/dyna_reference.py` | fatta |
+| 3 | controller e integrazioni, `dyna_flow_test`, Dyna → Available | fatta |
+| 4 | cancello | fatta |
+| 5 | chiusura: VERSION 1.26.0, documentazione | fatta |
 
-Cancello: test Plus 93/93 e Pico 2 W 55/55, anche con ASan/UBSan e TSan;
-libFuzzer ≥ 300 s su `fuzz_geometry` (due giri), `fuzz_modes`,
-`fuzz_workspace`, `fuzz_typedfile`, `fuzz_ui` senza artefatti; simulatore
-con le schermate vecchie identiche e le nuove 318–339; Pico 2 W identico alla
-v1.24.0 salvo la versione.
+Fase 2 (nucleo): `include/dyna.hpp` e `src/dyna.cpp` riscritti (BUILT-IN,
+`frameValues`, `Sequence` Cont/Stop/Stop&Go, `FrameTask` con Y=Draw Speed
+High, `FrameCache` e Locus, Dynamic Graph Memory `capture`/`apply`/`validate`,
+sezione 0x0105 v2 con la v1 letta, `.pcdyna` v2 con la v1 letta);
+`tests/dyna_test.cpp` (22 voci, 307 controlli) e `tests/dyna_reference.py
+--check` in CTest; test Plus 95/95, Pico 2 W 55/55. Il controller
+`src/apps/dyna_app.cpp` e' solo adattato al nucleo (stesso modulo della
+v1.17.0, stato Base): la fase 3 lo riscrive. Trovato in fase 2 (errore **E1**,
+da correggere in fase 3 solo sulla Plus): i testi BUILT-IN di Graph
+`"Asin(Bx+C)"`… si leggono come arcoseno (`asin`), servono `"A sin(Bx+C)"`….
+Le lettere R, T, X, Y (ed e, i) non sono coefficienti (il parser non
+distingue maiuscole e minuscole): differenza da aggiungere in D7.
+
+Fase 3 (controller e integrazioni): `src/apps/dyna_app.cpp` riscritto (un
+solo file, come Recursion: lista Y1–Y20 condivisa, SELECT/DELETE/TYPE/VAR/
+BUILT-IN/RECALL, OPTN FORMAT/OPEN/SAVE·AS, VAR con SEL/SET/SPEED/DYNA, SET UP,
+V-Window con INITIAL/TRIG/STANDRD, disegno a passi con cache, Locus, Stop,
+Stop&Go, AC = Break con il menu della velocità e STORE, Fade I/O con OPTN,
+sfondo di Graph); `DynaGraphApp::Probe` in `include/apps.hpp`. Integrazioni,
+tutte dietro `FXAI_MODE_DYNAGRAPH` con il codice di prima nel ramo `#else`:
+comandi D SelOn/D SelOff/D Var/Y=Type/r=Type/ParamType/LocusOn/LocusOff/
+Y=DrawSpeedNorm/Y=DrawSpeedHigh/DrawDyna e `graphcmd::opensGraph`
+(`src/graph_commands.cpp`), Run-Matrix e Program aprono Dyna dopo DrawDyna,
+striscia «Dynamic Graph» con la parte Graph (`src/eactivity.cpp`), voce
+«DYNA MEM» in MEMORY, `.pcdyna` versione 2 (`src/typed_files.cpp`), errore
+E1 corretto in `src/apps/graph_app.cpp` (`FXAI_BOARD_PICO_PLUS_2W`). Registro:
+Dyna **Available** (`missing` vuoto), servizi GraphCore e Files, dati
+Functions/Lists/Graph, collegamenti Run-Matrix ⇄ Dyna e Program → Dyna.
+Test: `dyna_test` 23 voci (334 controlli, con `commands`), `dyna_flow_test`
+29 casi (113 controlli, E1 compreso); `base_flow_test`, `graph_cmd_v112_test`,
+`base_modes_test`, `apps_init_test`, `workspace_v117_test`, `architecture_test`
+(flag `FXAI_MODE_DYNAGRAPH` in `buildFlag`) aggiornati. Plus 96/96, Pico 2 W
+55/55. Le schermate 131–132 di `tests/sim/base_v117.txt` (Dyna Base) vanno
+viste nel cancello (fase 4): la modalità è cambiata.
+
+Fase 4 (cancello, con `VERSION` ancora 1.25.0): test Plus 96/96 (90 suite
+C++ con 42 497 controlli: `dyna_test` 366, `dyna_flow_test` 117,
+`architecture_test` 3 950) e Pico 2 W 55/55 (gli stessi conteggi della
+v1.25.0 salvo `architecture_test` 2 699 e `mem_pools_smoke`), anche con
+ASan/UBSan (nessun rapporto) e TSan. Fuzzing ≥ 300 s senza artefatti: `fuzz_dyna` nuovo
+(il primo giro ha trovato **E3**, un errore dell'harness: un letterale
+esadecimale oltre 64 bit fa lanciare al tokenizzatore `std::overflow_error`;
+fixture `tests/fixtures/fuzz/fuzz_dyna_hex_overflow_{1,2,3}.bin`; rifatto
+209 550 esecuzioni in 316 s), `fuzz_modes` 2 044 705 (305 s),
+`fuzz_workspace` 2 015 005 (302 s), `fuzz_typedfile` 78 576 787 (306 s),
+`fuzz_ui` 20 916 (313 s), `fuzz_eactivity` 1 933 (294 s, con la build in parallelo) e 553 (310 s) e con i soli documenti
+8 667 106 (302 s). Comandi di Dyna anche nel CATALOG (`src/calc_library.cpp`,
+dietro `FXAI_MODE_DYNAGRAPH`, test `catalogCommands`): l'editor matematico
+non inserisce spazi battuti. Simulatore: 337 schermate identiche a
+`docs/screenshots` (14 nuove 340–353 in `tests/sim/dyna_v126.txt`; rifatte
+per un cambiamento voluto 105 DYNA MEM, 128 menu senza il triangolo di Dyna,
+131–132 Dyna con `base_v117.txt` adattato); Pico 2 W: le 322 schermate degli
+script della v1.25.0 identiche tra il simulatore di `5f6a30a` e questo.
+Firmware senza warning del compilatore: Plus **3 985 560 B** (+34 856 sulla
+v1.25.0; restano 10 155 470 B nel budget del 90 %; sotto 0x3E0000 per altri
+77 672 B), RAM statica +200 B (`firmware`: lo stato di Dyna con la Dynamic
+Graph Memory nel Workspace), frame di stack massimo invariato
+(`conicmath::recognize` 4 576 B), il più grande nuovo `DynaGraphApp::key`
+1 352 B; Pico 2 W **identico byte per byte** alla build di riferimento della
+v1.25.0 (SHA-256 dell'UF2 `b5868b6d…`, 6 119 simboli agli stessi
+indirizzi). Tempo del fotogramma sul PC (`dyna_flow_test` `frameTime`):
+calcolo di un grafico Y= 0,151 ms (High 0,113), r= 0,019, Param 0,076;
+disegno con un grafico 0,034 ms, con Locus di 100 grafici 1,452 ms. Relay
+15/15.
+
+Fase 5 (chiusura): `VERSION` 1.26.0; Pico 2 W ricompilato: 4 byte diversi
+dalla v1.25.0 (la cifra «5» → «6» nelle quattro stringhe della versione),
+6 119 simboli agli stessi indirizzi, 322 schermate degli script della v1.25.0
+identiche salvo la cifra della versione nella 295; Plus 3 985 560 B, la 295
+rifatta (versione 1.26.0), 337 schermate identiche; test 96/96 e 55/55.
+Documenti: `docs/DYNA_GRAPH.md`, `docs/HARDWARE_TEST_v1.26.0.md`,
+`docs/reports/SVILUPPO_v1.26.0.md`, `docs/releases/v1.26.0.md`, CHANGELOG,
+BUILD_STATUS, FEATURE_MATRIX, ROADMAP, FILE_FORMATS, STORAGE (sezione
+`0x0105` v2), README.
+
+La v1.25.0 (branch `claude/happy-cray-ux0q5d`, fasi 1–7) è unita in `main`
+con la PR #9. Cancello della v1.25.0: test Plus 93/93 e Pico 2 W 55/55, anche
+con ASan/UBSan e TSan; libFuzzer ≥ 300 s su `fuzz_geometry`, `fuzz_modes`,
+`fuzz_workspace`, `fuzz_typedfile`, `fuzz_ui` senza artefatti; schermate
+nuove 318–339.
 
 ### 2.2 Da fare, in quest'ordine
 
-1. **Con la conferma del proprietario**: PR di `claude/happy-cray-ux0q5d`
-   verso `main` (un commit «PicoCalc FxCG-50 v1.25.0: geometria analitica del
-   piano» se si unisce con lo squash), poi il tag `v1.25.0` con il workflow
-   `release.yml` (azione «publish», note in `docs/releases/v1.25.0.md`).
-2. **Collaudo fisico** appena c'è la PicoCalc: HW-417…HW-440, in particolare
-   i tempi del ridisegno con 20 coniche e 10 luoghi sul Cortex-M33 (HW-440: sul
-   PC 1,1 ms per fotogramma) e la leggibilità della schermata Formule (HW-431).
-3. **v1.26.0 — Dyna Graph (5-42)**: analisi `ANALISI_FONTI_v1.26.0.md` con la
-   tabella di parità prima del codice (BUILT-IN, Locus, Dynamic Graph
-   Memory); schermate dalla **340**, prove su hardware dalla **HW-441**. Il
-   Locus di Dyna Graph è un'altra cosa dal luogo di Geometry (è la traccia di
-   un grafico al variare del coefficiente), ma può riusare
-   `conicmath::recognize` se serve riconoscere la curva.
-4. Poi Conic Graphs (v1.27.0) sul modulo comune `fx::conicmath`.
+1. Fatto: tag e release `v1.25.0`; PR #10 unita in `main`, tag e release
+   `v1.26.0` (note in `docs/releases/v1.26.0.md`) con `release.yml`.
+2. **v1.27.0 — Conic Graphs (5-50)** sul modulo comune `fx::conicmath`
+   della v1.25.0: forme polari e parametriche, direttrice, asse, latus
+   rectum, ZOOM; tabella di parità prima del codice; schermate dalla **354**,
+   prove su hardware dalla **HW-463**; il Pico 2 W resta congelato.
+3. **Collaudo fisico** appena c'è la PicoCalc: HW-417…HW-440 (v1.25.0) e
+   HW-441…HW-462 (v1.26.0), in particolare la fluidità dell'animazione e del
+   Locus con 100 grafici sul Cortex-M33 (HW-456, HW-457), i tempi del
+   ridisegno con 20 coniche e 10 luoghi (HW-440) e la schermata Formule
+   (HW-431).
 
 ### 2.3 Riferimenti rapidi del codice della v1.25.0
 

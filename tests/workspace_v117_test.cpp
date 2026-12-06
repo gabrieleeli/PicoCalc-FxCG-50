@@ -53,7 +53,7 @@ void fillAll(Workspace& ws) {
     ws.sheet.sheet.set(sheet::Ref{0, 1}, "2");
     ws.sheet.sheet.set(sheet::Ref{1, 1}, "=A1*3");
     ws.sheet.file = "CONTI.pcsheet";
-    ws.dyna.function = "A sin(X)"; ws.dyna.speed = dyna::Speed::Slow;
+    ws.dyna.legacy = "A sin(X)"; ws.dyna.speed = dyna::Speed::Slow;   // v1.26.0: funzione propria della v1.17.0
     ws.recursion.type = rec::Type::An2; ws.recursion.f[1][0] = "rec_an1+rec_an";
     ws.conic.model = conic::Model::Ellipse; ws.conic.coef = {5, 3, 1, 1, 1};
     ws.financial.begin = true; ws.financial.cash = {-100, 60, 60};

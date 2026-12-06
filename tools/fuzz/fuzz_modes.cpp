@@ -13,6 +13,7 @@
 #include "python_port.hpp"
 #include "recursion.hpp"
 #include "spreadsheet.hpp"
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -34,7 +35,14 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
     bool ok = false;
     try {
         switch (d[0] % 16) {
-        case 0: { dyna::State s; roundtrip(p, m, dyna::decode, dyna::encode, s, ok); if (ok) (void)dyna::validate(s); break; }
+        // v1.26.0: sezione 0x0105 v1 (v1.17.0) e v2; il fuzzer dedicato e' fuzz_dyna.
+        case 0: {
+            dyna::State s;
+            auto dec = [](dyna::State& st, const std::uint8_t* q, std::size_t k) { return dyna::decode(st, q, k); };
+            roundtrip(p, m, dec, dyna::encode, s, ok);
+            if (ok) { std::array<GraphFunction, MaxGraphFunctions> fns{}; (void)dyna::adoptLegacy(s, fns); }
+            break;
+        }
         // v1.24.0: sezione 0x0107 v1 (v1.17.0) e v2; il fuzzer dedicato e' fuzz_recursion.
         case 1: {
             rec::State s;
@@ -46,10 +54,10 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
         case 15: { dmode::State s; roundtrip(p, m, dmode::decode, dmode::encode, s, ok); if (ok && !dmode::validate(s).empty()) std::abort(); break; }
         // File .pcdyna, .pcrecur, .pcfin: accettati solo validi, ricodificati identici.
         case 12: {
-            dyna::FileData f;
+            dyna::Memory f;                             // v1.26.0: .pcdyna v2 (v1 letti)
             if (dyna::decodeFile(p, m, f)) {
                 const auto b = dyna::encodeFile(f);
-                dyna::FileData g;
+                dyna::Memory g;
                 if (!dyna::decodeFile(b.data(), b.size(), g) || !(g == f)) std::abort();
                 if (dyna::frameValues(f.start, f.end, f.pitch).size() > dyna::MaxFrames) std::abort();
             }

@@ -1,5 +1,58 @@
 # Changelog
 
+## v1.26.0 — Dyna Graph alla parità (Available)
+
+Base: `main` = `5f6a30a` (v1.25.0). **Solo Pimoroni Pico Plus 2 W**; il
+**Raspberry Pi Pico 2 W resta congelato** (Dyna Graph non è nella sua
+immagine, identica alla v1.25.0 salvo la versione: **4 byte** diversi, la cifra «5» → «6» nelle quattro stringhe di «1.25.0» (la data coincide perché la build di riferimento della v1.25.0, da `5f6a30a`, è dello stesso giorno); stessi 6 119
+simboli agli stessi indirizzi; le 322 schermate degli script della v1.25.0
+identiche salvo la cifra della versione nella 295). Analisi:
+[reports/ANALISI_FONTI_v1.26.0.md](reports/ANALISI_FONTI_v1.26.0.md) (voci
+DG-01…DG-40, decisioni Q1–Q14, differenze D1–D7); rapporto:
+[reports/SVILUPPO_v1.26.0.md](reports/SVILUPPO_v1.26.0.md); guida:
+[DYNA_GRAPH.md](DYNA_GRAPH.md); formati: [FILE_FORMATS.md](FILE_FORMATS.md),
+[STORAGE.md](STORAGE.md). **Nessuna prova su hardware fisico**: procedura
+[HARDWARE_TEST_v1.26.0.md](HARDWARE_TEST_v1.26.0.md) (HW-441…HW-462).
+
+### Nuovo (solo Pimoroni Pico Plus 2 W)
+- **Dyna Graph Available** (5-42…5-44): lista Y1–Y20 **condivisa con Graph**
+  (Y=, r=, Param, colore e stile, FORMAT) con la selezione propria di Dyna;
+  SELECT, DELETE, TYPE, **BUILT-IN** (sette tipi), **RECALL**; V-Window di
+  Graph (INITIAL, TRIG, STANDRD); OPTN › FORMAT, OPEN, SAVE·AS.
+- **VAR**: coefficienti della funzione (variabili A–Z), SEL della Dynamic
+  Var, SET (Start, End, Pitch: Argument ERROR, Range ERROR oltre 100
+  grafici), SPEED con **Stop&Go**, Slow, Normal, Fast.
+- **Disegno** a passi con la cache dei grafici: Cont, **Stop** (10 disegni),
+  Stop&Go (EXE, → + ← −), **AC** = Break e menu della velocità con
+  **STORE**, valore e funzione sullo schermo, r= e Param su Tθ, coefficiente
+  legato solo nel calcolo, punti non definiti come in Graph.
+- **SET UP** di Dyna: Dynamic Type, **Locus**, **Y=Draw Speed** High, poi le
+  voci di Graph; sfondo e **Fade I/O** (OPTN durante il disegno).
+- **Dynamic Graph Memory** (STORE/RECALL, un insieme di condizioni) e voce
+  **DYNA MEM** in MEMORY.
+- Comandi **D SelOn**, **D SelOff**, **D Var**, **Y=Type**, **r=Type**,
+  **ParamType**, **LocusOn**, **LocusOff**, **Y=DrawSpeedNorm**,
+  **Y=DrawSpeedHigh** in Run-Matrix, nei programmi e nel CATALOG;
+  **DrawDyna** apre il disegno (EXIT torna indietro). La striscia «Dynamic
+  Graph» di eActivity si apre sul disegno con la parte Graph.
+- `.pcdyna` **versione 2** e sezione **`0x0105` versione 2**; la versione 1
+  della v1.17.0 si legge (la funzione propria si adotta nella lista); la
+  v1.25.0 conserva la sezione v2 senza leggerla.
+
+### Correzioni
+- **E1** (solo Plus): Graph › TOOL › BUILT-IN scriveva `Asin(Bx+C)`,
+  `Acos(Bx+C)`, `Atan(Bx+C)`, letti come arcoseno, arcocoseno, arcotangente;
+  ora `A sin(Bx+C)`… (`dyna_flow_test` `graphBuiltinE1`).
+
+### Test e cancello
+- Nuovi: `dyna_test` (23 casi, 366 controlli), `dyna_flow_test` (30 casi, 117 controlli, con il tempo del
+  fotogramma), riferimento Python `tests/dyna_reference.py`, harness
+  `fuzz_dyna`; aggiornati `base_flow_test`, `base_modes_test`,
+  `workspace_v117_test`, `graph_cmd_v112_test`, `apps_init_test`,
+  `architecture_test`, `fuzz_modes`.
+- Numeri del cancello (test, sanitizer, fuzzing, simulatore, firmware) in
+  [BUILD_STATUS.md](BUILD_STATUS.md) e nel rapporto.
+
 ## v1.25.0 — geometria analitica completa del piano in Geometry
 
 Base: `main` = `215a08b` (v1.24.0). **Solo Pimoroni Pico Plus 2 W**; il

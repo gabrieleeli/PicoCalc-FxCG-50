@@ -23,10 +23,19 @@ enum class Cmd : std::uint8_t {
     GraphYGreater, GraphYLess, GraphYGreaterEq, GraphYLessEq, GraphXGreater, GraphXLess, GraphXGreaterEq, GraphXLessEq,
     GIntegral, StoPict, RclPict, BgPict, DrawStat, DrawGraph, DrawDyna, DrawRCon, DrawRPlt, DrawFtgCon, DrawFtgPlt, DrawWeb,
     GSelOn, GSelOff, RclCapt,
+#if FXAI_MODE_DYNAGRAPH
+    // v1.26.0 (Plus): comandi di Dyna Graph (manuale 8-20, 8-41, 8-55, 8-56)
+    DSelOn, DSelOff, DVar, YType, RType, ParamType, LocusOn, LocusOff, YDrawNorm, YDrawHigh,
+#endif
 };
 struct Keyword { const char* word; Cmd cmd; };
 // Le parole piu' lunghe prima ("PlotOn" prima di "Plot", "F-Line" prima di "Line").
 const Keyword kKeywords[] = {
+#if FXAI_MODE_DYNAGRAPH
+    {"DSelOn", Cmd::DSelOn}, {"DSelOff", Cmd::DSelOff}, {"DVar", Cmd::DVar}, {"Y=Type", Cmd::YType}, {"r=Type", Cmd::RType},
+    {"ParamType", Cmd::ParamType}, {"LocusOn", Cmd::LocusOn}, {"LocusOff", Cmd::LocusOff},
+    {"Y=DrawSpeedNorm", Cmd::YDrawNorm}, {"Y=DrawSpeedHigh", Cmd::YDrawHigh},
+#endif
     {"ViewWindow", Cmd::ViewWindow}, {"Graph(X,Y)=", Cmd::GraphParam}, {"GraphY=", Cmd::GraphY}, {"Graphr=", Cmd::GraphR},
     // Disequazioni (anche con >= e <= ASCII), G∫dx, immagini, Draw..., G-SelOn/Off (v1.12.0)
     {"GraphY>=", Cmd::GraphYGreaterEq}, {"GraphY<=", Cmd::GraphYLessEq}, {"GraphY\xE2\x89\xA5", Cmd::GraphYGreaterEq},
@@ -392,6 +401,11 @@ struct Runner {
             }
             break;
         }
+#if FXAI_MODE_DYNAGRAPH
+        case Cmd::DrawDyna:                                // v1.26.0: in dynaCommand
+        case Cmd::DSelOn: case Cmd::DSelOff: case Cmd::DVar: case Cmd::YType: case Cmd::RType: case Cmd::ParamType:
+        case Cmd::LocusOn: case Cmd::LocusOff: case Cmd::YDrawNorm: case Cmd::YDrawHigh: break;
+#else
         case Cmd::DrawDyna: {
             // Dyna Graph: Y1 per ogni valore del coefficiente A da D Start a D End con passo D pitch.
             noArgs();
@@ -414,6 +428,7 @@ struct Runner {
             }
             break;
         }
+#endif
         case Cmd::Plot: case Cmd::PlotOn: case Cmd::PlotOff: case Cmd::PlotChg: case Cmd::PxlOn: case Cmd::PxlOff: case Cmd::PxlChg: {
             const bool pixelCmd = cmd == Cmd::PxlOn || cmd == Cmd::PxlOff || cmd == Cmd::PxlChg;
             const auto v = numbers(args, 2, 2, pixelCmd ? "Pxl riga,colonna" : "Plot x,y");
@@ -534,6 +549,70 @@ bool stylePrefix(Compact& c, LineStyle& style) {
 }
 } // namespace
 
+#if FXAI_MODE_DYNAGRAPH
+namespace {
+bool isDyna(Cmd k) noexcept {
+    switch (k) {
+    case Cmd::DSelOn: case Cmd::DSelOff: case Cmd::DVar: case Cmd::YType: case Cmd::RType: case Cmd::ParamType:
+    case Cmd::LocusOn: case Cmd::LocusOff: case Cmd::YDrawNorm: case Cmd::YDrawHigh: case Cmd::DrawDyna: return true;
+    default: return false;
+    }
+}
+// v1.26.0: i comandi di Dyna cambiano lo stato di Dyna (sezione 0x0105) o il
+// tipo delle funzioni nuove; DrawDyna controlla le condizioni (errori α-3) e
+// chiede di aprire Dyna sul disegno (Q14). Non toccano SKETCH ne' i grafici
+// dei comandi. Tutto o niente.
+bool dynaCommand(Workspace& ws, const Compact& c, Cmd cmd, std::size_t length) {
+    if (!isDyna(cmd)) return false;
+    const std::string rest = c.text.substr(length);
+    const int pos = c.origin[std::min(length, c.origin.size() - 1)];
+    const int len = c.origin.back() - pos;
+    auto noArgs = [&] { if (!rest.empty()) syntax("il comando non ha argomenti", pos, len); };
+    dyna::State& d = ws.dyna;
+    switch (cmd) {
+    case Cmd::DSelOn: case Cmd::DSelOff: {
+        if (rest.empty()) syntax("uso: D SelOn n (n da 1 a 20)", pos, len);
+        EvalContext ctx = ws.evalContext();
+        const double n = evaluateReal(*parseExpression(rest), ctx);
+        if (n != std::floor(n) || n < 1 || n > static_cast<double>(MaxGraphFunctions)) throw MathError("Argument ERROR: n da 1 a 20", pos, len);
+        dyna::setSelected(d, static_cast<int>(n) - 1, cmd == Cmd::DSelOn);
+        break;
+    }
+    case Cmd::DVar: {
+        if (rest.size() != 1 || !std::isalpha(static_cast<unsigned char>(rest[0]))) syntax("uso: D Var lettera (A-Z)", pos, len);
+        d.variable = static_cast<char>(std::toupper(static_cast<unsigned char>(rest[0])));
+        break;
+    }
+    case Cmd::YType: noArgs(); ws.graph.settings.funcType = GraphType::Y; break;
+    case Cmd::RType: noArgs(); ws.graph.settings.funcType = GraphType::Polar; break;
+    case Cmd::ParamType: noArgs(); ws.graph.settings.funcType = GraphType::Param; break;
+    case Cmd::LocusOn: noArgs(); d.locus = true; break;
+    case Cmd::LocusOff: noArgs(); d.locus = false; break;
+    case Cmd::YDrawNorm: noArgs(); d.drawSpeed = dyna::DrawSpeed::Norm; break;
+    case Cmd::YDrawHigh: noArgs(); d.drawSpeed = dyna::DrawSpeed::High; break;
+    case Cmd::DrawDyna: {
+        noArgs();
+        (void)dyna::check(d, ws.functions);
+        const ModeVariables& m = ws.modeVars;
+        (void)dyna::frameValues(m.dynaStart, m.dynaEnd, m.dynaPitch);
+        d.drawRequest = true;
+        break;
+    }
+    default: return false;
+    }
+    return true;
+}
+} // namespace
+bool opensGraph(const std::string& text) {
+    Compact c = compact(text);
+    LineStyle style{};
+    if (stylePrefix(c, style)) return true;
+    Cmd cmd{};
+    std::size_t length = 0;
+    return !match(c, cmd, length) || !isDyna(cmd);
+}
+#endif
+
 bool isCommand(const std::string& text) {
     Compact c = compact(text);
     LineStyle style{};
@@ -574,6 +653,9 @@ void execute(Workspace& ws, const std::string& text) {
     Cmd cmd{};
     std::size_t length = 0;
     if (!match(c, cmd, length)) throw SyntaxError("Syntax ERROR: comando grafico sconosciuto", 0, static_cast<int>(text.size()));
+#if FXAI_MODE_DYNAGRAPH
+    if (!styled && dynaCommand(ws, c, cmd, length)) return;
+#endif
     Runner r{ws, c, cmd, length, styled, style, CommandGraph{}, false};
     r.run();
 }

@@ -94,6 +94,11 @@ int buildFlag(const std::string& name) {
 #else
         {"FXAI_MODE_RECURSION", 0},
 #endif
+#if FXAI_MODE_DYNAGRAPH
+        {"FXAI_MODE_DYNAGRAPH", 1},                         // v1.26.0: Dyna Graph (solo Plus) nei file comuni
+#else
+        {"FXAI_MODE_DYNAGRAPH", 0},
+#endif
     };
     for (const auto& f : flags) if (name == f.name) return f.value;
     return -1;
@@ -293,13 +298,17 @@ int main() {
             // v1.21.0: Program esce dalle Base (capitolo 8 nei quattro linguaggi, Java compreso).
             // v1.22.0: Python esce dalle Base (capitolo 17: script in CODE/PY, CATALOG, moduli, import).
             // v1.24.0: Recursion esce dalle Base (sezioni 5-45...5-49, RC-01...RC-39).
-            const std::set<AppId> v117Base = {AppId::Spreadsheet, AppId::DynaGraph, AppId::ConicGraphs,
+            // v1.26.0: Dyna Graph esce dalle Base (sezioni 5-42...5-44, DG-01...DG-40).
+            const std::set<AppId> v117Base = {AppId::Spreadsheet, AppId::ConicGraphs,
                                               AppId::Financial, AppId::Link, AppId::PicturePlot};
             for (AppId id : v117Base)
                 ::testutil::report(appInfo(id).status == AppStatus::Base || !modeCompiled(id), "v1.17.0 modes are Base on the Plus", appInfo(id).name, 0, "Plus");
             ::testutil::report(appInfo(AppId::Geometry).status == AppStatus::Available || !modeCompiled(AppId::Geometry), "v1.19.0 Geometry e' Available", "Geometry", 0, "Plus");
             ::testutil::report((appInfo(AppId::Recursion).status == AppStatus::Available && appInfo(AppId::Recursion).missing == nullptr) ||
                                !modeCompiled(AppId::Recursion), "v1.24.0 Recursion e' Available", "Recursion", 0, "Plus");
+            ::testutil::report((appInfo(AppId::DynaGraph).status == AppStatus::Available && appInfo(AppId::DynaGraph).missing == nullptr &&
+                                (appInfo(AppId::DynaGraph).services & service::StepTask) && (appInfo(AppId::DynaGraph).data & data::Functions)) ||
+                               !modeCompiled(AppId::DynaGraph), "v1.26.0 Dyna Graph e' Available", "Dyna Graph", 0, "Plus");
             ::testutil::report((appInfo(AppId::Program).status == AppStatus::Available && appInfo(AppId::Program).missing == nullptr) || !modeCompiled(AppId::Program),
                                "v1.21.0 Program e' Available", "Program", 0, "Plus");
             // v1.21.0: sulla Plus snprintf e' quello della newlib (esatto): il printf del Pico SDK

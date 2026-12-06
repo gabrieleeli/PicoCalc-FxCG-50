@@ -561,7 +561,14 @@ void RunMatrixApp::evaluate(Context& ctx) {
         if (failed) ctx.toast(std::to_string(failed) + " righe successive con errore");
         else if (later) ctx.toast("Ricalcolate " + std::to_string(later + 1) + " righe");
         // Una riga di comando grafico modificata si riesegue: il disegno si vede in GRAPH.
+#if FXAI_MODE_DYNAGRAPH
+        // v1.26.0: DrawDyna apre Dyna; le impostazioni di Dyna (D SelOn...) non aprono nulla.
+        if (ctx.ws.dyna.drawRequest) { ctx.open(AppId::DynaGraph); return; }
+        if (ctx.ws.history[static_cast<std::size_t>(edited)].command &&
+            graphcmd::opensGraph(ctx.ws.history[static_cast<std::size_t>(edited)].expression)) ctx.open(AppId::Graph);
+#else
         if (ctx.ws.history[static_cast<std::size_t>(edited)].command) ctx.open(AppId::Graph);
+#endif
         return;
     }
     if (editor_.empty()) {
@@ -577,7 +584,13 @@ void RunMatrixApp::evaluate(Context& ctx) {
     ctx.markDirty();
     if (!out.storedIn.empty()) ctx.toast("Memorizzato in " + out.storedIn);
     // Comando grafico (Plot, F-Line, Graph Y=...): GRAPH mostra il disegno, EXIT torna qui.
+#if FXAI_MODE_DYNAGRAPH
+    // v1.26.0: DrawDyna apre il disegno di Dyna (EXIT torna qui); D SelOn, LocusOn... mostrano "Done".
+    if (out.graphics && ctx.ws.dyna.drawRequest) { ctx.open(AppId::DynaGraph); return; }
+    if (out.graphics && graphcmd::opensGraph(text)) { ctx.open(AppId::Graph); return; }
+#else
     if (out.graphics) { ctx.open(AppId::Graph); return; }
+#endif
     // Risultato oltre la vista naturale (> 6x6, > 20 elementi): schermata MatAns / ListAns.
     const HistoryEntry& last = ctx.ws.history.back();
     if (last.collection && last.collection->value.empty()) answers_.open(ctx, last.collection->value.type);

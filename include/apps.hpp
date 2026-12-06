@@ -1367,7 +1367,42 @@ private:
 FXAI_BASE_APP(SpreadsheetApp, Spreadsheet)
 #endif
 #if FXAI_MODE_DYNAGRAPH
-FXAI_BASE_APP(DynaGraphApp, DynaGraph)
+// v1.26.0: Dyna Graph alla parita' (5-42...5-44), con la sonda di dyna_flow_test.
+class DynaGraphApp final : public App {
+public:
+    DynaGraphApp();
+    ~DynaGraphApp() override;
+    AppId id() const override { return AppId::DynaGraph; }
+    void enter(Context& ctx) override;
+    void leave(Context& ctx) override;
+    void key(Context& ctx, const KeyEvent& ev) override;
+    void draw(Context& ctx, gfx::Canvas& c) override;
+    bool tick(Context& ctx) override;
+    bool ownsSetup() const override { return true; }
+    std::string screenName() const;      // schermata attiva (test, simulatore)
+    bool open() const noexcept { return v_ != nullptr; }
+    // Stato osservabile (test, simulatore): schermata, riga della lista, voce
+    // del modulo o della VAR, disegno (valore corrente, disegni, grafici in
+    // cache, curve mostrate, pausa, menu della velocita', Fade I/O), testi
+    // mostrati e tasti F1-F6.
+    struct Probe {
+        std::string screen;
+        int line{0};
+        int field{0};
+        int coefficient{0};
+        std::string coefficients;
+        double value{0};
+        std::size_t frame{0}, frames{0}, cached{0}, curves{0};
+        int draws{0};
+        bool paused{false}, speedMenu{false}, fade{false}, finished{false}, computing{false};
+        std::string label, function;
+        std::array<std::string, 6> fkeys;
+    };
+    Probe probe() const;
+    struct View;
+private:
+    std::unique_ptr<View> v_;
+};
 #endif
 #if FXAI_MODE_RECURSION
 // v1.24.0: come le modalita' Base, con la sonda di recursion_flow_test.

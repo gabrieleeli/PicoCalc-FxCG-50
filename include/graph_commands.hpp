@@ -45,6 +45,13 @@ std::size_t keywordLength(const std::string& text);
 // grafico (GraphState::commandScreen). Lancia SyntaxError / MathError con la
 // posizione nel testo.
 void execute(Workspace& ws, const std::string& text);
+#if FXAI_MODE_DYNAGRAPH
+// v1.26.0 (Plus): falso per i comandi di Dyna Graph (D SelOn n, D SelOff n,
+// D Var v, Y=Type, r=Type, ParamType, LocusOn, LocusOff, Y=DrawSpeedNorm,
+// Y=DrawSpeedHigh, DrawDyna), che non aprono GRAPH: DrawDyna chiede Dyna
+// (dyna::State::drawRequest), gli altri cambiano solo le impostazioni.
+bool opensGraph(const std::string& text);
+#endif
 // Cartella delle catture dello schermo di Run-Matrix (CAPTURE, RclCapt n).
 constexpr const char* CaptureFolder = "PICOCALC/CAPT";
 // Nomi dei comandi per il menu SKETCH di Run-Matrix (terminati da nullptr).

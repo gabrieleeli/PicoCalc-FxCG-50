@@ -20,7 +20,12 @@ constexpr GraphType kTypeMenu[] = {GraphType::Y, GraphType::Polar, GraphType::Pa
 constexpr GraphType kConvert[] = {GraphType::Y, GraphType::YGreater, GraphType::YLess, GraphType::YGreaterEq, GraphType::YLessEq,
                                   GraphType::X, GraphType::XGreater, GraphType::XLess, GraphType::XGreaterEq, GraphType::XLessEq};
 // fx-CG50 built-in function types (shared with Dyna Graph, manual 5-42).
+#if FXAI_BOARD_PICO_PLUS_2W
+// v1.26.0 (errore E1): "Asin(" si legge come arcoseno (asin); con lo spazio e' A·sin(...), come la fx-CG50.
+constexpr const char* kBuiltIn[] = {"Ax+B", "A(x-B)^(2)+C", "Ax^(2)+Bx+C", "Ax^(3)+Bx^(2)+Cx+D", "A sin(Bx+C)", "A cos(Bx+C)", "A tan(Bx+C)"};
+#else
 constexpr const char* kBuiltIn[] = {"Ax+B", "A(x-B)^(2)+C", "Ax^(2)+Bx+C", "Ax^(3)+Bx^(2)+Cx+D", "Asin(Bx+C)", "Acos(Bx+C)", "Atan(Bx+C)"};
+#endif
 constexpr const char* kBuiltInLabel[] = {"Y=AX+B", "Y=A(X-B)\xC2\xB2+C", "Y=AX\xC2\xB2+BX+C", "Y=AX\xC2\xB3+BX\xC2\xB2+CX+D", "Y=Asin(BX+C)", "Y=Acos(BX+C)", "Y=Atan(BX+C)"};
 enum WindowField { WXmin, WXmax, WXscl, WXdot, WYmin, WYmax, WYscl, WTmin, WTmax, WTstep, WCount };
 #if FXAI_SERVICE_GRAPHPARITY

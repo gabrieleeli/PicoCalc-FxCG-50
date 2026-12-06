@@ -1,0 +1,104 @@
+# v1.26.0 (Dyna Graph alla parita'): screenshot nuovi docs/screenshots/340-353,
+# profilo Pimoroni Pico Plus 2 W (Dyna Graph Available solo sulla Plus):
+#   build/host-pico_plus_2w/picocalc_sim /tmp/shots tests/sim/dyna_v126.txt
+#
+# ---- lista Dynamic Func (la stessa di Graph) e BUILT-IN
+type 6
+key F5
+shot 340_dyna_builtin.png
+type 5
+shot 341_dyna_list.png
+# ---- VAR: coefficienti, SET dell'intervallo, SPEED
+key F4
+type 2
+key EXE
+type 1
+key EXE
+shot 342_dyna_var.png
+key F2
+type 0.5
+key EXE
+type 3
+key EXE
+type 0.5
+key EXE
+shot 343_dyna_set.png
+key EXIT
+key F3
+shot 344_dyna_speed.png
+key F4
+# ---- DYNA: l'animazione, AC con il menu della velocita' e STORE
+key F6
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+shot 345_dyna_animation.png
+key AC
+shot 346_dyna_pause.png
+key F5
+shot 347_dyna_store.png
+key F1
+key EXIT
+key EXIT
+# ---- Dynamic Setup e Locus
+key SETUP
+shot 348_dyna_setup.png
+key DOWN
+key LEFT
+key EXIT
+key F4
+key F6
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+shot 349_dyna_locus.png
+key EXIT
+key EXIT
+# ---- OPTN: FORMAT, OPEN, SAVE-AS
+key OPTN
+shot 350_dyna_optn.png
+key EXIT
+key MENU
+# ---- MEMORY: DYNA MEM dopo STORE
+type F
+shot 351_memory_dyna_mem.png
+key MENU
+# ---- Run-Matrix: LocusOff mostra Done, DrawDyna apre il disegno, EXIT torna a Run-Matrix
+type 1
+type LocusOff
+key EXE
+type DrawDyna
+key EXE
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+wait 250
+shot 352_dyna_from_run.png
+key EXIT
+shot 353_run_after_dyna.png

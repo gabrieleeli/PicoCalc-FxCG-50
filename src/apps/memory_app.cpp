@@ -12,9 +12,18 @@ using namespace ui::theme;
 namespace {
 // v1.14.0: i dati del 3D Graph come nel Memory Manager della fx-CG50 (3DGRAPH,
 // 3DGMEM n, 3DVWIN_n): funzioni, V-Window e Setup; 3D G-Mem 1-20; 3D V-Win 1-6.
+#if FXAI_MODE_DYNAGRAPH
+// v1.26.0: DYNA MEM, la Dynamic Graph Memory di Dyna Graph (manuale 13-5).
+const char* kItems[] = {"Storia Run-Matrix", "Variabili A-Z e Ans", "Liste 1-26 e sottonomi", "Funzioni Graph", "Coefficienti Equation",
+                        "Conversazioni AI", "3D Graph (funzioni)", "Matrici e vettori", "3D G-Mem 1-20", "3D V-Win 1-6", "DYNA MEM"};
+constexpr int ItemCount = 11;
+constexpr int RowH = 19;
+#else
 const char* kItems[] = {"Storia Run-Matrix", "Variabili A-Z e Ans", "Liste 1-26 e sottonomi", "Funzioni Graph", "Coefficienti Equation",
                         "Conversazioni AI", "3D Graph (funzioni)", "Matrici e vettori", "3D G-Mem 1-20", "3D V-Win 1-6"};
 constexpr int ItemCount = 10;
+constexpr int RowH = 21;
+#endif
 }
 
 void MemoryApp::enter(Context&) {
@@ -109,6 +118,9 @@ void MemoryApp::key(Context& ctx, const KeyEvent& ev) {
             case 7: ws.matrices.clear(); break;
             case 8: for (auto& m : ws.graph3d.gmem) m.clear(); break;
             case 9: ws.graph3d.vmem = {}; ws.graph3d.vmemUsed = 0; break;
+#if FXAI_MODE_DYNAGRAPH
+            case 10: ws.dyna.memoryUsed = false; ws.dyna.memory = dyna::Memory{}; break;
+#endif
             default: break;
             }
             ctx.markDirty();
@@ -181,14 +193,17 @@ void MemoryApp::draw(Context& ctx, gfx::Canvas& c) {
     std::snprintf(counts[8], 40, "%d usate, %u byte", gmem, static_cast<unsigned>(ws.graph3d.memoryBytes()));
     int vmem = 0; for (std::size_t k = 0; k < g3d::WindowMemories; ++k) vmem += (ws.graph3d.vmemUsed >> k) & 1u;
     std::snprintf(counts[9], 40, "%d usate", vmem);
+#if FXAI_MODE_DYNAGRAPH
+    std::snprintf(counts[10], 40, "%s", ws.dyna.memoryUsed ? "1 insieme" : "vuota");
+#endif
     int defined = 0; for (const auto& m : ws.matrices.mat) defined += m.empty() ? 0 : 1;
     for (const auto& v : ws.matrices.vct) defined += v.empty() ? 0 : 1;
     std::snprintf(counts[7], 40, "%d, %u elementi", defined, static_cast<unsigned>(ws.matrices.elements()));
     const int top = ui::ContentTop + 4;
-    for (int i = 0; i < ItemCount; ++i) ui::listRow(c, top + i * 21, 20, kItems[i], counts[i], i == selected_);
+    for (int i = 0; i < ItemCount; ++i) ui::listRow(c, top + i * RowH, RowH - 1, kItems[i], counts[i], i == selected_);
     const auto blob = serializeWorkspace(ws);
     const std::size_t cap = ctx.platform.storageCapacity();
-    const int y = top + ItemCount * 21 + 6;
+    const int y = top + ItemCount * RowH + 6;
     char used[64]; std::snprintf(used, sizeof(used), "Flash: %u / %u byte", static_cast<unsigned>(blob.size()), static_cast<unsigned>(cap));
     ui::text(c, 8, y, used, Ink, font::Face::Small);
     c.rect(8, y + 16, ui::ScreenW - 16, 10, Faint, false);

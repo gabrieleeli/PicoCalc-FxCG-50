@@ -178,7 +178,11 @@ const SectionCodec kCodecs[] = {
     {GraphId, 1, graphPresent, graphEncode, graphDecode, graphReset},   // v1.22.1: 0x0104
 #endif
 #if FXAI_MODE_DYNAGRAPH
-    FXAI_MODE_CODEC(dyna, dyna, DynaGraph),
+    // v1.26.0: sezione 0x0105 versione 2 (la versione 1 della v1.17.0 si legge ancora).
+    {modeId(app::AppId::DynaGraph), dyna::SectionVersion, [](const Workspace& ws) { dyna::State d; dyna::reset(d); return !(ws.dyna == d); },
+     [](const Workspace& ws, std::vector<std::uint8_t>& out) { dyna::encode(ws.dyna, out); },
+     [](Workspace& ws, std::uint16_t v, const std::uint8_t* d, std::size_t n) { return dyna::decode(ws.dyna, v, d, n); },
+     [](Workspace& ws) { dyna::reset(ws.dyna); }},
 #endif
 #if FXAI_SERVICE_GRAPHPARITY
     {TableId, 1, tablePresent, tableEncode, tableDecode, tableReset},   // v1.22.1: 0x0106

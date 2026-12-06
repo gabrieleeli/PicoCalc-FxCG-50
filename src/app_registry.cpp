@@ -74,6 +74,14 @@ constexpr std::uint32_t RunRecursionData = d::Recursion;
 #else
 constexpr std::uint32_t RunRecursionData = 0;
 #endif
+// v1.26.0 (Plus): D SelOn, D Var, LocusOn... scrivono la sezione Dyna; DrawDyna apre Dyna (EXIT torna).
+#if FXAI_MODE_DYNAGRAPH
+constexpr std::uint32_t RunDynaData = d::Dyna;
+constexpr std::uint32_t RunDynaLink = linkTo(AppId::DynaGraph);
+#else
+constexpr std::uint32_t RunDynaData = 0;
+constexpr std::uint32_t RunDynaLink = 0;
+#endif
 
 constexpr AppInfo kApps[AppCount] = {
     {AppId::RunMatrix, "Run-Matrix", "1", rgb888To565(232, 96, 30), AppStatus::Available,
@@ -83,8 +91,8 @@ constexpr AppInfo kApps[AppCount] = {
      // storeSystemVariable (->Xmax, ->TblStart, ->Xfct), mai direttamente; Lists solo con
      // i metodi del workspace (List "QTY", n->Dim List, Fill); Strings: Str, f1-f20, Dyna/Recursion/TVM.
      // v1.24.0 (Plus): "formula"->bn+1... e Result scrivono e leggono anche la sezione Recursion.
-     d::Settings | d::Memory | d::History | d::Matrices | d::View | d::Table | d::Graph | d::Lists | d::Strings | RunRecursionData,
-     linkTo(AppId::Graph), kRunMatrixSrc},
+     d::Settings | d::Memory | d::History | d::Matrices | d::View | d::Table | d::Graph | d::Lists | d::Strings | RunRecursionData | RunDynaData,
+     linkTo(AppId::Graph) | RunDynaLink, kRunMatrixSrc},
 #if FXAI_BOARD_PICO_PLUS_2W
     // v1.18.0: parita' completa con il capitolo 6 (docs/reports/ANALISI_FONTI_v1.18.0.md).
     {AppId::Statistics, "Statistics", "2", rgb888To565(30, 160, 90), AppStatus::Available,
@@ -129,10 +137,17 @@ constexpr AppInfo kApps[AppCount] = {
      d::Settings | d::Memory | d::Functions | d::View | d::Table | d::Lists | d::Graph,
      linkTo(AppId::Table) | linkTo(AppId::RunMatrix), kGraphSrc},
 #if FXAI_BOARD_PICO_PLUS_2W
-    {AppId::DynaGraph, "Dyna Graph", "6", rgb888To565(40, 110, 220), BaseStatus,
-     "Y= con un coefficiente variabile (Start/End/Pitch), animazione a passi con velocita' e AC, ciclo continuo o passata singola, sulla V-Window di Graph",
-     "Base v1.17.0: mancano per la parita' (5-42) le funzioni BUILT-IN, il Locus, la Dynamic Graph Memory e la tabella da formula.",
-     s::Expression | Ui | s::Storage | Shell | s::StepTask | s::Graph2D | s::Binding | Core, d::Settings | d::Memory | d::View | d::Strings | d::Dyna, 0, FXAI_SRC(Dyna), Plus},
+    // v1.26.0: parita' con le sezioni 5-42...5-44 (docs/reports/ANALISI_FONTI_v1.26.0.md, DG-01...DG-40).
+    {AppId::DynaGraph, "Dyna Graph", "6", rgb888To565(40, 110, 220), AppStatus::Available,
+     "Lista Y1-Y20 di Graph (Y=, r=, Param) con selezione propria, BUILT-IN, VAR (Dynamic Var, SET Start/End/Pitch, SPEED Stop&Go/Slow/"
+     "Normal/Fast), disegno a passi avanti e indietro (Cont/Stop), Locus, Y=Draw Speed, AC con STORE e RECALL della Dynamic Graph Memory, "
+     "V-Window e sfondo di Graph con Fade I/O, DrawDyna, file .pcdyna",
+     nullptr,
+     // v1.26.0: la funzione e' una riga della lista di Graph (Functions), con la sua V-Window, i colori,
+     // gli stili e il Draw Type di Graph (GraphCore, Graph); Lists: le liste nelle funzioni.
+     // Files: lo sfondo (Setup Background di Graph, PICT) dietro il disegno.
+     s::Expression | Ui | s::Storage | Shell | s::StepTask | s::Graph2D | s::GraphCore | s::Files | s::Binding | Core,
+     d::Settings | d::Memory | d::Functions | d::View | d::Lists | d::Graph | d::Strings | d::Dyna, linkTo(AppId::RunMatrix), FXAI_SRC(Dyna), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::DynaGraph, "Dyna Graph", "6", rgb888To565(40, 110, 220), AppStatus::Planned,
      "Famiglie di grafici al variare di un coefficiente (Start/End/Pitch), sulla V-Window di Graph",
@@ -185,7 +200,7 @@ constexpr AppInfo kApps[AppCount] = {
      "Programmi C, C++, C# e Java interpretati dal sorgente, salvati come file standard sulla microSD (PICOCALC/CODE, progetti = cartelle, pacchetti Java = sottocartelle): gestore dei file (NEW dai modelli con password, EDIT, DEL, DEL-ALL, SEARCH, RENAME, COPY, MOVE, password con '*', RECENT; senza SD un file senza nome); editor con numeri di riga, evidenziazione, rientro, JUMP con MATCH, parentesi senza compagna in rosso, trova/sostituisci uno per volta o tutti, MENU dei costrutti e delle funzioni fx, CHAR, annulla; RUN e DEBUG passo passo con variabili, CALLS e punti d'interruzione; librerie in PICOCALC/LIB (LIB: INSTALL dal Wi-Fi o dalla SD, UPDATE, REMOVE, VERIFY); libreria fx; errori con file, riga e colonna",
      nullptr,
      s::Expression | Ui | s::Storage | Shell | s::TextEdit | s::StepTask | s::Binding | s::Interp | s::GraphCmd | s::Network | s::Hardware | Core,
-     d::Settings | d::Memory | d::Lists | d::Program, linkTo(AppId::Graph), FXAI_SRC(Program), Plus},
+     d::Settings | d::Memory | d::Lists | d::Program | RunDynaData, linkTo(AppId::Graph) | RunDynaLink, FXAI_SRC(Program), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::Program, "Program", "B", rgb888To565(170, 160, 20), AppStatus::Planned,
      "Programmi in C, C++ e C# (sottoinsiemi interpretati, decisione della v1.15.0) che usano il motore, i comandi grafici e il workspace",

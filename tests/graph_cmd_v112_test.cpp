@@ -107,6 +107,17 @@ int main() {
         CHECK(w.graph.sketch.back().path == std::vector<float>({0, 0, 1, 1, 2, 4}));
         runCalculation(w, "DrawFTG-Plt");
         CHECK(w.graph.sketch.back().y1 == 0);
+#if FXAI_MODE_DYNAGRAPH
+        // v1.26.0 (Plus): DrawDyna controlla le condizioni di Dyna e chiede di aprire
+        // il suo disegno, senza grafici dei comandi (casi in dyna_test, dyna_flow_test).
+        runCalculation(w, "Cls");
+        w.functions[0].expr = "Ax";
+        CHECK(fails<MathError>(w, "DrawDyna"));                                      // No item is selected
+        dyna::setSelected(w.dyna, 0, true);
+        runCalculation(w, "DrawDyna");
+        CHECK(w.dyna.drawRequest && w.graph.commandGraphs.empty());
+        w.dyna.drawRequest = false;
+#else
         // DrawDyna: Y1 = A x per A da D Start a D End
         runCalculation(w, "Cls");
         w.functions[0].expr = "Ax";
@@ -124,6 +135,7 @@ int main() {
         runCalculation(w, "DrawDyna");                                               // 9 grafici
         CHECK(fails<MathError>(w, "DrawDyna"));                                      // oltre 10 grafici dei comandi
         CHECK(w.graph.commandGraphs.size() == 9);                                     // tutto o niente
+#endif
         // Limite dei punti di DrawStat/DrawR/DrawFTG della scheda
         runCalculation(w, "Cls");
         std::vector<double> big(limits::kListMaxLength, 1.0);
