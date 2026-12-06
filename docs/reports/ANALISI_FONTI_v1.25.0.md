@@ -113,7 +113,7 @@ verifica con un test; **rimandata** = fasi 3, 6, 7 o parti 6–7. Colonna
 | ID | Voce | Stato | Realizzazione | Test |
 |---|---|---|---|---|
 | GA-23 | Constr › Tangents: punto + circonferenza → due tangenti e i punti di tangenza, legati; punto sulla curva → una tangente; interno → indefinite | nuova | punti `Def::TangentPoint` e rette `Def::TangentFrom` (flag 0/1) | at, vf |
-| GA-24 | Tangenti da un punto a una conica | rimandata (fase 3, parte 6) | — | — |
+| GA-24 | Tangenti da un punto a una conica | fatta nella seconda sessione (fasi 3–4) | `TangentPoint`/`TangentFrom` con una conica (ramo 0/1) | `conic_math_test`, `geometry_conic_test`, `geometry_conic_flow_test` |
 
 ### 3.4 Parte 4 — due circonferenze
 
@@ -172,7 +172,7 @@ verifica con un test; **rimandata** = fasi 3, 6, 7 o parti 6–7. Colonna
 | GA-65 | numeriche usabili in Expression con `@n` | nuova | come le misure di oggi | — | at |
 | GA-66 | numeriche aggiungibili con F4 TABLE | nuova | `addTableColumn` (rifiuta le misure di solo testo) | — | at, vf |
 | GA-67 | dove ha senso: scrivi e F2 LOCK; le misure in sola lettura dichiarate | nuova | colonna «Scrivibile»; F2 LOCK su una misura in sola lettura: «Argument ERROR: misura non bloccabile» | — | at, vf |
-| GA-68 | punto + conica, retta + conica | rimandata (parte 6) | — | — | — |
+| GA-68 | punto + conica, retta + conica | fatta nella seconda sessione (fase 5) | `Incidence`, `Position`, `Intersections` | Incidenza sì | `geometry_conic_measure_test`, `geometry_conic_flow_test` |
 
 ### 3.7 Parte 9 — scheda «Formule»
 
@@ -182,19 +182,24 @@ verifica con un test; **rimandata** = fasi 3, 6, 7 o parti 6–7. Colonna
 | GA-70 | Risultati esatti (frazioni, radicali) dove il motore lo permette | nuova | dati razionali (denominatore ≤ 10 000) → `exact::Value`; altrimenti solo il decimale | at |
 | GA-71 | Indice delle formule (sola lettura) da File › Key Help | nuova | F6 FORMUL nella schermata Key Help (le tre pagine dei tasti restano), pagine con ◀ ▶ | at, vf |
 
-### 3.8 Parti 6 e 7 — coniche e luoghi (rimandate: fase 3 della prossima sessione)
+### 3.8 Parti 6 e 7 — coniche e luoghi (fatte nella seconda sessione: fasi 3–5)
 
-| ID | Voce | Stato |
-|---|---|---|
-| GA-72 | Draw: parabola da fuoco+direttrice o vertice+fuoco; ellisse e iperbole da due fuochi + un punto; conica per 5 punti; conica da equazione (canonica e generale, anche ruotata) | rimandata |
-| GA-73 | Matematica comune con Conic Graphs (`src/conic.cpp` estratto in un modulo comune) | rimandata |
-| GA-74 | Misure delle coniche: tipo (B²−4AC), equazioni, centro/vertici, fuochi, direttrici, assi, a, b, e, asintoti, p, area dell'ellisse | rimandata |
-| GA-75 | Costruzioni legate: fuochi, vertici, centro, assi, direttrici, asintoti | rimandata |
-| GA-76 | Tangente in un punto e da un punto esterno; intersezioni conica-retta e conica-circonferenza | rimandata |
-| GA-77 | Punto legato alla conica (animazione, Trace) | rimandata |
-| GA-78 | Transform delle coniche con l'immagine legata | rimandata |
-| GA-79 | Constr › Luogo: punto motore + punto dipendente → curva campionata legata | rimandata |
-| GA-80 | Riconoscimento del luogo (retta, circonferenza, conica) con regressione e tolleranza dichiarata | rimandata |
+Rimandate nella prima sessione, fatte nella seconda (commit `3cf3e22`,
+`11b0fe5`, `c9b77a5`; stato finale in SVILUPPO_v1.25.0.md §3). Test: `cm` =
+`conic_math_test`, `gc` = `geometry_conic_test`, `gcf` =
+`geometry_conic_flow_test`, `gcm` = `geometry_conic_measure_test`.
+
+| ID | Voce | Stato | Test |
+|---|---|---|---|
+| GA-72 | Draw: parabola da fuoco+direttrice o vertice+fuoco; ellisse e iperbole da due fuochi + un punto; conica per 5 punti; conica da equazione (canonica e generale, anche ruotata) | fatta: `Def` 52–57 | cm, gc, gcf |
+| GA-73 | Matematica comune con Conic Graphs (`src/conic.cpp` estratto in un modulo comune) | fatta: `fx::conicmath` (§8.1), uscita di Conic Graphs invariata | cm, `base_modes_test` |
+| GA-74 | Misure delle coniche: tipo (B²−4AC), equazioni, centro/vertici, fuochi, direttrici, assi, a, b, e, asintoti, p, area dell'ellisse | fatta: `MType` 41–50 (§7.2.1) | gcm, gcf |
+| GA-75 | Costruzioni legate: fuochi, vertici, centro, assi, direttrici, asintoti | fatta: `Def` 58–63 | gc, gcf |
+| GA-76 | Tangente in un punto e da un punto esterno; intersezioni conica-retta e conica-circonferenza | fatta: `Tangent`, `TangentPoint`, `TangentFrom`, `Intersection` (flag 0–3) con le coniche; due coniche: «Argument ERROR» | cm, gc, gcf |
+| GA-77 | Punto legato alla conica (animazione, Trace) | fatta: `On` con t (un giro = 1; parabola t reale) | gc |
+| GA-78 | Transform delle coniche con l'immagine legata | fatta: `ImageCurve` di una conica (similitudini; le altre mappe: indefinita) | cm, gc |
+| GA-79 | Constr › Luogo: punto motore + punto dipendente → curva campionata legata | fatta: `Def::Locus` 64, `Kind::Locus`, 241 campioni | gc, gcf |
+| GA-80 | Riconoscimento del luogo (retta, circonferenza, conica) con regressione e tolleranza dichiarata | fatta: `conicmath::recognize`, `EpsFit` 1e-6 (§8.3) | cm, gc, gcm |
 
 ### 3.9 Trasversali
 
@@ -293,6 +298,7 @@ ANALISI_FONTI_v1.19.0, valide anche qui).
 | due rette per la misura di posizione e d'intersezione | parallele se \|sin θ\| ≤ 1e−9 (la Constr › Intersection resta a 1e−12) | 1e−9 |
 | analizzatore | §5 | 1e−9, 1e−12 |
 | valori esatti della scheda Formule | un dato è razionale se p/q con q ≤ 10 000 ricostruisce il double entro 1e−12·max(1, \|x\|) | |
+| testi delle coniche (equazioni, elementi, Formule; aggiunta del cancello) | un asse entro 1e−6 rad da un asse cartesiano conta come parallelo (φ esatto, B = 0 nell'equazione generale); coefficienti, spostamenti del centro e termini sotto 1e−7 relativi valgono zero. Il risolutore dei blocchi usa la Jacobiana per differenze centrali (errore ~1e−12 invece di ~1e−7), così una scrittura su una conica non lascia rumore | 1e−6 rad, 1e−7 |
 
 Alla **creazione** una costruzione indefinita dà «Math ERROR» e non crea
 nulla (come Intersection e Angle Bisector oggi); le costruzioni a più

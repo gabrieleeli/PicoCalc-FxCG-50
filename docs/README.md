@@ -1,9 +1,14 @@
 # Documentazione
 
-## Documenti attuali (v1.24.0)
+## Documenti attuali (v1.25.0)
 
 | Documento | Contenuto |
 |---|---|
+| [reports/ANALISI_FONTI_v1.25.0.md](reports/ANALISI_FONTI_v1.25.0.md) | v1.25.0: geometria analitica del piano in Geometry, voci GA-01…GA-84 (punti e rette, triangoli, oggetti da un dato numerico, tangenti, due circonferenze, fasci, coniche, luoghi, misure, Formule), formule del nucleo, analizzatore delle equazioni, casi degeneri e tolleranze, formato `.pcgeo` v3, modulo comune delle coniche, decisioni D1–D15 |
+| [reports/SVILUPPO_v1.25.0.md](reports/SVILUPPO_v1.25.0.md) | v1.25.0: che cosa cambia e dove, copertura GA-01…GA-84 con i test, decisioni D16–D26, errori E1–E4 con i test, tempo del disegno, firmware e memoria, cancello |
+| [GEOMETRY.md](GEOMETRY.md) | v1.25.0 (Plus): guida completa di Geometry con Draw › Analytic e Conic, Construct › Triangle, Analytic, Conic e Locus, misure della geometria analitica, Formule e indice, esempi da scuola, tolleranze |
+| [HARDWARE_TEST_v1.25.0.md](HARDWARE_TEST_v1.25.0.md) | collaudo della v1.25.0: aggiornamento, Pico 2 W invariato, Draw › Analytic, triangolo, costruzioni analitiche e fasci, coniche e luoghi, casella, Formule e indice, file v3 e ritorno alla v1.24.0, tempo del ridisegno (HW-417…HW-440) |
+| [releases/v1.25.0.md](releases/v1.25.0.md) | note di rilascio della v1.25.0 |
 | [reports/ANALISI_FONTI_v1.24.0.md](reports/ANALISI_FONTI_v1.24.0.md) | v1.24.0: inventario A1–A23 delle migrazioni della flash interna da togliere, controllo in sola lettura per chi salta la v1.23.0, tabella di parità di Recursion RC-01…RC-39 (sezioni 5-45…5-49), formati, giudizio della ragnatela, decisioni D1–D14 |
 | [reports/SVILUPPO_v1.24.0.md](reports/SVILUPPO_v1.24.0.md) | v1.24.0: che cosa cambia e dove, copertura RC-01…RC-39 con i test, decisioni D15–D20, errori E1–E10 con i test, verifiche della flash interna, firmware e memoria, cancello |
 | [RECURSION.md](RECURSION.md) | v1.24.0 (Plus): guida di Recursion alla parità: formule e tipi, SET, SET UP, tabella con Σ, grafici, WEB e giudizio, Dual Screen, VARS › RECURSION, file e record, limiti, differenze |

@@ -1,5 +1,107 @@
 # Changelog
 
+## v1.25.0 — geometria analitica completa del piano in Geometry
+
+Base: `main` = `215a08b` (v1.24.0). **Solo Pimoroni Pico Plus 2 W**; il
+**Raspberry Pi Pico 2 W resta congelato** (Geometry non è nella sua immagine,
+identica alla v1.24.0 salvo la versione: 4 byte, la cifra «4» → «5» nelle
+quattro stringhe di «1.24.0», con la build di riferimento dello stesso giorno;
+stessi 6 119 simboli agli stessi indirizzi; le 300 schermate degli script della v1.24.0 identiche salvo la cifra della versione nella 295). Analisi:
+[reports/ANALISI_FONTI_v1.25.0.md](reports/ANALISI_FONTI_v1.25.0.md) (voci
+GA-01…GA-84); rapporto: [reports/SVILUPPO_v1.25.0.md](reports/SVILUPPO_v1.25.0.md);
+guida: [GEOMETRY.md](GEOMETRY.md) (con gli esempi da scuola); formato:
+[FILE_FORMATS.md](FILE_FORMATS.md). **Nessuna prova su hardware fisico**:
+procedura [HARDWARE_TEST_v1.25.0.md](HARDWARE_TEST_v1.25.0.md) (HW-417…HW-440).
+
+### Nuovo (solo Pimoroni Pico Plus 2 W)
+- **Geometria analitica del piano in Geometry**: ogni oggetto nuovo è
+  **legato ai genitori** (si aggiorna spostandoli, solo ciò che ne dipende),
+  diventa **indefinito** quando non è calcolabile e torna quando la figura lo
+  permette, e vale con Undo/Redo, Delete a cascata, FORMAT, etichette,
+  Transform, animazioni, tabella e file. Menu con quattro schede: i titoli
+  mostrano «…» dal lato delle schede nascoste e ◀▶ (schermate 318–322).
+  - **Draw › Analytic**: Point (x,y), Line Equation (`y=mx+q`, `ax+by+c=0`,
+    `x=k`), Line Point-Slope, Circle Equation (centro-raggio o generale),
+    Circle 3 Points. Le equazioni passano dal motore di calcolo unico; un
+    errore di sintassi è «Syntax ERROR», un'equazione che non è l'oggetto
+    «Math ERROR» e nulla si crea.
+  - **Construct › Triangle**: baricentro, circocentro e circonferenza
+    circoscritta, incentro e circonferenza inscritta, ortocentro, altezza e
+    mediana (piede e segmento), retta di Eulero. **Construct › Analytic**:
+    circonferenza dei nove punti, piede della perpendicolare, punto che divide
+    un segmento nel rapporto k, **tangenti da un punto** a una circonferenza o
+    a una conica, asse radicale e tangenti comuni di due circonferenze,
+    **fasci** di rette (proprio e improprio) e di circonferenze con il
+    parametro k che si scrive, si blocca e si anima.
+  - **Coniche** (Draw › Conic): parabola da fuoco e direttrice o da vertice e
+    fuoco, ellisse e iperbole da due fuochi e un punto, conica per cinque
+    punti, conica da equazione (canonica o generale, anche ruotata e
+    traslata). **Construct › Conic**: fuochi, vertici, centro, assi,
+    direttrici, asintoti legati. Tangente in un punto e tangenti da un punto
+    esterno, intersezioni con una linea (2) e con una circonferenza (fino a
+    4), punto legato alla conica (si anima, lascia la traccia), Transform
+    con l'immagine legata. Le degeneri danno «Math ERROR».
+  - **Luoghi** (Construct › Conic › Locus): la curva del punto dipendente
+    mentre il punto motore percorre il suo percorso (241 campioni, senza
+    allocazioni nel disegno); retta, circonferenza o conica **riconosciuta**
+    con la tolleranza dichiarata 1E−06 sul residuo, altrimenti «Equazione non
+    riconosciuta».
+  - **Casella di misura** (OPTN): 32 misure nuove (`MType` 19–50) — distanza
+    punto-retta e di rette parallele, posizioni reciproche, intersezioni,
+    punto medio, equazioni implicita (coefficienti interi), generale e
+    dell'asse, punti notevoli, raggi, tipo di triangolo, allineati,
+    conciclici, centro, potenza, distanza dei centri, k dei fasci; per le
+    coniche equazione canonica e generale, tipo (dal discriminante),
+    vertici, fuochi, direttrici, assi, semiassi, eccentricità, asintoti,
+    parametro p, area dell'ellisse; incidenza e posizione punto/retta/
+    circonferenza e conica; equazione e tipo del luogo. Scrivere e F2 LOCK
+    sui valori bloccabili (Argument ERROR sugli altri), F3 PASTE anche dei
+    testi (si aggiornano), F4 TABLE, `@n` nelle espressioni.
+  - **Formule**: F6 **FORMULA** nella casella (al posto di CLOSE; OPTN
+    chiude) mostra la formula generale, i dati sostituiti e il risultato,
+    **esatto** (frazioni, radicali, multipli di π) quando i dati sono
+    razionali; File › Key Help › F6 **FORMUL** apre l'**indice delle
+    formule** in sette pagine.
+  - File `.pcgeo` e sezione `0x0110` **versione 3** (si scrive la versione
+    minima: una costruzione senza oggetti nuovi resta versione 2 e si apre
+    con la v1.24.0); le versioni 1 e 2 si leggono come prima. Limiti
+    invariati: 1 000 oggetti con la PSRAM, 250 senza.
+- **Conic Graphs** usa il modulo comune delle coniche (`fx::conicmath`) per
+  vertici, fuochi, asintoti ed eccentricità, con l'uscita invariata.
+
+### Corretto
+Nessun errore delle versioni pubblicate. Gli errori trovati durante lo
+sviluppo (tra cui il rumore del risolutore dei blocchi nei testi delle coniche
+dopo una scrittura, corretto con la Jacobiana per differenze centrali, e i
+titoli dei menu con quattro schede troncati) sono nel
+[rapporto](reports/SVILUPPO_v1.25.0.md#5-errori-trovati), ognuno con il suo test.
+
+### Limiti e compatibilità
+- **Ritorno alla v1.24.0**: possibile. I file `.pcgeo` senza oggetti nuovi
+  (versione 2) si aprono, quelli in versione 3 danno «Data ERROR»; una
+  sezione `0x0110` versione 3 nel workspace è conservata byte per byte come
+  le altre sezioni più nuove (la v1.24.0 riparte senza quella costruzione) e
+  la v1.25.0 la ritrova.
+- Non ci sono: l'intersezione di **due coniche** («Argument ERROR»), i luoghi
+  di luoghi, la potenza di un punto rispetto a una conica (solo la
+  circonferenza). Scrivere b su una conica da equazione cambia anche a se a
+  non è bloccato (il risolutore fa il passo più piccolo): bloccare a prima.
+- Tolleranze dichiarate in [GEOMETRY.md](GEOMETRY.md) §11: tra le altre, nei
+  testi delle coniche un asse entro 1E−06 rad da un asse cartesiano è
+  parallelo e i termini sotto 1E−07 (relativi) valgono zero.
+
+### Test
+- Nuovi (Plus): `geometry_analytic_test` (396 controlli), `conic_math_test`
+  (178), `geometry_conic_test` (99), `geometry_conic_measure_test` (96),
+  `geometry_conic_flow_test` (50, con i tempi del disegno),
+  `geometry_v125_flow_test` (78); `geometry_test` (versione 3 del formato) e
+  `architecture_test` (sorgenti nuovi senza interfaccia) aggiornati; fuzzer `fuzz_geometry` con
+  il parser `.pcgeo` v3, l'analizzatore delle equazioni, le coniche e i
+  luoghi (semi nuovi).
+- Simulatore: `tests/sim/geometry_v125.txt` (schermate 318–339); 144,
+  180–182, 186 e 190 rifatte (schede, F6 FORMULA, FORMUL); 295 rifatta (la
+  versione 1.25.0).
+
 ## v1.24.0 — Recursion alla parità, niente più migrazioni della flash interna
 
 Base: `main` = `1b280ee` (v1.23.0). **Solo Pimoroni Pico Plus 2 W**; il

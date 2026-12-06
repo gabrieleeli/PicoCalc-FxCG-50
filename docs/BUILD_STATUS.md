@@ -1,7 +1,56 @@
-# Build status — v1.24.0 (Recursion alla parità e migrazioni della flash interna tolte sulla Plus; Raspberry Pi Pico 2 W congelato)
+# Build status — v1.25.0 (geometria analitica completa del piano in Geometry sulla Plus; Raspberry Pi Pico 2 W congelato)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.24.0" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.25.0" descrivono le build delle versioni precedenti.
+
+## v1.25.0 — branch `claude/happy-cray-ux0q5d`
+
+Build pulite con `scripts/build.sh --clean --board <scheda>` (Release, `-O2`
+con gli stessi elenchi `-Os` della v1.24.0 più `geometry_formula.cpp` in
+`FXAI_PLUS_UI_SIZE_SOURCES`), Pico SDK 2.2.0, `gcc-arm-none-eabi` 13.2.1.
+Novità solo sulla Plus ([reports/SVILUPPO_v1.25.0.md](reports/SVILUPPO_v1.25.0.md)):
+geometria analitica completa del piano in Geometry (punti notevoli, rette e
+circonferenze da equazione, tangenti, fasci, coniche, luoghi, Formule),
+modulo comune delle coniche `fx::conicmath` (servizio `CONICMATH`, anche per
+Conic Graphs), risolutore dei blocchi con la Jacobiana per differenze
+centrali. **Nessuna prova su hardware.**
+
+> **Raspberry Pi Pico 2 W congelato**: 1 957 784 byte, **identico alla
+> v1.24.0** salvo la versione: **4 byte** diversi, la cifra «4» → «5» nelle
+> quattro stringhe di «1.24.0» (la data coincide perché la build di riferimento
+> della v1.24.0, da `215a08b`, è dello stesso giorno); mappa del linker con 235
+> oggetti e simboli esclusi (230 nella v1.24.0: in più `conic_math.cpp`, il
+> simbolo del servizio `CONICMATH` e i tre sorgenti nuovi di Geometry
+> `geometry_analytic.cpp`, `geometry_formula.cpp`, `geometry_conic.cpp`),
+> nessuno nell'immagine, e i **6 119 simboli di `arm-none-eabi-nm` agli stessi
+> indirizzi** della v1.24.0; con `VERSION` ancora 1.24.0 l'immagine era
+> identica byte per byte (stesso SHA-256) alla build di riferimento. 55/55
+> test; delle 300 schermate degli script della v1.24.0 299 sono identiche pixel
+> per pixel e la 295 cambia solo nella cifra della versione.
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (7 902 208 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 916 288 byte) |
+| Partizione | 0x000000–0xEFBFFF (15 712 256 B), settore diagnostico 0xEFC000, BTstack 0xEFD000, record 0xEFF000 (invariati) | 2 MB, invariata |
+| Immagine flash | **3 950 704 byte** (`__flash_binary_end` = `0x103C4870`) = 25 % della partizione; budget 90 % = 14 141 030 B: restano **10 190 326 B**; nessun soffitto; righe informative: il controllo in sola lettura del record della v1.8.0 resta attivo per altri 112 528 B (0x3E0000), quello del superblocco del LittleFS per altri 247 696 B (0x401000); **+173 544 byte** sulla v1.24.0 (3 777 160 B: Geometry analitica, coniche, luoghi, Formule, modulo `fx::conicmath`) | **1 957 784 byte** (`0x101DDF98`), come la v1.24.0 |
+| Mappa del linker | le stesse 10 voci vietate della v1.24.0, nessuna nell'immagine | 235 esclusi, nessuno nell'immagine |
+| RAM statica | `__end__` = `0x2004CDF0`, **invariata** (le tabelle nuove sono in flash; i luoghi e le coniche usano lo heap e lo stack) | invariata (`0x2004A8CC`) |
+| Heap SRAM | 176 656 byte (invariato) | 186 164 byte |
+| Frame di stack | massimo nuovo `conicmath::recognize` **4 576 B** (256 punti del luogo sullo stack, nessuna allocazione; chiamato dal ricalcolo di un luogo), poi `triangleFormula` 2 504 B e `formulaOf` 2 160 B (schermata Formule); lo stack del core 0 è di 32 KB con MSPLIM; prima `libs::FolderSource::poll` 2 080 B | invariati |
+| Warning | **nessuno** del compilatore | nessuno |
+| SHA-256 dell'UF2 locale | `7f695e6ea5be3b8f72eb7b6d0710d686b25e5cf53f70ea0facbe39942873f3ac` | `b5868b6dea68a98869ef6cb2b37b5c8ce88c8cbc58301572af48c9a1030c29ac` |
+
+### Test
+
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | **93/93**: 88 suite C++ con **41 987** controlli (nuove: `geometry_analytic_test` 396, `conic_math_test` 178, `geometry_conic_test` 99, `geometry_conic_measure_test` 96, `geometry_conic_flow_test` 50, `geometry_v125_flow_test` 78; `architecture_test` 3 928), `mem_pools_smoke`, `python_modules_test`, `link_tool_test`, `libraries_index_test`, `recursion_reference_py` | **55/55**: 54 suite con **17 018** controlli (`architecture_test` 2 700) e `mem_pools_smoke` |
+| AddressSanitizer + UBSan bloccante (`--sanitize`) | **93/93** sul codice finale (nessun rapporto dei sanitizer nel log) | **55/55** sul codice finale |
+| ThreadSanitizer (`--tsan`) | superato (`mem_pools_tsan`) | superato |
+| Fuzzing (≥ 300 s per harness toccato) | `fuzz_geometry` (parser `.pcgeo` v3, analizzatore delle equazioni, costruzioni, coniche, luoghi, scritture e blocchi) 111 098 esecuzioni (321 s) e, dopo la correzione del risolutore, 93 258 (323 s); `fuzz_modes` 1 857 263 (305 s), `fuzz_workspace` 1 651 156 (303 s), `fuzz_typedfile` 92 194 611 (305 s), `fuzz_ui` 17 695 (316 s). **Nessun crash, timeout o artefatto** | — |
+| Compatibilità | `.pcgeo` e sezione `0x0110` v1 e v2 lette come prima; si scrive la v3 solo con oggetti nuovi (`geometry_analytic_test`, `geometry_conic_test`) | record della v1.24.0 come prima |
+| Simulatore (`tools/sim_compare.py`) | **323 identiche a `docs/screenshots`: 294 identiche alla v1.24.0, 22 nuove (318–339, `geometry_v125.txt`), 7 rifatte per un cambiamento voluto (144, 180–182, 186 e 190: schede, F6 FORMULA, FORMUL; 295: la versione 1.25.0)** | 300 schermate degli script della v1.24.0 (simulatori compilati da `215a08b` e da questo codice): 299 identiche, la 295 diversa solo nella cifra della versione (con `VERSION` 1.24.0 identiche tutte e 300) |
+| Tempo del fotogramma (PC, `geometry_conic_flow_test`) | 20 coniche 0,87 ms, 20 coniche + 10 luoghi 1,09 ms, ricalcolo dei 10 luoghi 0,20 ms per passo | — |
 
 ## v1.24.0 — branch `ccr-5c1a4710-kf17x9`
 

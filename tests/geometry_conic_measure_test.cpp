@@ -203,6 +203,12 @@ void loci() {
     T("GA-80 il luogo segue la figura", geo::dragPoint(s, o, 2, 0) && MT(s, MType::Equation, {lo}) == std::string("(x-2.5)") + kSq + "+(y-2)" + kSq + "=1");
     T("GA-80 formula del luogo: campioni e tolleranza", has(geo::formulaOf(s, geo::MSpec{MType::Equation, {lo}}).lines[0], "241") &&
       has(geo::formulaOf(s, geo::MSpec{MType::Equation, {lo}}).lines[2], "1E-06") && F(s, MType::Equation, {lo}) == MT(s, MType::Equation, {lo}));
+    {   // cancello v1.25.0: il residuo (di solito sotto 1E-09) in notazione scientifica, non "0"
+        const std::string r = geo::formulaOf(s, geo::MSpec{MType::Equation, {lo}}).lines[2];
+        const std::size_t at = r.find("residuo massimo = ");
+        T("cancello: residuo del luogo in notazione scientifica", at != std::string::npos && r.size() > at + 22 && r[at + 19] == '.' &&
+          r[at + 21] == 'E' && (r[at + 22] == '-' || r[at + 22] == '+'));
+    }
     const Id pasted = geo::addMeasureText(s, geo::MSpec{MType::GeneralEq, {lo}}, 0, 0);
     T("GA-80 equazione del luogo incollata (si aggiorna)", geo::measureText(s, *geo::find(s, pasted)) == MT(s, MType::GeneralEq, {lo}) &&
       geo::dragPoint(s, o, 0, 0) && has(geo::measureText(s, *geo::find(s, pasted)), "-3x-4y+5.25=0"));
