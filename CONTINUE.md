@@ -2,12 +2,18 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
+> **v1.27.0 IN CORSO — Conic Graphs alla parità (5-48/5-49, 5-59…5-61,
+> Modify 5-36…5-38) → Available, solo sulla Pimoroni Pico Plus 2 W.** Branch
+> **`claude/eloquent-meitner-ykb4h4`** (base `main` = `af59b99`: la v1.26.0
+> `9f24db2` più il caricamento e la rimozione del manuale italiano, nessun
+> file del progetto cambiato). Fonte: Guida dell'utilizzatore fx-CG50 in
+> italiano (software 3.00), letta dalla storia di git (`b527364`) solo come
+> descrizione del comportamento, mai di nuovo nell'albero. Il punto di ripresa
+> è la §2 qui sotto.
+>
 > **v1.26.0 FATTA — Dyna Graph alla parità (5-42…5-44), Available.**
-> Branch **`claude/charming-lamport-o8enbn`** (fasi 0–5, base `main` =
-> `5f6a30a`), unita in `main` con la **PR #10**; tag e release `v1.26.0`
-> pubblicati con `.github/workflows/release.yml` (azione «publish») su
-> conferma del proprietario. Prossima: **Conic Graphs v1.27.0** sul modulo
-> comune `fx::conicmath`. Il punto di ripresa è la §2 qui sotto.
+> Branch `claude/charming-lamport-o8enbn`, unita in `main` con la **PR #10**;
+> tag e release `v1.26.0` pubblicati.
 
 Ultimo rilascio chiuso: **v1.25.0 — geometria analitica completa del piano in
 Geometry** (solo Pimoroni Pico Plus 2 W), unita in `main` con la PR #9
@@ -109,19 +115,20 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.22.1 | integrazione dei branch mai uniti: **Graph e Table alla parità (cap. 5)** con Dual Screen G+G, Graph to Table, T+G, FORMAT nello SKETCH; **CONVERSION completo**; **catalogo delle costanti** | **fatta** (PR #6 unita) |
 | v1.23.0 | **tutti i file dell'utente sulla microSD**, flash interna solo per il record; partizione del firmware fino a 0xEFC000; copia dei file del LittleFS della v1.22.1 sulla SD | **fatta** (PR #7 unita) |
 | v1.24.0 | **Recursion** (5-45…5-49) alla parità → **Available**; **migrazioni della flash interna tolte** (nessun soffitto; avviso in sola lettura per chi salta la v1.23.0) | **fatta** (PR #8 unita) |
-| v1.25.0 | **geometria analitica completa del piano in Geometry** (scelta del proprietario al posto di Dyna Graph): punti notevoli, rette e circonferenze da equazione, tangenti, fasci, coniche, luoghi, Formule | **fatta** (PR #9 unita, `5f6a30a`; tag da creare con la conferma) |
-| **v1.26.0** | **Dyna Graph** (5-42…5-44): BUILT-IN, Locus, Dynamic Graph Memory → Available | **IN CORSO** (branch `claude/charming-lamport-o8enbn`) |
-| v1.27.0… | Conic Graphs (sul modulo comune `fx::conicmath` della v1.25.0), Financial, Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
+| v1.25.0 | **geometria analitica completa del piano in Geometry** (scelta del proprietario al posto di Dyna Graph): punti notevoli, rette e circonferenze da equazione, tangenti, fasci, coniche, luoghi, Formule | **fatta** (PR #9 unita, `5f6a30a`, tag `v1.25.0`) |
+| v1.26.0 | **Dyna Graph** (5-42…5-44): BUILT-IN, Locus, Dynamic Graph Memory → Available | **fatta** (PR #10 unita, `9f24db2`, tag `v1.26.0`) |
+| **v1.27.0** | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38) sul modulo comune `fx::conicmath`: RECT, POL, PARAM, MODIFY, FORMAT, G-SOLVE per tipo → Available | **IN CORSO** (branch `claude/eloquent-meitner-ykb4h4`) |
+| v1.28.0… | Financial, Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
 (niente codice, grafica o testi copiati da Casio); `ANALISI_FONTI_v<ver>.md`
 con la tabella di parità **prima** del codice; un test per voce; una modalità è
 Available solo con la tabella completa; nessun «TESTED ON HARDWARE» senza prova
-fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-440**).
+fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-462**).
 Plus: immagine < 90 % della partizione (fino a 0xEFC000; controllo bloccante);
 dalla v1.24.0 nessun soffitto (le righe informative di
 `check_firmware_size.cmake` dicono fin dove arriva il controllo in sola
-lettura della flash vecchia). Schermate nuove dalla **340**.
+lettura della flash vecchia). Schermate nuove dalla **354** (v1.27.0); prove su hardware dalla **HW-463**.
 
 ### Decisioni prese
 
@@ -347,6 +354,41 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
+### 2.0 Stato del branch `claude/eloquent-meitner-ykb4h4` (v1.27.0 in corso)
+
+Obiettivo: **Conic Graphs alla parità completa** con la fx-CG50 → Available,
+solo sulla Pimoroni Pico Plus 2 W (Pico 2 W congelato: immagine identica
+salvo la versione), sul modulo comune `fx::conicmath` senza cambiare
+l'uscita di Geometry. Base `main` = `af59b99` (= v1.26.0 `9f24db2` più il
+caricamento e la rimozione del PDF del manuale, nessun file del progetto
+cambiato). Fonte: **Guida dell'utilizzatore fx-CG50, software 3.00, in
+italiano** (`fx-CG50_Soft_IT.pdf`, 623 pagine), tolta dall'albero dal
+proprietario per il diritto d'autore e letta dalla storia di git
+(`git show b527364:fx-CG50_Soft_IT.pdf`) solo come descrizione del
+comportamento, **mai ricommittata**: 5-48/5-49 (PDF 188–189), 5-59…5-61
+(PDF 199–201), Modify 5-36…5-38 (PDF 176–178), Pan 5-9, eActivity 10-x,
+MEMORY 13-5, Link 13-13, errori α-4. Le liste dei modelli POL e PARAM si
+completano con le schermate del foglio di lavoro di Casio Education UK
+(«Plotting circles and conics on the fx-CG50») e con il manuale inglese della
+fx-9860GII v2.11 (stessa modalità CONICS): fonti e certezza di ogni modello
+in `docs/reports/ANALISI_FONTI_v1.27.0.md` §2.
+
+Build di riferimento della v1.26.0 (fase 0) nel worktree separato
+`/home/user/ref126` (`9f24db2`), per i confronti finali: Plus **3 985 560 B**
+(come BUILD_STATUS della v1.26.0; restano 77 672 B alla riga informativa
+0x3E0000 e 212 840 B a quella 0x401000, non soffitti), Pico 2 W
+**1 957 784 B** (SHA-256 dell'UF2 `219e9445…`), entrambe senza warning del
+compilatore.
+
+| Fase | Che cosa | Stato |
+|---|---|---|
+| 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero, build di riferimento | fatta |
+| 1 | `docs/reports/ANALISI_FONTI_v1.27.0.md`: tabella CG-01…, liste dei modelli con le fonti, decisioni Q, differenze D | da fare |
+| 2 | nucleo puro (`fx::conic` sopra `fx::conicmath`), un test per voce, riferimento Python | da fare |
+| 3 | controller e integrazioni dietro `FXAI_MODE_CONICGRAPHS`, Conic → Available | da fare |
+| 4 | cancello: test due profili anche `--sanitize --tsan`, fuzzing ≥ 300 s, simulatore (nuove dalla 354), firmware, relay 15/15 | da fare |
+| 5 | chiusura: VERSION 1.27.0, `docs/CONIC_GRAPHS.md`, HARDWARE_TEST da HW-463, SVILUPPO, note, CHANGELOG, BUILD_STATUS, FEATURE_MATRIX, ROADMAP, README | da fare |
+
 ### 2.1 Stato del branch `claude/charming-lamport-o8enbn` (v1.26.0 fatta)
 
 Base `main` = `5f6a30a` (v1.25.0, merge della PR #9). Build di riferimento
@@ -449,10 +491,10 @@ nuove 318–339.
 
 1. Fatto: tag e release `v1.25.0`; PR #10 unita in `main`, tag e release
    `v1.26.0` (note in `docs/releases/v1.26.0.md`) con `release.yml`.
-2. **v1.27.0 — Conic Graphs (5-50)** sul modulo comune `fx::conicmath`
-   della v1.25.0: forme polari e parametriche, direttrice, asse, latus
-   rectum, ZOOM; tabella di parità prima del codice; schermate dalla **354**,
-   prove su hardware dalla **HW-463**; il Pico 2 W resta congelato.
+2. **v1.27.0 — Conic Graphs** (IN CORSO, §2.0): fasi 1–5 sul branch
+   `claude/eloquent-meitner-ykb4h4`; schermate dalla **354**, prove su
+   hardware dalla **HW-463**; il Pico 2 W resta congelato. Niente PR né tag
+   senza la conferma del proprietario.
 3. **Collaudo fisico** appena c'è la PicoCalc: HW-417…HW-440 (v1.25.0) e
    HW-441…HW-462 (v1.26.0), in particolare la fluidità dell'animazione e del
    Locus con 100 grafici sul Cortex-M33 (HW-456, HW-457), i tempi del
