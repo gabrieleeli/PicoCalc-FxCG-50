@@ -165,12 +165,17 @@ fxai_feature(MODE SPREADSHEET  BOARDS PICO_PLUS_2W SYMBOLS SpreadsheetApp SOURCE
 fxai_feature(MODE DYNAGRAPH    BOARDS PICO_PLUS_2W SYMBOLS DynaGraphApp SOURCES src/dyna.cpp src/apps/dyna_app.cpp)
 fxai_feature(MODE RECURSION    BOARDS PICO_PLUS_2W SYMBOLS RecursionApp SOURCES src/recursion.cpp src/apps/recursion_app.cpp)
 fxai_feature(MODE CONICGRAPHS  BOARDS PICO_PLUS_2W SYMBOLS ConicGraphsApp SOURCES src/conic.cpp src/apps/conic_app.cpp)
+# v1.25.0: matematica delle coniche comune a Conic Graphs e Geometry (forma generale ruotata,
+# elementi, tangenti, intersezioni, riconoscimento dei luoghi), solo Pimoroni Pico Plus 2 W.
+fxai_feature(SERVICE CONICMATH  BOARDS PICO_PLUS_2W SYMBOLS 2fx9conicmath SOURCES src/conic_math.cpp)
 fxai_feature(MODE PROGRAM      BOARDS PICO_PLUS_2W SYMBOLS ProgramApp SOURCES src/program_mode.cpp src/apps/program_app.cpp)
 fxai_feature(MODE FINANCIAL    BOARDS PICO_PLUS_2W SYMBOLS FinancialApp SOURCES src/financial.cpp src/apps/financial_app.cpp)
 fxai_feature(MODE LINK         BOARDS PICO_PLUS_2W SYMBOLS LinkApp SOURCES src/link_protocol.cpp src/apps/link_app.cpp)
 # v1.19.0: Geometry alla parita' del capitolo 14 (nucleo puro in cinque file, controller e disegno).
+# v1.25.0: geometria analitica del piano (nucleo di calcolo puro geometry_analytic.cpp, Formule).
 fxai_feature(MODE GEOMETRY     BOARDS PICO_PLUS_2W SYMBOLS GeometryApp 2fx3geo
   SOURCES src/geometry.cpp src/geometry_build.cpp src/geometry_measure.cpp src/geometry_anim.cpp src/geometry_file.cpp
+          src/geometry_analytic.cpp src/geometry_formula.cpp src/geometry_conic.cpp
           src/apps/geometry_app.cpp src/apps/geometry_view.cpp)
 fxai_feature(MODE PICTUREPLOT  BOARDS PICO_PLUS_2W SYMBOLS PicturePlotApp SOURCES src/picture_plot.cpp src/apps/picture_plot_app.cpp)
 # v1.18.0: Statistics alla parita' del capitolo 6 (nucleo, distribuzioni condivise,
@@ -284,6 +289,8 @@ set(FXAI_PLUS_UI_SIZE_SOURCES
   ${FXAI_ROOT}/src/apps/financial_app.cpp ${FXAI_ROOT}/src/apps/picture_plot_app.cpp ${FXAI_ROOT}/src/apps/distribution_app.cpp
   ${FXAI_ROOT}/src/apps/dyna_app.cpp ${FXAI_ROOT}/src/apps/recursion_app.cpp ${FXAI_ROOT}/src/apps/spreadsheet_app.cpp
   ${FXAI_ROOT}/src/apps/conic_app.cpp ${FXAI_ROOT}/src/apps/symbols_app.cpp ${FXAI_ROOT}/src/geometry_file.cpp
+  # v1.25.0: i testi della schermata Formule di Geometry (costruiti a ogni F6, non nel disegno)
+  ${FXAI_ROOT}/src/geometry_formula.cpp
   # v1.22.1: tabelle e convertitori di CONVERSION e il suo controller (un tasto alla volta)
   ${FXAI_ROOT}/src/units.cpp ${FXAI_ROOT}/src/unit_formats.cpp ${FXAI_ROOT}/src/apps/conversion_plus_app.cpp
   ${FXAI_ROOT}/src/physical_constants.cpp

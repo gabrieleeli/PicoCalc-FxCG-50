@@ -1,18 +1,37 @@
 # CONTINUE — punto di ripresa del progetto PicoCalc FX-CG50 AI
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
-Ultimo aggiornamento: **v1.24.0 — Recursion alla parità e migrazioni della
-flash interna tolte** (solo Pimoroni Pico Plus 2 W), branch
-**`ccr-5c1a4710-kf17x9`** (base `main` = `1b280ee`, v1.23.0, merge della PR #7;
-i tag `v1.22.1`, `v1.23.0` e `v1.24.0` sono da creare dopo il merge con il
-workflow `.github/workflows/release.yml`, azione «publish», solo con la
-conferma del proprietario; il tag `v1.22.0` esiste già con la release).
-Rapporti: `docs/reports/ANALISI_FONTI_v1.24.0.md` (inventario A1–A23 delle
-migrazioni, fase 1, tabella di parità RC-01…RC-39, formati, convergenza,
-decisioni D1–D14), `docs/reports/SVILUPPO_v1.24.0.md` (che cosa cambia,
-copertura RC, errori E1–E10 con i test, flash interna, firmware, cancello).
+
+> **v1.25.0 CHIUSA — in attesa della conferma del proprietario per la PR e il
+> tag.** Branch **`claude/happy-cray-ux0q5d`** (base `main` = `215a08b`,
+> v1.24.0, merge della PR #8; contiene il lavoro della prima sessione, branch
+> `ccr-ba5034d0-580kpo`). Fasi 1–7 fatte, `VERSION` **1.25.0**. Nessuna PR e
+> nessun tag senza la conferma. Il punto di ripresa è la §2 qui sotto.
+
+Ultimo rilascio chiuso: **v1.25.0 — geometria analitica completa del piano in
+Geometry** (solo Pimoroni Pico Plus 2 W), branch **`claude/happy-cray-ux0q5d`**.
+Rapporti: `docs/reports/ANALISI_FONTI_v1.25.0.md` (voci GA-01…GA-84, decisioni
+D1–D15, tolleranze, formato `.pcgeo` v3), `docs/reports/SVILUPPO_v1.25.0.md`
+(che cosa cambia, copertura GA 84/84, decisioni D16–D26, errori E1–E4 con i
+test, tempo del disegno, firmware, cancello); guida `docs/GEOMETRY.md`;
+collaudo `docs/HARDWARE_TEST_v1.25.0.md` (HW-417…HW-440).
+
+Rilascio precedente: **v1.24.0 — Recursion alla parità e migrazioni della
+flash interna tolte**, branch `ccr-5c1a4710-kf17x9`, unito in `main` con la
+PR #8 (`215a08b`); il tag `v1.24.0` esiste (workflow
+`.github/workflows/release.yml`, azione «publish»). Rapporti:
+`docs/reports/ANALISI_FONTI_v1.24.0.md`, `docs/reports/SVILUPPO_v1.24.0.md`.
 Versioni precedenti: `ANALISI_FONTI_v1.15.0…v1.23.0.md`,
 `SVILUPPO_v1.15.0…v1.23.0.md`.
+
+> **v1.25.0**: l'immagine del Pico 2 W è **identica alla v1.24.0** salvo la
+> versione (4 byte, la cifra «4» → «5» nelle quattro stringhe della versione,
+> con la build di riferimento dello stesso giorno; 1 957 784 B; stessi 6 119
+> simboli negli stessi indirizzi; le 300 schermate degli script della v1.24.0
+> identiche salvo la cifra della versione nella 295). **Plus**:
+> 3 950 704 B (+173 544 B sulla v1.24.0); al budget del 90 % (14 141 030 B)
+> restano **10 190 326 B**, nessun soffitto. Frame di stack massimo nuovo:
+> `conicmath::recognize` 4 576 B (core 0: 32 KB con MSPLIM).
 
 > **v1.24.0**: l'immagine del Pico 2 W è **identica alla v1.23.0** salvo la
 > versione e la data (4 byte, le cifre della versione, con la build di riferimento dello stesso
@@ -87,19 +106,20 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.22.0 | **Python (cap. 17)** con gli script sulla microSD (`CODE/PY`), `import` dalla cartella e da `LIB/PY`, turtle e matplotl → Python Available | **fatta** |
 | v1.22.1 | integrazione dei branch mai uniti: **Graph e Table alla parità (cap. 5)** con Dual Screen G+G, Graph to Table, T+G, FORMAT nello SKETCH; **CONVERSION completo**; **catalogo delle costanti** | **fatta** (PR #6 unita) |
 | v1.23.0 | **tutti i file dell'utente sulla microSD**, flash interna solo per il record; partizione del firmware fino a 0xEFC000; copia dei file del LittleFS della v1.22.1 sulla SD | **fatta** (PR #7 unita) |
-| v1.24.0 | **Recursion** (5-45…5-49) alla parità → **Available**; **migrazioni della flash interna tolte** (nessun soffitto; avviso in sola lettura per chi salta la v1.23.0) | **fatta** (branch `ccr-5c1a4710-kf17x9`) |
-| **v1.25.0** | **Dyna Graph** (5-42): BUILT-IN, Locus, Dynamic Graph Memory | **PROSSIMA** |
-| v1.26.0… | Conic Graphs, Financial, Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.31.0), chiusura (v1.32.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
+| v1.24.0 | **Recursion** (5-45…5-49) alla parità → **Available**; **migrazioni della flash interna tolte** (nessun soffitto; avviso in sola lettura per chi salta la v1.23.0) | **fatta** (PR #8 unita) |
+| v1.25.0 | **geometria analitica completa del piano in Geometry** (scelta del proprietario al posto di Dyna Graph): punti notevoli, rette e circonferenze da equazione, tangenti, fasci, coniche, luoghi, Formule | **fatta** (branch `claude/happy-cray-ux0q5d`, PR da aprire con la conferma) |
+| **v1.26.0** | **Dyna Graph** (5-42): BUILT-IN, Locus, Dynamic Graph Memory | **PROSSIMA** |
+| v1.27.0… | Conic Graphs (sul modulo comune `fx::conicmath` della v1.25.0), Financial, Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
 (niente codice, grafica o testi copiati da Casio); `ANALISI_FONTI_v<ver>.md`
 con la tabella di parità **prima** del codice; un test per voce; una modalità è
 Available solo con la tabella completa; nessun «TESTED ON HARDWARE» senza prova
-fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-416**).
+fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-440**).
 Plus: immagine < 90 % della partizione (fino a 0xEFC000; controllo bloccante);
 dalla v1.24.0 nessun soffitto (le righe informative di
 `check_firmware_size.cmake` dicono fin dove arriva il controllo in sola
-lettura della flash vecchia). Schermate nuove dalla **318**.
+lettura della flash vecchia). Schermate nuove dalla **340**.
 
 ### Decisioni prese
 
@@ -226,6 +246,21 @@ lettura della flash vecchia). Schermate nuove dalla **318**.
 
 ## 1. Stato attuale
 
+**v1.25.0** (sopra la v1.24.0): sulla **Pimoroni Pico Plus 2 W** Geometry fa
+la **geometria analitica completa del piano**: Draw › Analytic (punto da
+coordinate, rette e circonferenze da equazione con il motore unico, retta per
+un punto con pendenza, circonferenza per tre punti), Construct › Triangle
+(punti notevoli, altezze, mediane, retta di Eulero) e Analytic (nove punti,
+piede, rapporto k, tangenti da un punto, asse radicale, tangenti comuni,
+fasci con k animabile), **coniche** (Draw › Conic, elementi legati in
+Construct › Conic, tangenti, intersezioni con rette e circonferenze, punto
+legato, Transform) e **luoghi** riconosciuti; 32 misure nuove nella casella;
+schermata **Formule** con i risultati esatti e l'indice. Modulo comune delle
+coniche `fx::conicmath` (anche Conic Graphs). `.pcgeo` e sezione `0x0110` v3.
+Risolutore dei blocchi con la Jacobiana per differenze centrali. Numeri in
+`docs/reports/SVILUPPO_v1.25.0.md` e `docs/BUILD_STATUS.md`. **Nessuna prova su
+hardware**: `docs/HARDWARE_TEST_v1.25.0.md` (HW-417…HW-440).
+
 **v1.23.0** (sopra la v1.22.1): sulla **Pimoroni Pico Plus 2 W** **tutti i
 file dell'utente sono sulla microSD** e la flash interna tiene solo il record
 del workspace (lo stato di lavoro, che non tocca mai la scheda); la partizione
@@ -293,23 +328,66 @@ Graph, eActivity, Statistics (Plus), Geometry (Plus). Numeri in
 `docs/reports/SVILUPPO_v1.20.0.md` e `docs/BUILD_STATUS.md`. **Nessuna prova su
 hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
-## 2. Prossima sessione: v1.25.0 = Dyna Graph (5-42, solo Plus)
+## 2. Prossima sessione
 
-1. `git fetch origin main`; branch di sessione da `main` (dopo il merge della
-   PR della v1.24.0; tag e release solo con la conferma del proprietario).
-2. `docs/reports/ANALISI_FONTI_v1.25.0.md` **prima del codice**: tabella della
-   sezione 5-42 (Dyna Graph) voce per voce per quello che manca alla Base della
-   v1.17.0 (BUILT-IN, Locus, Dynamic Graph Memory, …), con la regola: una
-   voce = un test, schermate nuove dal numero **318**, prove su hardware da
-   **HW-417**.
-3. **Budget**: nessun soffitto; restano 10 363 870 B al 90 % della partizione
-   (14 141 030 B). Il controllo in sola lettura della flash vecchia resta
-   attivo finché l'immagine è sotto 0x3E0000: superarlo è permesso, ma va
-   scritto nelle note di rilascio.
-4. Il Pico 2 W resta congelato: Dyna Graph è una modalità Base solo Plus;
-   `architecture_test` deve restare verde con le 23 modalità e l'immagine del
-   Pico 2 W uguale alla v1.24.0 salvo la versione e la data.
-5. Poi v1.26.0 Conic Graphs (ROADMAP).
+### 2.1 Stato del branch `claude/happy-cray-ux0q5d` (v1.25.0 chiusa)
+
+| Commit | Fase | Che cosa |
+|---|---|---|
+| `d8943cc` | 1 | `docs/reports/ANALISI_FONTI_v1.25.0.md`: voci GA-01…GA-84, decisioni D1–D15, tolleranze, formato v3 |
+| `043b3fc` | 2 | nucleo puro `fx::geo::ana` e `geometry_analytic_test` |
+| `dbe90b7` | 4 (parti 1–5) | `Def` 32–51 legate, Draw › Analytic, Construct › Triangle e Analytic, animazione di k, `.pcgeo` v3 |
+| `c123142`, `59c812c` | 5 (parti 1–5, 8, 9) | `MType` 19–40, Formule e indice; CONTINUE.md |
+| `3cf3e22` | 3 (parti 6–7) | modulo comune `fx::conicmath`, `conic_math_test` |
+| `11b0fe5` | 4 (parti 6–7) | `Def` 52–64, `Kind` Conic e Locus, Draw › Conic, Construct › Conic |
+| `c9b77a5` | 5 (parti 6–7) | `MType` 41–50, Formule delle coniche e dei luoghi |
+| `2c22a21` | 6 | cancello; correzioni E1–E4 (Jacobiana centrale del risolutore, tolleranze dei testi delle coniche, finestra delle schede, residuo del luogo) |
+| fase 7 | 7 | `VERSION` 1.25.0, schermata 295, documentazione, note di rilascio `docs/releases/v1.25.0.md` |
+
+Cancello: test Plus 93/93 e Pico 2 W 55/55, anche con ASan/UBSan e TSan;
+libFuzzer ≥ 300 s su `fuzz_geometry` (due giri), `fuzz_modes`,
+`fuzz_workspace`, `fuzz_typedfile`, `fuzz_ui` senza artefatti; simulatore
+con le schermate vecchie identiche e le nuove 318–339; Pico 2 W identico alla
+v1.24.0 salvo la versione.
+
+### 2.2 Da fare, in quest'ordine
+
+1. **Con la conferma del proprietario**: PR di `claude/happy-cray-ux0q5d`
+   verso `main` (un commit «PicoCalc FxCG-50 v1.25.0: geometria analitica del
+   piano» se si unisce con lo squash), poi il tag `v1.25.0` con il workflow
+   `release.yml` (azione «publish», note in `docs/releases/v1.25.0.md`).
+2. **Collaudo fisico** appena c'è la PicoCalc: HW-417…HW-440, in particolare
+   i tempi del ridisegno con 20 coniche e 10 luoghi sul Cortex-M33 (HW-440: sul
+   PC 1,1 ms per fotogramma) e la leggibilità della schermata Formule (HW-431).
+3. **v1.26.0 — Dyna Graph (5-42)**: analisi `ANALISI_FONTI_v1.26.0.md` con la
+   tabella di parità prima del codice (BUILT-IN, Locus, Dynamic Graph
+   Memory); schermate dalla **340**, prove su hardware dalla **HW-441**. Il
+   Locus di Dyna Graph è un'altra cosa dal luogo di Geometry (è la traccia di
+   un grafico al variare del coefficiente), ma può riusare
+   `conicmath::recognize` se serve riconoscere la curva.
+4. Poi Conic Graphs (v1.27.0) sul modulo comune `fx::conicmath`.
+
+### 2.3 Riferimenti rapidi del codice della v1.25.0
+
+- Nucleo analitico: `include/geometry_analytic.hpp` (tolleranze `EpsYes` 1e-9,
+  `EpsDegenerate` 1e-12, `MaxDenominator` 10000, `MaxEquation` 128).
+- Coniche: `include/conic_math.hpp`, `src/conic_math.cpp` (`Canonical`,
+  `Quadric`, `Fit`; `EpsFit` 1e-6, `MaxFitPoints` 256); in Geometry
+  `src/geometry_conic.cpp` (`conicOf`, punto legato, luoghi con 241
+  campioni e cache).
+- Grafo: `evalAnalytic` in `src/geometry.cpp`; costruzioni in
+  `src/geometry_build.cpp` (`construct`, `addLineEquation`,
+  `addConicEquation`, `addConic`…); file in `src/geometry_file.cpp`
+  (`requiredVersion`).
+- Misure: `analytic()` e `available()` in `src/geometry_measure.cpp`; testi e
+  operandi condivisi in `src/geometry_internal.hpp` (`linearText`,
+  `quadricText`, `conicCanonicalText`, `shownConic`, `EpsAxis` 1e-6,
+  `EpsShow` 1e-7, `LocusTol` 1e-9); risolutore `SolveTask` (Jacobiana per
+  differenze centrali); tipi in `include/geometry.hpp`.
+- Formule: `src/geometry_formula.cpp` (`formulaOf`, `formulaIndex`); disegno
+  in `src/apps/geometry_view.cpp` (`drawFormula`, `drawHelp`); finestra delle
+  schede nei titoli dei menu in `GeometryApp::showMenu`.
+- Simulatore: `tests/sim/geometry_v125.txt` (schermate 318–339).
 
 ## 3. Cosa è stato fatto nelle ultime sessioni (v1.15.0, v1.16.0, v1.17.0)
 
@@ -336,7 +414,7 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 4. Collaudo fisico
 
-Resta prioritario appena la PicoCalc è disponibile: HW-01…HW-371 (log USB
+Resta prioritario appena la PicoCalc è disponibile: HW-01…HW-440 (log USB
 dall'accensione, righe `[psram]`, `[flash]`, `[mem]`, `[DIAG]`, `[fault]`,
 foto). Per la v1.17.0 in particolare: la coroutine di Python sul Cortex-M33
 (cambio di contesto, MSPLIM, KeyboardInterrupt, RecursionError senza

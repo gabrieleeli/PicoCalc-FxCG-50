@@ -3,6 +3,8 @@
 // vettori del piano, accesso alle forme dei genitori, intersezioni, aggiunta
 // degli oggetti con i limiti. Non e' un'interfaccia: usare geometry.hpp.
 #include "geometry.hpp"
+#include "conic_math.hpp"
+#include "geometry_analytic.hpp"
 #include <cmath>
 #include <string>
 #include <vector>
@@ -63,4 +65,83 @@ bool solverVar(const Object& o, std::size_t k) noexcept;
 inline std::size_t at(const State& s, Id id) { return static_cast<std::size_t>(indexOf(s, id)); }
 void removeReferences(State& s, const std::vector<char>& gone);      // blocchi, animazioni, tabella
 bool decodeObjects(State& t, const std::uint8_t* data, std::size_t size, bool withFile);
+
+// ---- v1.25.0: misure analitiche e Formule (geometry_measure.cpp) -----------------------
+// Testi: "2x-3y+6=0" (coefficienti interi se i dati sono razionali), "y=2x+1" o "x=3",
+// "x²+y²-2x+4y-4=0", "(1, 2)"; i numeri nel Number Format fmt.
+std::string linearText(double a, double b, double c, std::uint8_t fmt);
+std::string explicitText(double a, double b, double c, std::uint8_t fmt, double tol = 1e-12);    // termini sotto tol (relativa): zero
+std::string circleGeneralText(double xc, double yc, double r, std::uint8_t fmt);
+std::string pointText(double x, double y, std::uint8_t fmt);
+// Operandi come oggetti analitici (false se indefiniti o di un altro tipo). Le linee
+// sono le rette intere che le contengono (D13); arcs: anche gli archi (la loro circonferenza).
+bool opPoint(const State& s, Id id, ana::Pt& p);
+bool opLine(const State& s, Id id, ana::Line& l);
+bool opCircle(const State& s, Id id, ana::Circle& c, bool arcs);
+bool opTwoPoints(const State& s, const std::vector<Id>& ops, ana::Pt& a, ana::Pt& b);   // due punti o un segmento/vettore
+bool opTriangle(const State& s, const std::vector<Id>& ops, ana::Pt t[3]);              // tre punti o un poligono di 3 vertici
+struct PencilData {
+    Def def{Def::PencilLine};
+    double k{0};
+    ana::Pt p0;                 // fascio proprio
+    ana::Line base;             // fascio improprio
+    ana::Circle c1, c2;         // fascio di circonferenze
+};
+bool opPencil(const State& s, Id id, PencilData& p);
+bool pencilMemberText(const PencilData& p, double k, std::uint8_t fmt, std::string& text);
+bool pencilThrough(const PencilData& p, ana::Pt q, double& k);
+const char* positionName(ana::LinePos x) noexcept;
+const char* positionName(ana::PointPos x) noexcept;
+const char* positionName(ana::LineCirclePos x) noexcept;
+const char* positionName(ana::CirclesPos x) noexcept;
+// ---- v1.25.0 parti 6-7: coniche e luoghi nel grafo (geometry_conic.cpp) -------------------
+// Forma della conica (Shape, vedi geometry.hpp) dalla canonica: false se non valida o fuori scala.
+bool setConic(Shape& g, const conicmath::Canonical& c) noexcept;
+// Definizioni calcolate da evalConic: 52-64 e TangentPoint/TangentFrom con una conica.
+bool usesConic(const State& s, const Object& o) noexcept;
+bool evalConic(State& s, Object& o);
+// Intersezioni di una conica con una linea (ordinate lungo la linea, al piu' 2) o con una
+// circonferenza/arco (ordinate sulla circonferenza, al piu' 4). Due coniche: 0.
+int conicIntersections(const State& s, const Object& a, const Object& b, V2 out[4]);
+// Tangente alla conica nel punto P (Def::Tangent): nel punto della conica piu' vicino a P
+// (P gia' legato alla conica: il suo parametro).
+bool conicTangent(const State& s, const Object& conic, const Object& point, Shape& g);
+bool conicImage(const Object& src, const Shape& t, Shape& g);     // ImageCurve di una conica
+bool conicPoint(const Object& conic, double t, double& x, double& y) noexcept;
+bool conicProject(const Object& conic, double x, double y, double& t) noexcept;
+double conicDistance(const Object& conic, double x, double y) noexcept;
+double locusDistance(const Object& locus, double x, double y) noexcept;   // ai segmenti tra i campioni
+// ---- v1.25.0 parti 6-8: misure delle coniche e dei luoghi (geometry_measure.cpp) ----------
+bool opConic(const State& s, Id id, conicmath::Canonical& c);
+// Coefficienti A..F: quelli scritti (Conic Equation) o quelli della forma canonica; con
+// l'asse entro EpsAxis da un asse cartesiano B vale zero (come nell'equazione canonica).
+bool opQuadric(const State& s, Id id, conicmath::Quadric& q);
+// "Ellisse", "Circonferenza", "Parabola", "Iperbole", "Iperbole equilatera".
+const char* conicTypeName(const conicmath::Canonical& c) noexcept;
+// Tolleranze dichiarate dei testi delle coniche: il risolutore dei blocchi (Jacobiana per
+// differenze) lascia rumore dell'ordine di 1E-08 nei dati che non dovrebbero cambiare.
+// Un asse entro EpsAxis radianti da un asse cartesiano conta come parallelo; coefficienti,
+// spostamenti del centro e termini sotto EpsShow (relativa) valgono zero.
+constexpr double EpsAxis = 1e-6;
+constexpr double EpsShow = 1e-7;
+// La conica come la mostrano i testi (equazioni, elementi, Formule): phi esatto se l'asse e'
+// entro EpsAxis da un asse cartesiano; altrimenti invariata. Non usata nei calcoli.
+conicmath::Canonical shownConic(conicmath::Canonical c) noexcept;
+// "4x²+9y²-36=0" (interi primi tra loro se i coefficienti sono razionali, altrimenti il
+// primo coefficiente vale 1).
+std::string quadricText(const conicmath::Quadric& q, std::uint8_t fmt, double tol = EpsShow);
+bool niceQuadric(const conicmath::Quadric& q, double k[6], double tol = EpsShow);    // i coefficienti di quadricText
+// Equazione canonica: assi paralleli agli assi cartesiani "(x-1)²/9+(y-2)²/4=1",
+// "y=ax²+bx+c", "xy=k"; ruotata "X²/9+Y²/4=1, φ=30°" (X, Y lungo gli assi dal centro).
+std::string conicCanonicalText(const Options& o, const conicmath::Canonical& c, std::uint8_t fmt, double tol = EpsShow);
+std::string linesText(const conicmath::Line* l, int n, std::uint8_t fmt);    // "x=-4; x=4" (termini sotto EpsShow: zero)
+std::string pointsText(const conicmath::Pt* p, int n, std::uint8_t fmt);     // "(-3, 0) (3, 0)"
+// Luogo riconosciuto (GA-80): equazione (canonica o generale) e tipo; altrimenti
+// "Equazione non riconosciuta" / "Non riconosciuto". I termini sotto LocusTol (relativa alla
+// scala: rumore della regressione) valgono zero.
+constexpr double LocusTol = 1e-9;
+std::string locusEquationText(const Options& o, const conicmath::Fit& f, bool general, std::uint8_t fmt);
+std::string locusTypeText(const conicmath::Fit& f);
+const char* positionName(conicmath::LinePos x) noexcept;     // Secante, Tangente, Esterna
+const char* positionName(conicmath::PointPos x) noexcept;    // Interno, Sulla conica, Esterno
 } // namespace fx::geo::detail

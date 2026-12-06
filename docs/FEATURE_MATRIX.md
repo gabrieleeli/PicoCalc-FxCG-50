@@ -1,4 +1,20 @@
-# Feature matrix — v1.24.0
+# Feature matrix — v1.25.0
+
+La v1.25.0, **solo sulla Pimoroni Pico Plus 2 W**, porta in **Geometry** la
+**geometria analitica del piano** di una scuola superiore: punti notevoli del
+triangolo, rette e circonferenze da un dato numerico o da un'equazione
+scritta (analizzatore con il motore di calcolo unico), tangenti, due
+circonferenze, fasci, **coniche** (cinque costruzioni e l'equazione, elementi
+legati, tangenti, intersezioni) e **luoghi** con il riconoscimento della
+curva; misure nuove nella casella e schermata **Formule** con i risultati
+esatti; `.pcgeo` e sezione `0x0110` versione 3 solo quando serve
+([reports/ANALISI_FONTI_v1.25.0.md](reports/ANALISI_FONTI_v1.25.0.md),
+[reports/SVILUPPO_v1.25.0.md](reports/SVILUPPO_v1.25.0.md),
+[GEOMETRY.md](GEOMETRY.md)). Conic Graphs usa la stessa matematica delle
+coniche (`conic_math`) con l'uscita invariata. Il **Raspberry Pi Pico 2 W
+resta congelato**: immagine della v1.24.0 salvo la versione e la data. Nessuna
+voce è provata su hardware
+([HARDWARE_TEST_v1.25.0.md](HARDWARE_TEST_v1.25.0.md)).
 
 La v1.24.0, **solo sulla Pimoroni Pico Plus 2 W**, toglie dal firmware le
 **migrazioni della flash interna** (copia dei file del LittleFS della
@@ -414,6 +430,13 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Geometry: Edit (Undo/Redo a un livello, Select All, Deselect All, Select Figure, Delete con i dipendenti, Clear All non annullabile), selezione con EXE, spostamento della selezione | TESTED ON SIMULATOR | E01–E08 |
 | Geometry: Animate (Add/Replace Animation su segmento, retta, semiretta, vettore, circonferenza, arco, funzione; Trace; Edit Animation; Go once/repeat con AC; Add Table, Display Table, STORE › LIST, STORE › STAT, DELETE, DEL-ALL); animazioni e tabella in step::Task, punti rimessi a posto | TESTED ON SIMULATOR | A01–A12; screenshot 197–199 |
 | Geometry: SET UP (Grid, Grid Space, Axes, Angle, Length Unit, Number Format), sezione `0x0110` versione 2 (versione 1 migrata, danneggiata isolata), limiti con Memory ERROR (1 000 oggetti con la PSRAM, 250 senza) | TESTED ON HOST | S01, P03, P04; `fuzz_geometry` (formato e sequenze di comandi) |
+| Geometry v1.25.0: F3 Draw › **Analytic** (Point (x,y), Line Equation, Line Point-Slope, Circle Equation, Circle 3 Points) con l'analizzatore delle equazioni sul motore unico (Syntax ERROR del motore, Math ERROR senza creare nulla) | TESTED ON SIMULATOR | GA-16…GA-22 (`geometry_analytic_test`, `geometry_v125_flow_test`); screenshot 318 |
+| Geometry v1.25.0: F4 Construct › **Triangle** (baricentro, circocentro, circonferenze circoscritta e inscritta, incentro, ortocentro, altezza, mediana, retta di Eulero) e › **Analytic** (nove punti, piede, punto nel rapporto k, tangenti da un punto, asse radicale, tangenti comuni, fasci proprio, improprio e di circonferenze con k scrivibile e animabile), tutto **legato** e indefinito quando non calcolabile | TESTED ON SIMULATOR | GA-01…GA-37, GA-81…GA-84; proprietà P1–P6; screenshot 320–321, 323–324 |
+| Geometry v1.25.0: **coniche** — F3 Draw › Conic (parabola da fuoco e direttrice e da vertice e fuoco, ellisse e iperbole da due fuochi e un punto, conica per cinque punti, conica da equazione anche ruotata), F4 Construct › Conic (fuochi, vertici, centro, assi, direttrici, asintoti legati), tangenti in un punto e da un punto esterno, intersezioni con rette e circonferenze, punto legato e animazione, Transform; matematica comune con Conic Graphs (`conic_math`, uscita di Conic Graphs invariata) | TESTED ON SIMULATOR | GA-24, GA-72…GA-78 (`conic_math_test`, `geometry_conic_test`, `geometry_conic_flow_test`, `base_modes_test`); screenshot 319, 322, 329, 334–336 |
+| Geometry v1.25.0: **luoghi** (Construct › Conic › Locus: punto motore su un percorso e punto dipendente, 241 campioni, aggiornati con la figura) con il riconoscimento di retta, circonferenza o conica (tolleranza dichiarata 1·10⁻⁶) o «Equazione non riconosciuta» | TESTED ON SIMULATOR | GA-79, GA-80; screenshot 337–339 |
+| Geometry v1.25.0: casella con le misure nuove (distanza punto-retta, posizioni, intersezioni, punto medio, equazioni implicita e generale, asse, punti notevoli, raggi, tipo di triangolo, allineati, conciclici, centro, potenza, distanza dei centri, k dei fasci; per le coniche tipo, vertici, fuochi, direttrici, assi, semiassi, eccentricità, asintoti, parametro p, area; punto, retta e circonferenza con una conica); scrivere/LOCK dove ha senso, PASTE, `@n`, TABLE | TESTED ON SIMULATOR | GA-38…GA-68 (`geometry_analytic_test`, `geometry_conic_measure_test`); screenshot 325, 330–331, 336, 338 |
+| Geometry v1.25.0: **F6 FORMULA** (formula, dati sostituiti, risultato esatto con frazioni, radicali e π) e indice delle formule in sette pagine (Key Help › F6 FORMUL) | TESTED ON SIMULATOR | GA-69…GA-71; screenshot 324, 326–328, 332–333, 339 |
+| Geometry v1.25.0: `.pcgeo` e sezione `0x0110` **versione 3** solo se la costruzione usa oggetti o misure nuovi (altrimenti la 2), lettura delle versioni 1–3, v2 con valori della v3 rifiutata; limiti invariati (1 000 / 250 oggetti) | TESTED ON HOST | GA-83, GA-84; `fuzz_geometry` (con i semi `fuzz_geometry_v3_conics_*`), `fuzz_modes`, `fuzz_workspace` |
 | Picture Plot (v1.17.0, Base, solo Plus): sfondo `.pcpict`, punti numerati con il cursore (fino a 999), coordinate in List 1/List 2, regressione di Statistics sopra lo sfondo, file `.pcplot` | TESTED ON SIMULATOR | screenshot 145; [PICTURE_PLOT.md](PICTURE_PLOT.md) |
 | Python (v1.17.0, Base, solo Plus): MicroPython v1.24.1 vero (interi grandi, `math`, eccezioni), SHELL con blocchi e cronologia, script `.py` con l'editor di testo, `input()`, AC → KeyboardInterrupt, esecuzione a passi su una pila propria (coroutine), heap separato 512 KB PSRAM / 48 KB SRAM, `casioplot` | TESTED ON SIMULATOR | `base_modes_test`, `fuzz_python`; screenshot 146, 147; pila e MSPLIM sul dispositivo da collaudare (HW-241…HW-243); [PYTHON.md](PYTHON.md) |
 | Python (v1.22.0, **Available**, solo Plus): elenco di `PICOCALC/CODE/PY` con cartelle e byte, RUN, OPEN, NEW (1–8 caratteri, niente cifra iniziale né parole riservate né doppioni), SHELL, DELETE con conferma, SEARCH; migrazione di `PICOCALC/PY` proposta una volta; messaggi della SD (PY-01…PY-09) | TESTED ON SIMULATOR | `python_flow_test`, `code_store_test`; screenshot 245, 246 |

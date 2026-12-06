@@ -12,7 +12,19 @@ using namespace detail;
 void addAnimation(State& s, Id point, Id path, bool replace) {
     const Object* p = find(s, point);
     const Object* c = find(s, path);
-    if (!p || !c || p->kind != Kind::Point || !isCurve(c->kind)) fail("Argument ERROR: selezionare un punto e un segmento, una retta, una circonferenza, un arco o una funzione");
+    if (p && point == path && isPencil(p->def)) {          // v1.25.0 (GA-34): animazione di k
+        if (replace) s.animations.clear();
+        Animation a;
+        a.point = a.path = point;
+        a.t0 = -3;
+        a.t1 = 3;
+        auto it = std::find_if(s.animations.begin(), s.animations.end(), [&](const Animation& x) { return x.point == point; });
+        if (it != s.animations.end()) { *it = a; return; }
+        if (s.animations.size() >= MaxAnimations) fail("Memory ERROR: oltre 16 animazioni");
+        s.animations.push_back(a);
+        return;
+    }
+    if (!p || !c || p->kind != Kind::Point || !isCurve(c->kind)) fail("Argument ERROR: selezionare un punto e un segmento, una retta, una circonferenza, un arco, una funzione o una conica");
     if (!(p->def == Def::Free || (p->def == Def::On && p->parents[0] == path))) fail("Argument ERROR: il punto deve essere libero o sul percorso");
     if (isAncestor(s, point, path)) fail("Argument ERROR: il punto definisce il percorso");
     if (replace) s.animations.clear();
@@ -20,6 +32,7 @@ void addAnimation(State& s, Id point, Id path, bool replace) {
     a.point = point;
     a.path = path;
     if (c->kind == Kind::Function) { a.t0 = -5; a.t1 = 5; }
+    if (c->kind == Kind::Conic && c->g.ok && c->g.a[5] == 1) { a.t0 = -3; a.t1 = 3; }     // v1.25.0: parabola (parametro reale)
     auto it = std::find_if(s.animations.begin(), s.animations.end(), [&](const Animation& x) { return x.point == point; });
     if (it != s.animations.end()) { *it = a; return; }
     if (s.animations.size() >= MaxAnimations) fail("Memory ERROR: oltre 16 animazioni");
@@ -34,13 +47,14 @@ void setTrace(State& s, const std::vector<Id>& points) {
 bool pathPoint(const State& s, const Animation& a, double t, double& x, double& y) {
     const Object* c = find(s, a.path);
     if (!c || !c->g.ok) return false;
-    return curvePoint(s, a.path, c->kind == Kind::Circle ? TwoPi * t : t, x, y);
+    // circonferenza, ellisse e iperbole: t in [0, 1] e' un giro (v1.25.0, GA-77)
+    const bool turn = c->kind == Kind::Circle || (c->kind == Kind::Conic && c->g.a[5] != 1);
+    return curvePoint(s, a.path, turn ? TwoPi * t : t, x, y);
 }
 void addTableColumn(State& s, const MSpec& m) {
     if (m.ops.empty()) fail("Argument ERROR: scegliere una misura nella casella");
-    const Measurement r = measure(s, m);
-    if (m.type == MType::Label || m.type == MType::Equation || r.yesNo) fail("Argument ERROR: misura non numerica");
-    const std::size_t add = (m.type == MType::Coordinates || m.type == MType::Components) ? 2 : 1;
+    if (textType(m.type) || yesNoType(m.type)) fail("Argument ERROR: misura non numerica");    // v1.25.0 (GA-66)
+    const std::size_t add = pairType(m.type) ? 2 : 1;
     if (s.columns.size() + add > MaxColumns) fail("Memory ERROR: al piu' 26 colonne");
     std::string base;
     for (Id id : m.ops) base += shortName(s, id);
@@ -88,9 +102,14 @@ void AnimationTask::apply(std::size_t frame) {
         if (i < 0) continue;
         const std::size_t f = std::min<std::size_t>(frame, a.steps - 1u);
         const double t = a.t0 + (a.t1 - a.t0) * static_cast<double>(f) / static_cast<double>(a.steps - 1u);
+        Object& p = s_.objects[static_cast<std::size_t>(i)];
+        if (a.point == a.path) {                                    // v1.25.0: k del fascio
+            p.vars[0] = t;
+            changed.push_back(p.id);
+            continue;
+        }
         double x, y;
         if (!pathPoint(s_, a, t, x, y)) continue;
-        Object& p = s_.objects[static_cast<std::size_t>(i)];
         if (p.def == Def::Free) p.vars = {x, y};
         else {
             double tt, px, py;
@@ -141,7 +160,8 @@ void setAnimation(State& s, std::size_t index, int steps, double t0, double t1, 
     if (index >= s.animations.size()) fail("Argument ERROR: animazione inesistente");
     if (steps < MinSteps || steps > MaxSteps) fail("Argument ERROR: Steps da 2 a 100");
     const Object* path = find(s, s.animations[index].path);
-    const double lim = path && path->kind == Kind::Function ? 1e6 : MaxT;
+    const bool param = s.animations[index].point == s.animations[index].path;
+    const double lim = path && (path->kind == Kind::Function || param) ? 1e6 : MaxT;
     if (!(t0 >= -lim && t0 <= lim) || !(t1 >= -lim && t1 <= lim)) fail(lim == MaxT ? "Argument ERROR: t0 e t1 da -10 a 10" : "Argument ERROR: t0 e t1 fuori intervallo");
     if (times < 0 || times > 9999) fail("Argument ERROR: Times da 0 a 9999");
     Animation& a = s.animations[index];

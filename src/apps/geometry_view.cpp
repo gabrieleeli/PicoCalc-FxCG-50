@@ -3,6 +3,7 @@
 // della casella di misura, delle anteprime degli strumenti e delle schermate
 // Key Help, Edit Animation e tabella. Grafica propria del progetto.
 #include "apps.hpp"
+#include "conic_math.hpp"
 #include "font_renderer.hpp"
 #include "geometry.hpp"
 #include "geometry_ui.hpp"
@@ -125,6 +126,67 @@ struct Painter {
             have = true;
         }
     }
+    // v1.25.0 (GA-72): conica campionata nella finestra visibile, senza allocazioni.
+    // Ellisse: un giro; iperbole: i due rami C ± a cosh s u + b sinh s v; parabola:
+    // V + (p t²/2) u + p t v; |s| e |t| fino a uscire dal cerchio che contiene la finestra.
+    void conic(const geo::Object& o, std::uint16_t col, bool sel) {
+        conicmath::Canonical k;
+        if (!geo::conicOf(o, k)) return;
+        double x0, y0, x1, y1;
+        geo::toPlane(s.view, ui::ScreenW, AreaH, 0, bottom - AreaTop, x0, y0);
+        geo::toPlane(s.view, ui::ScreenW, AreaH, ui::ScreenW, 0, x1, y1);
+        double R = 0;
+        for (double cx : {x0, x1}) for (double cy : {y0, y1}) R = std::max(R, std::hypot(cx - k.x, cy - k.y));
+        R += 2 / s.view.scale;
+        const double ux = std::cos(k.phi), uy = std::sin(k.phi);
+        const int n = static_cast<int>(std::clamp(4.0 * R * s.view.scale / 3.0, 48.0, 1440.0));
+        auto polyline = [&](double t0, double t1, int steps, auto&& at) {
+            double px = 0, py = 0;
+            for (int i = 0; i <= steps; ++i) {
+                double u, v;
+                at(t0 + (t1 - t0) * i / steps, u, v);
+                double sx, sy;
+                map(k.x + u * ux - v * uy, k.y + u * uy + v * ux, sx, sy);
+                if (i > 0) line(px, py, sx, sy, col, o.style.lineStyle, sel);
+                px = sx; py = sy;
+            }
+        };
+        switch (k.type) {
+        case conicmath::Type::Ellipse: {
+            const int m = static_cast<int>(std::clamp(k.a * s.view.scale * 2 * M_PI / 3.0, 24.0, 1440.0));
+            polyline(0, 2 * M_PI, m, [&](double t, double& u, double& v) { u = k.a * std::cos(t); v = k.b * std::sin(t); });
+            break;
+        }
+        case conicmath::Type::Hyperbola: {
+            const double S = std::acosh(std::max(1.0, R / k.a)) + 0.01;
+            for (double side : {1.0, -1.0})
+                polyline(-S, S, n, [&](double t, double& u, double& v) { u = side * k.a * std::cosh(t); v = k.b * std::sinh(t); });
+            break;
+        }
+        case conicmath::Type::Parabola: {
+            const double T = std::min(R / k.p, std::sqrt(2 * R / k.p)) + 0.01;
+            polyline(-T, T, n, [&](double t, double& u, double& v) { u = k.p * t * t / 2; v = k.p * t; });
+            break;
+        }
+        }
+    }
+    // v1.25.0 (GA-79): luogo dai campioni della cache; si interrompe dove il punto e'
+    // indefinito e sui salti troppo lunghi (rami all'infinito).
+    void locus(const geo::Object& o, std::uint16_t col, bool sel) {
+        const conicmath::Pt* pts;
+        const std::size_t n = geo::locusSamples(o, pts);
+        const double jump = 4.0 * (ui::ScreenW + AreaH);
+        bool have = false;
+        double px = 0, py = 0;
+        for (std::size_t i = 0; i < n; ++i) {
+            if (!std::isfinite(pts[i].x) || !std::isfinite(pts[i].y)) { have = false; continue; }
+            double sx, sy;
+            map(pts[i].x, pts[i].y, sx, sy);
+            if (have && std::hypot(sx - px, sy - py) < jump) line(px, py, sx, sy, col, o.style.lineStyle, sel);
+            px = sx; py = sy;
+            have = true;
+        }
+    }
     void fill(const geo::Object& o) {
         if (o.style.area == geo::NoArea) return;
         const std::uint16_t col = gfx::Canvas::blend(paletteColor(o.style.area), Bg, o.style.paint ? 70 : 140);
@@ -155,7 +217,9 @@ struct Painter {
 std::string pointName(const geo::State& s, geo::Id id) { const geo::Object* o = geo::find(s, id); return o ? o->label : std::string(); }
 std::string objectName(const geo::State& s, const geo::Object& o) {
     std::string n = geo::kindName(o.kind);
-    if (!o.label.empty()) return n + " " + o.label;
+    const char* def = geo::defName(o.def);            // v1.25.0: costruzioni analitiche
+    if (!o.label.empty()) return n + " " + o.label + (*def ? std::string(" (") + def + ")" : std::string());
+    if (*def) return def;
     if (o.def == geo::Def::TwoPoints || o.def == geo::Def::CircleCP || o.def == geo::Def::Semicircle) return n + " " + pointName(s, o.parents[0]) + pointName(s, o.parents[1]);
     if (o.kind == geo::Kind::Polygon) { std::string v; for (geo::Id p : o.parents) v += pointName(s, p); return n + " " + v; }
     if (o.kind == geo::Kind::Function) return n + " y=" + o.text;
@@ -191,6 +255,15 @@ std::string toolPrompt(const View& v) {
     case Tool::Pan: return "PAN: frecce, EXIT finisce";
     case Tool::Scroll: return "SCROLL: frecce, EXIT finisce";
     case Tool::Move: return "MOVE: frecce, EXE posa, AC annulla";
+    case Tool::SlopePoint: return "Line Point-Slope: punto (EXE)";
+    case Tool::ConicPoints: {                        // v1.25.0: Draw > Conic
+        static const char* const vf[] = {"vertice", "fuoco"};
+        static const char* const foci[] = {"primo fuoco", "secondo fuoco", "punto della curva"};
+        const char* what = v.conicBy == geo::ConicBy::VertexFocus ? vf[std::min<std::size_t>(k, 1)]
+                         : v.conicBy == geo::ConicBy::FivePoints ? nullptr : foci[std::min<std::size_t>(k, 2)];
+        if (!what) return "Conic 5 Points: punto " + std::to_string(k + 1);
+        return std::string(v.conicBy == geo::ConicBy::VertexFocus ? "Parabola: " : v.conicBy == geo::ConicBy::EllipseFoci ? "Ellipse: " : "Hyperbola: ") + what;
+    }
     default: return {};
     }
 }
@@ -327,6 +400,8 @@ void drawMain(Context& ctx, View& v, gfx::Canvas& c) {
         case geo::Kind::Circle: p.fill(o); p.round(o, col, sel); break;
         case geo::Kind::Arc: p.round(o, col, sel); break;
         case geo::Kind::Function: p.function(o, col, sel); break;
+        case geo::Kind::Conic: p.conic(o, col, sel); break;
+        case geo::Kind::Locus: p.locus(o, col, sel); break;
         case geo::Kind::Point: {
             double sx, sy;
             p.map(o.g.a[0], o.g.a[1], sx, sy);
@@ -453,8 +528,7 @@ void drawMain(Context& ctx, View& v, gfx::Canvas& c) {
             const geo::MSpec& m = specs[static_cast<std::size_t>(std::clamp(v.boxType, 0, static_cast<int>(specs.size()) - 1))];
             const bool locked = geo::isLocked(s, m);
             v.boxLine = std::string(geo::mtypeName(m.type)) + ": " + geo::measureValueText(s, m, s.options.numFormat);
-            if (s.options.lengthUnit != 0 && (m.type == geo::MType::Distance || m.type == geo::MType::Radius || m.type == geo::MType::Circumference || m.type == geo::MType::Perimeter))
-                v.boxLine += std::string(" ") + geo::lengthUnitName(s.options.lengthUnit);
+            v.boxLine += geo::unitText(s, m.type);
             if (locked) v.boxLine += "  [bloccata]";
             // icona del tipo e lucchetto
             ui::text(c, 4, y + 5, "\xE2\x96\xBC", Accent, font::Face::Small);
@@ -475,9 +549,53 @@ void drawMain(Context& ctx, View& v, gfx::Canvas& c) {
     }
 }
 
+namespace {
+// Pagina di formule: titolo e righe a capo (v1.25.0, GA-69...GA-71).
+void drawFormulaLines(gfx::Canvas& c, const std::string& title, const std::vector<std::string>& lines, int& first) {
+    std::vector<std::string> rows;
+    for (const auto& l : lines) {
+        std::string part[4];
+        const std::size_t n = ui::wrapText(l, 48, part, 4);
+        for (std::size_t i = 0; i < n; ++i) rows.push_back((i ? "  " : "") + part[i]);
+    }
+    constexpr int RowH = 18;
+    const int visible = (ui::ContentBottom - ui::ContentTop - 30) / RowH;
+    first = std::clamp(first, 0, std::max(0, static_cast<int>(rows.size()) - visible));
+    c.rect(0, ui::ContentTop + 1, ui::ScreenW, 20, SelectSoft, true);
+    ui::textFit(c, 6, ui::ContentTop + 3, title, ui::ScreenW - 12, Ink);
+    for (int i = 0; i < visible && first + i < static_cast<int>(rows.size()); ++i) {
+        const bool last = first + i == static_cast<int>(rows.size()) - 1;
+        ui::textFit(c, 8, ui::ContentTop + 28 + i * RowH, rows[static_cast<std::size_t>(first + i)], ui::ScreenW - 16, last ? Accent : Ink, font::Face::Small);
+    }
+    if (static_cast<int>(rows.size()) > visible) ui::scrollBar(c, ui::ScreenW - 4, ui::ContentTop + 26, visible * RowH, static_cast<int>(rows.size()), visible, first);
+}
+} // namespace
+
+void drawFormula(Context& ctx, View& v, gfx::Canvas& c) {
+    ui::clear(c);
+    ctx.drawStatus(c, "GEOMETRY");
+    const geo::Formula f = geo::formulaOf(ctx.ws.geometry, v.formulaSpec);
+    drawFormulaLines(c, "Formula: " + f.title, f.lines, v.formulaFirst);
+    const char* keys[6] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+    ui::softKeys(c, keys);
+    v.header = "Formula: " + f.title;
+    v.boxLine = f.lines.empty() ? std::string() : f.lines.back();
+}
+
 void drawHelp(Context& ctx, View& v, gfx::Canvas& c) {
     ui::clear(c);
     ctx.drawStatus(c, "GEOMETRY");
+    if (v.helpFormulas) {
+        const geo::Formula f = geo::formulaIndex(v.formulaPage);
+        char title[64];
+        std::snprintf(title, sizeof title, "Formule %d/%d: %s", v.formulaPage + 1, geo::FormulaPages, f.title.c_str());
+        int first = 0;
+        drawFormulaLines(c, title, f.lines, first);
+        const char* keys[6] = {"KEYS", nullptr, nullptr, nullptr, nullptr, nullptr};
+        ui::softKeys(c, keys);
+        v.header = title;
+        return;
+    }
     int n = 0;
     const char* const* lines = helpLines(v.helpPage, n);
     c.rect(0, ui::ContentTop + 1, ui::ScreenW, 20, SelectSoft, true);
@@ -485,7 +603,7 @@ void drawHelp(Context& ctx, View& v, gfx::Canvas& c) {
     std::snprintf(title, sizeof title, "Key Help %d/%d", v.helpPage + 1, HelpPages);
     ui::text(c, 6, ui::ContentTop + 3, title, Ink);
     for (int i = 0; i < n; ++i) ui::text(c, 8, ui::ContentTop + 28 + i * 22, lines[i], i == 0 ? Accent : Ink, font::Face::Small);
-    const char* keys[6] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+    const char* keys[6] = {nullptr, nullptr, nullptr, nullptr, nullptr, "FORMUL"};
     ui::softKeys(c, keys);
     v.header = title;
 }
@@ -501,7 +619,8 @@ void drawAnimations(Context& ctx, View& v, gfx::Canvas& c) {
         const geo::Object* p = geo::find(s, a.point);
         const geo::Object* path = geo::find(s, a.path);
         char b[96];
-        std::snprintf(b, sizeof b, "%s > %s", p ? p->label.c_str() : "?", path ? objectName(s, *path).c_str() : "?");
+        if (a.point == a.path) std::snprintf(b, sizeof b, "k > %s", path ? objectName(s, *path).c_str() : "?");   // v1.25.0: k del fascio
+        else std::snprintf(b, sizeof b, "%s > %s", p ? p->label.c_str() : "?", path ? objectName(s, *path).c_str() : "?");
         char d[80];
         std::snprintf(d, sizeof d, "Steps %d  t0 %s  t1 %s  Times %d", a.steps, formNumber(a.t0).c_str(), formNumber(a.t1).c_str(), a.times);
         const int y = ui::ContentTop + 26 + static_cast<int>(i) * 30;

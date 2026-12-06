@@ -1,6 +1,9 @@
 // Nucleo di Geometry (v1.19.0): sezione 0x0110 del record v12 e file .pcgeo
 // versione 2, con la lettura (e la migrazione) del formato 1 della v1.17.0.
 // La decodifica ha la garanzia forte: o tutto valido, o nulla cambia.
+// v1.25.0: versione 3 (definizioni 32-51, misure 19-40 con 1-4 operandi,
+// animazioni di k). Si scrive la versione minima (D9); una versione 2 che
+// contiene valori della 3 e' rifiutata.
 #include "geometry.hpp"
 #include "expression.hpp"
 #include "geometry_internal.hpp"
@@ -60,7 +63,7 @@ void writeBody(codec::Writer& w, const State& s) {
 bool finiteValue(double v) { return std::isfinite(v) && std::abs(v) < 1e150; }
 bool readSpec(codec::Reader& r, const State& t, MSpec& m) {
     const std::uint8_t type = r.u8(), n = r.u8();
-    if (!r.ok || type >= static_cast<std::uint8_t>(MType::Count) || n == 0 || n > 3) return false;
+    if (!r.ok || type >= static_cast<std::uint8_t>(MType::Count) || n == 0 || n > 4) return false;
     m.type = static_cast<MType>(type);
     for (std::uint8_t i = 0; i < n; ++i) { const Id id = r.u16(); if (!find(t, id)) return false; m.ops.push_back(id); }
     return r.ok;
@@ -83,7 +86,7 @@ bool readBody(codec::Reader& r, State& t) {
         if (np > MaxVertices) return false;
         for (std::size_t k = 0; k < np; ++k) { const Id p = r.u16(); if (p == NoId || p >= o.id) return false; o.parents.push_back(p); }
         const std::size_t nv = r.u8();
-        if (nv > 4) return false;
+        if (nv > 6) return false;                                          // v1.25.0: ConicEq ha 6 scalari
         for (std::size_t k = 0; k < nv; ++k) o.vars.push_back(r.f64());
         o.label = r.str(MaxLabel);
         o.text = r.str(MaxFormula);
@@ -122,8 +125,10 @@ bool readBody(codec::Reader& r, State& t) {
         a.point = r.u16(); a.path = r.u16(); a.steps = r.u8(); a.t0 = r.f64(); a.t1 = r.f64(); a.times = r.u16();
         const Object* p = find(t, a.point);
         const Object* c = find(t, a.path);
-        if (!r.ok || !p || !c || p->kind != Kind::Point || !isCurve(c->kind) || a.steps < MinSteps || a.steps > MaxSteps || a.times > 9999) return false;
-        const double lim = c->kind == Kind::Function ? 1e6 : MaxT;
+        if (!r.ok || !p || !c || a.steps < MinSteps || a.steps > MaxSteps || a.times > 9999) return false;
+        const bool param = a.point == a.path && isPencil(p->def);              // v1.25.0: animazione di k
+        if (!param && (p->kind != Kind::Point || !isCurve(c->kind))) return false;
+        const double lim = c->kind == Kind::Function || param ? 1e6 : MaxT;
         if (!(a.t0 >= -lim && a.t0 <= lim) || !(a.t1 >= -lim && a.t1 <= lim)) return false;
         for (const auto& x : t.animations) if (x.point == a.point) return false;
         t.animations.push_back(a);
@@ -145,7 +150,7 @@ bool readBody(codec::Reader& r, State& t) {
         if (!readSpec(r, t, c.m)) return false;
         c.comp = r.u8();
         c.name = r.str(MaxLabel);
-        if (!r.ok || c.comp > 1 || c.m.type == MType::Label || c.m.type == MType::Equation || c.m.type == MType::Expression) return false;
+        if (!r.ok || c.comp > 1 || textType(c.m.type)) return false;
         t.columns.push_back(std::move(c));
     }
     t.tableRows = r.u16();
@@ -239,9 +244,21 @@ bool migrate(const std::vector<OldObject>& objs, const View& view, State& t) {
 }
 } // namespace
 
+std::uint8_t requiredVersion(const State& s) noexcept {
+    auto newSpec = [](const MSpec& m) { return m.type > MType::Expression || m.ops.size() > 3; };
+    for (const Object& o : s.objects) {
+        if (o.def >= Def::Centroid || o.kind >= Kind::Conic) return 3;      // v1.25.0: anche ImageCurve di una conica
+        if (o.def == Def::MeasureAt && (o.flag > static_cast<std::uint8_t>(MType::Expression) || o.parents.size() > 3)) return 3;
+    }
+    for (const Lock& l : s.locks) if (newSpec(l.m)) return 3;
+    for (const TableColumn& c : s.columns) if (newSpec(c.m)) return 3;
+    for (const Animation& a : s.animations) if (a.point == a.path) return 3;
+    return 2;
+}
+
 void encode(const State& s, std::vector<std::uint8_t>& out) {
     codec::Writer w{out};
-    w.u8(FormatVersion);
+    w.u8(requiredVersion(s));
     writeBody(w, s);
     w.str(s.file);
 }
@@ -260,7 +277,8 @@ bool decodeObjects(State& t, const std::uint8_t* data, std::size_t size, bool wi
         t.file = file;
         return true;
     }
-    if (version != FormatVersion || !readBody(r, t)) return false;
+    if (version < 2 || version > FormatVersion || !readBody(r, t)) return false;
+    if (requiredVersion(t) > version) return false;          // una v2 con valori della v3
     if (withFile) t.file = r.str(64);
     return r.end();
 }
@@ -274,7 +292,7 @@ bool decode(State& s, const std::uint8_t* data, std::size_t size) {
 std::vector<std::uint8_t> encodeFile(const State& s) {
     std::vector<std::uint8_t> out;
     codec::Writer w{out};
-    w.u8(FormatVersion);
+    w.u8(requiredVersion(s));
     writeBody(w, s);
     return out;
 }
