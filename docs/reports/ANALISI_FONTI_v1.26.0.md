@@ -148,71 +148,71 @@ caso (una voce un caso); `dyna_test` è il nucleo puro (fase 2),
 
 | Voce | Pag. | Comportamento atteso | v1.25.0 | Piano | Test |
 |---|---|---|---|---|---|
-| DG-01 | 5-2, 5-42 | All'ingresso la lista delle relazioni **Y1–Y20 condivisa con Graph** (stesse funzioni, tipi, colori e stili; ciò che si scrive in Dyna si vede in Graph e viceversa), intestazione «Dynamic Func»; la **selezione di Dyna è propria** (bit `select` della sezione, i comandi D SelOn/D SelOff, distinti da G-SelOn) | M | lista sopra `ws.functions`; selezione in `dyna::State::select` | `dyna_flow_test` `list_shared_with_graph` |
-| DG-02 | 5-42 | F1 **SELECT** alterna la selezione Dyna della riga; ammessi solo Y=, r=, Param (gli altri tipi restano visibili ma non selezionabili: «Invalid graph type») | M | `dyna::canSelect` | `dyna_test` `select_types`; `dyna_flow_test` `select_toggle` |
-| DG-03 | 5-2 | F2 **DELETE** con conferma Yes/No cancella la riga (come Graph) | M | dialogo di conferma | `dyna_flow_test` `delete_line` |
-| DG-04 | 5-42 n.1, 8-55 | F3 **TYPE**: Y=, r=, Param per la riga; la funzione si scrive dopo il tipo | M | menu TYPE | `dyna_flow_test` `type_menu` |
-| DG-05 | 5-42 | Scrittura e modifica della funzione nella riga (editor di Graph: EXE conferma, la riga si seleziona); Param su due righe Xt/Yt | P | editor in linea come Graph | `dyna_flow_test` `edit_function` |
-| DG-06 | 5-42 p.5 | **FORMAT** (SHIFT 5): colore (7) e stile della linea (5) della riga, gli stessi di Graph | M | dialogo FORMAT | `dyna_flow_test` `format_color_style` |
-| DG-07 | 5-42 n.1, 5-38 | F5 **BUILT-IN**: i sette tipi nell'ordine dell'esempio (il secondo è A(x−B)²+C); F1 SELECT scrive il tipo scelto nella riga evidenziata come Y= e la seleziona per Dyna | M | `dyna::builtinText` (testo canonico), lista | `dyna_test` `builtin_texts`, `builtin_values` (riferimento Python); `dyna_flow_test` `builtin_select` |
-| DG-08 | 5-44 | F6 **RECALL**: richiama la Dynamic Graph Memory e disegna subito; memoria vuota: messaggio | M | DG-27 | `dyna_flow_test` `recall_draws` |
+| DG-01 | 5-2, 5-42 | All'ingresso la lista delle relazioni **Y1–Y20 condivisa con Graph** (stesse funzioni, tipi, colori e stili; ciò che si scrive in Dyna si vede in Graph e viceversa), intestazione «Dynamic Func»; la **selezione di Dyna è propria** (bit `select` della sezione, i comandi D SelOn/D SelOff, distinti da G-SelOn) | M | lista sopra `ws.functions`; selezione in `dyna::State::select` | `dyna_flow_test` `listSharedWithGraph` |
+| DG-02 | 5-42 | F1 **SELECT** alterna la selezione Dyna della riga; ammessi solo Y=, r=, Param (gli altri tipi restano visibili ma non selezionabili: «Invalid graph type») | M | `dyna::canSelect` | `dyna_test` `selectTypes`; `dyna_flow_test` `selectToggle` |
+| DG-03 | 5-2 | F2 **DELETE** con conferma Yes/No cancella la riga (come Graph) | M | dialogo di conferma | `dyna_flow_test` `deleteLine` |
+| DG-04 | 5-42 n.1, 8-55 | F3 **TYPE**: Y=, r=, Param per la riga; la funzione si scrive dopo il tipo | M | menu TYPE | `dyna_flow_test` `typeMenu` |
+| DG-05 | 5-42 | Scrittura e modifica della funzione nella riga (editor di Graph: EXE conferma, la riga si seleziona); Param su due righe Xt/Yt | P | editor in linea come Graph | `dyna_flow_test` `editFunction` |
+| DG-06 | 5-42 p.5 | **FORMAT** (SHIFT 5): colore (7) e stile della linea (5) della riga, gli stessi di Graph | M | dialogo FORMAT | `dyna_flow_test` `formatColorStyle` |
+| DG-07 | 5-42 n.1, 5-38 | F5 **BUILT-IN**: i sette tipi nell'ordine dell'esempio (il secondo è A(x−B)²+C); F1 SELECT scrive il tipo scelto nella riga evidenziata come Y= e la seleziona per Dyna | M | `dyna::builtinText` (testo canonico), lista | `dyna_test` `builtinTexts`, `builtinValues` (riferimento Python); `dyna_flow_test` `builtinSelect` |
+| DG-08 | 5-44 | F6 **RECALL**: richiama la Dynamic Graph Memory e disegna subito; memoria vuota: messaggio | M | DG-27 | `dyna_flow_test` `recallDraws` |
 
 ### 4.2 VAR, intervallo, velocità
 
 | Voce | Pag. | Comportamento atteso | v1.25.0 | Piano | Test |
 |---|---|---|---|---|---|
-| DG-09 | 5-42 p.6, n.2 | F4 **VAR**: i coefficienti della funzione selezionata (lettere diverse dalla variabile x, θ o T), con i valori delle variabili A–Z della memoria, modificabili; EXE passa al seguente | M | `GraphEngine::coefficients`; scrittura in `ws.memory` | `dyna_test` `coefficients_of`; `dyna_flow_test` `var_values` |
-| DG-10 | 5-42 p.6 | F1 **SEL** nella VAR sceglie la **Dynamic Var** tra i coefficienti (segnata); la scelta resta (D Var) | P | `State::variable` | `dyna_flow_test` `var_select_dynamic` |
-| DG-11 | α-3 | Nessun coefficiente nella funzione, o D Var assente dalla funzione: **«No Variable»** | M | `dyna::check` | `dyna_test` `error_no_variable` |
-| DG-12 | 5-42 p.7, 1-32 | F2 **SET**: Start, End, Pitch (= VARS › DYNA D Start, D End, D pitch) | F | resta, con EXIT | `dyna_flow_test` `set_range` |
-| DG-13 | — (Q5) | Limiti: Pitch nullo o di segno contrario a End−Start → «Argument ERROR»; più di **100** grafici → «Range ERROR»; Start = End → un grafico | F | invariati (D4) | `dyna_test` `frame_values_limits` (riferimento Python) |
-| DG-14 | 5-42 p.8 | F3 **SPEED**: F1 Stop&Go, F2 Slow, F3 Normal, F4 Fast; la scelta resta nella sezione | P | `Speed::StopGo` nuovo | `dyna_flow_test` `speed_menu` |
-| DG-15 | 5-42 p.8 (Q6) | Tempi: Slow = metà della Normal, Fast = il doppio (pause tra i grafici 600/300/150 ms) | P | `frameDelayMs` | `dyna_test` `speed_ratios` |
+| DG-09 | 5-42 p.6, n.2 | F4 **VAR**: i coefficienti della funzione selezionata (lettere diverse dalla variabile x, θ o T), con i valori delle variabili A–Z della memoria, modificabili; EXE passa al seguente | M | `GraphEngine::coefficients`; scrittura in `ws.memory` | `dyna_test` `coefficientsOf`; `dyna_flow_test` `varValues` |
+| DG-10 | 5-42 p.6 | F1 **SEL** nella VAR sceglie la **Dynamic Var** tra i coefficienti (segnata); la scelta resta (D Var) | P | `State::variable` | `dyna_flow_test` `varSelectDynamic` |
+| DG-11 | α-3 | Nessun coefficiente nella funzione, o D Var assente dalla funzione: **«No Variable»** | M | `dyna::check` | `dyna_test` `errorNoVariable` |
+| DG-12 | 5-42 p.7, 1-32 | F2 **SET**: Start, End, Pitch (= VARS › DYNA D Start, D End, D pitch) | F | resta, con EXIT | `dyna_flow_test` `setRange` |
+| DG-13 | — (Q5) | Limiti: Pitch nullo o di segno contrario a End−Start → «Argument ERROR»; più di **100** grafici → «Range ERROR»; Start = End → un grafico | F | invariati (D4) | `dyna_test` `frameValuesLimits` (riferimento Python) |
+| DG-14 | 5-42 p.8 | F3 **SPEED**: F1 Stop&Go, F2 Slow, F3 Normal, F4 Fast; la scelta resta nella sezione | P | `Speed::StopGo` nuovo | `dyna_flow_test` `speedMenu` |
+| DG-15 | 5-42 p.8 (Q6) | Tempi: Slow = metà della Normal, Fast = il doppio (pause tra i grafici 600/300/150 ms) | P | `frameDelayMs` | `dyna_test` `speedRatios` |
 
 ### 4.3 Disegno (DYNA)
 
 | Voce | Pag. | Comportamento atteso | v1.25.0 | Piano | Test |
 |---|---|---|---|---|---|
-| DG-16 | 5-42 p.9 | F6 **DYNA** dalla VAR avvia il disegno sulla V-Window di Graph; ogni grafico calcolato a passi (StepTask), la tastiera sempre pronta | P | `dyna::FrameTask` | `dyna_flow_test` `dyna_starts` |
-| DG-17 | 5-42 | Più di una funzione selezionata: **«Too Many Functions»**; nessuna: **«No item is selected»** | M | `dyna::check` | `dyna_test` `error_selection` |
-| DG-18 | 1-37, 5-43 | Dynamic Type **Cont**: avanti e indietro senza fine (Start→End→Start…) | F | `dyna::Sequence` | `dyna_test` `sequence_cont` |
-| DG-19 | 1-37, 5-43 | Dynamic Type **Stop**: arresto dopo **10** disegni, avanti e indietro (2,3,4,5,4,3,2,3,4,5 nell'esempio); a fine passata l'ultimo grafico resta, EXE ricomincia, EXIT torna alla VAR | P | `Sequence` (10 disegni) | `dyna_test` `sequence_stop_ten` (riferimento Python); `dyna_flow_test` `stop_after_ten` |
-| DG-20 | 5-42 n.3 | **Stop&Go**: primo grafico e pausa; EXE il seguente nell'ordine del disegno; → o + il valore seguente, ← o − il precedente (fermi agli estremi); EXIT esce | M | `Sequence::step`, `jump` | `dyna_test` `sequence_stop_go`; `dyna_flow_test` `stop_go_keys` |
-| DG-21 | 5-44 (Q7) | **AC** durante il disegno: interrompe il calcolo in corso (Break) e apre il **menu della velocità** (pausa): F1–F4 scelgono la velocità e riprendono; F5 STORE; EXIT o AC chiudono il menu e riprendono | M | menu della velocità | `dyna_flow_test` `ac_speed_menu` |
-| DG-22 | 5-42 n.3 | **EXIT** durante il disegno: fine, ritorno alla VAR | P | | `dyna_flow_test` `exit_to_var` |
-| DG-23 | (Q8) | Sullo schermo il valore del coefficiente («A=2») e, con Graph Func On, la funzione | F | | `dyna_flow_test` `value_shown` |
-| DG-24 | 5-42 p.5 | Il grafico usa colore e stile della riga (FORMAT) e il Draw Type del Setup (Connect/Plot) | M | penne di `graph_view` | `dyna_flow_test` `frame_color_style` |
-| DG-25 | 8-55 | Tipi **r=** e **Param** disegnati con Tθmin/Tθmax/Tθptch della V-Window | M | campionamento del nucleo | `dyna_test` `frame_polar_param` |
-| DG-26 | (Q4) | Il coefficiente variabile è legato solo nel calcolo: la memoria A–Z non cambia; gli altri coefficienti sono le variabili della memoria | F | `Plot::bindName` | `dyna_test` `binding_memory_unchanged` |
-| DG-27 | 5-42 (Q9) | Valori non definiti (Math ERROR in un punto) interrompono la linea come in Graph; una funzione che non si compila dà il suo errore prima del disegno | P | | `dyna_test` `frame_undefined_points` |
+| DG-16 | 5-42 p.9 | F6 **DYNA** dalla VAR avvia il disegno sulla V-Window di Graph; ogni grafico calcolato a passi (StepTask), la tastiera sempre pronta | P | `dyna::FrameTask` | `dyna_flow_test` `dynaStarts` |
+| DG-17 | 5-42 | Più di una funzione selezionata: **«Too Many Functions»**; nessuna: **«No item is selected»** | M | `dyna::check` | `dyna_test` `errorSelection` |
+| DG-18 | 1-37, 5-43 | Dynamic Type **Cont**: avanti e indietro senza fine (Start→End→Start…) | F | `dyna::Sequence` | `dyna_test` `sequenceCont` |
+| DG-19 | 1-37, 5-43 | Dynamic Type **Stop**: arresto dopo **10** disegni, avanti e indietro (2,3,4,5,4,3,2,3,4,5 nell'esempio); a fine passata l'ultimo grafico resta, EXE ricomincia, EXIT torna alla VAR | P | `Sequence` (10 disegni) | `dyna_test` `sequenceStopTen` (riferimento Python); `dyna_flow_test` `stopAfterTen` |
+| DG-20 | 5-42 n.3 | **Stop&Go**: primo grafico e pausa; EXE il seguente nell'ordine del disegno; → o + il valore seguente, ← o − il precedente (fermi agli estremi); EXIT esce | M | `Sequence::step`, `jump` | `dyna_test` `sequenceStopGo`; `dyna_flow_test` `stopGoKeys` |
+| DG-21 | 5-44 (Q7) | **AC** durante il disegno: interrompe il calcolo in corso (Break) e apre il **menu della velocità** (pausa): F1–F4 scelgono la velocità e riprendono; F5 STORE; EXIT o AC chiudono il menu e riprendono | M | menu della velocità | `dyna_flow_test` `acSpeedMenu` |
+| DG-22 | 5-42 n.3 | **EXIT** durante il disegno: fine, ritorno alla VAR | P | | `dyna_flow_test` `exitToVar` |
+| DG-23 | (Q8) | Sullo schermo il valore del coefficiente («A=2») e, con Graph Func On, la funzione | F | | `dyna_flow_test` `valueShown` |
+| DG-24 | 5-42 p.5 | Il grafico usa colore e stile della riga (FORMAT) e il Draw Type del Setup (Connect/Plot) | M | penne di `graph_view` | `dyna_flow_test` `frameColorStyle` |
+| DG-25 | 8-55 | Tipi **r=** e **Param** disegnati con Tθmin/Tθmax/Tθptch della V-Window | M | campionamento del nucleo | `dyna_test` `framePolarParam` |
+| DG-26 | (Q4) | Il coefficiente variabile è legato solo nel calcolo: la memoria A–Z non cambia; gli altri coefficienti sono le variabili della memoria | F | `Plot::bindName` | `dyna_test` `bindingMemoryUnchanged` |
+| DG-27 | 5-42 (Q9) | Valori non definiti (Math ERROR in un punto) interrompono la linea come in Graph; una funzione che non si compila dà il suo errore prima del disegno | P | | `dyna_test` `frameUndefinedPoints` |
 
 ### 4.4 Setup, V-Window, Locus
 
 | Voce | Pag. | Comportamento atteso | v1.25.0 | Piano | Test |
 |---|---|---|---|---|---|
-| DG-28 | 1-37 | Setup (SHIFT MENU) proprio di Dyna: **Dynamic Type** (Cont/Stop), **Locus** (On/Off), **Y=Draw Speed** (Norm/High) nella sezione; poi le voci comuni a Graph (Draw Type, Angle, Coord, Grid, Axes, Label, Graph Func, Background) **condivise** con Graph | M | schermata Setup | `dyna_flow_test` `setup_items` |
-| DG-29 | 5-43 | **Locus On**: i grafici già disegnati restano sovrapposti fino alla fine del disegno (avanti e indietro non li cancella); colore della traccia = colore della riga (Q10) | M | cache dei fotogrammi | `dyna_test` `locus_frames`; `dyna_flow_test` `locus_overlay` |
-| DG-30 | 5-44 | **Y=Draw Speed High**: un punto sì e uno no dell'asse x (metà delle valutazioni), solo per Y=; r= e Param invariati | M | campionamento del nucleo | `dyna_test` `draw_speed_high` (riferimento Python) |
-| DG-31 | 5-43 p.2 | **V-Window** (SHIFT F3) di Graph, condivisa: Xmin…Yscale, Tθmin/max/ptch, F1 INITIAL, F2 TRIG, F3 STANDRD | P | | `dyna_flow_test` `vwindow_initial` |
-| DG-32 | 5-12 | Sfondo (Setup Background di Graph) dietro il disegno e **OPTN F1 Fade I/O** (← → a passi del 5 %, EXIT) | M | | `dyna_flow_test` `background_fade` |
+| DG-28 | 1-37 | Setup (SHIFT MENU) proprio di Dyna: **Dynamic Type** (Cont/Stop), **Locus** (On/Off), **Y=Draw Speed** (Norm/High) nella sezione; poi le voci comuni a Graph (Draw Type, Angle, Coord, Grid, Axes, Label, Graph Func, Background) **condivise** con Graph | M | schermata Setup | `dyna_flow_test` `setupItems` |
+| DG-29 | 5-43 | **Locus On**: i grafici già disegnati restano sovrapposti fino alla fine del disegno (avanti e indietro non li cancella); colore della traccia = colore della riga (Q10) | M | cache dei fotogrammi | `dyna_test` `locusFrames`; `dyna_flow_test` `locusOverlay` |
+| DG-30 | 5-44 | **Y=Draw Speed High**: un punto sì e uno no dell'asse x (metà delle valutazioni), solo per Y=; r= e Param invariati | M | campionamento del nucleo | `dyna_test` `drawSpeedHigh` (riferimento Python) |
+| DG-31 | 5-43 p.2 | **V-Window** (SHIFT F3) di Graph, condivisa: Xmin…Yscale, Tθmin/max/ptch, F1 INITIAL, F2 TRIG, F3 STANDRD | P | | `dyna_flow_test` `vwindowInitial` |
+| DG-32 | 5-12 | Sfondo (Setup Background di Graph) dietro il disegno e **OPTN F1 Fade I/O** (← → a passi del 5 %, EXIT) | M | | `dyna_flow_test` `backgroundFade` |
 
 ### 4.5 Dynamic Graph Memory
 
 | Voce | Pag. | Comportamento atteso | v1.25.0 | Piano | Test |
 |---|---|---|---|---|---|
-| DG-33 | 5-44 | **STORE** (F5 del menu della velocità) con conferma Yes/No: un solo insieme di condizioni (Q3); un secondo STORE sostituisce il primo | M | `dyna::Memory` | `dyna_test` `memory_store_replace`; `dyna_flow_test` `store_confirm` |
-| DG-34 | 5-44 (Q3) | Che cosa conserva: riga, testo, tipo, colore e stile della funzione, Dynamic Var, valori dei coefficienti, Start/End/Pitch, velocità, Dynamic Type, Locus, Y=Draw Speed, V-Window; il RECALL rimette tutto (anche se nel frattempo funzione o V-Window sono cambiate) e disegna | M | `Memory::capture/apply` | `dyna_test` `memory_roundtrip` |
+| DG-33 | 5-44 | **STORE** (F5 del menu della velocità) con conferma Yes/No: un solo insieme di condizioni (Q3); un secondo STORE sostituisce il primo | M | `dyna::Memory` | `dyna_test` `memoryStoreReplace`; `dyna_flow_test` `storeConfirm` |
+| DG-34 | 5-44 (Q3) | Che cosa conserva: riga, testo, tipo, colore e stile della funzione, Dynamic Var, valori dei coefficienti, Start/End/Pitch, velocità, Dynamic Type, Locus, Y=Draw Speed, V-Window; il RECALL rimette tutto (anche se nel frattempo funzione o V-Window sono cambiate) e disegna | M | `Memory::capture/apply` | `dyna_test` `memoryRoundtrip` |
 
 ### 4.6 Integrazioni
 
 | Voce | Pag. | Comportamento atteso | v1.25.0 | Piano | Test |
 |---|---|---|---|---|---|
-| DG-35 | 1-32 | VARS › DYNA: Start, End, Pitch richiamati in Run-Matrix e assegnabili (`1→D Start`) | F | invariato | `dyna_test` `vars_dyna` |
-| DG-36 | 8-20, 8-41, 8-55, 8-56 | Comandi di Run-Matrix e dei programmi: **D SelOn n**, **D SelOff n**, **D Var v**, **Y=Type**, **r=Type**, **ParamType**, **LocusOn**, **LocusOff**, **Y=DrawSpeedNorm**, **Y=DrawSpeedHigh**, **DrawDyna**; DrawDyna apre il disegno di Dyna con le condizioni (EXIT torna a Run-Matrix) | P | `graph_commands.cpp` (Plus) | `dyna_test` `commands`; `dyna_flow_test` `drawdyna_from_run` |
-| DG-37 | 10-17 | Striscia «Dynamic Graph» di eActivity: conserva lo stato di Dyna **e** la parte Graph (funzioni, V-Window); si apre sul disegno | P | parti `ModeBase+Dyna` e `Graph` | `dyna_flow_test` `strip_opens_draw`; `eactivity_test` invariato |
-| DG-38 | 13-5 | MEMORY: voce «DYNA MEM» (la Dynamic Graph Memory) visibile e cancellabile | M | voce Plus in `memory_app.cpp` | `dyna_flow_test` `memory_manager_item` |
-| DG-39 | — (Q11) | `.pcdyna` **v2** (le condizioni della Dynamic Graph Memory: funzione, coefficienti, Locus, V-Window…), i **v1** si aprono (la funzione propria va nella riga evidenziata), i più nuovi rifiutati; Link li porta come file tipizzati | P | `encodeFile`/`decodeFile` | `dyna_test` `file_v1_v2`; `typed_files_test`; `fuzz_dyna` |
-| DG-40 | — (Q12) | Sezione **`0x0105` v2** (la v1 si legge e la sua funzione propria si adotta nella lista); tornando alla v1.25.0 la sezione v2 resta conservata e isolata, Dyna riparte dai valori iniziali senza perdite | P | codec con versione | `dyna_test` `section_v1_v2`; `workspace_v117_test` (record della v1.25.0); `fuzz_modes`, `fuzz_workspace` |
+| DG-35 | 1-32 | VARS › DYNA: Start, End, Pitch richiamati in Run-Matrix e assegnabili (`1→D Start`) | F | invariato | `dyna_test` `varsDyna` |
+| DG-36 | 8-20, 8-41, 8-55, 8-56 | Comandi di Run-Matrix e dei programmi: **D SelOn n**, **D SelOff n**, **D Var v**, **Y=Type**, **r=Type**, **ParamType**, **LocusOn**, **LocusOff**, **Y=DrawSpeedNorm**, **Y=DrawSpeedHigh**, **DrawDyna**; DrawDyna apre il disegno di Dyna con le condizioni (EXIT torna a Run-Matrix) | P | `graph_commands.cpp` (Plus) | `dyna_test` `commands`, `catalogCommands` (anche nel CATALOG); `dyna_flow_test` `drawDynaFromRun` |
+| DG-37 | 10-17 | Striscia «Dynamic Graph» di eActivity: conserva lo stato di Dyna **e** la parte Graph (funzioni, V-Window); si apre sul disegno | P | parti `ModeBase+Dyna` e `Graph` | `dyna_flow_test` `stripOpensDraw`; `eactivity_test` invariato |
+| DG-38 | 13-5 | MEMORY: voce «DYNA MEM» (la Dynamic Graph Memory) visibile e cancellabile | M | voce Plus in `memory_app.cpp` | `dyna_flow_test` `memoryManagerItem` |
+| DG-39 | — (Q11) | `.pcdyna` **v2** (le condizioni della Dynamic Graph Memory: funzione, coefficienti, Locus, V-Window…), i **v1** si aprono (la funzione propria va nella riga evidenziata), i più nuovi rifiutati; Link li porta come file tipizzati | P | `encodeFile`/`decodeFile` | `dyna_test` `fileV1V2`; `typed_files_test`; `fuzz_dyna` |
+| DG-40 | — (Q12) | Sezione **`0x0105` v2** (la v1 si legge e la sua funzione propria si adotta nella lista); tornando alla v1.25.0 la sezione v2 resta conservata e isolata, Dyna riparte dai valori iniziali senza perdite | P | codec con versione | `dyna_test` `sectionV1V2`; `workspace_v117_test` (record della v1.25.0); `fuzz_modes`, `fuzz_workspace` |
 
 **Voce del registro «tabella da formula».** Il campo `missing` della v1.17.0
 cita «la tabella da formula». Il manuale (5-42…5-45) **non** prevede in Dyna
@@ -324,6 +324,7 @@ prima resta nel ramo `#else`.
 | D4 | Al più 100 grafici per disegno (Range ERROR) | memoria della cache; il manuale non dà un limite |
 | D5 | Pause tra i grafici a tempo (600/300/150 ms) invece della velocità di disegno della calcolatrice | il Cortex-M33 calcola un grafico molto più in fretta |
 | D6 | DYNA MEM nella sezione del record e nel `.pcdyna`, non in `DYNA MEM.g3m` | formati propri del progetto (nessun formato Casio) |
+| D7 | Le lettere R, T, X, Y, E, I non sono coefficienti (VAR non le elenca, «No Variable» se D Var è una di esse): sono la variabile e i nomi riservati del parser di Graph (r, T, x, y, esponente, unità immaginaria); i tipi BUILT-IN usano A, B, C, D | parser comune delle espressioni (aggiunta nella fase 2) |
 
 ## 7. Tolleranze
 

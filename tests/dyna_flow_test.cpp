@@ -10,6 +10,7 @@
 #include "graph_engine.hpp"
 #include "graph_view.hpp"
 #include "test_util.hpp"
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 
@@ -473,6 +474,66 @@ void graphBuiltinE1(Rig& r) {
     CHECK(!e.plots().empty() && e.eval(e.plots()[0], 3, y) && std::abs(y - 2 * std::sin(3.0)) < 1e-9);
     r.home();
 }
+// ---------------------------------------------------------------- tempo del fotogramma
+// VINCOLI della v1.26.0 (DG-16, DG-29): il calcolo di un grafico e il disegno con Locus di
+// 100 grafici (il massimo, Q5) devono stare nei tempi del fotogramma. Sul PC si misurano il
+// calcolo dei 100 grafici di Y1 = A sin(Bx+C) (Normal e High), di r = Aθ e di un Param, e
+// r.fw.draw del disegno con un grafico e con Locus dei 100 grafici in cache. I numeri sono
+// stampati e riportati in docs/reports/SVILUPPO_v1.26.0.md; sul dispositivo: HW-441...
+double msCompute(Workspace& ws, const GraphFunction& f, dyna::DrawSpeed speed, const std::vector<double>& values) {
+    graph::GraphEngine engine;
+    engine.build({&ws.functions, &ws.memory, &ws, &ws.lists, nullptr});
+    const graph::Viewport vp(ws.view);
+    const auto t0 = std::chrono::steady_clock::now();
+    for (double v : values) {
+        dyna::FrameTask task(engine, dyna::framePlot(engine, f, 'A', v), vp, speed, false, graph::maxCurvePoints());
+        task.runAll();
+    }
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / static_cast<double>(values.size());
+}
+double msDraw(Rig& r, int frames) {
+    r.fw.draw(board::graphics());
+    const auto t0 = std::chrono::steady_clock::now();
+    for (int i = 0; i < frames; ++i) r.fw.draw(board::graphics());
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / frames;
+}
+void frameTime(Rig& r) {
+    fresh(r);
+    Workspace& ws = r.ws();
+    ws.memory.store('B', 1); ws.memory.store('C', 0);
+    const auto values = dyna::frameValues(0.1, 10, 0.1);
+    CHECK(values.size() == dyna::MaxFrames);
+    GraphFunction y; y.type = GraphType::Y; y.expr = "A sin(Bx+C)";
+    GraphFunction polar; polar.type = GraphType::Polar; polar.expr = "A\xCE\xB8";
+    GraphFunction param; param.type = GraphType::Param; param.expr = "A cos(T)"; param.expr2 = "sin(BT)";
+    ws.view.tmin = 0; ws.view.tmax = 6.283185307179586; ws.view.tstep = 6.283185307179586 / 100;
+    const double norm = msCompute(ws, y, dyna::DrawSpeed::Norm, values), high = msCompute(ws, y, dyna::DrawSpeed::High, values);
+    const double pol = msCompute(ws, polar, dyna::DrawSpeed::Norm, values), par = msCompute(ws, param, dyna::DrawSpeed::Norm, values);
+    CHECK(high < norm);
+    // disegno: Y1 = A sin(Bx+C), A da 0.1 a 10 a passi di 0.1, Locus, Fast, Cont
+    ws.view = ViewWindow{};
+    withFunction(r, "A sin(Bx+C)");
+    ws.modeVars.dynaStart = 0.1; ws.modeVars.dynaEnd = 10; ws.modeVars.dynaPitch = 0.1;
+    ws.view.ymin = -10; ws.view.ymax = 10;
+    ws.dyna.speed = dyna::Speed::Fast;
+    r.key(pk::F4); r.key(pk::F6);
+    computed(r);
+    const double one = msDraw(r, 20);
+    r.key(pk::Esc);
+    ws.dyna.locus = true;
+    r.key(pk::F6);
+    for (int i = 0; i < 20000 && probe(r).cached < dyna::MaxFrames; ++i) ticks(r, 1, 20);
+    computed(r);
+    const auto p = probe(r);
+    CHECK(p.cached == dyna::MaxFrames && p.frames == dyna::MaxFrames);
+    // Locus: i grafici gia' disegnati; si misura con tutti e 100 sovrapposti
+    for (int i = 0; i < 400 && probe(r).frame != dyna::MaxFrames - 1; ++i) ticks(r, 1, 20);
+    const double locus = msDraw(r, 20);
+    r.key(pk::Esc);
+    ws.dyna.locus = false;
+    std::printf("tempo del fotogramma (PC, ms): calcolo di un grafico Y= Normal %.3f, Y= High %.3f, r= %.3f, Param %.3f; "
+                "disegno con un grafico %.3f, con Locus di 100 grafici %.3f\n", norm, high, pol, par, one, locus);
+}
 } // namespace
 
 int main() {
@@ -506,5 +567,6 @@ int main() {
     memoryManagerItem(*r);
     noTraceNoTable(*r);
     graphBuiltinE1(*r);
+    frameTime(*r);
     return testutil::finish("dyna_flow_test");
 }

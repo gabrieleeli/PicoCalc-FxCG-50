@@ -346,8 +346,8 @@ BUILD_STATUS della v1.25.0). Fonte del manuale: PDF ufficiale v3.60
 | 1 | `docs/reports/ANALISI_FONTI_v1.26.0.md`: tabella DG-01…DG-40, decisioni Q1–Q14, differenze D1–D6 | fatta |
 | 2 | nucleo puro `fx::dyna`, `dyna_test`, `tests/dyna_reference.py` | fatta |
 | 3 | controller e integrazioni, `dyna_flow_test`, Dyna → Available | fatta |
-| 4 | cancello | da fare (prossima) |
-| 5 | chiusura: VERSION 1.26.0, documentazione | da fare |
+| 4 | cancello | fatta |
+| 5 | chiusura: VERSION 1.26.0, documentazione | da fare (prossima) |
 
 Fase 2 (nucleo): `include/dyna.hpp` e `src/dyna.cpp` riscritti (BUILT-IN,
 `frameValues`, `Sequence` Cont/Stop/Stop&Go, `FrameTask` con Y=Draw Speed
@@ -383,6 +383,45 @@ Test: `dyna_test` 23 voci (334 controlli, con `commands`), `dyna_flow_test`
 (flag `FXAI_MODE_DYNAGRAPH` in `buildFlag`) aggiornati. Plus 96/96, Pico 2 W
 55/55. Le schermate 131–132 di `tests/sim/base_v117.txt` (Dyna Base) vanno
 viste nel cancello (fase 4): la modalità è cambiata.
+
+Fase 4 (cancello, con `VERSION` ancora 1.25.0): test Plus 96/96 (90 suite
+C++ con 42 497 controlli: `dyna_test` 366, `dyna_flow_test` 117,
+`architecture_test` 3 950) e Pico 2 W 55/55 (gli stessi conteggi della
+v1.25.0 salvo `architecture_test` 2 699 e `mem_pools_smoke`), anche con
+ASan/UBSan (nessun rapporto) e TSan. Fuzzing ≥ 300 s senza artefatti: `fuzz_dyna` nuovo
+(il primo giro ha trovato **E3**, un errore dell'harness: un letterale
+esadecimale oltre 64 bit fa lanciare al tokenizzatore `std::overflow_error`;
+fixture `tests/fixtures/fuzz/fuzz_dyna_hex_overflow_{1,2,3}.bin`; rifatto
+209 550 esecuzioni in 316 s), `fuzz_modes` 2 044 705 (305 s),
+`fuzz_workspace` 2 015 005 (302 s), `fuzz_typedfile` 78 576 787 (306 s),
+`fuzz_ui` 20 916 (313 s), `fuzz_eactivity` 1 933 (294 s, con la build in parallelo) e 553 (310 s) e con i soli documenti
+8 667 106 (302 s). Comandi di Dyna anche nel CATALOG (`src/calc_library.cpp`,
+dietro `FXAI_MODE_DYNAGRAPH`, test `catalogCommands`): l'editor matematico
+non inserisce spazi battuti. Simulatore: 337 schermate identiche a
+`docs/screenshots` (14 nuove 340–353 in `tests/sim/dyna_v126.txt`; rifatte
+per un cambiamento voluto 105 DYNA MEM, 128 menu senza il triangolo di Dyna,
+131–132 Dyna con `base_v117.txt` adattato); Pico 2 W: le 322 schermate degli
+script della v1.25.0 identiche tra il simulatore di `5f6a30a` e questo.
+Firmware senza warning del compilatore: Plus **3 985 560 B** (+34 856 sulla
+v1.25.0; restano 10 155 470 B nel budget del 90 %; sotto 0x3E0000 per altri
+77 672 B), RAM statica +200 B (`firmware`: lo stato di Dyna con la Dynamic
+Graph Memory nel Workspace), frame di stack massimo invariato
+(`conicmath::recognize` 4 576 B), il più grande nuovo `DynaGraphApp::key`
+1 352 B; Pico 2 W **identico byte per byte** alla build di riferimento della
+v1.25.0 (SHA-256 dell'UF2 `b5868b6d…`, 6 119 simboli agli stessi
+indirizzi). Tempo del fotogramma sul PC (`dyna_flow_test` `frameTime`):
+calcolo di un grafico Y= 0,151 ms (High 0,113), r= 0,019, Param 0,076;
+disegno con un grafico 0,034 ms, con Locus di 100 grafici 1,452 ms. Relay
+15/15.
+
+**Punto di ripresa (fase 5)**: `VERSION` 1.26.0 (poi ricompilare il Pico 2 W
+e verificare che cambino solo i byte della versione e della data, e la
+schermata 295 del Pico 2 W solo nella cifra); documenti (le bozze di questa
+sessione non sono nel commit della fase 4: se mancano, si riscrivono con i
+numeri qui sopra): `docs/DYNA_GRAPH.md`,
+`docs/HARDWARE_TEST_v1.26.0.md` (HW-441…HW-462), `docs/reports/SVILUPPO_v1.26.0.md`
+(§7–§9), `docs/releases/v1.26.0.md`, CHANGELOG (segnaposti ⟨…⟩),
+FEATURE_MATRIX, ROADMAP, FILE_FORMATS, STORAGE; da fare BUILD_STATUS.
 
 La v1.25.0 (branch `claude/happy-cray-ux0q5d`, fasi 1–7) è unita in `main`
 con la PR #9. Cancello della v1.25.0: test Plus 93/93 e Pico 2 W 55/55, anche

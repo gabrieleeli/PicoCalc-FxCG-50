@@ -4,6 +4,7 @@
 // riferimento Python indipendente (tests/dyna_reference.py -> dyna_reference_cases.inc),
 // fotogrammi (Y=, r=, Param, Y=Draw Speed High), cache e Locus, Dynamic Graph
 // Memory, VARS › DYNA, file .pcdyna v1/v2, sezione 0x0105 v1/v2 e ritorno alla v1.25.0.
+#include "calc_library.hpp"
 #include "dyna.hpp"
 #include "graph_commands.hpp"
 #include "mode_codec.hpp"
@@ -340,6 +341,23 @@ void varsDyna() {
 }
 
 // DG-36: comandi di Run-Matrix e dei programmi (8-20, 8-41, 8-55, 8-56); tutto o niente.
+// DG-36: i comandi di Dyna sono nel CATALOG e il testo inserito e' un comando che funziona.
+void catalogCommands() {
+    const char* const names[] = {"D SelOff", "D SelOn", "D Var", "LocusOff", "LocusOn", "ParamType", "r=Type", "Y=DrawSpeedHigh",
+                                 "Y=DrawSpeedNorm", "Y=Type"};
+    for (const char* n : names) {
+        const calclib::CatalogEntry* hit = nullptr;
+        for (const calclib::CatalogEntry* c = calclib::catalog(); c->shown; ++c) if (std::strcmp(c->shown, n) == 0) hit = c;
+        CHECK(hit != nullptr);
+        if (!hit) continue;
+        const std::string ins = hit->insert;
+        const std::string arg = ins == "D Var " ? "B" : ins.back() == ' ' ? "1" : "";
+        auto ws = std::make_unique<Workspace>();
+        ws->functions[0].expr = "Ax+B";
+        CHECK(graphcmd::isCommand(ins + arg));
+        CHECK_NOTHROW(runCalculation(*ws, ins + arg));
+    }
+}
 void commands() {
     auto ws = std::make_unique<Workspace>();
     ws->functions[2].expr = "Ax+B";
@@ -348,6 +366,12 @@ void commands() {
     CHECK_THROWS(runCalculation(*ws, "DrawDyna"));                          // No item is selected
     CHECK(runCalculation(*ws, "D SelOn 3").graphics && dyna::selected(ws->dyna, 2));
     CHECK_NOTHROW(runCalculation(*ws, "D Var C"));
+    {
+        // E3 (fuzz_dyna): un argomento con un letterale oltre 64 bit e' un errore e non cambia nulla
+        const dyna::State before = ws->dyna;
+        CHECK_THROWS(runCalculation(*ws, "D SelOff 0X1E991E991E991E990"));
+        CHECK(ws->dyna == before);
+    }
     CHECK(ws->dyna.variable == 'C');
     CHECK_THROWS(runCalculation(*ws, "DrawDyna"));                          // No Variable (C non c'e')
     CHECK_NOTHROW(runCalculation(*ws, "D Var B"));
@@ -496,6 +520,7 @@ int main() {
     memoryRoundtrip();
     varsDyna();
     commands();
+    catalogCommands();
     fileV1V2();
     sectionV1V2();
     return testutil::finish("dyna_test");
