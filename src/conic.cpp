@@ -12,6 +12,7 @@ namespace fx::conic {
 namespace {
 constexpr double Pi = 3.14159265358979323846;
 constexpr double TwoPi = 2 * Pi;
+constexpr double MaxBranchParameter = 1e150;               // parametro massimo dei rami delle parabole
 using conicmath::Canonical;
 using conicmath::Line;
 using conicmath::Pt;
@@ -348,11 +349,15 @@ std::vector<Branch> branches(const State& s, double angleScale, double xmin, dou
     switch (c.type) {
     case Type::Ellipse: return {Branch{0, TwoPi, TwoPi / n}};
     case Type::Parabola: {
-        const double t = 1.05 * std::max(std::sqrt(2 * d / c.p), d / c.p) + 0.1;
+        // Con p minuscolo (A enorme) d/p non e' finito: un intervallo finito basta (i
+        // punti oltre il double non si disegnano), cosi' il passo resta > 0 (E1, fuzz_conic).
+        double t = 1.05 * std::max(std::sqrt(2 * d / c.p), d / c.p) + 0.1;
+        if (!std::isfinite(t) || t > MaxBranchParameter) t = MaxBranchParameter;
         return {Branch{-t, t, 2 * t / n}};
     }
     default: {
-        const double u = std::max(std::asinh(d / c.b), std::acosh(std::max(1.0, d / c.a))) + 0.1;
+        double u = std::max(std::asinh(d / c.b), std::acosh(std::max(1.0, d / c.a))) + 0.1;
+        if (!std::isfinite(u) || u > 710) u = 710;                           // cosh(710) e' ancora finito
         return {Branch{-u, u, 2 * u / n}, Branch{-u, u, 2 * u / n}};
     }
     }

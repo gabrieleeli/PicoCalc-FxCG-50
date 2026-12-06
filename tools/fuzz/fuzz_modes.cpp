@@ -80,7 +80,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
             break;
         }
         case 2: {
-            conic::State s; roundtrip(p, m, conic::decode, conic::encode, s, ok);
+            conic::State s; roundtrip(p, m, static_cast<bool (*)(conic::State&, const std::uint8_t*, std::size_t)>(conic::decode), conic::encode, s, ok);
             if (ok && conic::check(s).empty()) {
                 const auto bs = conic::branches(s, 1, -10, 10, -10, 10);
                 for (std::size_t b = 0; b < bs.size(); ++b) { double x, y; if (conic::point(s, 1, b, bs[b].t0, x, y)) (void)conic::traceValues(s, 1, x, y); }

@@ -509,6 +509,7 @@ std::string lineText(const conicmath::Line& l) {
     const conic::LineForm f = conic::lineForm(l);
     if (f.vertical) return "X=" + num(f.x);
     if (f.m == 0) return "Y=" + num(f.q);
+    if (std::abs(f.q) < 1e-13 * std::max(1.0, std::abs(f.m))) return "Y=" + num(f.m) + "X";
     return "Y=" + num(f.m) + "X" + (f.q < 0 ? "" : "+") + num(f.q);
 }
 std::string itemText(conic::Solve w, const conic::Item& it) {
@@ -621,6 +622,7 @@ void ConicGraphsApp::key(Context& ctx, const KeyEvent& ev) {
             }
             if (text.empty()) return;
             const double value = evalNumber(ctx, text);
+            if (!std::isfinite(value)) throw MathError("Math ERROR: valore non finito");
             const std::string letters = editable(ctx);
             if (tag == AskCoef) {
                 if (v.coefRow >= 0 && v.coefRow < static_cast<int>(letters.size())) {
@@ -1062,7 +1064,7 @@ void drawGraph(Context& ctx, V& v, gfx::Canvas& c) {
         }
     }
     // Graph Func: la formula in alto a sinistra
-    if (gs.graphFunc || v.mode == Mode::Modify) drawFormula(c, st(ctx).model(), pane.x + 2, pane.y + 12, pane.w - 4, col);
+    if (gs.graphFunc || v.mode == Mode::Modify) drawFormula(c, st(ctx).model(), pane.x + 2, pane.y + 19, pane.w - 4, col);
     if (!v.bottomText.empty()) {
         c.rect(pane.x, pane.y + pane.h - 15, pane.w, 15, Bg, true);
         ui::textFit(c, pane.x + 2, pane.y + pane.h - 14, v.bottomText, pane.w - 90, Ink, font::Face::Small);

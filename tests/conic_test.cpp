@@ -370,6 +370,20 @@ void samplingBranches() {
         (void)inWindow;
     }
 }
+// E1 (fuzz_conic, fase 4): coefficienti estremi accettati dalle condizioni (A = 1E300,
+// p minuscolo) davano un intervallo dei rami infinito e un passo non valido.
+void branchesExtremeValues() {
+    for (double a : {1e300, -1e300, 1e-300}) {
+        for (Model m : {Model::R1, Model::R4, Model::P2}) {
+            const conic::State s = stateOf(m, {{'A', a}, {'B', 1}, {'C', 0}, {'H', 1e300}, {'K', -1e300}});
+            if (!conic::check(s).empty()) continue;
+            for (const auto& b : conic::branches(s, 1, -1e300, 1e300, -1e300, 1e300))
+                CHECK(std::isfinite(b.t0) && std::isfinite(b.t1) && b.dt > 0 && std::isfinite(b.dt));
+        }
+    }
+    const conic::State h = stateOf(Model::R8, {{'A', 1e-300}, {'B', 1e-300}});
+    for (const auto& b : conic::branches(h, 1, -1e300, 1e300, -1e300, 1e300)) CHECK(std::isfinite(b.t1) && b.dt > 0);
+}
 void traceValuesPolarParam() {
     // POL: R e θ ricostruiscono il punto con la formula del modello.
     conic::State s = stateOf(Model::L8, {{'E', 0.5}, {'P', -3}});
@@ -632,6 +646,7 @@ int main() {
     modifyRefusesCondition();
     graphForms();
     samplingBranches();
+    branchesExtremeValues();
     traceValuesPolarParam();
     solveMenus();
     solveFocus();
