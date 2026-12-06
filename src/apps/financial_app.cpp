@@ -70,10 +70,10 @@ void storeTvm(Context& ctx, const fin::Tvm& t) {
     m.tvmN = t.n; m.tvmI = t.i; m.tvmPV = t.pv; m.tvmPMT = t.pmt; m.tvmFV = t.fv; m.tvmPY = t.py; m.tvmCY = t.cy;
     ctx.markDirty();
 }
-std::string cashText(const std::vector<double>& cash) {
-    std::string s = "{";
-    for (std::size_t i = 0; i < cash.size(); ++i) s += (i ? "," : "") + formNumber(cash[i]);
-    return s + "}";
+std::string dateNumbers(const fin::Date& d) { return formNumber(d.m) + "," + formNumber(d.d) + "," + formNumber(d.y); }
+std::vector<double> cashOf(Context& ctx) {
+    const CalcValue cv = evaluateAny(*parseExpression("List " + std::to_string(ctx.ws.financial.cashList)), ctx.ws.evalContext());
+    return cv.type == ValueType::List ? cv.re : std::vector<double>{};
 }
 void fillPage(Context& ctx, FinancialApp::View& v) {
     const fin::State& s = ctx.ws.financial;
@@ -81,7 +81,7 @@ void fillPage(Context& ctx, FinancialApp::View& v) {
     v.form.selected = 0;
     switch (v.page) {
     case Simple:
-        v.form.fields = {numberField("n (giorni)", formNumber(s.smplN)), numberField("I%", formNumber(s.smplI)), numberField("PV", formNumber(s.smplPV))};
+        v.form.fields = {numberField("n", formNumber(s.smplN)), numberField("I%", formNumber(s.smplI)), numberField("PV", formNumber(s.smplPV))};
         break;
     case Compound: case Amort: {
         const fin::Tvm t = tvmOf(ctx);
@@ -93,11 +93,10 @@ void fillPage(Context& ctx, FinancialApp::View& v) {
         }
         break;
     }
-    case Cash: v.form.fields = {numberField("I%", formNumber(s.cashI)), textField("Csh", cashText(s.cash))}; break;
+    case Cash: v.form.fields = {numberField("I%", formNumber(s.cashI)), numberField("Csh=List", formNumber(s.cashList))}; break;
     case Convert: v.form.fields = {numberField("n", formNumber(s.cnvN)), numberField("I%", formNumber(s.cnvI))}; break;
     case Days:
-        v.form.fields = {numberField("m1", formNumber(s.dates[0])), numberField("d1", formNumber(s.dates[1])), numberField("y1", formNumber(s.dates[2])),
-                         numberField("m2", formNumber(s.dates[3])), numberField("d2", formNumber(s.dates[4])), numberField("y2", formNumber(s.dates[5]))};
+        v.form.fields = {textField("d1 (m,d,y)", dateNumbers(s.d1)), textField("d2 (m,d,y)", dateNumbers(s.d2))};
         break;
     default: break;
     }
@@ -118,14 +117,21 @@ void applyPage(Context& ctx, FinancialApp::View& v) {
     }
     case Cash: {
         s.cashI = n(0);
-        // La lista dei flussi letta dal motore unico ({...} o List n).
-        const CalcValue cv = evaluateAny(*parseExpression(v.form.fields[1].text), ctx.ws.evalContext());
-        if (cv.type != ValueType::List || cv.re.empty()) throw MathError("Argument ERROR: Csh deve essere una lista");
-        s.cash = cv.re;
+        const double l = n(1);
+        if (!(l >= 1 && l <= 26 && l == static_cast<int>(l))) throw MathError("Argument ERROR: List 1-26");
+        s.cashList = static_cast<std::uint8_t>(l);
         break;
     }
     case Convert: s.cnvN = n(0); s.cnvI = n(1); break;
-    case Days: for (std::size_t i = 0; i < 6; ++i) s.dates[i] = n(i); break;
+    case Days: {
+        for (int k = 0; k < 2; ++k) {
+            const CalcValue cv = evaluateAny(*parseExpression("{" + v.form.fields[static_cast<std::size_t>(k)].text + "}"), ctx.ws.evalContext());
+            if (cv.type != ValueType::List || cv.re.size() != 3) throw MathError("Argument ERROR: data m,d,y");
+            fin::Date& d = k == 0 ? s.d1 : s.d2;
+            d.m = static_cast<int>(cv.re[0]); d.d = static_cast<int>(cv.re[1]); d.y = static_cast<int>(cv.re[2]);
+        }
+        break;
+    }
     default: break;
     }
     ctx.ws.financial = s;
@@ -138,41 +144,15 @@ void show(FinancialApp::View& v, const std::string& label, double value) {
 }
 void calculate(Context& ctx, FinancialApp::View& v, int act) {
     applyPage(ctx, v);
-    const fin::State& s = ctx.ws.financial;
-    switch (act) {
-    case ActSI: show(v, "SI", fin::simple(s).si); return;
-    case ActSFV: show(v, "SFV", fin::simple(s).sfv); return;
-    case ActN: case ActI: case ActPV: case ActPMT: case ActFV: {
-        const auto var = static_cast<fin::TvmVar>(act - ActN);
-        fin::Tvm t = tvmOf(ctx);
-        const double r = fin::solve(var, t, s.begin);
-        t.at(var) = r;
-        storeTvm(ctx, t);
-        fillPage(ctx, v);
-        v.form.selected = act - ActN;
-        show(v, fin::tvmName(var), r);
-        return;
-    }
-    case ActNPV: case ActIRR: case ActPBP: case ActNFV: {
-        const fin::CashResult r = fin::cashFlow(s);
-        if (act == ActNPV) show(v, "NPV", r.npv);
-        else if (act == ActNFV) show(v, "NFV", r.nfv);
-        else if (act == ActIRR) { if (!r.irrOk) throw MathError("Iteration ERROR: IRR non trovato"); show(v, "IRR", r.irr); }
-        else { if (!r.pbpOk) throw MathError("Math ERROR: il periodo di recupero supera i flussi"); show(v, "PBP", r.pbp); }
-        return;
-    }
-    case ActBAL: case ActINT: case ActPRN: case ActSINT: case ActSPRN: {
-        const fin::AmortResult r = fin::amortization(s, tvmOf(ctx));
-        const double vals[] = {r.bal, r.interest, r.principal, r.sumInterest, r.sumPrincipal};
-        const char* names[] = {"BAL", "INT", "PRN", "\xCE\xA3" "INT", "\xCE\xA3" "PRN"};
-        show(v, names[act - ActBAL], vals[act - ActBAL]);
-        return;
-    }
-    case ActEFF: show(v, "EFF", fin::toEff(s)); return;
-    case ActAPR: show(v, "APR", fin::toApr(s)); return;
-    case ActPRD: show(v, "PRD", fin::days(s)); return;
-    default: return;
-    }
+    static const fin::Calc kCalc[] = {fin::Calc::SI, fin::Calc::SFV, fin::Calc::N, fin::Calc::I, fin::Calc::PV, fin::Calc::PMT, fin::Calc::FV,
+                                      fin::Calc::NPV, fin::Calc::IRR, fin::Calc::PBP, fin::Calc::NFV, fin::Calc::BAL, fin::Calc::INT, fin::Calc::PRN,
+                                      fin::Calc::SINT, fin::Calc::SPRN, fin::Calc::EFF, fin::Calc::APR, fin::Calc::PRD};
+    if (act < 0 || act > ActPRD) return;
+    fin::Tvm t = tvmOf(ctx);
+    const fin::Result r = fin::compute(ctx.ws.financial, t, kCalc[act], cashOf(ctx));
+    storeTvm(ctx, t);
+    if (act >= ActN && act <= ActFV) { fillPage(ctx, v); v.form.selected = act - ActN; }
+    if (!r.lines.empty()) show(v, r.lines[0].name, r.lines[0].value);
 }
 } // namespace
 
@@ -209,9 +189,9 @@ void FinancialApp::key(Context& ctx, const KeyEvent& ev) {
     }
     if (ev.is(Key::Setup)) {
         // SET UP: Payment BGN / END (manuale 7-2).
-        ctx.ws.financial.begin = !ctx.ws.financial.begin;
+        ctx.ws.financial.set.begin = !ctx.ws.financial.set.begin;
         ctx.markDirty();
-        ctx.toast(std::string("Payment: ") + (ctx.ws.financial.begin ? "BGN" : "END"));
+        ctx.toast(std::string("Payment: ") + (ctx.ws.financial.set.begin ? "BGN" : "END"));
         return;
     }
     if (v.page == Menu) {
@@ -250,7 +230,7 @@ void FinancialApp::draw(Context& ctx, gfx::Canvas& c) {
     ui::clear(c);
     ctx.drawStatus(c, "FINANCIAL");
     const int top = ui::ContentTop;
-    const std::string head = std::string(kPageNames[v.page]) + "   Payment: " + (ctx.ws.financial.begin ? "BGN" : "END");
+    const std::string head = std::string(kPageNames[v.page]) + "   Payment: " + (ctx.ws.financial.set.begin ? "BGN" : "END");
     drawModeHeader(c, head);
     if (v.page == Menu) {
         v.pages.draw(c, gfx::Rect{0, top + 18, ui::ScreenW, ui::ContentBottom - top - 18}, 24);

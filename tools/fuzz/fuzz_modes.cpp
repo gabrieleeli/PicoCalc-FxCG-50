@@ -74,8 +74,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
                 const auto b = fin::encodeFile(f);
                 fin::FileData g;
                 if (!fin::decodeFile(b.data(), b.size(), g) || !(g == f)) std::abort();
-                for (int k = 0; k < 5; ++k) { try { (void)fin::solve(static_cast<fin::TvmVar>(k), f.tvm, f.state.begin); } catch (const std::exception&) {} }
-                try { (void)fin::amortization(f.state, f.tvm); } catch (const std::exception&) {}
+                for (int k = 0; k < 5; ++k) { try { (void)fin::solve(static_cast<fin::TvmVar>(k), f.tvm, f.state.set.begin); } catch (const std::exception&) {} }
+                try { (void)fin::amortization(f.state.pm1, f.state.pm2, f.tvm, f.state.set.begin); } catch (const std::exception&) {}
             }
             break;
         }
@@ -90,11 +90,15 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
             break;
         }
         case 3: {
-            fin::State s; roundtrip(p, m, fin::decode, fin::encode, s, ok);
+            fin::State s; roundtrip(p, m, static_cast<bool (*)(fin::State&, const std::uint8_t*, std::size_t)>(fin::decode), fin::encode, s, ok);
             if (ok) {
-                try { (void)fin::simple(s); } catch (const std::exception&) {}
-                try { (void)fin::cashFlow(s); } catch (const std::exception&) {}
-                try { (void)fin::toEff(s); (void)fin::days(s); } catch (const std::exception&) {}
+                // v1.28.0: ogni calcolo della modalita' sui dati letti (i flussi della v1 come lista).
+                fin::Tvm t;
+                for (int c = 1; c < static_cast<int>(fin::Calc::Count); ++c) {
+                    fin::State w = s;
+                    try { (void)fin::compute(w, t, static_cast<fin::Calc>(c), s.pendingCash); } catch (const std::exception&) {}
+                    try { (void)fin::graph(w, t, static_cast<fin::Calc>(c), s.pendingCash); } catch (const std::exception&) {}
+                }
             }
             break;
         }

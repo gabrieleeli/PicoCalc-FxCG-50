@@ -199,7 +199,7 @@ void financial(std::unique_ptr<testrig::Rig>& r) {
     r->key(pk::F6);                                                         // -> Ans
     CHECK(std::abs(r->ws().memory.answer() - 1795.856326) < 1e-5);
     r->key(pk::F10);                                                        // SET UP: Payment BGN
-    CHECK(r->ws().financial.begin);
+    CHECK(r->ws().financial.set.begin);
     r->key(pk::Esc);
     r->key(pk::Down); r->key(pk::Enter);                                    // Cash Flow
     r->key(pk::F1);
@@ -209,7 +209,7 @@ void financial(std::unique_ptr<testrig::Rig>& r) {
     CHECK(fileExists("PICOCALC/FIN/MUTUO.pcfin"));
     r->home();
     reboot(r);
-    CHECK(r->ws().financial.begin && std::abs(r->ws().modeVars.tvmFV - 1795.856326) < 1e-5);
+    CHECK(r->ws().financial.set.begin && std::abs(r->ws().modeVars.tvmFV - 1795.856326) < 1e-5);
 }
 
 void program(std::unique_ptr<testrig::Rig>& r) {

@@ -398,7 +398,7 @@ compilatore.
 |---|---|---|
 | 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero (v1.27.0 unita con la PR #11, tag non pubblicato), build di riferimento | fatta |
 | 1 | `docs/reports/ANALISI_FONTI_v1.28.0.md`: tabella FN-01…FN-105, esempi del manuale X1–X9, decisioni Q1–Q21, differenze D1–D9, tolleranze, voci da confermare V1–V5 (manuale inglese non scaricabile) | fatta |
-| 2 | nucleo puro `fx::fin`, `financial_test`, `tests/financial_reference.py --check` | da fare |
+| 2 | nucleo puro `fx::fin` (calendario 365/360, Simple, Compound con Newton e bisezione di ripiego, Cash, Amortization con il segno di PMT, Conversion, Cost, Days, Depreciation SL/FP/SYD/DB, Bond con le cedole all'indietro e la regola di fine mese, grafici e TRACE, sezione `0x010B` e `.pcfin` v2 con la v1 letta), `calc_library` sopra il nucleo (solo Plus), `financial_test` (56 casi, 313 controlli), `tests/financial_reference.py --check` (confronto con numpy-financial e QuantLib) | fatta: Plus 101/101, Pico 2 W 55/55; `financial_app.cpp` solo adattato al nucleo (stessa Base), la fase 3 lo riscrive |
 | 3 | controller `src/apps/financial_app.cpp`, integrazioni, `financial_flow_test`, Financial **Available** | da fare |
 | 4 | cancello | da fare |
 | 5 | chiusura: `VERSION` 1.28.0 e documentazione | da fare |

@@ -280,88 +280,28 @@ void conics() {
     CHECK(!conic::decode(t, b.data(), b.size()));
 }
 
+// v1.28.0: il nucleo di Financial alla parita' si prova in financial_test (una
+// voce un caso); qui resta il giro di base della modalita' (calcolo, sezione, file).
 void financial() {
     fin::State s;
-    s.smplN = 120; s.smplI = 7; s.smplPV = -1000;
-    const auto si = fin::simple(s);
-    CHECK_NEAR(si.si, 23.01369863, 1e-8);
-    CHECK_NEAR(si.sfv, 1000 + 23.01369863, 1e-6);
     fin::Tvm t;
     t.n = 12; t.i = 5; t.pv = -1000; t.pmt = 0; t.py = 1; t.cy = 1;
-    const double fv = fin::solve(fin::TvmVar::FV, t, false);
-    CHECK_NEAR(fv, 1795.856326, 1e-6);
-    t.fv = fv;
-    CHECK_NEAR(fin::solve(fin::TvmVar::I, t, false), 5, 1e-9);
-    CHECK_NEAR(fin::solve(fin::TvmVar::N, t, false), 12, 1e-9);
-    CHECK_NEAR(fin::solve(fin::TvmVar::PV, t, false), -1000, 1e-9);
-    // mutuo: 360 rate mensili, 6% annuo, 100000 ricevuti
-    fin::Tvm m;
-    m.n = 360; m.i = 6; m.pv = 100000; m.fv = 0; m.py = 12; m.cy = 12;
-    const double pmtEnd = fin::solve(fin::TvmVar::PMT, m, false);
-    CHECK_NEAR(pmtEnd, -599.5505252, 1e-6);
-    const double pmtBgn = fin::solve(fin::TvmVar::PMT, m, true);
-    CHECK_NEAR(pmtBgn, pmtEnd / 1.005, 1e-9);
-    m.pmt = pmtBgn;
-    CHECK_NEAR(fin::solve(fin::TvmVar::I, m, true), 6, 1e-8);
-    CHECK_NEAR(fin::solve(fin::TvmVar::N, m, true), 360, 1e-6);
-    CHECK_NEAR(fin::solve(fin::TvmVar::FV, m, true), 0, 1e-6);
-    CHECK_THROWS(fin::solve(fin::TvmVar::PY, m, false));
-    // flussi di cassa
-    s.cash = {-1000, 300, 400, 500}; s.cashI = 10;
-    const auto cf = fin::cashFlow(s);
-    CHECK_NEAR(cf.npv, -1000 + 300 / 1.1 + 400 / 1.21 + 500 / 1.331, 1e-9);
-    CHECK_NEAR(cf.nfv, cf.npv * 1.331, 1e-9);
-    CHECK(cf.irrOk && std::abs(cf.irr - 8.896) < 1e-3);
-    CHECK(!cf.pbpOk);                                           // a 10% non si recupera
-    s.cashI = 5;
-    CHECK(fin::cashFlow(s).pbpOk);
-    // ammortamento: la somma dei capitali di tutte le rate e' il prestito
-    m.pmt = pmtEnd;
-    s.begin = false; s.pm1 = 1; s.pm2 = 360;
-    auto am = fin::amortization(s, m);
-    CHECK_NEAR(am.sumPrincipal, -100000, 1e-5);
-    CHECK_NEAR(am.bal, 0, 1e-5);
-    s.pm1 = s.pm2 = 1;
-    am = fin::amortization(s, m);
-    CHECK_NEAR(am.interest, -500, 1e-9);
-    s.begin = true; m.pmt = pmtBgn; s.pm1 = 1; s.pm2 = 360;
-    am = fin::amortization(s, m);
-    CHECK_NEAR(am.sumPrincipal, -100000, 1e-5);
-    s.pm2 = 1;
-    CHECK(fin::amortization(s, m).interest == 0);               // BGN: la prima rata e' tutta capitale
-    // tassi e giorni
-    s.cnvN = 4; s.cnvI = 12;
-    CHECK_NEAR(fin::toEff(s), 12.55088100, 1e-8);
-    s.cnvI = fin::toEff(s);
-    CHECK_NEAR(fin::toApr(s), 12, 1e-9);
-    s.dates = {1, 1, 2026, 12, 31, 2026};
-    CHECK(fin::days(s) == 364);
-    s.dates = {2, 28, 2024, 3, 1, 2024};
-    CHECK(fin::days(s) == 2);
-    s.dates = {2, 30, 2026, 3, 1, 2026};
-    CHECK_THROWS(fin::days(s));
+    const fin::Result r = fin::compute(s, t, fin::Calc::FV, {});
+    CHECK(r.lines.size() == 1 && r.lines[0].name == "FV");
+    CHECK_NEAR(t.fv, 1795.856326, 1e-6);
+    CHECK(s.last == fin::Calc::FV && s.page == fin::Page::Compound);
+    s.set.begin = true; s.cashList = 3; s.smplN = 90;
     std::vector<std::uint8_t> b;
     fin::encode(s, b);
     fin::State back;
     CHECK(fin::decode(back, b.data(), b.size()) && back == s);
     b.resize(b.size() - 1);
     CHECK(!fin::decode(back, b.data(), b.size()));
-    // fuzz_modes: un NaN nei dati non e' un valore valido (la sezione si isola)
-    fin::State nan = s;
-    nan.cash.push_back(NAN);
-    std::vector<std::uint8_t> nb;
-    fin::encode(nan, nb);
-    CHECK(!fin::decode(back, nb.data(), nb.size()));
-    // File .pcfin: sezione + variabili TVM; solo numeri finiti
-    fin::Tvm tv; tv.n = 360; tv.i = 6; tv.pv = 100000; tv.pmt = -599.55; tv.fv = 0;
-    const fin::FileData fd{s, tv};
+    const fin::FileData fd{s, t};
     const auto fb = fin::encodeFile(fd);
     fin::FileData fr;
     CHECK(fin::decodeFile(fb.data(), fb.size(), fr) && fr == fd);
     CHECK(!fin::decodeFile(fb.data(), fb.size() - 1, fr));
-    fin::FileData badTvm = fd; badTvm.tvm.fv = NAN;
-    const auto bt = fin::encodeFile(badTvm);
-    CHECK(!fin::decodeFile(bt.data(), bt.size(), fr) && fr == fd);
 }
 
 void program() {
