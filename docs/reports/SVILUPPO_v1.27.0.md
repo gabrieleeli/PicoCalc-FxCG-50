@@ -147,4 +147,4 @@ tempi sono da misurare (HW-469).
   delle formule a due livelli e delle icone sul pannello (HW-465) e il tempo
   del disegno sul Cortex-M33 (HW-469).
 - PR #11 verso `main` (unita in `800b325`), tag e release `v1.27.0` con
-  `release.yml` (run 47702575110): avviati su richiesta del proprietario (6 dicembre 2026).
+  `release.yml`: pubblicati sul commit `800b325` su richiesta del proprietario (6 dicembre 2026).

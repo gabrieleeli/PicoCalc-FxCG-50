@@ -6,8 +6,8 @@ Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 > 5-36…5-38), Available, solo sulla Pimoroni Pico Plus 2 W.** Branch
 > **`claude/eloquent-meitner-ykb4h4`** (fasi 0–5, base `main` = `af59b99`),
 > unita in `main` con la **PR #11** (`800b325`); tag e release `v1.27.0`
-> con `.github/workflows/release.yml` (azione «publish») su conferma del
-> proprietario. Prossima: **Financial v1.28.0**. Il punto di ripresa è la §2.
+> pubblicati con `.github/workflows/release.yml` (azione «publish») su
+> conferma del proprietario. Prossima: **Financial v1.28.0**. Il punto di ripresa è la §2.
 > Fonte della v1.27.0: Guida dell'utilizzatore fx-CG50 in italiano (software
 > 3.00), letta dalla storia di git (`b527364`) solo come descrizione del
 > comportamento, mai di nuovo nell'albero.
@@ -508,8 +508,9 @@ nuove 318–339.
 1. Fatto: tag e release `v1.25.0`; PR #10 unita in `main`, tag e release
    `v1.26.0` (note in `docs/releases/v1.26.0.md`) con `release.yml`.
 2. Fatto: **v1.27.0 — Conic Graphs** (§2.0), PR #11 unita in `main`
-   (`800b325`); tag e release `v1.27.0` (note in `docs/releases/v1.27.0.md`)
-   avviati con `release.yml` (azione «publish», run 47702575110).
+   (`800b325`); tag e release `v1.27.0` pubblicati sul commit `800b325` con
+   `release.yml` (azione «publish»; note in `docs/releases/v1.27.0.md`; UF2
+   delle due schede, sorgenti e `SHA256SUMS`).
 3. **v1.28.0 — Financial** (cap. 7): tabella di parità prima del codice;
    schermate dalla **376**, prove su hardware dalla **HW-485**; il Pico 2 W
    resta congelato.
