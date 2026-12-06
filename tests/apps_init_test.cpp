@@ -83,8 +83,9 @@ std::vector<Mode> modes() {
                  static_cast<int>(eact::StripKind::SpreadSheet)});
 #endif
 #if FXAI_MODE_DYNAGRAPH
-    m.push_back({AppId::DynaGraph, [](Rig& r) { r.key(pk::F1); ticks(r, 20); r.key(pk::F2); r.key(pk::Break); r.key(pk::Esc); },
-                 [](Workspace& w) { return w.dyna.function + str(static_cast<int>(w.dyna.speed)); }, static_cast<int>(eact::StripKind::DynamicGraph)});
+    m.push_back({AppId::DynaGraph, [](Rig& r) { r.enter("X"); r.key(pk::F1); ticks(r, 20); r.key(pk::F2); r.key(pk::Break); r.key(pk::Esc); },
+                 [](Workspace& w) { return w.functions[w.dyna.line].expr + str(static_cast<int>(w.dyna.speed)); },
+                 static_cast<int>(eact::StripKind::DynamicGraph)});
 #endif
 #if FXAI_MODE_RECURSION
     // v1.24.0: un carattere apre la riga di an+1, F2 (n.an··) inserisce an, F6 TABLE.

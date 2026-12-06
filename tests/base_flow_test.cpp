@@ -84,6 +84,9 @@ void spreadsheet(std::unique_ptr<testrig::Rig>& r) {
 }
 
 void dynaGraph(std::unique_ptr<testrig::Rig>& r) {
+    // v1.26.0: la funzione e' una riga della lista di Graph (selezionata per Dyna)
+    r->ws().functions[0].expr = "A(X-1)^2-2";
+    dyna::setSelected(r->ws().dyna, 0, true);
     r->type("6");
     CHECK(r->fw.apps().activeId() == AppId::DynaGraph && screen<DynaGraphApp>(*r) == "main");
     r->key(pk::F1);                                                         // DYNA

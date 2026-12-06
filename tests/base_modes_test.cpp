@@ -5,6 +5,7 @@
 #include "board_host.hpp"
 #include "conic.hpp"
 #include "dyna.hpp"
+#include <array>
 #include "financial.hpp"
 #include "geometry.hpp"
 #include "link_protocol.hpp"
@@ -156,30 +157,29 @@ void dynaGraph() {
     CHECK_THROWS(dyna::frameValues(1, 5, -1));
     CHECK_THROWS(dyna::frameValues(0, 1000, 1));                // oltre 100 grafici
     CHECK(dyna::frameValues(0, 99, 1).size() == 100);
+    // v1.26.0: la sezione e i file hanno il formato v2 (casi completi in dyna_test).
     dyna::State s;
-    CHECK(dyna::validate(s).empty());
-    s.function = "A(X-";
-    CHECK(!dyna::validate(s).empty());
-    s.function = "B sin(X)"; s.variable = 'B'; s.loop = false; s.speed = dyna::Speed::Fast;
+    dyna::reset(s);
+    s.variable = 'B'; s.loop = false; s.speed = dyna::Speed::Fast; dyna::setSelected(s, 2, true);
     std::vector<std::uint8_t> b;
     dyna::encode(s, b);
     dyna::State t;
     CHECK(dyna::decode(t, b.data(), b.size()) && t == s);
-    b[b.size() - 1] = 7;
+    b[0] = 7;
     CHECK(!dyna::decode(t, b.data(), b.size()));
-    // File .pcdyna: sezione + Start/End/Pitch; solo dati validi
-    const dyna::FileData fd{s, -2, 2, 0.5};
+    // File .pcdyna: una Dynamic Graph Memory; solo dati validi
+    dyna::Memory fd;
+    fd.expr = "Bsin(x)"; fd.variable = 'B'; fd.coefficients = {{'B', 1}}; fd.start = -2; fd.end = 2; fd.pitch = 0.5;
     const auto fb = dyna::encodeFile(fd);
-    dyna::FileData fr;
+    dyna::Memory fr;
     CHECK(dyna::decodeFile(fb.data(), fb.size(), fr) && fr == fd);
     CHECK(!dyna::decodeFile(fb.data(), fb.size() - 1, fr));
-    for (const dyna::FileData& bad : {dyna::FileData{s, 1, 5, 0}, dyna::FileData{s, 0, 1000, 1}, dyna::FileData{s, NAN, 5, 1}}) {
+    for (auto [a0, b0, p0] : {std::array<double, 3>{1, 5, 0}, std::array<double, 3>{0, 1000, 1}, std::array<double, 3>{NAN, 5, 1}}) {
+        dyna::Memory bad = fd;
+        bad.start = a0; bad.end = b0; bad.pitch = p0;
         const auto bb = dyna::encodeFile(bad);
         CHECK(!dyna::decodeFile(bb.data(), bb.size(), fr));
     }
-    dyna::State badFn = s; badFn.function = "B(X-";
-    const auto bf = dyna::encodeFile({badFn, 1, 5, 1});
-    CHECK(!dyna::decodeFile(bf.data(), bf.size(), fr) && fr == fd);      // garanzia forte
     CHECK(dyna::frameDelayMs(dyna::Speed::Slow) > dyna::frameDelayMs(dyna::Speed::Normal) && dyna::frameDelayMs(dyna::Speed::Normal) > dyna::frameDelayMs(dyna::Speed::Fast));
 }
 

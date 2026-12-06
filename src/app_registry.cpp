@@ -132,7 +132,10 @@ constexpr AppInfo kApps[AppCount] = {
     {AppId::DynaGraph, "Dyna Graph", "6", rgb888To565(40, 110, 220), BaseStatus,
      "Y= con un coefficiente variabile (Start/End/Pitch), animazione a passi con velocita' e AC, ciclo continuo o passata singola, sulla V-Window di Graph",
      "Base v1.17.0: mancano per la parita' (5-42) le funzioni BUILT-IN, il Locus, la Dynamic Graph Memory e la tabella da formula.",
-     s::Expression | Ui | s::Storage | Shell | s::StepTask | s::Graph2D | s::Binding | Core, d::Settings | d::Memory | d::View | d::Strings | d::Dyna, 0, FXAI_SRC(Dyna), Plus},
+     // v1.26.0: la funzione e' una riga della lista di Graph (Functions), con la sua V-Window, i colori,
+     // gli stili e il Draw Type di Graph (GraphCore, Graph); Lists: le liste nelle funzioni.
+     s::Expression | Ui | s::Storage | Shell | s::StepTask | s::Graph2D | s::GraphCore | s::Binding | Core,
+     d::Settings | d::Memory | d::Functions | d::View | d::Lists | d::Graph | d::Strings | d::Dyna, 0, FXAI_SRC(Dyna), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::DynaGraph, "Dyna Graph", "6", rgb888To565(40, 110, 220), AppStatus::Planned,
      "Famiglie di grafici al variare di un coefficiente (Start/End/Pitch), sulla V-Window di Graph",

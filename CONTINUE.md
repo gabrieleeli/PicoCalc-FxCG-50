@@ -344,10 +344,23 @@ BUILD_STATUS della v1.25.0). Fonte del manuale: PDF ufficiale v3.60
 |---|---|---|
 | 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero, build di riferimento | fatta |
 | 1 | `docs/reports/ANALISI_FONTI_v1.26.0.md`: tabella DG-01…DG-40, decisioni Q1–Q14, differenze D1–D6 | fatta |
-| 2 | nucleo puro `fx::dyna`, `dyna_test`, `tests/dyna_reference.py` | da fare |
-| 3 | controller e integrazioni, `dyna_flow_test`, Dyna → Available | da fare |
+| 2 | nucleo puro `fx::dyna`, `dyna_test`, `tests/dyna_reference.py` | fatta |
+| 3 | controller e integrazioni, `dyna_flow_test`, Dyna → Available | da fare (prossima) |
 | 4 | cancello | da fare |
 | 5 | chiusura: VERSION 1.26.0, documentazione | da fare |
+
+Fase 2 (nucleo): `include/dyna.hpp` e `src/dyna.cpp` riscritti (BUILT-IN,
+`frameValues`, `Sequence` Cont/Stop/Stop&Go, `FrameTask` con Y=Draw Speed
+High, `FrameCache` e Locus, Dynamic Graph Memory `capture`/`apply`/`validate`,
+sezione 0x0105 v2 con la v1 letta, `.pcdyna` v2 con la v1 letta);
+`tests/dyna_test.cpp` (22 voci, 307 controlli) e `tests/dyna_reference.py
+--check` in CTest; test Plus 95/95, Pico 2 W 55/55. Il controller
+`src/apps/dyna_app.cpp` e' solo adattato al nucleo (stesso modulo della
+v1.17.0, stato Base): la fase 3 lo riscrive. Trovato in fase 2 (errore **E1**,
+da correggere in fase 3 solo sulla Plus): i testi BUILT-IN di Graph
+`"Asin(Bx+C)"`… si leggono come arcoseno (`asin`), servono `"A sin(Bx+C)"`….
+Le lettere R, T, X, Y (ed e, i) non sono coefficienti (il parser non
+distingue maiuscole e minuscole): differenza da aggiungere in D7.
 
 La v1.25.0 (branch `claude/happy-cray-ux0q5d`, fasi 1–7) è unita in `main`
 con la PR #9. Cancello della v1.25.0: test Plus 93/93 e Pico 2 W 55/55, anche
