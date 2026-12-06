@@ -502,10 +502,14 @@ Tutti i modelli hanno assi paralleli agli assi cartesiani; `canonicalOf` dà
 | 4 | cancello: due profili con i sanitizer, `fuzz_conic` nuovo e `fuzz_modes`, `fuzz_workspace`, `fuzz_typedfile`, `fuzz_ui`, `fuzz_eactivity` ≥ 300 s; simulatore (dalla 354, `tests/sim/conic_v127.txt`); firmware; relay |
 | 5 | VERSION 1.27.0, `docs/CONIC_GRAPHS.md`, HARDWARE_TEST (HW-463…), SVILUPPO, note, CHANGELOG, BUILD_STATUS, FEATURE_MATRIX, ROADMAP, README |
 
-## 10. Domande al proprietario (prima della fase 2)
+## 10. Domande al proprietario e risposte (6 dicembre 2026, prima della fase 2)
 
-1. Confermare i modelli ricostruiti: **P1** X=H+AT², Y=K+T (A, H, K) e **P3**
-   X=H+RcosT, Y=K+RsinT (H, K, R); **L13–L15** iperboli polari con 1+Ecosθ,
-   1−Esinθ, 1+Esinθ; (alta certezza) **L4** e **L9**.
-2. Parabola polare L1–L4: riga «E=1» visibile ma fissa (Q3) o nessuna riga E?
-3. Condizioni di L5–L7 (Q4: (A≠0), (A≠0), (A>0)).
+| # | Domanda | Risposta |
+|---|---|---|
+| 1 | Modelli ricostruiti **P1** X=H+AT², Y=K+T (A, H, K; A≠0) e **P3** X=H+RcosT, Y=K+RsinT (H, K, R; R>0) | **confermati** |
+| 2 | Lista POL: **L4** (parabola 1+Esinθ), **L9** (ellisse 1+Ecosθ), **L13–L15** (iperboli 1+Ecosθ, 1−Esinθ, 1+Esinθ), ordine 1−cos, 1+cos, 1−sin, 1+sin in ogni gruppo | **confermati** |
+| 3 | Parabola polare L1–L4: riga «E=1» visibile ma fissa (Q3) | **confermata**: la riga E=1 si vede, il cursore la salta, si modifica solo P |
+| 4 | Condizioni di L5, L6 (A≠0) e L7 (A>0, B e C qualsiasi, C nell'unità di Angle) | **confermate** |
+
+Con queste risposte i 30 modelli di §2 sono tutti da realizzare; le voci
+«I» e «A» valgono come confermate dal proprietario.
