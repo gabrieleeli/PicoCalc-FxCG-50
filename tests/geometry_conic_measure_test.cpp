@@ -288,6 +288,38 @@ void pasteLockTable() {
     geo::setValue(q, geo::MSpec{MType::SemiAxisB, {ce}}, 1.5);
     T("GA-67 conica scritta: b = 1.5 cambia i coefficienti", near(M(q, MType::SemiAxisB, {ce}).v[0], 1.5, 1e-7) && geo::find(q, ce)->vars != std::vector<double>({1, 0, 4, 0, 0, -4}));
     T("GA-67 l'area bloccata dell'ellisse", errorOf([&] { geo::lock(q, geo::MSpec{MType::Area, {ce}}); }) == 'N');
+    // cancello v1.25.0: dopo una scrittura risolta i testi non mostrano il rumore del risolutore
+    // (Norm 1 mostrerebbe 1.2E-09; prima della Jacobiana centrale "φ=0°", "y=-2381252.57x")
+    auto clean = [](const std::string& t) { return t.find("E-") == std::string::npos && t.find("\xCF\x86") == std::string::npos && t != "Undefined"; };
+    State z;
+    z.options.numFormat = geo::FmtNorm;
+    const Id ze = geo::addConicEquation(z, "x^2/25+y^2/9=1");
+    geo::lock(z, geo::MSpec{MType::SemiAxisA, {ze}});
+    geo::setValue(z, geo::MSpec{MType::SemiAxisB, {ze}}, 4);
+    T("cancello: b = 4 con a bloccato, testi senza rumore",
+      MT(z, MType::Equation, {ze}) == "x\xC2\xB2/25+y\xC2\xB2/16=1" && MT(z, MType::GeneralEq, {ze}) == "16x\xC2\xB2+25y\xC2\xB2-400=0" &&
+      MT(z, MType::Axes, {ze}) == "y=0; x=0" && MT(z, MType::Foci, {ze}) == "(-3, 0) (3, 0)" && MT(z, MType::Center, {ze}) == "(0, 0)");
+    State zp;
+    zp.options.numFormat = geo::FmtNorm;
+    const Id zf = geo::addPoint(zp, 0, 1), zd = geo::addLineEquation(zp, "y=-1");
+    const Id zpa = geo::addConic(zp, geo::ConicBy::FocusDirectrix, {zf, zd});
+    bool ok = true;
+    for (double p : {3.0, 10.0, 0.5}) {
+        State t = zp;
+        geo::setValue(t, geo::MSpec{MType::ConicParam, {zpa}}, p);
+        const std::string eq = MT(t, MType::Equation, {zpa});
+        ok = ok && near(M(t, MType::ConicParam, {zpa}).v[0], p, 1e-7) && MT(t, MType::Axes, {zpa}) == "x=0" && clean(eq) &&
+             eq.find("x+") == std::string::npos && eq.find("x-") == std::string::npos && clean(MT(t, MType::GeneralEq, {zpa})) &&
+             clean(MT(t, MType::Vertices, {zpa})) && clean(MT(t, MType::Directrices, {zpa}));
+    }
+    T("cancello: parabola fuoco + direttrice, p = 3, 10, 0.5: asse x=0, nessun termine in x", ok);
+    State zh;
+    zh.options.numFormat = geo::FmtNorm;
+    const Id zy = geo::addConicEquation(zh, "x^2/16-y^2/9=1");
+    geo::setValue(zh, geo::MSpec{MType::Eccentricity, {zy}}, 2);
+    T("cancello: iperbole con e = 2, testi senza rumore", near(M(zh, MType::Eccentricity, {zy}).v[0], 2, 1e-7) && clean(MT(zh, MType::Equation, {zy})) &&
+      clean(MT(zh, MType::GeneralEq, {zy})) && clean(MT(zh, MType::Asymptotes, {zy})) && clean(MT(zh, MType::Directrices, {zy})) &&
+      MT(zh, MType::GeneralEq, {zy}).find("xy") == std::string::npos);
 }
 
 // ---------------------------------------------------------------- GA-69...GA-71: Formule

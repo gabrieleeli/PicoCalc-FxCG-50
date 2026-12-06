@@ -70,7 +70,7 @@ bool decodeObjects(State& t, const std::uint8_t* data, std::size_t size, bool wi
 // Testi: "2x-3y+6=0" (coefficienti interi se i dati sono razionali), "y=2x+1" o "x=3",
 // "x²+y²-2x+4y-4=0", "(1, 2)"; i numeri nel Number Format fmt.
 std::string linearText(double a, double b, double c, std::uint8_t fmt);
-std::string explicitText(double a, double b, double c, std::uint8_t fmt);
+std::string explicitText(double a, double b, double c, std::uint8_t fmt, double tol = 1e-12);    // termini sotto tol (relativa): zero
 std::string circleGeneralText(double xc, double yc, double r, std::uint8_t fmt);
 std::string pointText(double x, double y, std::uint8_t fmt);
 // Operandi come oggetti analitici (false se indefiniti o di un altro tipo). Le linee
@@ -113,18 +113,28 @@ double conicDistance(const Object& conic, double x, double y) noexcept;
 double locusDistance(const Object& locus, double x, double y) noexcept;   // ai segmenti tra i campioni
 // ---- v1.25.0 parti 6-8: misure delle coniche e dei luoghi (geometry_measure.cpp) ----------
 bool opConic(const State& s, Id id, conicmath::Canonical& c);
-// Coefficienti A..F: quelli scritti (Conic Equation) o quelli della forma canonica.
+// Coefficienti A..F: quelli scritti (Conic Equation) o quelli della forma canonica; con
+// l'asse entro EpsAxis da un asse cartesiano B vale zero (come nell'equazione canonica).
 bool opQuadric(const State& s, Id id, conicmath::Quadric& q);
 // "Ellisse", "Circonferenza", "Parabola", "Iperbole", "Iperbole equilatera".
 const char* conicTypeName(const conicmath::Canonical& c) noexcept;
+// Tolleranze dichiarate dei testi delle coniche: il risolutore dei blocchi (Jacobiana per
+// differenze) lascia rumore dell'ordine di 1E-08 nei dati che non dovrebbero cambiare.
+// Un asse entro EpsAxis radianti da un asse cartesiano conta come parallelo; coefficienti,
+// spostamenti del centro e termini sotto EpsShow (relativa) valgono zero.
+constexpr double EpsAxis = 1e-6;
+constexpr double EpsShow = 1e-7;
+// La conica come la mostrano i testi (equazioni, elementi, Formule): phi esatto se l'asse e'
+// entro EpsAxis da un asse cartesiano; altrimenti invariata. Non usata nei calcoli.
+conicmath::Canonical shownConic(conicmath::Canonical c) noexcept;
 // "4x²+9y²-36=0" (interi primi tra loro se i coefficienti sono razionali, altrimenti il
 // primo coefficiente vale 1).
-std::string quadricText(const conicmath::Quadric& q, std::uint8_t fmt, double tol = 1e-12);
-bool niceQuadric(const conicmath::Quadric& q, double k[6], double tol = 1e-12);    // i coefficienti di quadricText
+std::string quadricText(const conicmath::Quadric& q, std::uint8_t fmt, double tol = EpsShow);
+bool niceQuadric(const conicmath::Quadric& q, double k[6], double tol = EpsShow);    // i coefficienti di quadricText
 // Equazione canonica: assi paralleli agli assi cartesiani "(x-1)²/9+(y-2)²/4=1",
 // "y=ax²+bx+c", "xy=k"; ruotata "X²/9+Y²/4=1, φ=30°" (X, Y lungo gli assi dal centro).
-std::string conicCanonicalText(const Options& o, const conicmath::Canonical& c, std::uint8_t fmt, double tol = 1e-12);
-std::string linesText(const conicmath::Line* l, int n, std::uint8_t fmt);    // "x=-4; x=4"
+std::string conicCanonicalText(const Options& o, const conicmath::Canonical& c, std::uint8_t fmt, double tol = EpsShow);
+std::string linesText(const conicmath::Line* l, int n, std::uint8_t fmt);    // "x=-4; x=4" (termini sotto EpsShow: zero)
 std::string pointsText(const conicmath::Pt* p, int n, std::uint8_t fmt);     // "(-3, 0) (3, 0)"
 // Luogo riconosciuto (GA-80): equazione (canonica o generale) e tipo; altrimenti
 // "Equazione non riconosciuta" / "Non riconosciuto". I termini sotto LocusTol (relativa alla

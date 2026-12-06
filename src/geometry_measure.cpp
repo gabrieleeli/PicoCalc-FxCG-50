@@ -118,9 +118,11 @@ double tiny(double a, double b, double c) { return 1e-12 * std::max({std::abs(a)
 void term(std::string& out, double k, const char* var, std::uint8_t fmt, double eps) {
     if (std::abs(k) <= eps) return;
     const bool one = var[0] && std::abs(std::abs(k) - 1) <= 1e-12;
+    const std::string mag = formatNumber(std::abs(k), fmt);
+    if (mag == "0") return;                                   // |k| <= 1E-09: niente "-0"
     if (k < 0) out += "-";
     else if (!out.empty()) out += "+";
-    if (!one) out += formatNumber(std::abs(k), fmt);
+    if (!one) out += mag;
     out += var;
 }
 } // namespace
@@ -139,13 +141,13 @@ std::string linearText(double a, double b, double c, std::uint8_t fmt) {
     term(out, k[2], "", fmt, eps);
     return out + "=0";
 }
-std::string explicitText(double a, double b, double c, std::uint8_t fmt) {
+std::string explicitText(double a, double b, double c, std::uint8_t fmt, double tol) {
     double m, q;
     bool isVertical;
     if (!ana::explicitForm(ana::Line{a, b, c}, m, q, isVertical)) return "Undefined";
-    if (isVertical) return "x=" + formatNumber(q, fmt);
+    if (isVertical) return "x=" + formatNumber(std::abs(q) <= tol ? 0.0 : q, fmt);
     std::string out;
-    const double eps = 1e-12 * std::max({1.0, std::abs(m), std::abs(q)});
+    const double eps = tol * std::max({1.0, std::abs(m), std::abs(q)});
     term(out, m, "x", fmt, eps);
     term(out, q, "", fmt, eps);
     return "y=" + (out.empty() ? std::string("0") : out);
@@ -269,13 +271,22 @@ bool opQuadric(const State& s, Id id, cm::Quadric& q) {
     const Object* x = find(s, id);
     cm::Canonical c;
     if (!x || !conicOf(*x, c)) return false;
-    if (x->def == Def::ConicEq && x->vars.size() == 6) { q = {x->vars[0], x->vars[1], x->vars[2], x->vars[3], x->vars[4], x->vars[5]}; return true; }
-    q = cm::general(c);
+    const cm::Canonical sc = shownConic(c);
+    if (x->def == Def::ConicEq && x->vars.size() == 6) {
+        q = {x->vars[0], sc.phi == c.phi ? x->vars[1] : 0.0, x->vars[2], x->vars[3], x->vars[4], x->vars[5]};
+        return true;
+    }
+    q = cm::general(sc);
     return true;
+}
+cm::Canonical shownConic(cm::Canonical c) noexcept {
+    const double sp = std::sin(c.phi), cp = std::cos(c.phi);
+    if (std::abs(sp) <= EpsAxis && sp != 0) c.phi = cp > 0 ? 0.0 : Pi;
+    else if (std::abs(cp) <= EpsAxis && std::abs(c.phi) != Pi / 2) c.phi = sp > 0 ? Pi / 2 : -Pi / 2;
+    return c;
 }
 namespace {
 bool equilateral(const cm::Canonical& c) noexcept { return c.type == cm::Type::Hyperbola && std::abs(c.a - c.b) <= 1e-9 * c.a; }
-constexpr double EpsAxis = 1e-9;                     // asse parallelo a un asse cartesiano (radianti)
 // "x²", "(x-1)²", "(y+2)²"; "x", "(x-1)" senza il quadrato
 std::string shifted(const char* v, double c, double scale, std::uint8_t fmt, bool square, double tol = 1e-12) {
     std::string t = v;
@@ -325,7 +336,7 @@ std::string quadricText(const cm::Quadric& q, std::uint8_t fmt, double tol) {
 std::string conicCanonicalText(const Options& o, const cm::Canonical& c, std::uint8_t fmt, double tol) {
     if (!cm::valid(c)) return "Undefined";
     const double sc = cm::scale(c), sp = std::sin(c.phi), cp = std::cos(c.phi);
-    const bool alongX = std::abs(sp) <= std::max(EpsAxis, tol), alongY = std::abs(cp) <= std::max(EpsAxis, tol);
+    const bool alongX = std::abs(sp) <= EpsAxis, alongY = std::abs(cp) <= EpsAxis;
     auto X = [&](bool sq) { return shifted("x", c.x, sc, fmt, sq, tol); };
     auto Y = [&](bool sq) { return shifted("y", c.y, sc, fmt, sq, tol); };
     const double a2 = c.a * c.a, b2 = c.b * c.b;
@@ -338,7 +349,7 @@ std::string conicCanonicalText(const Options& o, const cm::Canonical& c, std::ui
     case cm::Type::Hyperbola:
         if (alongX) return over(X(true), a2, fmt) + "-" + over(Y(true), b2, fmt) + "=1";
         if (alongY) return over(Y(true), a2, fmt) + "-" + over(X(true), b2, fmt) + "=1";
-        if (equilateral(c) && std::abs(std::cos(2 * c.phi)) <= std::max(EpsAxis, tol))
+        if (equilateral(c) && std::abs(std::cos(2 * c.phi)) <= EpsAxis)
             return X(false) + Y(false) + "=" + formatNumber((std::sin(2 * c.phi) > 0 ? 0.5 : -0.5) * a2, fmt);
         return over("X\xC2\xB2", a2, fmt) + "-" + over("Y\xC2\xB2", b2, fmt) + "=1, \xCF\x86=" + angleText(o, wrapPi(2 * c.phi) / 2, fmt);
     case cm::Type::Parabola: {
@@ -361,7 +372,7 @@ std::string conicCanonicalText(const Options& o, const cm::Canonical& c, std::ui
 }
 std::string linesText(const cm::Line* l, int n, std::uint8_t fmt) {
     std::string out;
-    for (int i = 0; i < n; ++i) out += (i ? "; " : "") + explicitText(l[i].a, l[i].b, l[i].c, fmt);
+    for (int i = 0; i < n; ++i) out += (i ? "; " : "") + explicitText(l[i].a, l[i].b, l[i].c, fmt, EpsShow);
     return n > 0 ? out : std::string("Nessuna");
 }
 std::string pointsText(const cm::Pt* p, int n, std::uint8_t fmt) {
@@ -722,6 +733,7 @@ bool analytic(const State& s, const MSpec& m, double v[2], int& n, bool& yes, st
         n = 0;
         ana::Pt f[4];
         if (!only || !opConic(s, ops[0], k1)) return false;
+        k1 = shownConic(k1);
         const int cnt = m.type == MType::Vertices ? cm::vertices(k1, f) : cm::foci(k1, f);
         text = pointsText(f, cnt, fmt);
         return cnt > 0;
@@ -730,6 +742,7 @@ bool analytic(const State& s, const MSpec& m, double v[2], int& n, bool& yes, st
         n = 0;
         ana::Line ln[2];
         if (!only || !opConic(s, ops[0], k1)) return false;
+        k1 = shownConic(k1);
         const int cnt = m.type == MType::Directrices ? cm::directrices(k1, ln) : m.type == MType::Axes ? cm::axes(k1, ln) : cm::asymptotes(k1, ln);
         text = linesText(ln, cnt, fmt);
         return cnt > 0;
@@ -1329,17 +1342,22 @@ bool SolveTask::step(step::Budget& budget) {
         if (n == 0 || iter_ >= 60) { failed_ = true; cancelled(); return true; }
         ++iter_;
         const std::size_t m = r.size();
-        // Jacobiana per differenze in avanti
-        std::vector<double> J(m * n);
+        // Jacobiana per differenze centrali (v1.25.0): errore ~1E-12 invece di ~1E-07 delle
+        // differenze in avanti, che lasciava rumore nei dati che non devono cambiare (l'asse di
+        // una conica scritta per semiasse ruotava di 1E-07 rad); le derivate delle dipendenze
+        // pari (B, inclinazione della direttrice) sono zero esatto.
+        std::vector<double> J(m * n), rm;
         for (std::size_t j = 0; j < n; ++j) {
             const double x = s_.objects[vars_[j].obj].vars[vars_[j].k];
-            const double h = 1e-7 * std::max(1.0, std::abs(x));
+            const double h = 1e-6 * std::max(1.0, std::abs(x));
             setVar(j, x + h);
             eval(rj);
+            setVar(j, x - h);
+            eval(rm);
             setVar(j, x);
-            for (std::size_t i = 0; i < m; ++i) J[i * n + j] = (rj[i] - r[i]) / h;
+            for (std::size_t i = 0; i < m; ++i) J[i * n + j] = (rj[i] - rm[i]) / (2 * h);
         }
-        budget.consume(2 * n);
+        budget.consume(3 * n);
         // (J W^-1 J^T + mu I) y = r
         std::vector<double> A(m * m, 0.0);
         double tr = 0;

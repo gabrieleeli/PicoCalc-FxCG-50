@@ -289,6 +289,8 @@ set(FXAI_PLUS_UI_SIZE_SOURCES
   ${FXAI_ROOT}/src/apps/financial_app.cpp ${FXAI_ROOT}/src/apps/picture_plot_app.cpp ${FXAI_ROOT}/src/apps/distribution_app.cpp
   ${FXAI_ROOT}/src/apps/dyna_app.cpp ${FXAI_ROOT}/src/apps/recursion_app.cpp ${FXAI_ROOT}/src/apps/spreadsheet_app.cpp
   ${FXAI_ROOT}/src/apps/conic_app.cpp ${FXAI_ROOT}/src/apps/symbols_app.cpp ${FXAI_ROOT}/src/geometry_file.cpp
+  # v1.25.0: i testi della schermata Formule di Geometry (costruiti a ogni F6, non nel disegno)
+  ${FXAI_ROOT}/src/geometry_formula.cpp
   # v1.22.1: tabelle e convertitori di CONVERSION e il suo controller (un tasto alla volta)
   ${FXAI_ROOT}/src/units.cpp ${FXAI_ROOT}/src/unit_formats.cpp ${FXAI_ROOT}/src/apps/conversion_plus_app.cpp
   ${FXAI_ROOT}/src/physical_constants.cpp

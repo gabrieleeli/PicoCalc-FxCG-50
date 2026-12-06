@@ -6,6 +6,7 @@
 #include "geometry_analytic.hpp"
 #include "geometry_internal.hpp"
 #include <algorithm>
+#include <cstdio>
 
 namespace fx::geo {
 using namespace detail;
@@ -268,6 +269,7 @@ Formula conicFormula(Builder& b, MType t, const Object& o, const std::string& va
     cm::Canonical c;
     cm::Quadric q;
     if (!conicOf(o, c) || !opQuadric(s, o.id, q)) return b.undefined();
+    c = shownConic(c);                                       // come nella casella (EpsAxis)
     const bool par = c.type == cm::Type::Parabola, hyp = c.type == cm::Type::Hyperbola;
     // a, b, c esatti se uno dei modi di ottenerli lo e' (b = √(a² ∓ c²), c = √(a² ± b²))
     const Q a = num(c.a), a2 = sq(a), c0 = num(cm::focalDistance(c));
@@ -359,8 +361,12 @@ Formula locusFormula(Builder& b, const Object& o, const std::string& value) {
     if (!locusFit(o, f)) return b.undefined();
     b.line("luogo: " + std::to_string(LocusSamples) + " campioni del punto dipendente");
     b.line("regressione: retta, circonferenza, conica (minimi quadrati)");
-    b.line("residuo massimo = " + b.n(f.residual) + "  (tolleranza 1E-06)");
-    return b.done(value);
+    char res[24];                                   // formatNumber mostrerebbe 0 per i residui sotto 1E-9
+    std::snprintf(res, sizeof res, "%.1E", f.residual);
+    b.line(std::string("residuo massimo = ") + res + "  (tolleranza 1E-06)");
+    Formula out = b.done(value);
+    out.title = "Luogo: " + out.title;
+    return out;
 }
 const char* titleOf(MType t) {
     switch (t) {

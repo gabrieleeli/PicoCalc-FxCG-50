@@ -10,7 +10,9 @@
 #include "geometry.hpp"
 #include "test_util.hpp"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -115,12 +117,13 @@ void drawConic(Rig& r) {
     exeAt(r, 4, 6);
     const geo::Object* h = lastOf(r, geo::Def::HyperbolaFoci);
     T("GA-72 iperbole dai fuochi (±5, 6) e dal punto (4, 6)", !r.error() && conicIs(h, cm::Type::Hyperbola, 4, 3));
+    const geo::Id hid = h ? h->id : geo::NoId;          // Undo e Redo sostituiscono lo stato: niente puntatori
     // Undo e Redo
     const std::size_t n1 = S(r).objects.size();
     menu(r, pk::F2, 0, 1);
     T("GA-82 Undo toglie l'iperbole e i suoi punti", S(r).objects.size() == n1 - 4);
     menu(r, pk::F2, 0, 1);
-    T("GA-82 Redo la rimette", S(r).objects.size() == n1 && geo::defined(S(r), h->id));
+    T("GA-82 Redo la rimette", S(r).objects.size() == n1 && geo::defined(S(r), hid));
     // dalla selezione: fuoco e direttrice
     fresh(r);
     menu(r, pk::F3, 2, 2);
@@ -298,13 +301,74 @@ void conicBox(Rig& r) {
     r.key(pk::F8);
     r.closeError();
 }
+
+// ---------------------------------------------------------------- tempo del fotogramma
+// VINCOLI della v1.25.0: il disegno delle coniche e dei luoghi deve stare nel tempo di un
+// fotogramma. Sul PC si misura r.fw.draw (Geometry intera: assi, oggetti, barra) con
+// 20 coniche e 10 luoghi contro la stessa scena con 20 circonferenze (disegnate allo stesso
+// modo dalla v1.19.0, fino a 1440 lati: tempo gia' accettato sul dispositivo) e il ricalcolo
+// dei 10 luoghi trascinando il punto da cui dipendono. I numeri sono stampati e riportati in
+// docs/reports/SVILUPPO_v1.25.0.md; la misura sul dispositivo e' nel collaudo (HW-4xx).
+double msPerFrame(Rig& r, int frames) {
+    using Clock = std::chrono::steady_clock;
+    r.fw.draw(board::graphics());                      // primo disegno fuori dalla misura
+    const auto t0 = Clock::now();
+    for (int i = 0; i < frames; ++i) r.fw.draw(board::graphics());
+    return std::chrono::duration<double, std::milli>(Clock::now() - t0).count() / frames;
+}
+void frameTime(Rig& r) {
+    const int frames = 20;
+    fresh(r);
+    const double empty = msPerFrame(r, frames);
+    // 20 circonferenze di raggio 0.5 ... 40 (le grandi a 1440 lati)
+    for (int i = 0; i < 20; ++i) {
+        const double rad = 0.5 * std::pow(80.0, i / 19.0);
+        geo::addCircle(S(r), geo::addPoint(S(r), 0.3 * i - 3, 0), geo::addPoint(S(r), 0.3 * i - 3 + rad, 0));
+    }
+    const double circles = msPerFrame(r, frames);
+    fresh(r);
+    // 20 coniche: ellissi fino a a = 40 (1440 lati), iperboli e parabole con il centro lontano
+    // (rami lunghi: fino a 2 x 1440 lati) e ruotate
+    const char* eqs[] = {"x^2/4+y^2=1", "x^2/25+y^2/9=1", "x^2/400+y^2/100=1", "x^2/1600+y^2/900=1", "5x^2-6xy+5y^2=8",
+                         "x^2/16-y^2/9=1", "y^2/4-x^2=1", "xy=1", "(x-30)^2/4-(y-20)^2=1", "x^2-y^2=100",
+                         "y=x^2-4x+3", "x=y^2/8", "y=(x-50)^2/100", "x^2+2xy+y^2-8x+8y=0", "y=-x^2/40",
+                         "x^2/9+y^2/4=1", "(x+40)^2/9-y^2/16=1", "y=x^2/1000", "x^2/2+y^2/8=1", "2xy=-9"};
+    int defined = 0;
+    for (const char* e : eqs) defined += geo::defined(S(r), geo::addConicEquation(S(r), e)) ? 1 : 0;
+    T("frame: 20 coniche definite", defined == 20);
+    const double conics = msPerFrame(r, frames);
+    // 10 luoghi del punto medio di O_i e P, P sulla circonferenza di centro C
+    const geo::Id c = geo::addPoint(S(r), 1, 1), q = geo::addPoint(S(r), 4, 1);
+    const geo::Id circ = geo::addCircle(S(r), c, q);
+    const geo::Id p = geo::addPointOn(S(r), circ, 4, 1);
+    int loci = 0;
+    for (int i = 0; i < 10; ++i) {
+        const geo::Id o = geo::addPoint(S(r), i - 5, -3);
+        const geo::Id m = geo::construct(S(r), geo::Construct::Midpoint, {o, p})[0];
+        const geo::Id lo = geo::construct(S(r), geo::Construct::Locus, {p, m})[0];
+        const cm::Pt* pts;
+        loci += geo::locusSamples(*geo::find(S(r), lo), pts) == geo::LocusSamples ? 1 : 0;
+    }
+    T("frame: 10 luoghi da 241 campioni", loci == 10);
+    const double all = msPerFrame(r, frames);
+    using Clock = std::chrono::steady_clock;
+    const auto t0 = Clock::now();
+    const int drags = 10;
+    bool dragged = true;
+    for (int i = 0; i < drags; ++i) dragged = geo::dragPoint(S(r), c, 1 + 0.01 * i, 1) && dragged;
+    const double drag = std::chrono::duration<double, std::milli>(Clock::now() - t0).count() / drags;
+    T("frame: il trascinamento ricalcola i luoghi", dragged);
+    std::printf("tempo del fotogramma (PC, ms): vuoto %.3f, 20 circonferenze %.3f, 20 coniche %.3f, "
+                "20 coniche + 10 luoghi %.3f; ricalcolo dei 10 luoghi per passo di trascinamento %.3f\n",
+                empty, circles, conics, all, drag);
+}
 } // namespace
 
 int main() {
     board::init();
     auto r = std::make_unique<Rig>();
     const std::pair<const char*, void (*)(Rig&)> groups[] = {{"tabs", tabs}, {"drawConic", drawConic}, {"constructConic", constructConic}, {"locus", locus},
-                                                             {"conicBox", conicBox}};
+                                                             {"conicBox", conicBox}, {"frameTime", frameTime}};
     for (const auto& gr : groups) {
         try { gr.second(*r); } catch (const std::exception& e) { ::testutil::report(false, gr.first, __FILE__, __LINE__, std::string("eccezione: ") + e.what()); }
         if (r->error()) { ::testutil::report(false, gr.first, __FILE__, __LINE__, "errore rimasto aperto: " + err(*r)); r->closeError(); }

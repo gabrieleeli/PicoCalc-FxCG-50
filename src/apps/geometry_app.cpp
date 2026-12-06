@@ -7,6 +7,7 @@
 // geometry_view.cpp.
 #include "apps.hpp"
 #include "file_store.hpp"
+#include "font_renderer.hpp"
 #include "geometry.hpp"
 #include "geometry_ui.hpp"
 #include "pict.hpp"
@@ -158,10 +159,25 @@ void showMenu(View& v, int menu, int tab) {
     v.tab = tab;
     const Tab& t = d.tabs[tab];
     std::vector<std::string> items(t.items, t.items + t.count);
-    // schede: il titolo le elenca, la corrente tra parentesi quadre (◀ ▶ per cambiarla)
-    v.menuLabel.clear();
-    for (int i = 0; i < d.count; ++i) v.menuLabel += (i ? "  " : "") + (i == tab ? "[" + std::string(d.tabs[i].name) + "]" : std::string(d.tabs[i].name));
-    if (d.count > 1) v.menuLabel += "  \xE2\x97\x80\xE2\x96\xB6";
+    // schede: il titolo le elenca, la corrente tra parentesi quadre (◀ ▶ per cambiarla). v1.25.0:
+    // con quattro schede (Draw, Construct) il titolo non sta nei 216 pixel di ui::menuPopup;
+    // si vede allora la finestra di schede attorno alla corrente, con "…" dal lato tagliato.
+    auto label = [&](int lo, int hi) {
+        std::string s = lo > 0 ? "\xE2\x80\xA6 " : "";
+        for (int i = lo; i <= hi; ++i) s += (i > lo ? "  " : "") + (i == tab ? "[" + std::string(d.tabs[i].name) + "]" : std::string(d.tabs[i].name));
+        if (hi < d.count - 1) s += " \xE2\x80\xA6";
+        if (d.count > 1) s += "  \xE2\x97\x80\xE2\x96\xB6";
+        return s;
+    };
+    constexpr int TitleW = 228 - 12;                   // larghezza del titolo in ui::menuPopup
+    const auto fits = [](const std::string& s) { return font::measure(font::Face::Small, s.c_str()).width <= TitleW; };
+    int lo = tab, hi = tab;
+    for (bool grown = true; grown;) {
+        grown = false;
+        if (hi + 1 < d.count && fits(label(lo, hi + 1))) { ++hi; grown = true; }
+        else if (lo > 0 && fits(label(lo - 1, hi))) { --lo; grown = true; }
+    }
+    v.menuLabel = label(lo, hi);
     v.shell.showMenu(v.menuLabel.c_str(), std::move(items), menu);
 }
 void openForm(View& v, FormKind kind, std::vector<FormField> fields) {
