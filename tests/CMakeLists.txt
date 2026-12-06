@@ -91,7 +91,7 @@ endif()
 # v1.27.0: Conic Graphs alla parita' (5-48/5-49, 5-59...5-61, Modify 5-36...5-38; nucleo con
 # il riferimento Python indipendente, solo Pimoroni Pico Plus 2 W)
 if("FXAI_MODE_CONICGRAPHS=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
-  list(APPEND FXAI_TESTS conic_test)
+  list(APPEND FXAI_TESTS conic_test conic_flow_test)
 endif()
 # v1.18.0: Statistics alla parita' del capitolo 6 (flusso dell'interfaccia, solo Pimoroni Pico Plus 2 W)
 if("FXAI_SERVICE_STATFULL=1" IN_LIST FXAI_FEATURE_DEFINITIONS)

@@ -12,7 +12,15 @@ using namespace ui::theme;
 namespace {
 // v1.14.0: i dati del 3D Graph come nel Memory Manager della fx-CG50 (3DGRAPH,
 // 3DGMEM n, 3DVWIN_n): funzioni, V-Window e Setup; 3D G-Mem 1-20; 3D V-Win 1-6.
-#if FXAI_MODE_DYNAGRAPH
+#if FXAI_MODE_DYNAGRAPH && FXAI_MODE_CONICGRAPHS
+// v1.27.0: CONICS, le impostazioni di Conic Graphs (manuale 13-5: «Dati di impostazione Conics»).
+const char* kItems[] = {"Storia Run-Matrix", "Variabili A-Z e Ans", "Liste 1-26 e sottonomi", "Funzioni Graph", "Coefficienti Equation",
+                        "Conversazioni AI", "3D Graph (funzioni)", "Matrici e vettori", "3D G-Mem 1-20", "3D V-Win 1-6", "DYNA MEM", "CONICS"};
+constexpr int ItemCount = 12;
+constexpr int RowH = 18;
+#elif FXAI_MODE_CONICGRAPHS
+#error "Conic Graphs senza Dyna Graph: la voce CONICS di MEMORY e' la dodicesima"
+#elif FXAI_MODE_DYNAGRAPH
 // v1.26.0: DYNA MEM, la Dynamic Graph Memory di Dyna Graph (manuale 13-5).
 const char* kItems[] = {"Storia Run-Matrix", "Variabili A-Z e Ans", "Liste 1-26 e sottonomi", "Funzioni Graph", "Coefficienti Equation",
                         "Conversazioni AI", "3D Graph (funzioni)", "Matrici e vettori", "3D G-Mem 1-20", "3D V-Win 1-6", "DYNA MEM"};
@@ -121,6 +129,9 @@ void MemoryApp::key(Context& ctx, const KeyEvent& ev) {
 #if FXAI_MODE_DYNAGRAPH
             case 10: ws.dyna.memoryUsed = false; ws.dyna.memory = dyna::Memory{}; break;
 #endif
+#if FXAI_MODE_CONICGRAPHS   // (la voce 11 c'e' con Dyna e Conic, entrambe della Plus)
+            case 11: conic::reset(ws.conic); break;            // i .pcconic sulla SD restano
+#endif
             default: break;
             }
             ctx.markDirty();
@@ -195,6 +206,13 @@ void MemoryApp::draw(Context& ctx, gfx::Canvas& c) {
     std::snprintf(counts[9], 40, "%d usate", vmem);
 #if FXAI_MODE_DYNAGRAPH
     std::snprintf(counts[10], 40, "%s", ws.dyna.memoryUsed ? "1 insieme" : "vuota");
+#endif
+#if FXAI_MODE_CONICGRAPHS
+    {
+        conic::State d;
+        conic::reset(d);
+        std::snprintf(counts[11], 40, "%s", ws.conic == d ? "valori iniziali" : conic::kindName(ws.conic.kind));
+    }
 #endif
     int defined = 0; for (const auto& m : ws.matrices.mat) defined += m.empty() ? 0 : 1;
     for (const auto& v : ws.matrices.vct) defined += v.empty() ? 0 : 1;

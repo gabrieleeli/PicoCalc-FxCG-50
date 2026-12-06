@@ -93,7 +93,7 @@ struct State {
     std::array<std::uint8_t, KindCount> row{{0, 0, 0}};      // riga scelta della lista di ogni tipo
     std::array<double, LetterCount> value{};                  // A B C D E H K P R
     double step{1};                                           // Step di Modify (> 0)
-    std::uint8_t color{1};                                    // indice dei colori di Graph (1 = blu)
+    std::uint8_t color{0};                                    // indice dei colori di Graph (0 = Blue, FORMAT)
     bool drawn{false};                                        // grafico disegnato (striscia «Conics Graph»)
     Model model() const noexcept { return modelAt(kind, row[static_cast<std::size_t>(kind)]); }
     double get(char c) const noexcept;

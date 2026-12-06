@@ -172,14 +172,15 @@ void conics(std::unique_ptr<testrig::Rig>& r) {
     r->key(pk::F6);                                                         // DRAW
     r->settle();
     CHECK(screen<ConicGraphsApp>(*r) == "graph" && r->ws().conic.get('R') == 3);
-    r->key(pk::F5);                                                         // G-SOLVE
+    r->key(pk::F7); r->key(pk::F5);                                         // v1.27.0: SHIFT F5 G-SOLVE
     r->key(pk::Down); r->key(pk::Enter);                                    // RADIUS
     CHECK(!r->error());
-    r->key(pk::F1);                                                         // TRACE
+    r->key(pk::Esc);
+    r->key(pk::F7); r->key(pk::F1);                                         // SHIFT F1 TRACE
     CHECK(screen<ConicGraphsApp>(*r) == "trace");
     r->key(pk::Right);
     r->key(pk::Esc); r->key(pk::Esc); r->key(pk::Esc);
-    r->key(pk::F5); r->key(pk::F2); r->enter("CERCHIO");
+    r->key(pk::F8); r->key(pk::Down); r->key(pk::Enter); r->enter("CERCHIO");   // OPTN › FILE › SAVE·AS
     CHECK(fileExists("PICOCALC/CONIC/CERCHIO.pcconic"));
     r->home();
     reboot(r);

@@ -301,7 +301,7 @@ tasti veri (fase 3). Un caso per voce.
 |---|---|---|---|---|---|
 | CG-67 | 10 | Striscia **«Conics Graph»**: apre il grafico con lo stato della striscia; **senza dati del grafico** (mai disegnato o coefficienti non validi) apre «Conics Editor» | P | `State::drawn` | `conic_flow_test` `stripGraphWithoutData` |
 | CG-68 | 10 | Striscia **«Conics Editor»**: apre la lista con il tipo e il modello della striscia | F | | `conic_flow_test` `stripEditor` |
-| CG-69 | 13-5 | MEMORY: voce **«CONICS»** (impostazioni di Conic Graphs: tipo, modello, valori, Step, colore), visibile solo con dati diversi dai valori iniziali, cancellabile (ritorno ai valori iniziali) | M | voce Plus in `memory_app.cpp` | `conic_flow_test` `memoryConicsItem` |
+| CG-69 | 13-5 | MEMORY: voce **«CONICS»** (impostazioni di Conic Graphs: tipo, modello, valori, Step, colore) sempre in elenco con lo stato («valori iniziali» o il tipo in uso), cancellabile (ritorno ai valori iniziali) | M | voce Plus in `memory_app.cpp` | `conic_flow_test` `memoryConicsItem` |
 | CG-70 | 13-13 (Q17) | `.pcconic` **v2** (tipo, modello, nove valori, Step, colore); i **v1** si aprono (R9 con A e B scambiati); i più nuovi rifiutati; OPTN FILE OPEN/SAVE·AS nella lista; Link li porta come file tipizzati | P | `encodeFile`/`decodeFile` | `conic_test` `fileV1V2`; `typed_files_test`; `fuzz_conic` |
 | CG-71 | (Q18) | Sezione **`0x0108` v2** (la v1 si legge); tornando alla v1.26.0 la v2 resta conservata e isolata (Conic riparte dai valori iniziali), ritornando alla v1.27.0 si rilegge intatta | P | codec con versione | `conic_test` `sectionV1V2`; `workspace_v117_test` (record v1.26.0 ↔ v1.27.0); `fuzz_modes`, `fuzz_workspace` |
 | CG-72 | — | Registro: Conic Graphs **Available**, `missing` vuoto, descrizione nuova; servizi e dati (Graph per COPY, Strings no) | P | `app_registry.cpp` | `apps_init_test`, `base_modes_test`, `architecture_test` |
@@ -421,7 +421,7 @@ valori iniziali (nessuna perdita: rientrando nella v1.27.0 si rilegge).
 **Q19 — Tasti.** Lista: F1 RECT, F2 POL, F3 PARAM, EXE, OPTN FILE (OPEN,
 SAVE·AS: prima era F5). Coefficienti: F1 MODIFY, F6 DRAW. Grafico: SHIFT F1
 TRACE, SHIFT F2 ZOOM, SHIFT F3 V-WIN, SHIFT F4 SKETCH, SHIFT F5 G-SOLVE,
-OPTN (PICTURE no: F1 vuoto; F2 PAN), SHIFT 5 FORMAT, SHIFT MENU SET UP, +/−
+OPTN con la sola voce PAN (D9), SHIFT 5 FORMAT, SHIFT MENU SET UP, +/−
 zoom, frecce scorrimento. Modify: su/giù, ← →, cifre, OPTN F1 COPY, EXIT.
 
 **Q20 — V-Window e Setup.** Condivisi con Graph (`ws.view`,
@@ -451,6 +451,7 @@ Conic Graphs. Geometry resta identica per costruzione.
 | D6 | Il modello «(Y−K)²/B²−(X−H)²/A²=1» della v1.17.0 diventa R9 della fx-CG50 con A e B scambiati alla lettura | allineamento al manuale senza perdere i dati |
 | D7 | SKETCH senza Inverse | la conica non è il grafico di una funzione |
 | D8 | Messaggi in italiano dopo il nome Casio («Math ERROR: (A≠0)», «Not Found») | convenzione del progetto |
+| D9 | OPTN del grafico con la sola voce PAN (PICTURE, cioè la cattura dello schermo in un'immagine, resta in Graph) | le immagini dello schermo sono di Graph (`.pcpict`) |
 
 ## 8. Formule (nucleo, fase 2)
 
