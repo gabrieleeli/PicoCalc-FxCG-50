@@ -384,7 +384,7 @@ compilatore.
 |---|---|---|
 | 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero, build di riferimento | fatta |
 | 1 | `docs/reports/ANALISI_FONTI_v1.27.0.md`: 30 modelli (9 RECT, 15 POL, 6 PARAM) con fonte e certezza, tabella CG-01…CG-75, decisioni Q1–Q21, differenze D1–D8 | fatta; modelli incerti **confermati** dal proprietario (§10: P1, P3, L4, L9, L13–L15, riga E=1 fissa, condizioni di L5–L7) |
-| 2 | nucleo puro (`fx::conic` sopra `fx::conicmath`), un test per voce, riferimento Python | da fare |
+| 2 | nucleo puro (`fx::conic` sopra `fx::conicmath`, nessuna funzione di `conicmath` cambiata), `conic_test` (37 casi, 52 568 controlli), `tests/conic_reference.py --check` (50 casi, 35 condizioni) | fatta: Plus 98/98; `conic_app.cpp` solo adattato al nucleo (stessa Base), la fase 3 lo riscrive |
 | 3 | controller e integrazioni dietro `FXAI_MODE_CONICGRAPHS`, Conic → Available | da fare |
 | 4 | cancello: test due profili anche `--sanitize --tsan`, fuzzing ≥ 300 s, simulatore (nuove dalla 354), firmware, relay 15/15 | da fare |
 | 5 | chiusura: VERSION 1.27.0, `docs/CONIC_GRAPHS.md`, HARDWARE_TEST da HW-463, SVILUPPO, note, CHANGELOG, BUILD_STATUS, FEATURE_MATRIX, ROADMAP, README | da fare |

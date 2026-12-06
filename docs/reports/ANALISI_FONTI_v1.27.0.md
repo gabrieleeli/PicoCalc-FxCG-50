@@ -398,7 +398,7 @@ T, Y = B sin C + A sin T. I valori dei coefficienti si scrivono nel testo
 («compresi i valori dei coefficienti attualmente assegnati», 5-39).
 
 **Q15 — eActivity.** La parte della modalità porta la sezione v2 (con il
-flag `drawn` non salvato nel record ma solo nella striscia); la striscia
+flag `drawn`, «grafico disegnato», anche nel record); la striscia
 «Conics Graph» apre il grafico solo se `drawn` e le condizioni valgono,
 altrimenti «Conics Editor» (manuale).
 
@@ -414,7 +414,7 @@ versione più nuova rifiutata dal contenitore («Data ERROR»).
 **Q18 — Sezione `0x0108` v2.** `u8` 2, `u8` tipo (0 RECT, 1 POL, 2
 PARAM), `u8` modello nel tipo, `u8` riga evidenziata della lista per ogni
 tipo (3 × `u8`), nove `f64` (A B C D E H K P R, finiti), `f64` Step (> 0),
-`u8` colore (0–6). v1 letta come in Q17. Tornando alla v1.26.0 la sezione
+`u8` colore (0–6), `u8` disegnato (0/1). v1 letta come in Q17. Tornando alla v1.26.0 la sezione
 v2 è «più nuova»: il record la conserva byte per byte e Conic riparte dai
 valori iniziali (nessuna perdita: rientrando nella v1.27.0 si rilegge).
 
@@ -429,11 +429,15 @@ zoom, frecce scorrimento. Modify: su/giù, ← →, cifre, OPTN F1 COPY, EXIT.
 grafici sono comuni alle modalità grafiche.
 
 **Q21 — Nucleo.** `fx::conic` (riscritto) sopra `fx::conicmath`: per ogni
-modello `canonicalOf` (formule esatte di §8) e `quadricOf`; i test
-confrontano `canonicalOf` con `conicmath::canonical(quadricOf)` e con il
-riferimento Python (sympy non serve: formule chiuse in `math`). In
-`fx::conicmath` si aggiunge solo `latusRectum` (2·semilato retto) e
-un'intersezione con gli assi; nessuna funzione esistente cambia.
+modello la forma canonica con le formule esatte di §8 (`canonicalOf`) e la
+quadrica allineata agli assi (`quadricOf`); i test confrontano
+`canonicalOf` con `conicmath::canonical(quadricOf)` e tutti gli elementi con
+il riferimento Python indipendente (`tests/conic_reference.py`: quadrica per
+espansione diretta di ogni equazione, elementi completando i quadrati).
+**Nessuna funzione di `fx::conicmath` cambia e nessuna si aggiunge**: il
+latus rectum è 2 × `semiLatusRectum`, le intercette si calcolano sulla
+quadrica allineata agli assi (equazioni di secondo grado) nel nucleo di
+Conic Graphs. Geometry resta identica per costruzione.
 
 ## 7. Differenze inevitabili
 

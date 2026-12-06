@@ -55,7 +55,7 @@ void fillAll(Workspace& ws) {
     ws.sheet.file = "CONTI.pcsheet";
     ws.dyna.legacy = "A sin(X)"; ws.dyna.speed = dyna::Speed::Slow;   // v1.26.0: funzione propria della v1.17.0
     ws.recursion.type = rec::Type::An2; ws.recursion.f[1][0] = "rec_an1+rec_an";
-    ws.conic.model = conic::Model::Ellipse; ws.conic.coef = {5, 3, 1, 1, 1};
+    conic::select(ws.conic, conic::Model::R7); ws.conic.set('A', 5); ws.conic.set('B', 3); ws.conic.set('H', 1); ws.conic.set('K', 1); ws.conic.set('R', 1);
     ws.financial.begin = true; ws.financial.cash = {-100, 60, 60};
     ws.program.lastFile = "HELLO.pcprog"; ws.program.cursorLine = 3;
     ws.link.sent = 4; ws.link.lastName = "WORKSPACE";

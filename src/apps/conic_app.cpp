@@ -26,8 +26,6 @@ const FKeyPage kGraphPage{{{"TRACE", ActTrace}, {}, {}, {}, {"G-SOLVE", ActSolve
 const FKeyMenu kGraphMenu{&kGraphPage, 1, nullptr};
 enum Screen : int { List, Coef, Plot };
 constexpr int MenuSolve = 1;
-const conic::Solve kSolves[] = {conic::Solve::Vertex, conic::Solve::Focus, conic::Solve::Center, conic::Solve::Radius,
-                                conic::Solve::Asymptote, conic::Solve::Eccentricity};
 } // namespace
 
 struct ConicGraphsApp::View {
@@ -53,14 +51,13 @@ namespace {
 void fillCoef(Context& ctx, ConicGraphsApp::View& v) {
     const conic::State& s = ctx.ws.conic;
     v.coef.fields.clear();
-    for (const char* n = conic::coefficientNames(s.model); *n; ++n)
-        v.coef.fields.push_back(numberField(std::string(1, *n), formNumber(s.coef[static_cast<std::size_t>(conic::coefIndex(*n))])));
+    for (char n : conic::editableLetters(s.model())) v.coef.fields.push_back(numberField(std::string(1, n), formNumber(s.get(n))));
 }
 void applyCoef(Context& ctx, ConicGraphsApp::View& v) {
     conic::State s = ctx.ws.conic;
     std::size_t k = 0;
-    for (const char* n = conic::coefficientNames(s.model); *n; ++n, ++k) s.coef[static_cast<std::size_t>(conic::coefIndex(*n))] = v.coef.number(ctx, k);
-    const std::string e = conic::validate(s);
+    for (char n : conic::editableLetters(s.model())) s.set(n, v.coef.number(ctx, k++));
+    const std::string e = conic::check(s);
     if (!e.empty()) throw MathError(e);
     ctx.ws.conic = s;
     ctx.markDirty();
@@ -70,10 +67,10 @@ void buildGraph(Context& ctx, ConicGraphsApp::View& v) {
     v.viewport = graph2d::layout(graph2d::Layout::Full, w, w).main;
     v.sources.clear(); v.plots.clear();
     const conic::State s = ctx.ws.conic;
-    const auto bs = conic::branches(s, w.xmin, w.xmax, w.ymin, w.ymax);
+    const auto bs = conic::branches(s, 1, w.xmin, w.xmax, w.ymin, w.ymax);
     for (std::size_t b = 0; b < bs.size(); ++b) {
         v.sources.push_back(std::make_unique<graph2d::ParametricSource>(
-            [s, b](double t, double& x, double& y) { return conic::point(s, b, t, x, y); }, bs[b].t0, bs[b].t1, bs[b].dt));
+            [s, b](double t, double& x, double& y) { return conic::point(s, 1, b, t, x, y); }, bs[b].t0, bs[b].t1, bs[b].dt));
         v.plots.push_back(std::make_unique<graph2d::Plotter>(*v.sources.back(), v.viewport));
     }
     v.trace.reset();
@@ -86,11 +83,11 @@ void buildGraph(Context& ctx, ConicGraphsApp::View& v) {
 
 void ConicGraphsApp::enter(Context& ctx) {
     v_ = std::make_unique<View>();
-    for (std::size_t i = 0; i < conic::ModelCount; ++i) v_->models.items.push_back(conic::modelFormula(static_cast<conic::Model>(i)));
-    v_->models.selected = static_cast<int>(ctx.ws.conic.model);
+    for (std::size_t i = 0; i < conic::ModelCount; ++i) v_->models.items.push_back(conic::formula(static_cast<conic::Model>(i)));
+    v_->models.selected = static_cast<int>(ctx.ws.conic.model());
     v_->shell.fkeys.set(&kListMenu);
     // Striscia di eActivity: Conics Plot apre il grafico (Conics Editor l'elenco).
-    if (ctx.inStrip(AppId::ConicGraphs) && ctx.strip().entry == 4 && conic::validate(ctx.ws.conic).empty()) buildGraph(ctx, *v_);
+    if (ctx.inStrip(AppId::ConicGraphs) && ctx.strip().entry == 4 && conic::check(ctx.ws.conic).empty()) buildGraph(ctx, *v_);
 }
 void ConicGraphsApp::leave(Context&) { v_.reset(); }
 std::string ConicGraphsApp::screenName() const {
@@ -121,7 +118,7 @@ void ConicGraphsApp::key(Context& ctx, const KeyEvent& ev) {
             conic::State s;
             if (!conic::decode(s, data.data(), data.size())) throw MathError("Data ERROR: file Conic Graphs danneggiato");
             ctx.ws.conic = s;
-            v.models.selected = static_cast<int>(s.model);
+            v.models.selected = static_cast<int>(s.model());
             ctx.markDirty();
         } else {
             std::vector<std::uint8_t> out;
@@ -134,7 +131,7 @@ void ConicGraphsApp::key(Context& ctx, const KeyEvent& ev) {
     const bool modal = v.shell.modalKey(ev, [](int, bool) {}, [](int) {},
         [&](int tag, int choice) {
             if (tag != MenuSolve || choice < 0) return;
-            v.result = conic::solve(ctx.ws.conic, kSolves[choice]);
+            v.result = conic::solve(ctx.ws.conic, 1, conic::solveMenu(conic::curveOf(ctx.ws.conic.model()))[static_cast<std::size_t>(choice)]);
             v.showResult = true;
             v.tracing = false;
         });
@@ -147,7 +144,7 @@ void ConicGraphsApp::key(Context& ctx, const KeyEvent& ev) {
         if (a == ActSaveAs) { v.shell.fkeys.set(&kListMenu); v.files.openSaveAs(ctx, ""); return; }
         if (a == ActSelect || ev.is(Key::Exe)) {
             const auto m = static_cast<conic::Model>(v.models.selected);
-            if (ctx.ws.conic.model != m) { ctx.ws.conic.model = m; ctx.markDirty(); }
+            if (ctx.ws.conic.model() != m) { conic::select(ctx.ws.conic, m); ctx.markDirty(); }
             fillCoef(ctx, v);
             v.screen = Coef;
             v.shell.fkeys.set(&kCoefMenu);
@@ -178,7 +175,7 @@ void ConicGraphsApp::key(Context& ctx, const KeyEvent& ev) {
         }
         if (a == ActSolve) {
             std::vector<std::string> items;
-            for (conic::Solve s : kSolves) items.push_back(conic::solveName(s));
+            for (conic::Solve s : conic::solveMenu(conic::curveOf(ctx.ws.conic.model()))) items.push_back(conic::solveName(s));
             v.shell.showMenu("G-SOLVE", items, MenuSolve);
             return;
         }
@@ -214,13 +211,13 @@ void ConicGraphsApp::draw(Context& ctx, gfx::Canvas& c) {
         v.models.draw(c, gfx::Rect{0, top + 18, ui::ScreenW, ui::ContentBottom - top - 18}, 22);
         break;
     case Coef:
-        drawModeHeader(c, conic::modelFormula(ctx.ws.conic.model));
+        drawModeHeader(c, conic::formula(ctx.ws.conic.model()));
         v.coef.draw(c, top + 18, ui::ContentBottom);
         break;
     case Plot: {
         graph2d::drawAxes(c, v.viewport, Muted, Grid, false);
         for (const auto& p : v.plots) p->draw(c, Graph[0]);
-        ui::text(c, 4, top + 2, conic::modelFormula(ctx.ws.conic.model), Ink, font::Face::Small);
+        ui::text(c, 4, top + 2, conic::formula(ctx.ws.conic.model()), Ink, font::Face::Small);
         if (v.tracing && v.trace) {
             double x, y;
             if (v.trace->point(x, y)) {
@@ -232,18 +229,18 @@ void ConicGraphsApp::draw(Context& ctx, gfx::Canvas& c) {
             }
         }
         if (v.showResult) {
-            for (const auto& p : v.result.points) {
-                const int sx = static_cast<int>(std::lround(v.viewport.screenX(p[0]))), sy = static_cast<int>(std::lround(v.viewport.screenY(p[1])));
-                c.circle(sx, sy, 3, Error, true);
-            }
-            for (const auto& l : v.result.lines) {
-                const ViewWindow& w = v.viewport.view();
-                double x0 = v.viewport.screenX(w.xmin), y0 = v.viewport.screenY(l[0] * w.xmin + l[1]);
-                double x1 = v.viewport.screenX(w.xmax), y1 = v.viewport.screenY(l[0] * w.xmax + l[1]);
-                if (v.viewport.clip(x0, y0, x1, y1)) c.line(static_cast<int>(x0), static_cast<int>(y0), static_cast<int>(x1), static_cast<int>(y1), Graph[1]);
+            std::string text;
+            for (const auto& it : v.result.items) {
+                if (it.shape == conic::Item::Shape::Point) {
+                    const int sx = static_cast<int>(std::lround(v.viewport.screenX(it.x))), sy = static_cast<int>(std::lround(v.viewport.screenY(it.y)));
+                    c.circle(sx, sy, 3, Error, true);
+                    text += "(" + formNumber(it.x) + ", " + formNumber(it.y) + ")  ";
+                } else if (it.shape == conic::Item::Shape::Value) {
+                    text += formNumber(it.value) + "  ";
+                }
             }
             c.rect(0, ui::ContentBottom - 18, ui::ScreenW, 18, Bg, true);
-            ui::textFit(c, 4, ui::ContentBottom - 16, v.result.text, ui::ScreenW - 8, Ink, font::Face::Small);
+            ui::textFit(c, 4, ui::ContentBottom - 16, text, ui::ScreenW - 8, Ink, font::Face::Small);
         }
         break;
     }
