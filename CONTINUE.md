@@ -397,7 +397,7 @@ compilatore.
 | Fase | Che cosa | Stato |
 |---|---|---|
 | 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero (v1.27.0 unita con la PR #11, tag non pubblicato), build di riferimento | fatta |
-| 1 | `docs/reports/ANALISI_FONTI_v1.28.0.md`: tabella FN, decisioni Q, differenze D, tolleranze | da fare |
+| 1 | `docs/reports/ANALISI_FONTI_v1.28.0.md`: tabella FN-01…FN-105, esempi del manuale X1–X9, decisioni Q1–Q21, differenze D1–D9, tolleranze, voci da confermare V1–V5 (manuale inglese non scaricabile) | fatta |
 | 2 | nucleo puro `fx::fin`, `financial_test`, `tests/financial_reference.py --check` | da fare |
 | 3 | controller `src/apps/financial_app.cpp`, integrazioni, `financial_flow_test`, Financial **Available** | da fare |
 | 4 | cancello | da fare |
