@@ -80,10 +80,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
             break;
         }
         case 2: {
-            conic::State s; roundtrip(p, m, conic::decode, conic::encode, s, ok);
-            if (ok && conic::validate(s).empty()) {
-                for (const auto& b : conic::branches(s, -10, 10, -10, 10)) { double x, y; (void)conic::point(s, 0, b.t0, x, y); }
-                for (int k = 0; k < 6; ++k) { try { (void)conic::solve(s, static_cast<conic::Solve>(k)); } catch (const std::exception&) {} }
+            conic::State s; roundtrip(p, m, static_cast<bool (*)(conic::State&, const std::uint8_t*, std::size_t)>(conic::decode), conic::encode, s, ok);
+            if (ok && conic::check(s).empty()) {
+                const auto bs = conic::branches(s, 1, -10, 10, -10, 10);
+                for (std::size_t b = 0; b < bs.size(); ++b) { double x, y; if (conic::point(s, 1, b, bs[b].t0, x, y)) (void)conic::traceValues(s, 1, x, y); }
+                for (int k = 0; k <= static_cast<int>(conic::Solve::Asymptote); ++k) { try { (void)conic::solve(s, 1, static_cast<conic::Solve>(k)); } catch (const std::exception&) {} }
+                try { (void)conic::graphCopy(s, 1); } catch (const std::exception&) {}
             }
             break;
         }

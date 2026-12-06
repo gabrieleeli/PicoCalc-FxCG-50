@@ -165,25 +165,26 @@ void recursion(std::unique_ptr<testrig::Rig>& r) {
 void conics(std::unique_ptr<testrig::Rig>& r) {
     r->type("9");
     CHECK(r->fw.apps().activeId() == AppId::ConicGraphs && screen<ConicGraphsApp>(*r) == "list");
-    r->key(pk::Down); r->key(pk::Up);                                       // Circle (gia' selezionato)
+    for (int k = 0; k < 4; ++k) r->key(pk::Down);                           // v1.27.0: la circonferenza e' la quinta riga
     r->key(pk::Enter);
-    CHECK(screen<ConicGraphsApp>(*r) == "coef" && r->ws().conic.model == conic::Model::Circle);
+    CHECK(screen<ConicGraphsApp>(*r) == "coef" && r->ws().conic.model() == conic::Model::R5);
     r->key(pk::Down); r->key(pk::Down); r->enter("3");                      // R = 3
     r->key(pk::F6);                                                         // DRAW
     r->settle();
-    CHECK(screen<ConicGraphsApp>(*r) == "graph" && r->ws().conic.coef[4] == 3);
-    r->key(pk::F5);                                                         // G-SOLVE
-    r->key(pk::Down); r->key(pk::Down); r->key(pk::Down); r->key(pk::Enter);   // RADIUS
+    CHECK(screen<ConicGraphsApp>(*r) == "graph" && r->ws().conic.get('R') == 3);
+    r->key(pk::F7); r->key(pk::F5);                                         // v1.27.0: SHIFT F5 G-SOLVE
+    r->key(pk::Down); r->key(pk::Enter);                                    // RADIUS
     CHECK(!r->error());
-    r->key(pk::F1);                                                         // TRACE
+    r->key(pk::Esc);
+    r->key(pk::F7); r->key(pk::F1);                                         // SHIFT F1 TRACE
     CHECK(screen<ConicGraphsApp>(*r) == "trace");
     r->key(pk::Right);
     r->key(pk::Esc); r->key(pk::Esc); r->key(pk::Esc);
-    r->key(pk::F5); r->key(pk::F2); r->enter("CERCHIO");
+    r->key(pk::F8); r->key(pk::Down); r->key(pk::Enter); r->enter("CERCHIO");   // OPTN › FILE › SAVE·AS
     CHECK(fileExists("PICOCALC/CONIC/CERCHIO.pcconic"));
     r->home();
     reboot(r);
-    CHECK(r->ws().conic.model == conic::Model::Circle && r->ws().conic.coef[4] == 3);
+    CHECK(r->ws().conic.model() == conic::Model::R5 && r->ws().conic.get('R') == 3);
 }
 
 void financial(std::unique_ptr<testrig::Rig>& r) {

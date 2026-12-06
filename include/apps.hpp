@@ -1449,7 +1449,36 @@ private:
 };
 #endif
 #if FXAI_MODE_CONICGRAPHS
-FXAI_BASE_APP(ConicGraphsApp, ConicGraphs)
+// v1.27.0: Conic Graphs alla parita' (5-48/5-49, 5-59...5-61, Modify 5-36...5-38),
+// con la sonda di conic_flow_test.
+class ConicGraphsApp final : public App {
+public:
+    ConicGraphsApp();
+    ~ConicGraphsApp() override;
+    AppId id() const override { return AppId::ConicGraphs; }
+    void enter(Context& ctx) override;
+    void leave(Context& ctx) override;
+    void key(Context& ctx, const KeyEvent& ev) override;
+    void draw(Context& ctx, gfx::Canvas& c) override;
+    bool tick(Context& ctx) override;
+    bool ownsSetup() const override { return true; }
+    std::string screenName() const;      // list, coef, graph, trace, setup, window, factor
+    bool open() const noexcept { return v_ != nullptr; }
+    struct Probe {
+        std::string screen, mode, pointer;
+        int row{0}, field{0}, modifyRow{0};
+        std::string top, bottom, label, modifyText;
+        std::string solve;                    // voce di G-Solve mostrata
+        int solveIndex{0}, solveCount{0};
+        bool ghost{false}, grabbed{false}, plotted{false}, copying{false};
+        std::size_t sketches{0}, marks{0}, points{0};
+        std::array<std::string, 6> fkeys;
+    };
+    Probe probe() const;
+    struct View;
+private:
+    std::unique_ptr<View> v_;
+};
 #endif
 #if FXAI_MODE_PROGRAM
 // v1.21.0: come le modalita' Base, con gli accessori di program_flow_test.

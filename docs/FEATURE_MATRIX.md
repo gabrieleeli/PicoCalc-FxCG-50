@@ -1,4 +1,17 @@
-# Feature matrix — v1.26.0
+# Feature matrix — v1.27.0
+
+La v1.27.0, **solo sulla Pimoroni Pico Plus 2 W**, porta **Conic Graphs** alla
+parità con la fx-CG50 (5-48/5-49, 5-59…5-61, Modify 5-36…5-38) ed è
+**Available**: F1 RECT, F2 POL, F3 PARAM con i 30 modelli, coefficienti con le
+condizioni, MODIFY con Step e COPY, FORMAT, TRACE, ZOOM, V-WIN, SKETCH, PAN,
+SET UP di Graph, G-SOLVE per tipo della curva anche per le forme polari e
+parametriche, strisce di eActivity, CONICS in MEMORY, `.pcconic` e sezione
+`0x0108` versione 2
+([reports/ANALISI_FONTI_v1.27.0.md](reports/ANALISI_FONTI_v1.27.0.md),
+[reports/SVILUPPO_v1.27.0.md](reports/SVILUPPO_v1.27.0.md),
+[CONIC_GRAPHS.md](CONIC_GRAPHS.md)). Il **Raspberry Pi Pico 2 W resta
+congelato**: immagine della v1.26.0 salvo la versione. Nessuna voce è provata
+su hardware ([HARDWARE_TEST_v1.27.0.md](HARDWARE_TEST_v1.27.0.md)).
 
 La v1.26.0, **solo sulla Pimoroni Pico Plus 2 W**, porta **Dyna Graph** alla
 parità con le sezioni 5-42…5-44 ed è **Available**: lista delle relazioni
@@ -420,7 +433,11 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Recursion: GPH-CON, GPH-PLT (an / Σan), PHASE con due e tre successioni e le somme, TRACE, ZOOM (BOX, FACTOR, IN, OUT, AUTO, ORIG, + −), V-WIN, SKETCH, pan, G⇔T, Dual Screen T+G; G-Solve assente come nel manuale (RC-17…RC-19, RC-24…RC-32) | TESTED ON SIMULATOR | `recursion_flow_test`; screenshot 303–305, 308–310 |
 | Recursion: WEB-GPH a linee con EXE e il giudizio converge / diverge / ciclo / indeterminato (estensione, stesso algoritmo nel riferimento Python) (RC-20…RC-23) | TESTED ON SIMULATOR | `recursion_test` (12 ragnatele), `recursion_flow_test`, `fuzz_recursion`; screenshot 135, 306, 307 |
 | Recursion: VARS › RECURSION › FORMULA, RANGE, Result; `.pcrecur` v2 (v1 letti); sezione `0x0107` v2 con ritorno alla v1.23.0; errori e limiti (RC-33…RC-39) | TESTED ON HOST | `recursion_test`, `fuzz_recursion`, `fuzz_typedfile`, `fuzz_modes`; screenshot 311, 312, 317 |
-| Conic Graphs (v1.17.0, Base, solo Plus): parabole (due), circonferenza, ellisse, iperbole (due) con A, B, H, K, R; disegno, TRACE, G-SOLVE (vertice, fuoco, centro, raggio, asintoti, eccentricità) | TESTED ON SIMULATOR | screenshot 136–138; [CONIC_GRAPHS.md](CONIC_GRAPHS.md) |
+| Conic Graphs (v1.27.0, **Available**, solo Plus): F1 RECT, F2 POL, F3 PARAM con i 30 modelli (9 cartesiani, 15 polari, 6 parametrici), formule su due livelli e icone, coefficienti con le condizioni ((A≠0), (R>0), (0<E<1), ((B²+C²−4AD)>0)…), valori per lettera condivisi, F6 DRAW, «Math ERROR» con la condizione (CG-01…CG-29) | TESTED ON SIMULATOR | `conic_test` (riferimento Python `tests/conic_reference.py`), `conic_flow_test`; screenshot 136, 354–360; [CONIC_GRAPHS.md](CONIC_GRAPHS.md) |
+| Conic Graphs: MODIFY con Step, riga in magenta, ← → con il grafico di prima tenue, valori scritti, Too Many Variables, condizioni, EXIT con i valori nuovi, OPTN COPY verso Graph con «Expression in use» (CG-30…CG-39) | TESTED ON SIMULATOR | `conic_test`, `conic_flow_test`; screenshot 362, 363 |
+| Conic Graphs: grafico sulla V-Window e con il Setup di Graph, Range ERROR, SHIFT 5 FORMAT, SHIFT F1 TRACE (X/Y, R/θ, T), F1…F6 senza SHIFT inerti, SHIFT F2 ZOOM, SHIFT F3 V-WIN, SHIFT F4 SKETCH, OPTN PAN, scorrimento, SHIFT MENU SET UP (CG-40…CG-51) | TESTED ON SIMULATOR | `conic_flow_test`; screenshot 138, 361, 369–372, 374 |
+| Conic Graphs: SHIFT F5 G-SOLVE per tipo (parabola FOCUS/VERTEX/LENGTH/e/DIRECTX/SYMMETRY/X-ICEPT/Y-ICEPT, circonferenza CENTER/RADIUS, ellisse FOCUS(2)/VERTEX(4)/CENTER/e, iperbole con ASYMPT), anche POL e PARAM, ← → ed EXE, «Not Found» (CG-52…CG-66) | TESTED ON SIMULATOR | `conic_test` (riferimento Python), `conic_flow_test`; screenshot 137, 364–368, 373, 375 |
+| Conic Graphs: strisce Conics Graph/Conics Editor, CONICS in MEMORY, `.pcconic` e sezione `0x0108` v2 con la v1 letta e il ritorno alla v1.26.0, registro Available, Pico 2 W e Geometry invariati, errori (CG-67…CG-75) | TESTED ON SIMULATOR | `conic_test`, `conic_flow_test`, `base_flow_test`, `architecture_test`; fuzzing `fuzz_conic`, `fuzz_modes`, `fuzz_workspace`; screenshot 105, 351 |
 | Financial (v1.17.0, Base, solo Plus): interesse semplice e composto (TVM sulle variabili di VARS › TVM, BGN/END), flussi di cassa (NPV, IRR, PBP, NFV), ammortamento PM1…PM2, conversione dei tassi, giorni tra due date; →Ans | TESTED ON SIMULATOR | `fuzz_modes`; screenshot 139, 140; [FINANCIAL.md](FINANCIAL.md) |
 | Program (v1.20.0, Base, solo Plus): gestore dei file di `PICOCALC/CODE` con cartelle e progetti, NEW file/progetto/cartella dai modelli, EXE, EDIT, RENAME, COPY, MOVE, DEL, DEL-ALL con conferma, SEARCH dall'inizio del nome, SORT, password chiesta per EDIT | TESTED ON SIMULATOR | `program_flow_test`, `code_store_test`; screenshot 141, 142, 203–205, 215, 216; [PROGRAM.md](PROGRAM.md) |
 | Program: editor con numeri di riga, evidenziazione, rientro automatico, parentesi corrispondente, FIND/REPLACE, UNDO/REDO, JUMP, ERR, copia/incolla, SAVE/SAVE·AS atomici, file fino a 4 MB a blocchi (256 KB per intero) | TESTED ON SIMULATOR | `program_flow_test` (file di 3 MB), `code_store_test`, `fuzz_ui`; screenshot 206, 207, 211 |

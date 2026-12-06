@@ -141,7 +141,7 @@ private:
 // v1.16.0: schermate d'ingresso delle strisce di eActivity (Context::strip().entry),
 // con i valori di eact::StripKind (controllati in src/eactivity.cpp).
 namespace stripentry {
-constexpr std::uint8_t Run = 0, Graph = 1, GraphEditor = 2, TableEditor = 3, StatGraph = 6, ListEditor = 7, Solver = 8,
+constexpr std::uint8_t Run = 0, Graph = 1, GraphEditor = 2, TableEditor = 3, ConicsGraph = 4, ConicsEditor = 5, StatGraph = 6, ListEditor = 7, Solver = 8,
                        MatrixEditor = 11, VectorEditor = 12, SimulEquation = 13, PolyEquation = 14, Graph3D = 20, Graph3DEditor = 21;
 // LIST e MAT/VCT dal menu di eActivity (memorie del documento, nessuna striscia).
 constexpr std::uint8_t MemoryLists = 200, MemoryMatrices = 201, MemoryVectors = 202;

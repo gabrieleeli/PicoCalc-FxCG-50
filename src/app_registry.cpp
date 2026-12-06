@@ -180,10 +180,16 @@ constexpr AppInfo kApps[AppCount] = {
      s::Expression | Ui | s::Storage | s::Models | Shell | s::StepTask | s::Graph2D | s::Binding, d::Settings | d::Memory | d::View, 0, nullptr, Plus},
 #endif
 #if FXAI_BOARD_PICO_PLUS_2W
-    {AppId::ConicGraphs, "Conic Graphs", "9", rgb888To565(30, 140, 170), BaseStatus,
-     "Parabole, circonferenze, ellissi e iperboli in forma cartesiana da un elenco di modelli, coefficienti, grafico, TRACE e G-Solve (vertice, fuoco, centro, raggio, asintoti, eccentricita')",
-     "Base v1.17.0: mancano per la parita' (5-50) le forme polari e parametriche, direttrice, asse, latus rectum, intercette e ZOOM.",
-     s::Expression | Ui | s::Solvers | s::Storage | Shell | s::Graph2D | Core, d::Settings | d::Memory | d::View | d::Conic, 0, FXAI_SRC(Conic), Plus},
+    // v1.27.0: parita' con 5-48/5-49, 5-59...5-61 e Modify 5-36...5-38 (docs/reports/ANALISI_FONTI_v1.27.0.md, CG-01...CG-75).
+    {AppId::ConicGraphs, "Conic Graphs", "9", rgb888To565(30, 140, 170), AppStatus::Available,
+     "Parabole, circonferenze, ellissi e iperboli da 30 modelli RECT, POL e PARAM con le condizioni dei coefficienti, MODIFY con Step "
+     "e COPY verso Graph, FORMAT, TRACE, ZOOM, SKETCH, PAN, G-SOLVE per tipo (FOCUS, VERTEX, LENGTH, e, DIRECTX, SYMMETRY, CENTER, "
+     "RADIUS, ASYMPT, X-ICEPT, Y-ICEPT), V-Window e Setup di Graph, file .pcconic",
+     nullptr,
+     // v1.27.0: V-Window, Setup e sfondo di Graph (GraphCore, Graph, Files); COPY di Modify scrive una riga
+     // della lista di Graph (Functions).
+     s::Expression | Ui | s::Solvers | s::Storage | Shell | s::Graph2D | s::GraphCore | s::Files | Core,
+     d::Settings | d::Memory | d::View | d::Functions | d::Graph | d::Conic, 0, FXAI_SRC(Conic), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::ConicGraphs, "Conic Graphs", "9", rgb888To565(30, 140, 170), AppStatus::Planned,
      "Parabole, circonferenze, ellissi e iperboli in forma cartesiana, polare e parametrica",

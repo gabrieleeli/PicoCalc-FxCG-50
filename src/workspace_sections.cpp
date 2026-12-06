@@ -195,7 +195,11 @@ const SectionCodec kCodecs[] = {
      [](Workspace& ws) { rec::reset(ws.recursion); }},
 #endif
 #if FXAI_MODE_CONICGRAPHS
-    FXAI_MODE_CODEC(conic, conic, ConicGraphs),
+    // v1.27.0: sezione 0x0108 versione 2 (la versione 1 della v1.17.0 si legge ancora).
+    {modeId(app::AppId::ConicGraphs), conic::SectionVersion, [](const Workspace& ws) { conic::State d; conic::reset(d); return !(ws.conic == d); },
+     [](const Workspace& ws, std::vector<std::uint8_t>& out) { conic::encode(ws.conic, out); },
+     [](Workspace& ws, std::uint16_t v, const std::uint8_t* d, std::size_t n) { return conic::decode(ws.conic, v, d, n); },
+     [](Workspace& ws) { conic::reset(ws.conic); }},
 #endif
 #if FXAI_MODE_PROGRAM
     FXAI_MODE_CODEC(progmode, program, Program),

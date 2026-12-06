@@ -83,9 +83,15 @@ shot 135_recursion_web.png
 key EXIT
 key F1
 key MENU
-# ---- CONIC GRAPHS: modelli, ellisse, G-Solve FOCUS e TRACE
+# ---- CONIC GRAPHS: modelli, ellisse, G-Solve FOCUS e TRACE (v1.27.0: Available,
+# ellisse = settima riga di RECT, G-SOLVE e TRACE su SHIFT come nel manuale)
 type 9
 shot 136_conic_models.png
+key DOWN
+key DOWN
+key DOWN
+key DOWN
+key DOWN
 key DOWN
 key EXE
 type 3
@@ -94,15 +100,17 @@ type 2
 key EXE
 key F6
 wait 200
+key SHIFT
 key F5
-key DOWN
 key EXE
 shot 137_conic_focus.png
 key EXIT
+key SHIFT
 key F1
 key RIGHT
 key RIGHT
 shot 138_conic_trace.png
+key EXIT
 key EXIT
 key EXIT
 key EXIT

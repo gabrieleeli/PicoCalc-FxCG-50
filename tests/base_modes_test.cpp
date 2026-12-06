@@ -254,63 +254,24 @@ void recursion() {
 }
 
 void conics() {
+    // v1.27.0: i 30 modelli, G-Solve per tipo e le codifiche sono in conic_test;
+    // qui resta il giro di base della modalita' (modello, G-Solve, codifica).
     using conic::Model;
     conic::State s;
-    s.model = Model::Circle; s.coef = {0, 0, 1, 2, 3};          // (X-1)^2+(Y-2)^2=9
-    auto r = conic::solve(s, conic::Solve::Center);
-    CHECK(r.points.size() == 1 && r.points[0][0] == 1 && r.points[0][1] == 2);
-    r = conic::solve(s, conic::Solve::Radius);
-    CHECK(r.hasValue && r.value == 3 && r.text == "R=3");
-    CHECK(conic::solve(s, conic::Solve::Eccentricity).value == 0);
-    CHECK_THROWS(conic::solve(s, conic::Solve::Focus));
-    s.model = Model::ParabolaY; s.coef = {0.25, 0, 1, -1, 0};    // Y=(X-1)^2/4-1: fuoco (1, 0)
-    r = conic::solve(s, conic::Solve::Focus);
-    CHECK(r.points[0][0] == 1 && r.points[0][1] == 0);
-    r = conic::solve(s, conic::Solve::Vertex);
-    CHECK(r.points[0][0] == 1 && r.points[0][1] == -1);
-    CHECK(conic::solve(s, conic::Solve::Eccentricity).value == 1);
-    s.model = Model::Ellipse; s.coef = {5, 3, 0, 0, 0};
-    r = conic::solve(s, conic::Solve::Focus);
-    CHECK(r.points.size() == 2 && r.points[1][0] == 4 && r.points[0][0] == -4);
-    CHECK_NEAR(conic::solve(s, conic::Solve::Eccentricity).value, 0.8, 1e-15);
-    s.model = Model::HyperbolaX; s.coef = {3, 4, 1, 1, 0};
-    r = conic::solve(s, conic::Solve::Asymptote);
-    CHECK(r.lines.size() == 2 && std::abs(r.lines[0][0] - 4.0 / 3) < 1e-15 && std::abs(r.lines[1][0] + 4.0 / 3) < 1e-15);
-    CHECK_NEAR(conic::solve(s, conic::Solve::Eccentricity).value, 5.0 / 3, 1e-15);
-    r = conic::solve(s, conic::Solve::Focus);
-    CHECK(r.points[0][0] == -4 && r.points[1][0] == 6);
-    s.model = Model::HyperbolaY;
-    CHECK(conic::solve(s, conic::Solve::Vertex).points[1][1] == 5);
-    // i punti delle curve soddisfano l'equazione del modello
-    for (std::size_t m = 0; m < conic::ModelCount; ++m) {
-        conic::State c;
-        c.model = static_cast<Model>(m);
-        c.coef = {2, 1.5, 0.5, -0.5, 2};
-        CHECK(conic::validate(c).empty());
-        const auto bs = conic::branches(c, -10, 10, -10, 10);
-        CHECK(!bs.empty());
-        for (std::size_t b = 0; b < bs.size(); ++b)
-            for (double t = bs[b].t0; t <= bs[b].t1; t += (bs[b].t1 - bs[b].t0) / 7) {
-                double x, y;
-                CHECK(conic::point(c, b, t, x, y));
-                const double X = x - 0.5, Y = y + 0.5;
-                double e = 0;
-                switch (c.model) {
-                case Model::ParabolaX: e = x - (2 * Y * Y + 0.5); break;
-                case Model::ParabolaY: e = y - (2 * X * X - 0.5); break;
-                case Model::Circle: e = X * X + Y * Y - 4; break;
-                case Model::Ellipse: e = X * X / 4 + Y * Y / 2.25 - 1; break;
-                case Model::HyperbolaX: e = X * X / 4 - Y * Y / 2.25 - 1; break;
-                default: e = Y * Y / 2.25 - X * X / 4 - 1; break;
-                }
-                CHECK(std::abs(e) < 1e-9 * (1 + std::abs(x) + std::abs(y)));
-            }
-    }
-    s.model = Model::Circle; s.coef[4] = 0;
-    CHECK(!conic::validate(s).empty() && conic::branches(s, -1, 1, -1, 1).empty());
-    s.model = Model::ParabolaX; s.coef[0] = 0;
-    CHECK(!conic::validate(s).empty());
-    s.coef = {1, 2, 3, 4, 5}; s.model = Model::Ellipse;
+    conic::select(s, Model::R5);
+    s.set('H', 1); s.set('K', 2); s.set('R', 3);                   // (X-1)^2+(Y-2)^2=9
+    auto r = conic::solve(s, 1, conic::Solve::Center);
+    CHECK(r.items.size() == 1 && r.items[0].x == 1 && r.items[0].y == 2);
+    CHECK(conic::solve(s, 1, conic::Solve::Radius).items[0].value == 3);
+    CHECK_THROWS(conic::solve(s, 1, conic::Solve::Focus));
+    conic::select(s, Model::R3);
+    s.set('A', 0.25); s.set('H', 1); s.set('K', -1);              // Y=(X-1)^2/4-1: fuoco (1, 0)
+    r = conic::solve(s, 1, conic::Solve::Focus);
+    CHECK(r.items[0].x == 1 && r.items[0].y == 0);
+    CHECK(conic::solve(s, 1, conic::Solve::Eccentricity).items[0].value == 1);
+    s.set('A', 0);
+    CHECK(!conic::check(s).empty() && conic::branches(s, 1, -1, 1, -1, 1).empty());
+    s.set('A', 1);
     std::vector<std::uint8_t> b;
     conic::encode(s, b);
     conic::State t;

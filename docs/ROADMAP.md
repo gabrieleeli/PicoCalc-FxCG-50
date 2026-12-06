@@ -1,4 +1,4 @@
-# Roadmap — dopo la v1.26.0
+# Roadmap — dopo la v1.27.0
 
 **Piano dalla v1.17.0** ([reports/ANALISI_FONTI_v1.17.0.md](reports/ANALISI_FONTI_v1.17.0.md)):
 la v1.17.0 è la **base di tutte le modalità** (ogni modalità del registro si
@@ -25,8 +25,8 @@ budget, relay, documentazione) e un solo commit su `main`.
 | v1.24.0 | **Recursion** (5-45…5-49, fatta) e **migrazioni della flash interna tolte** | tre successioni an bn cn, tipi an = f(n), an+1, an+2, origine a0/a1, tabella a passi con Σ, GPH-CON/PLT, PHASE, WEB a linee con il giudizio di convergenza, TRACE/ZOOM/SKETCH, Dual Screen T+G, VARS › RECURSION; Recursion **Available**. Niente più copia del LittleFS della v1.22.1 né importazione della v1.8.0: nessun soffitto, budget del 90 % unico limite; avviso in sola lettura per chi salta la v1.23.0, [reports/ANALISI_FONTI_v1.24.0.md](reports/ANALISI_FONTI_v1.24.0.md) | Plus |
 | v1.25.0 | **geometria analitica del piano in Geometry** (fatta, PR #9 unita in `5f6a30a`, tag `v1.25.0`; scelta del proprietario al posto di Dyna Graph) | punti notevoli, rette e circonferenze da equazione, tangenti, due circonferenze, fasci, coniche con gli elementi legati, luoghi riconosciuti, 32 misure nuove, Formule con i risultati esatti, `.pcgeo` v3; modulo comune delle coniche `fx::conicmath` (anche per Conic Graphs), [reports/ANALISI_FONTI_v1.25.0.md](reports/ANALISI_FONTI_v1.25.0.md) | Plus |
 | v1.26.0 | **Dyna Graph** (5-42…5-44, fatta, PR #10 dal branch `claude/charming-lamport-o8enbn`, tag `v1.26.0`) | lista condivisa con Graph (Y=, r=, Param) con la selezione propria, BUILT-IN, VAR/SEL/SET/SPEED, Stop&Go, Cont/Stop, AC con il menu della velocità, Locus, Y=Draw Speed, Fade I/O, Dynamic Graph Memory e DYNA MEM, D SelOn/D Var/…/DrawDyna anche nel CATALOG, `.pcdyna` e sezione `0x0105` v2; Dyna Graph **Available**, [reports/ANALISI_FONTI_v1.26.0.md](reports/ANALISI_FONTI_v1.26.0.md) | Plus |
-| **v1.27.0** | **Conic Graphs** (5-50, la prossima) | forme polari e parametriche, direttrice, asse, latus rectum, ZOOM (sul modulo comune della v1.25.0) | Plus |
-| v1.28.0 | Financial (cap. 7) | Cost/Sell/Margin, Depreciation, Bond, grafici, 360 giorni | Plus |
+| v1.27.0 | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38; fatta sul branch `claude/eloquent-meitner-ykb4h4`, PR e tag con la conferma del proprietario) | RECT (9 modelli), POL e PARAM con tutti i modelli delle liste, coefficienti con le condizioni, MODIFY, FORMAT, G-SOLVE per tipo (anche sulle forme POL e PARAM), TRACE, ZOOM, SKETCH, PAN, V-Window e Setup condivisi, strisce di eActivity, voce CONICS in MEMORY, `.pcconic` e sezione `0x0108` v2 (sul modulo comune `fx::conicmath` della v1.25.0) → Available, [reports/ANALISI_FONTI_v1.27.0.md](reports/ANALISI_FONTI_v1.27.0.md) | Plus |
+| **v1.28.0** | **Financial** (cap. 7, la prossima) | Cost/Sell/Margin, Depreciation, Bond, grafici, 360 giorni | Plus |
 | v1.29.0 | Spreadsheet (cap. 9) | SEQ, SORT, CellIf/CellProd, formattazione condizionale, GRAPH e CALC dalle celle | Plus |
 | v1.30.0 | Picture Plot (cap. 15) | fotogrammi, AXTRANS, Plot List, Fade I/O | Plus |
 | v1.31.0 | Memory, System e Link (cap. 11–13) | Link: più file, immagini dello schermo | Plus |
@@ -55,7 +55,15 @@ successive **scalano di uno** (Dyna Graph v1.26.0 … chiusura v1.33.0). La
 ([reports/SVILUPPO_v1.26.0.md](reports/SVILUPPO_v1.26.0.md)), sul branch
 `claude/charming-lamport-o8enbn` (base `main` = `5f6a30a`), unita con la
 PR #10 e pubblicata con il tag `v1.26.0`. La
-prossima è **Conic Graphs** (v1.27.0) sul modulo comune `fx::conicmath`.
+**v1.27.0** porta Conic Graphs alla parità ed è Available
+([reports/SVILUPPO_v1.27.0.md](reports/SVILUPPO_v1.27.0.md)), sul branch
+`claude/eloquent-meitner-ykb4h4` (base `main` = `af59b99`). La prossima è
+**Financial** (v1.28.0).
+
+**Budget della Plus nella v1.27.0**: immagine di **4 029 132 B** (+43 572 B
+sulla v1.26.0), restano **10 111 898 B** nel budget del 90 %; il controllo in
+sola lettura del record della v1.8.0 resta attivo per altri **34 100 B**
+(riga 0x3E0000, non un soffitto).
 
 **Budget della Plus nella v1.26.0**: immagine di **3 985 560 B** (+34 856 B
 sulla v1.25.0), restano **10 155 470 B** nel budget del 90 %; il controllo in
@@ -229,7 +237,7 @@ Stato e progetto di ogni modalità in [APPLICATIONS_ARCHITECTURE.md](APPLICATION
 | Equation | **parità completata nella v1.12.0** ([EQUATION.md](EQUATION.md)); restano come estensioni: interfaccia per i sistemi di disequazioni; forme esatte di quozienti complessi (`1/(1+i)`) e delle radici cubiche |
 | Recursion | **parità completata nella v1.24.0** sulla Plus ([RECURSION.md](RECURSION.md)); estensione: giudizio scritto della ragnatela; Dual Screen T+G in alto e in basso come Graph e Table |
 | Dyna Graph | **parità completata nella v1.26.0** sulla Plus ([DYNA_GRAPH.md](DYNA_GRAPH.md)); differenze inevitabili D1–D7 di [reports/ANALISI_FONTI_v1.26.0.md](reports/ANALISI_FONTI_v1.26.0.md) (schermo, tasti, al più 100 grafici, pause a tempo, DYNA MEM nel record e nel `.pcdyna`, lettere R T X Y E I non coefficienti) |
-| Conic Graphs | **Base dalla v1.17.0** (solo Plus): mancano forme polari/parametriche, direttrice, asse, latus rectum, ZOOM (v1.27.0) |
+| Conic Graphs | **parità completata nella v1.27.0** sulla Plus ([CONIC_GRAPHS.md](CONIC_GRAPHS.md)); differenze inevitabili D1–D9 di [reports/ANALISI_FONTI_v1.27.0.md](reports/ANALISI_FONTI_v1.27.0.md) (schermo, tasti, CONICS nel record e nel `.pcconic`, icone proprie, parametro scelto dal nucleo, R9 della Base, SKETCH senza Inverse, messaggi, OPTN con la sola PAN) |
 | Financial | **Base dalla v1.17.0** (SMPL, CMPD, CASH, AMT, CNVT, DAYS): mancano Cost/Sell/Margin, Depreciation, Bond, grafici, 360 giorni |
 | Spreadsheet | **Base dalla v1.17.0**: mancano SEQ, SORT, CellIf/CellProd, formattazione condizionale, GRAPH/CALC dalle celle. Program: **Available dalla v1.21.0** (C, C++, C#, Java; capitolo 8 completo). eActivity: parità dalla v1.16.0 |
 | Geometry | **parità completata nella v1.19.0** sulla Plus ([GEOMETRY.md](GEOMETRY.md)); differenze inevitabili D1–D9 di [reports/ANALISI_FONTI_v1.19.0.md](reports/ANALISI_FONTI_v1.19.0.md) (grafica propria, tasti, casella anche con OPTN, Clr Constraint non tocca le costruzioni, sfondi `.pcpict`, STORE › STAT al posto di S-SHT) |

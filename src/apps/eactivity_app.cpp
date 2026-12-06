@@ -39,6 +39,8 @@ using eact::StripKind;
 static_assert(stripentry::Run == static_cast<std::uint8_t>(StripKind::Run) && stripentry::Graph == static_cast<std::uint8_t>(StripKind::Graph) &&
               stripentry::GraphEditor == static_cast<std::uint8_t>(StripKind::GraphEditor) &&
               stripentry::TableEditor == static_cast<std::uint8_t>(StripKind::TableEditor) &&
+              stripentry::ConicsGraph == static_cast<std::uint8_t>(StripKind::ConicsGraph) &&   // v1.27.0
+              stripentry::ConicsEditor == static_cast<std::uint8_t>(StripKind::ConicsEditor) &&
               stripentry::StatGraph == static_cast<std::uint8_t>(StripKind::StatGraph) &&
               stripentry::ListEditor == static_cast<std::uint8_t>(StripKind::ListEditor) &&
               stripentry::Solver == static_cast<std::uint8_t>(StripKind::Solver) &&

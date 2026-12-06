@@ -94,6 +94,11 @@ int buildFlag(const std::string& name) {
 #else
         {"FXAI_MODE_RECURSION", 0},
 #endif
+#if FXAI_MODE_CONICGRAPHS
+        {"FXAI_MODE_CONICGRAPHS", 1},                       // v1.27.0: Conic Graphs (solo Plus) nei file comuni
+#else
+        {"FXAI_MODE_CONICGRAPHS", 0},
+#endif
 #if FXAI_MODE_DYNAGRAPH
         {"FXAI_MODE_DYNAGRAPH", 1},                         // v1.26.0: Dyna Graph (solo Plus) nei file comuni
 #else
@@ -299,8 +304,8 @@ int main() {
             // v1.22.0: Python esce dalle Base (capitolo 17: script in CODE/PY, CATALOG, moduli, import).
             // v1.24.0: Recursion esce dalle Base (sezioni 5-45...5-49, RC-01...RC-39).
             // v1.26.0: Dyna Graph esce dalle Base (sezioni 5-42...5-44, DG-01...DG-40).
-            const std::set<AppId> v117Base = {AppId::Spreadsheet, AppId::ConicGraphs,
-                                              AppId::Financial, AppId::Link, AppId::PicturePlot};
+            // v1.27.0: Conic Graphs esce dalle Base (5-48/5-49, 5-59...5-61, Modify 5-36...5-38; CG-01...CG-75).
+            const std::set<AppId> v117Base = {AppId::Spreadsheet, AppId::Financial, AppId::Link, AppId::PicturePlot};
             for (AppId id : v117Base)
                 ::testutil::report(appInfo(id).status == AppStatus::Base || !modeCompiled(id), "v1.17.0 modes are Base on the Plus", appInfo(id).name, 0, "Plus");
             ::testutil::report(appInfo(AppId::Geometry).status == AppStatus::Available || !modeCompiled(AppId::Geometry), "v1.19.0 Geometry e' Available", "Geometry", 0, "Plus");
@@ -309,6 +314,9 @@ int main() {
             ::testutil::report((appInfo(AppId::DynaGraph).status == AppStatus::Available && appInfo(AppId::DynaGraph).missing == nullptr &&
                                 (appInfo(AppId::DynaGraph).services & service::StepTask) && (appInfo(AppId::DynaGraph).data & data::Functions)) ||
                                !modeCompiled(AppId::DynaGraph), "v1.26.0 Dyna Graph e' Available", "Dyna Graph", 0, "Plus");
+            ::testutil::report((appInfo(AppId::ConicGraphs).status == AppStatus::Available && appInfo(AppId::ConicGraphs).missing == nullptr &&
+                                (appInfo(AppId::ConicGraphs).services & service::Graph2D) && (appInfo(AppId::ConicGraphs).data & data::Conic)) ||
+                               !modeCompiled(AppId::ConicGraphs), "v1.27.0 Conic Graphs e' Available", "Conic Graphs", 0, "Plus");
             ::testutil::report((appInfo(AppId::Program).status == AppStatus::Available && appInfo(AppId::Program).missing == nullptr) || !modeCompiled(AppId::Program),
                                "v1.21.0 Program e' Available", "Program", 0, "Plus");
             // v1.21.0: sulla Plus snprintf e' quello della newlib (esatto): il printf del Pico SDK
@@ -540,6 +548,8 @@ int main() {
         if (a.status == AppStatus::Base && (a.services & service::Graph2D) && (a.data & data::View)) continue;
         // v1.24.0: Recursion (Available) disegna sulla V-Window di Graph (5-46, 5-47: V-WIN, ZOOM, pan).
         if (a.id == AppId::Recursion && (a.services & service::Graph2D) && (a.data & data::View)) continue;
+        // v1.27.0: Conic Graphs (Available) disegna sulla V-Window di Graph (5-49, 5-60: V-WIN, ZOOM, PAN).
+        if (a.id == AppId::ConicGraphs && (a.services & service::Graph2D) && (a.data & data::View)) continue;
         for (const char* const* src = a.sources; *src; ++src)
             ::testutil::report(codeOnly(readFile(*src)).find("ws.view.") == std::string::npos || a.id == AppId::Table,
                                "only Graph/Table use the V-Window", *src, 0, a.name);

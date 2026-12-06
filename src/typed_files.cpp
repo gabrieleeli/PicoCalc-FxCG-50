@@ -49,7 +49,12 @@ constexpr FileTypeInfo kTypes[FileTypeCount] = {
 #else
     {FileType::Recursion, "Recursion", "PICOCALC/RECUR", kRecurExt, true, fourcc('P', 'C', 'R', 'C'), 1, 8, 64u * 1024u, b::PicoPlus2W},
 #endif
+#if FXAI_MODE_CONICGRAPHS
+    // v1.27.0: .pcconic v2 (tipo, riga di ogni lista, nove valori, Step, colore; i v1 della v1.17.0 si leggono).
+    {FileType::Conic, "Conic Graphs", "PICOCALC/CONIC", kConicExt, true, fourcc('P', 'C', 'C', 'N'), 2, 8, 64u * 1024u, b::PicoPlus2W},
+#else
     {FileType::Conic, "Conic Graphs", "PICOCALC/CONIC", kConicExt, true, fourcc('P', 'C', 'C', 'N'), 1, 8, 64u * 1024u, b::PicoPlus2W},
+#endif
     {FileType::Financial, "Financial", "PICOCALC/FIN", kFinExt, true, fourcc('P', 'C', 'F', 'N'), 1, 8, 64u * 1024u, b::PicoPlus2W},
     {FileType::Link, "Link", "PICOCALC/LINK", kLinkExt, true, fourcc('P', 'C', 'L', 'K'), 1, 8, 8u * 1024u * 1024u, b::PicoPlus2W},
 };
