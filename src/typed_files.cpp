@@ -37,7 +37,12 @@ constexpr FileTypeInfo kTypes[FileTypeCount] = {
     {FileType::Python, "Python", "PICOCALC/PY", kPyExt, false, 0, 1, 8, limits::kTextFileBytes, b::PicoPlus2W},
     {FileType::Geometry, "Geometry", "PICOCALC/GEOM", kGeomExt, true, fourcc('P', 'C', 'G', 'O'), 1, 8, limits::kTypedFileBytes, b::PicoPlus2W},
     {FileType::PicturePlot, "Picture Plot", "PICOCALC/PPLOT", kPplotExt, true, fourcc('P', 'C', 'P', 'P'), 1, 8, limits::kTypedFileBytes, b::PicoPlus2W},
+#if FXAI_MODE_DYNAGRAPH
+    // v1.26.0: .pcdyna v2 (una Dynamic Graph Memory; i v1 della v1.17.0 si leggono).
+    {FileType::DynaGraph, "Dyna Graph", "PICOCALC/DYNA", kDynaExt, true, fourcc('P', 'C', 'D', 'Y'), 2, 8, 64u * 1024u, b::PicoPlus2W},
+#else
     {FileType::DynaGraph, "Dyna Graph", "PICOCALC/DYNA", kDynaExt, true, fourcc('P', 'C', 'D', 'Y'), 1, 8, 64u * 1024u, b::PicoPlus2W},
+#endif
 #if FXAI_BOARD_PICO_PLUS_2W
     // v1.24.0: .pcrecur v2 (tre successioni per tipo, origine, stili; i v1 della v1.17.0 si leggono).
     {FileType::Recursion, "Recursion", "PICOCALC/RECUR", kRecurExt, true, fourcc('P', 'C', 'R', 'C'), 2, 8, 64u * 1024u, b::PicoPlus2W},

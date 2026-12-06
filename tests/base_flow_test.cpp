@@ -84,35 +84,42 @@ void spreadsheet(std::unique_ptr<testrig::Rig>& r) {
 }
 
 void dynaGraph(std::unique_ptr<testrig::Rig>& r) {
-    // v1.26.0: la funzione e' una riga della lista di Graph (selezionata per Dyna)
+    // v1.26.0: Dyna non e' piu' Base (flusso completo in dyna_flow_test); qui il giro della
+    // v1.17.0 sul controller nuovo: la funzione e' una riga della lista di Graph.
     r->ws().functions[0].expr = "A(X-1)^2-2";
     dyna::setSelected(r->ws().dyna, 0, true);
     r->type("6");
-    CHECK(r->fw.apps().activeId() == AppId::DynaGraph && screen<DynaGraphApp>(*r) == "main");
-    r->key(pk::F1);                                                         // DYNA
-    CHECK(screen<DynaGraphApp>(*r) == "anim");
+    CHECK(r->fw.apps().activeId() == AppId::DynaGraph && screen<DynaGraphApp>(*r) == "list");
+    r->key(pk::F4);                                                         // VAR
+    CHECK(screen<DynaGraphApp>(*r) == "var");
+    r->key(pk::F6);                                                         // DYNA
+    CHECK(screen<DynaGraphApp>(*r) == "draw");
     ticks(*r, 80);
-    r->key(pk::F2);                                                         // FASTER
+    r->key(pk::Break);                                                      // AC: menu della velocita'
+    r->key(pk::F4);                                                         // Fast, riprende
     CHECK(r->ws().dyna.speed == dyna::Speed::Fast);
-    r->key(pk::Break);                                                      // AC ferma
-    CHECK(screen<DynaGraphApp>(*r) == "stopped");
     r->key(pk::Esc);
-    CHECK(screen<DynaGraphApp>(*r) == "main");
+    CHECK(screen<DynaGraphApp>(*r) == "var");
     // Pitch 0: Argument ERROR, nulla cambia
-    r->key(pk::Down); r->key(pk::Down); r->key(pk::Down); r->key(pk::Down);   // Pitch
+    r->key(pk::F2);                                                         // SET
+    r->key(pk::Down); r->key(pk::Down);                                     // Pitch
     r->enter("0");
+    r->key(pk::Esc);
     CHECK(r->error());
     r->closeError();
     CHECK(r->ws().modeVars.dynaPitch == 1);
-    r->key(pk::Up); r->enter("1");                                          // Pitch di nuovo valido
-    r->key(pk::Up); r->key(pk::Up); r->key(pk::Up); r->enter("2");         // Start = 2 dal modulo
-    CHECK(r->ws().modeVars.dynaStart == 2);
-    r->key(pk::F5); r->key(pk::F2); r->enter("ONDA");
+    r->enter("1");                                                          // Pitch di nuovo valido
+    r->key(pk::Up); r->key(pk::Up); r->enter("2");                          // Start = 2
+    r->key(pk::Esc);
+    CHECK(r->ws().modeVars.dynaStart == 2 && screen<DynaGraphApp>(*r) == "var");
+    r->key(pk::Esc);                                                        // lista
+    r->key(pk::F8); r->type("3"); r->enter("ONDA");                         // OPTN SAVE·AS
     CHECK(fileExists("PICOCALC/DYNA/ONDA.pcdyna"));
     // Il file porta anche Start, End e Pitch: OPEN li rimette
-    r->key(pk::Up); r->enter("3");                                          // Start = 3 dal modulo, non salvato
+    r->key(pk::F4); r->key(pk::F2); r->enter("3"); r->key(pk::Esc);       // Start = 3, non salvato
     CHECK(r->ws().modeVars.dynaStart == 3);
-    r->key(pk::F5); r->key(pk::F1); r->key(pk::Enter);
+    r->key(pk::Esc);
+    r->key(pk::F8); r->type("2"); r->key(pk::Enter);                        // OPTN OPEN
     CHECK(!r->error() && r->ws().modeVars.dynaStart == 2 && r->ws().modeVars.dynaEnd == 5 &&
           r->ws().modeVars.dynaPitch == 1 && r->ws().dyna.speed == dyna::Speed::Fast);
     r->home();

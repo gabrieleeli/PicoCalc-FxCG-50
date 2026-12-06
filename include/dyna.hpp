@@ -196,6 +196,7 @@ public:
     // Locus: grafici da mostrare insieme al corrente (tutti quelli gia' disegnati, in ordine).
     std::vector<std::size_t> locus(std::size_t current) const;
     void markDrawn(std::size_t i);
+    void restart() { drawn_.assign(frames_.size(), false); }   // un disegno nuovo: il Locus ricomincia
     void clear() noexcept { frames_.clear(); drawn_.clear(); key_ = 0; }
 private:
     std::uint64_t key_{0};

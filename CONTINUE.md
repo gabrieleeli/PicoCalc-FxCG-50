@@ -345,8 +345,8 @@ BUILD_STATUS della v1.25.0). Fonte del manuale: PDF ufficiale v3.60
 | 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero, build di riferimento | fatta |
 | 1 | `docs/reports/ANALISI_FONTI_v1.26.0.md`: tabella DG-01…DG-40, decisioni Q1–Q14, differenze D1–D6 | fatta |
 | 2 | nucleo puro `fx::dyna`, `dyna_test`, `tests/dyna_reference.py` | fatta |
-| 3 | controller e integrazioni, `dyna_flow_test`, Dyna → Available | da fare (prossima) |
-| 4 | cancello | da fare |
+| 3 | controller e integrazioni, `dyna_flow_test`, Dyna → Available | fatta |
+| 4 | cancello | da fare (prossima) |
 | 5 | chiusura: VERSION 1.26.0, documentazione | da fare |
 
 Fase 2 (nucleo): `include/dyna.hpp` e `src/dyna.cpp` riscritti (BUILT-IN,
@@ -361,6 +361,28 @@ da correggere in fase 3 solo sulla Plus): i testi BUILT-IN di Graph
 `"Asin(Bx+C)"`… si leggono come arcoseno (`asin`), servono `"A sin(Bx+C)"`….
 Le lettere R, T, X, Y (ed e, i) non sono coefficienti (il parser non
 distingue maiuscole e minuscole): differenza da aggiungere in D7.
+
+Fase 3 (controller e integrazioni): `src/apps/dyna_app.cpp` riscritto (un
+solo file, come Recursion: lista Y1–Y20 condivisa, SELECT/DELETE/TYPE/VAR/
+BUILT-IN/RECALL, OPTN FORMAT/OPEN/SAVE·AS, VAR con SEL/SET/SPEED/DYNA, SET UP,
+V-Window con INITIAL/TRIG/STANDRD, disegno a passi con cache, Locus, Stop,
+Stop&Go, AC = Break con il menu della velocità e STORE, Fade I/O con OPTN,
+sfondo di Graph); `DynaGraphApp::Probe` in `include/apps.hpp`. Integrazioni,
+tutte dietro `FXAI_MODE_DYNAGRAPH` con il codice di prima nel ramo `#else`:
+comandi D SelOn/D SelOff/D Var/Y=Type/r=Type/ParamType/LocusOn/LocusOff/
+Y=DrawSpeedNorm/Y=DrawSpeedHigh/DrawDyna e `graphcmd::opensGraph`
+(`src/graph_commands.cpp`), Run-Matrix e Program aprono Dyna dopo DrawDyna,
+striscia «Dynamic Graph» con la parte Graph (`src/eactivity.cpp`), voce
+«DYNA MEM» in MEMORY, `.pcdyna` versione 2 (`src/typed_files.cpp`), errore
+E1 corretto in `src/apps/graph_app.cpp` (`FXAI_BOARD_PICO_PLUS_2W`). Registro:
+Dyna **Available** (`missing` vuoto), servizi GraphCore e Files, dati
+Functions/Lists/Graph, collegamenti Run-Matrix ⇄ Dyna e Program → Dyna.
+Test: `dyna_test` 23 voci (334 controlli, con `commands`), `dyna_flow_test`
+29 casi (113 controlli, E1 compreso); `base_flow_test`, `graph_cmd_v112_test`,
+`base_modes_test`, `apps_init_test`, `workspace_v117_test`, `architecture_test`
+(flag `FXAI_MODE_DYNAGRAPH` in `buildFlag`) aggiornati. Plus 96/96, Pico 2 W
+55/55. Le schermate 131–132 di `tests/sim/base_v117.txt` (Dyna Base) vanno
+viste nel cancello (fase 4): la modalità è cambiata.
 
 La v1.25.0 (branch `claude/happy-cray-ux0q5d`, fasi 1–7) è unita in `main`
 con la PR #9. Cancello della v1.25.0: test Plus 93/93 e Pico 2 W 55/55, anche

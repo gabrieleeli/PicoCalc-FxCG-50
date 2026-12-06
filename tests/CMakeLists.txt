@@ -86,7 +86,7 @@ endif()
 # v1.26.0: Dyna Graph alla parita' delle sezioni 5-42...5-44 (nucleo con il riferimento
 # Python indipendente e flusso dei tasti, solo Pimoroni Pico Plus 2 W)
 if("FXAI_MODE_DYNAGRAPH=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
-  list(APPEND FXAI_TESTS dyna_test)
+  list(APPEND FXAI_TESTS dyna_test dyna_flow_test)
 endif()
 # v1.18.0: Statistics alla parita' del capitolo 6 (flusso dell'interfaccia, solo Pimoroni Pico Plus 2 W)
 if("FXAI_SERVICE_STATFULL=1" IN_LIST FXAI_FEATURE_DEFINITIONS)

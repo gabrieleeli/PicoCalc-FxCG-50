@@ -339,6 +339,41 @@ void varsDyna() {
     CHECK(runCalculation(*ws, "d_end-d_start").value.real() == 5);
 }
 
+// DG-36: comandi di Run-Matrix e dei programmi (8-20, 8-41, 8-55, 8-56); tutto o niente.
+void commands() {
+    auto ws = std::make_unique<Workspace>();
+    ws->functions[2].expr = "Ax+B";
+    CHECK(graphcmd::isCommand("D SelOn 3") && graphcmd::isCommand("DrawDyna") && graphcmd::isCommand("Y=DrawSpeedHigh"));
+    CHECK(!graphcmd::opensGraph("D SelOn 3") && !graphcmd::opensGraph("DrawDyna") && graphcmd::opensGraph("Plot 1,2"));
+    CHECK_THROWS(runCalculation(*ws, "DrawDyna"));                          // No item is selected
+    CHECK(runCalculation(*ws, "D SelOn 3").graphics && dyna::selected(ws->dyna, 2));
+    CHECK_NOTHROW(runCalculation(*ws, "D Var C"));
+    CHECK(ws->dyna.variable == 'C');
+    CHECK_THROWS(runCalculation(*ws, "DrawDyna"));                          // No Variable (C non c'e')
+    CHECK_NOTHROW(runCalculation(*ws, "D Var B"));
+    CHECK_THROWS(runCalculation(*ws, "D SelOn 21"));                        // Argument ERROR
+    CHECK_THROWS(runCalculation(*ws, "D Var 3"));                           // Syntax ERROR
+    CHECK_NOTHROW(runCalculation(*ws, "LocusOn"));
+    CHECK_NOTHROW(runCalculation(*ws, "Y=DrawSpeedHigh"));
+    CHECK(ws->dyna.locus && ws->dyna.drawSpeed == dyna::DrawSpeed::High);
+    CHECK_NOTHROW(runCalculation(*ws, "LocusOff"));
+    CHECK_NOTHROW(runCalculation(*ws, "Y=DrawSpeedNorm"));
+    CHECK(!ws->dyna.locus && ws->dyna.drawSpeed == dyna::DrawSpeed::Norm);
+    CHECK_NOTHROW(runCalculation(*ws, "r=Type"));
+    CHECK(ws->graph.settings.funcType == GraphType::Polar);
+    CHECK_NOTHROW(runCalculation(*ws, "ParamType"));
+    CHECK(ws->graph.settings.funcType == GraphType::Param);
+    CHECK_NOTHROW(runCalculation(*ws, "Y=Type"));
+    CHECK(ws->graph.settings.funcType == GraphType::Y);
+    ws->modeVars.dynaPitch = 0;
+    CHECK_THROWS(runCalculation(*ws, "DrawDyna") );                         // Argument ERROR: intervallo
+    CHECK(!ws->dyna.drawRequest);
+    ws->modeVars.dynaPitch = 1;
+    CHECK(runCalculation(*ws, "DrawDyna").graphics && ws->dyna.drawRequest && ws->graph.commandGraphs.empty() && !ws->graph.commandScreen);
+    CHECK_NOTHROW(runCalculation(*ws, "D SelOff 3"));
+    CHECK(!dyna::selected(ws->dyna, 2));
+}
+
 // DG-39: .pcdyna v2 e v1 (v1.17.0).
 void fileV1V2() {
     auto ws = std::make_unique<Workspace>();
@@ -460,6 +495,7 @@ int main() {
     memoryStoreReplace();
     memoryRoundtrip();
     varsDyna();
+    commands();
     fileV1V2();
     sectionV1V2();
     return testutil::finish("dyna_test");

@@ -2106,6 +2106,10 @@ void ProgramApp::key(Context& ctx, const KeyEvent& ev) {
             toEdit(ctx, v);
             return;
         }
+#if FXAI_MODE_DYNAGRAPH
+        // v1.26.0: dopo DrawDyna il tasto del grafico apre il disegno di Dyna.
+        if (a == ActGraph && v.host && !v.host->commands.empty() && ctx.ws.dyna.drawRequest) { ctx.open(AppId::DynaGraph); return; }
+#endif
         if (a == ActGraph && v.host && !v.host->commands.empty()) { ctx.open(AppId::Graph); return; }
         if (v.finished && (ev.is(Key::Exit) || ev.is(Key::Exe))) {
             leaveRun(v);
