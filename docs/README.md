@@ -1,9 +1,14 @@
 # Documentazione
 
-## Documenti attuali (v1.26.0)
+## Documenti attuali (v1.27.0)
 
 | Documento | Contenuto |
 |---|---|
+| [reports/ANALISI_FONTI_v1.27.0.md](reports/ANALISI_FONTI_v1.27.0.md) | v1.27.0: Conic Graphs, i 30 modelli RECT/POL/PARAM con la fonte e la certezza, voci CG-01…CG-75 (liste, coefficienti, Modify, grafico, G-Solve, integrazioni), decisioni Q1–Q21, differenze D1–D9, formule, risposte del proprietario |
+| [reports/SVILUPPO_v1.27.0.md](reports/SVILUPPO_v1.27.0.md) | v1.27.0: che cosa cambia e dove, copertura CG-01…CG-75 con i test, decisioni Q22–Q26, errori E1–E2 con i test, tempo del disegno, firmware e memoria, cancello |
+| [CONIC_GRAPHS.md](CONIC_GRAPHS.md) | v1.27.0 (Plus): guida di Conic Graphs alla parità: modelli, coefficienti, Modify, grafico, G-Solve, file e strisce, differenze |
+| [HARDWARE_TEST_v1.27.0.md](HARDWARE_TEST_v1.27.0.md) | collaudo della v1.27.0: aggiornamento, Pico 2 W invariato, liste e disegno, Modify, TRACE/ZOOM/SKETCH/PAN/FORMAT, G-Solve, file e ritorno alla v1.26.0 (HW-463…HW-484) |
+| [releases/v1.27.0.md](releases/v1.27.0.md) | note di rilascio della v1.27.0 |
 | [reports/ANALISI_FONTI_v1.26.0.md](reports/ANALISI_FONTI_v1.26.0.md) | v1.26.0: Dyna Graph (5-42…5-44), voci DG-01…DG-40 (lista e menu, VAR e intervallo, disegno, Setup e Locus, Dynamic Graph Memory, integrazioni), decisioni Q1–Q14, differenze D1–D7, tolleranze |
 | [reports/SVILUPPO_v1.26.0.md](reports/SVILUPPO_v1.26.0.md) | v1.26.0: che cosa cambia e dove, copertura DG-01…DG-40 con i test, decisioni Q15–Q21, errori E1–E3 con i test, tempo del fotogramma, firmware e memoria, cancello |
 | [DYNA_GRAPH.md](DYNA_GRAPH.md) | v1.26.0 (Plus): guida di Dyna Graph alla parità: lista, VAR, disegno, Setup e Locus, Dynamic Graph Memory e file, comandi, differenze |

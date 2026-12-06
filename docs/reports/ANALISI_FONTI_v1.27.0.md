@@ -12,7 +12,7 @@ degli script della v1.26.0 identiche, `architecture_test` verde con le 23
 modalità. Ogni modifica ai file comuni è dietro `FXAI_BOARD_PICO_PLUS_2W` o
 `FXAI_MODE_CONICGRAPHS` con il codice di prima nel ramo `#else`, oppure in
 file compilati solo per la Plus. **Geometry non cambia**: le funzioni
-esistenti di `fx::conicmath` restano bit per bit (solo aggiunte), i test di
+di `fx::conicmath` non cambiano (Q21), i test di
 Geometry della v1.26.0 restano verdi senza modifiche.
 
 Regole che non cambiano ([CONTINUE.md](../../CONTINUE.md)): documenti,
@@ -306,7 +306,7 @@ tasti veri (fase 3). Un caso per voce.
 | CG-71 | (Q18) | Sezione **`0x0108` v2** (la v1 si legge); tornando alla v1.26.0 la v2 resta conservata e isolata (Conic riparte dai valori iniziali), ritornando alla v1.27.0 si rilegge intatta | P | codec con versione | `conic_test` `sectionV1V2`; `workspace_v117_test` (record v1.26.0 ↔ v1.27.0); `fuzz_modes`, `fuzz_workspace` |
 | CG-72 | — | Registro: Conic Graphs **Available**, `missing` vuoto, descrizione nuova; servizi e dati (Graph per COPY, Strings no) | P | `app_registry.cpp` | `apps_init_test`, `base_modes_test`, `architecture_test` |
 | CG-73 | — | Pico 2 W: nessuna modifica (immagine identica salvo la versione, voce Planned della v1.16.0) | F | rami `#else` | `architecture_test`; confronto della mappa e dell'UF2 (fase 4) |
-| CG-74 | — | Geometry: uscita invariata (funzioni esistenti di `fx::conicmath` bit per bit; solo aggiunte) | F | | `conic_math_test`, `geometry_conic_*_test` invariati |
+| CG-74 | — | Geometry: uscita invariata (nessuna riga di `fx::conicmath` cambiata, Q21) | F | | `conic_math_test`, `geometry_conic_*_test` invariati |
 | CG-75 | α-4 | Elenco degli errori della modalità: Range ERROR (CG-41), Too Many Variables (CG-36), Expression in use (CG-39), Math ERROR delle condizioni (CG-27, CG-37), Not Found (CG-62/63), Data ERROR dei file e delle sezioni (CG-70/71); ogni messaggio con un test | P | | `conic_flow_test` `errorsCatalogue` |
 
 Le voci CG-76…CG-90 sono **riservate** alle voci che la fase 2 o la fase 3

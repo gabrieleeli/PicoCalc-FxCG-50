@@ -1,7 +1,47 @@
-# Build status — v1.26.0 (Dyna Graph alla parità sulla Plus; Raspberry Pi Pico 2 W congelato)
+# Build status — v1.27.0 (Conic Graphs alla parità sulla Plus; Raspberry Pi Pico 2 W congelato)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.26.0" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.27.0" descrivono le build delle versioni precedenti.
+
+## v1.27.0 — branch `claude/eloquent-meitner-ykb4h4`
+
+Build con `scripts/build.sh --board <scheda>` (Release, `-O2` con gli stessi
+elenchi `-Os` della v1.26.0), Pico SDK 2.2.0, `gcc-arm-none-eabi` 13.2.1.
+Novità solo sulla Plus ([reports/SVILUPPO_v1.27.0.md](reports/SVILUPPO_v1.27.0.md)):
+Conic Graphs alla parità (Available), `.pcconic` e sezione `0x0108` versione
+2. **Nessuna prova su hardware.**
+
+> **Raspberry Pi Pico 2 W congelato**: 1 957 784 byte, **identico alla
+> v1.26.0** salvo la versione: **4 byte** diversi, la cifra «6» → «7» nelle
+> quattro stringhe di «1.26.0»; i **6 119 simboli di `arm-none-eabi-nm` agli
+> stessi indirizzi** della build di riferimento della v1.26.0 (`9f24db2`); con
+> `VERSION` ancora 1.26.0 l'immagine era identica byte per byte. 55/55 test;
+> le 358 schermate di tutti gli script identiche pixel per pixel tra i
+> simulatori compilati da `9f24db2` e da questo codice (con `VERSION` 1.27.0
+> la 295 cambia solo nella cifra della versione).
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (8 058 880 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 916 288 byte) |
+| Partizione | invariata (0x000000–0xEFBFFF, record 0xEFF000) | 2 MB, invariata |
+| Immagine flash | **4 029 132 byte** (`__flash_binary_end` = `0x103D7ACC`) = 25 % della partizione; budget 90 % = 14 141 030 B: restano **10 111 898 B**; nessun soffitto; righe informative: il controllo in sola lettura del record della v1.8.0 resta attivo per altri **34 100 B** (0x3E0000), quello del superblocco del LittleFS per altri 169 268 B (0x401000); **+43 572 byte** sulla v1.26.0 (3 985 560 B: nucleo e controller di Conic Graphs) | **1 957 784 byte**, come la v1.26.0 |
+| RAM statica | `__end__` = `0x2004CEE8`, **+48 B** (317 160 B di `.data/.bss`): lo stato di Conic Graphs nel Workspace | invariata |
+| Frame di stack | massimo invariato `conicmath::recognize` **4 576 B**; il più grande nuovo `ConicGraphsApp::key` **1 296 B** | invariati |
+| Warning | **nessuno** del compilatore | nessuno |
+| SHA-256 dell'UF2 locale | `b99a1a7974a001f80603535d6b340b89bb937c746ad821f55ddcd8b711033c2d` | `da99fba903edbff84faf933bde09cef2d95b0ad5dee92cca9efb2da75a77be82` |
+
+### Test
+
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | **99/99** (nuovi: `conic_test` 52 572 controlli, `conic_flow_test` 204, **`conic_reference_py`**; `architecture_test` 3 957) | **55/55** (`architecture_test` 2 698) |
+| AddressSanitizer + UBSan (`--sanitize`) | **99/99**, ripetuto dopo la correzione E1, nessun rapporto | **55/55** |
+| ThreadSanitizer (`--tsan`) | superato (`mem_pools_tsan`) | superato |
+| Relay AI (Python, `unittest`) | 15/15 | — |
+| Fuzzing (≥ 300 s per harness nuovo o toccato) | **`fuzz_conic`** 5 820 923 esecuzioni (330 s) dopo E1 (il primo giro: 1 243 casi in tre classi, una del nucleo, due dell'harness; tre fixture); `fuzz_modes` 1 345 297 (329 s), `fuzz_ui` 19 080 (328 s), `fuzz_workspace` 2 235 236 (328 s), `fuzz_typedfile` 144 784 199 (330 s), `fuzz_eactivity` 4 755 (324 s). **Nessun crash, timeout o artefatto** | — |
+| Compatibilità | sezione `0x0108` v1 e `.pcconic` v1 letti; la v1.26.0 conserva la sezione v2 (`conic_test` `sectionV1V2`, `fileV1V2`) | record della v1.26.0 come prima |
+| Simulatore (`tools/sim_compare.py`) | **359 identiche a `docs/screenshots`**: 329 identiche alla v1.26.0, 22 nuove (354–375, `conic_v127.txt`), 8 rifatte per un cambiamento voluto (105, 351 CONICS in MEMORY; 128, 172 menu; 136–138 Conic, `base_v117.txt` adattato; 295 la versione) | 358 schermate: 357 identiche alla v1.26.0, la 295 diversa solo nella cifra della versione |
+| Tempo del disegno (PC, `conic_flow_test`) | ridisegno completo dell'iperbole con la cornice 0,06 ms | — |
 
 ## v1.26.0 — branch `claude/charming-lamport-o8enbn`
 

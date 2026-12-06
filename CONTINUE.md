@@ -2,14 +2,14 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
-> **v1.27.0 IN CORSO — Conic Graphs alla parità (5-48/5-49, 5-59…5-61,
-> Modify 5-36…5-38) → Available, solo sulla Pimoroni Pico Plus 2 W.** Branch
-> **`claude/eloquent-meitner-ykb4h4`** (base `main` = `af59b99`: la v1.26.0
-> `9f24db2` più il caricamento e la rimozione del manuale italiano, nessun
-> file del progetto cambiato). Fonte: Guida dell'utilizzatore fx-CG50 in
-> italiano (software 3.00), letta dalla storia di git (`b527364`) solo come
-> descrizione del comportamento, mai di nuovo nell'albero. Il punto di ripresa
-> è la §2 qui sotto.
+> **v1.27.0 FATTA — Conic Graphs alla parità (5-48/5-49, 5-59…5-61, Modify
+> 5-36…5-38), Available, solo sulla Pimoroni Pico Plus 2 W.** Branch
+> **`claude/eloquent-meitner-ykb4h4`** (fasi 0–5, base `main` = `af59b99`);
+> **PR e tag `v1.27.0` non ancora fatti**: solo con la conferma del
+> proprietario. Prossima: **Financial v1.28.0**. Il punto di ripresa è la §2.
+> Fonte della v1.27.0: Guida dell'utilizzatore fx-CG50 in italiano (software
+> 3.00), letta dalla storia di git (`b527364`) solo come descrizione del
+> comportamento, mai di nuovo nell'albero.
 >
 > **v1.26.0 FATTA — Dyna Graph alla parità (5-42…5-44), Available.**
 > Branch `claude/charming-lamport-o8enbn`, unita in `main` con la **PR #10**;
@@ -124,11 +124,11 @@ Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
 (niente codice, grafica o testi copiati da Casio); `ANALISI_FONTI_v<ver>.md`
 con la tabella di parità **prima** del codice; un test per voce; una modalità è
 Available solo con la tabella completa; nessun «TESTED ON HARDWARE» senza prova
-fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-462**).
+fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-484**).
 Plus: immagine < 90 % della partizione (fino a 0xEFC000; controllo bloccante);
 dalla v1.24.0 nessun soffitto (le righe informative di
 `check_firmware_size.cmake` dicono fin dove arriva il controllo in sola
-lettura della flash vecchia). Schermate nuove dalla **354** (v1.27.0); prove su hardware dalla **HW-463**.
+lettura della flash vecchia). Schermate nuove dalla **376** (v1.28.0); prove su hardware dalla **HW-485**.
 
 ### Decisioni prese
 
@@ -255,6 +255,21 @@ lettura della flash vecchia). Schermate nuove dalla **354** (v1.27.0); prove su 
 
 ## 1. Stato attuale
 
+**v1.27.0** (sopra la v1.26.0, branch `claude/eloquent-meitner-ykb4h4`): sulla
+**Pimoroni Pico Plus 2 W** Conic Graphs è alla parità con la fx-CG50 ed è
+**Available**: F1 RECT, F2 POL, F3 PARAM con i **30 modelli** (9 + 15 + 6,
+fonti e certezza in ANALISI_FONTI §2, modelli ricostruiti confermati dal
+proprietario), coefficienti con le condizioni, MODIFY con Step, sagoma tenue
+e COPY verso Graph, SHIFT 5 FORMAT, SHIFT F1 TRACE, SHIFT F2 ZOOM, SHIFT F3
+V-WIN, SHIFT F4 SKETCH, OPTN PAN, SET UP di Graph, SHIFT F5 G-SOLVE per tipo
+anche per POL e PARAM, strisce Conics Graph/Editor, CONICS in MEMORY,
+`.pcconic` e sezione `0x0108` v2. `fx::conicmath` non toccato (Geometry
+identica). Correzione E1 (rami con valori estremi). Copertura CG 75/75; Plus
+4 029 132 B (+43 572), Pico 2 W 1 957 784 B identico alla v1.26.0 salvo i 4
+byte della versione. Rapporti: `docs/reports/ANALISI_FONTI_v1.27.0.md`,
+`docs/reports/SVILUPPO_v1.27.0.md`; guida `docs/CONIC_GRAPHS.md`; collaudo
+`docs/HARDWARE_TEST_v1.27.0.md` (HW-463…HW-484, nessuna prova fisica).
+
 **v1.26.0** (sopra la v1.25.0, branch `claude/charming-lamport-o8enbn`): sulla
 **Pimoroni Pico Plus 2 W** Dyna Graph è alla parità con le sezioni 5-42…5-44
 ed è **Available**: lista Y1–Y20 condivisa con Graph con la selezione
@@ -354,7 +369,7 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.0 Stato del branch `claude/eloquent-meitner-ykb4h4` (v1.27.0 in corso)
+### 2.0 Stato del branch `claude/eloquent-meitner-ykb4h4` (v1.27.0 fatta)
 
 Obiettivo: **Conic Graphs alla parità completa** con la fx-CG50 → Available,
 solo sulla Pimoroni Pico Plus 2 W (Pico 2 W congelato: immagine identica
@@ -384,10 +399,10 @@ compilatore.
 |---|---|---|
 | 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero, build di riferimento | fatta |
 | 1 | `docs/reports/ANALISI_FONTI_v1.27.0.md`: 30 modelli (9 RECT, 15 POL, 6 PARAM) con fonte e certezza, tabella CG-01…CG-75, decisioni Q1–Q21, differenze D1–D8 | fatta; modelli incerti **confermati** dal proprietario (§10: P1, P3, L4, L9, L13–L15, riga E=1 fissa, condizioni di L5–L7) |
-| 2 | nucleo puro (`fx::conic` sopra `fx::conicmath`, nessuna funzione di `conicmath` cambiata), `conic_test` (37 casi, 52 568 controlli), `tests/conic_reference.py --check` (50 casi, 35 condizioni) | fatta: Plus 98/98; `conic_app.cpp` solo adattato al nucleo (stessa Base), la fase 3 lo riscrive |
+| 2 | nucleo puro (`fx::conic` sopra `fx::conicmath`, nessuna funzione di `conicmath` cambiata), `conic_test` (47 casi, 52 568 controlli), `tests/conic_reference.py --check` (50 casi, 35 condizioni) | fatta: Plus 98/98; `conic_app.cpp` solo adattato al nucleo (stessa Base), la fase 3 lo riscrive |
 | 3 | controller `src/apps/conic_app.cpp` riscritto (lista con formule a due livelli e icone, coefficienti con le condizioni, MODIFY con Step, sagoma tenue e COPY, SHIFT F1–F5, OPTN PAN, SHIFT 5 FORMAT, SET UP), `ConicGraphsApp::Probe`, strisce (`stripentry::ConicsGraph/ConicsEditor`), voce CONICS di MEMORY, `.pcconic` v2, registro **Available**; `conic_flow_test` (38 casi, 204 controlli) | fatta: Plus 99/99, Pico 2 W 55/55 |
 | 4 | cancello (con `VERSION` ancora 1.26.0) | fatta: Plus 99/99, Pico 2 W 55/55, anche ASan/UBSan e TSan (nessun rapporto; Plus ripetuta dopo E1); fuzzing senza artefatti: `fuzz_conic` nuovo (il primo giro ha trovato **E1**: con A = 1E300 i rami avevano un intervallo infinito; fixture `tests/fixtures/fuzz/fuzz_conic_branch_{1,2,3}.bin`, test `branchesExtremeValues`; rifatto 5 820 923 esecuzioni in 330 s), `fuzz_modes` 1 345 297 (329 s), `fuzz_ui` 19 080 (328 s), `fuzz_workspace` 2 235 236 (328 s), `fuzz_typedfile` 144 784 199 (330 s), `fuzz_eactivity` 4 755 (324 s); simulatore Plus 359 schermate identiche (22 nuove 354–375 in `tests/sim/conic_v127.txt`; rifatte per un cambiamento voluto 128 e 172 menu senza il triangolo di Conic, 136–138 Conic con `base_v117.txt` adattato, 105 e 351 MEMORY con CONICS); Pico 2 W: le 358 schermate degli script identiche tra il simulatore di `9f24db2` e questo; firmware senza warning: Plus **4 029 132 B** (+43 572 sulla v1.26.0; 10 111 898 B al budget del 90 %; 34 100 B alla riga informativa 0x3E0000), RAM statica +48 B, frame di stack massimo invariato (`conicmath::recognize` 4 576 B), il più grande nuovo `ConicGraphsApp::key` 1 296 B; Pico 2 W **identico byte per byte** alla build di riferimento della v1.26.0; ridisegno completo sul PC 0,06 ms; relay 15/15 |
-| 5 | chiusura: VERSION 1.27.0, `docs/CONIC_GRAPHS.md`, HARDWARE_TEST da HW-463, SVILUPPO, note, CHANGELOG, BUILD_STATUS, FEATURE_MATRIX, ROADMAP, README | da fare |
+| 5 | chiusura: `VERSION` 1.27.0, `docs/CONIC_GRAPHS.md`, `docs/HARDWARE_TEST_v1.27.0.md` (HW-463…HW-484), `docs/reports/SVILUPPO_v1.27.0.md`, `docs/releases/v1.27.0.md`, CHANGELOG, BUILD_STATUS, FEATURE_MATRIX, ROADMAP, FILE_FORMATS, STORAGE (sezione `0x0108` v2), README | fatta: Pico 2 W ricompilato con 4 byte diversi dalla v1.26.0 (la cifra «6» → «7»), 6 119 simboli agli stessi indirizzi, 357 delle 358 schermate identiche (la 295 solo nella cifra); Plus 4 029 132 B, la 295 rifatta, 359 schermate identiche; test 99/99 e 55/55 |
 
 ### 2.1 Stato del branch `claude/charming-lamport-o8enbn` (v1.26.0 fatta)
 
@@ -491,17 +506,35 @@ nuove 318–339.
 
 1. Fatto: tag e release `v1.25.0`; PR #10 unita in `main`, tag e release
    `v1.26.0` (note in `docs/releases/v1.26.0.md`) con `release.yml`.
-2. **v1.27.0 — Conic Graphs** (IN CORSO, §2.0): fasi 1–5 sul branch
-   `claude/eloquent-meitner-ykb4h4`; schermate dalla **354**, prove su
-   hardware dalla **HW-463**; il Pico 2 W resta congelato. Niente PR né tag
-   senza la conferma del proprietario.
-3. **Collaudo fisico** appena c'è la PicoCalc: HW-417…HW-440 (v1.25.0) e
-   HW-441…HW-462 (v1.26.0), in particolare la fluidità dell'animazione e del
+2. **v1.27.0 — Conic Graphs**: fatta (§2.0) sul branch
+   `claude/eloquent-meitner-ykb4h4`. **Da fare con la conferma del
+   proprietario**: PR verso `main`, poi tag e release `v1.27.0` con
+   `release.yml` (note in `docs/releases/v1.27.0.md`).
+3. **v1.28.0 — Financial** (cap. 7): tabella di parità prima del codice;
+   schermate dalla **376**, prove su hardware dalla **HW-485**; il Pico 2 W
+   resta congelato.
+4. **Collaudo fisico** appena c'è la PicoCalc: HW-417…HW-440 (v1.25.0),
+   HW-441…HW-462 (v1.26.0) e HW-463…HW-484 (v1.27.0: leggibilità delle
+   formule a due livelli e delle icone, HW-465; tempo del disegno, HW-469), in particolare la fluidità dell'animazione e del
    Locus con 100 grafici sul Cortex-M33 (HW-456, HW-457), i tempi del
    ridisegno con 20 coniche e 10 luoghi (HW-440) e la schermata Formule
    (HW-431).
 
-### 2.3 Riferimenti rapidi del codice della v1.25.0
+### 2.3 Riferimenti rapidi del codice della v1.27.0 (Conic Graphs)
+
+- Nucleo: `include/conic.hpp`, `src/conic.cpp` (`Model` R1…R9, L1…L15,
+  P1…P6; `letters`, `condition`, `check`, `canonicalOf`, `quadricOf`,
+  `branches`/`point` con `SamplesPerBranch` 400, `traceValues`, `solveMenu`,
+  `solve`, `modifyStep`/`modifySet`, `graphCopy`, codifica v1/v2); sopra
+  `fx::conicmath` invariato.
+- Controller: `src/apps/conic_app.cpp` (`kMarkup` delle formule a due
+  livelli, `drawIcon`, `Mode` View/Trace/Pointer/Results/Modify/Pan),
+  `ConicGraphsApp::Probe` in `include/apps.hpp`.
+- Test: `tests/conic_test.cpp`, `tests/conic_flow_test.cpp`,
+  `tests/conic_reference.py` (`--check`), `tools/fuzz/fuzz_conic.cpp`;
+  simulatore `tests/sim/conic_v127.txt` (354–375).
+
+### 2.4 Riferimenti rapidi del codice della v1.25.0
 
 - Nucleo analitico: `include/geometry_analytic.hpp` (tolleranze `EpsYes` 1e-9,
   `EpsDegenerate` 1e-12, `MaxDenominator` 10000, `MaxEquation` 128).

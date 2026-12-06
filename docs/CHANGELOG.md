@@ -1,5 +1,51 @@
 # Changelog
 
+## v1.27.0 — Conic Graphs alla parità (Available)
+
+Base: `main` = `af59b99` (v1.26.0). **Solo Pimoroni Pico Plus 2 W**; il
+**Raspberry Pi Pico 2 W resta congelato** (Conic Graphs non è nella sua
+immagine, identica alla v1.26.0 salvo la versione: **4 byte** diversi, la
+cifra «6» → «7» nelle quattro stringhe di «1.26.0»; stessi 6 119 simboli agli
+stessi indirizzi; le 358 schermate degli script identiche salvo la cifra della
+versione nella 295). Il modulo comune `fx::conicmath` non cambia: Geometry è
+identica. Analisi:
+[reports/ANALISI_FONTI_v1.27.0.md](reports/ANALISI_FONTI_v1.27.0.md) (30
+modelli con fonte e certezza, voci CG-01…CG-75, decisioni Q1–Q21,
+differenze D1–D9); rapporto:
+[reports/SVILUPPO_v1.27.0.md](reports/SVILUPPO_v1.27.0.md); guida:
+[CONIC_GRAPHS.md](CONIC_GRAPHS.md); formati: [FILE_FORMATS.md](FILE_FORMATS.md),
+[STORAGE.md](STORAGE.md). **Nessuna prova su hardware fisico**: procedura
+[HARDWARE_TEST_v1.27.0.md](HARDWARE_TEST_v1.27.0.md) (HW-463…HW-484).
+
+### Nuovo (solo Pimoroni Pico Plus 2 W)
+- **Conic Graphs Available** (5-48/5-49): F1 RECT, F2 POL, F3 PARAM con i
+  **30 modelli** (9 cartesiani, 15 polari, 6 parametrici), formule su due
+  livelli e icone; coefficienti con le **condizioni** mostrate, valori
+  condivisi per lettera, F6 DRAW e «Math ERROR» con la condizione violata.
+- **MODIFY** (5-36…5-38): Step, riga in magenta, ← → con il grafico di prima
+  tenue, valori scritti, «Too Many Variables», OPTN › COPY verso Graph con
+  «Expression in use».
+- Grafico con **SHIFT F1 TRACE** (X/Y, R/θ, T), **SHIFT F2 ZOOM**, **SHIFT
+  F3 V-WIN**, **SHIFT F4 SKETCH**, **OPTN › PAN**, **SHIFT 5 FORMAT**,
+  **SHIFT MENU SET UP**; V-Window e Setup di Graph condivisi.
+- **SHIFT F5 G-SOLVE** per tipo della curva (5-59…5-61), anche per POL e
+  PARAM: FOCUS, VERTEX, LENGTH, e, DIRECTX, SYMMETRY, CENTER, RADIUS,
+  ASYMPT, X-ICEPT, Y-ICEPT, con ← → ed EXE.
+- Strisce **Conics Graph**/**Conics Editor**, voce **CONICS** in MEMORY,
+  `.pcconic` e sezione **`0x0108` versione 2** (la v1 si legge; la v1.26.0
+  conserva la sezione v2 senza leggerla).
+
+### Corretto
+- E1 (sviluppo): con coefficienti estremi accettati dalle condizioni
+  l'intervallo dei rami delle parabole e delle iperboli era infinito.
+
+### Test
+- `conic_test` (48 casi, 52 572 controlli, con il riferimento Python
+  `tests/conic_reference.py --check`), `conic_flow_test` (38 casi);
+  `fuzz_conic` nuovo. Plus 99/99, Pico 2 W 55/55, anche con ASan/UBSan e TSan;
+  fuzzing ≥ 300 s senza artefatti; simulatore: 359 schermate identiche (nuove
+  354–375); relay 15/15.
+
 ## v1.26.0 — Dyna Graph alla parità (Available)
 
 Base: `main` = `5f6a30a` (v1.25.0). **Solo Pimoroni Pico Plus 2 W**; il
