@@ -146,5 +146,5 @@ tempi sono da misurare (HW-469).
 - Prove su hardware (HW-463…HW-484): nessuna. In particolare la leggibilità
   delle formule a due livelli e delle icone sul pannello (HW-465) e il tempo
   del disegno sul Cortex-M33 (HW-469).
-- PR verso `main`, tag e release `v1.27.0`: in attesa della conferma del
-  proprietario.
+- PR #11 verso `main` (unita in `800b325`), tag e release `v1.27.0` con
+  `release.yml` (run 47702575110): avviati su richiesta del proprietario (6 dicembre 2026).
