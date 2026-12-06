@@ -336,12 +336,14 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 Base `main` = `5f6a30a` (v1.25.0, merge della PR #9). Build di riferimento
 della v1.25.0 delle due schede in un worktree separato (fase 0), per i
-confronti finali.
+confronti finali: Plus **3 950 704 B**, Pico 2 W **1 957 784 B** (come
+BUILD_STATUS della v1.25.0). Fonte del manuale: PDF ufficiale v3.60
+(`fx-CG50_Soft_v360_EN.pdf` da casio.com), §5-42…5-45 alle pp. 183–186.
 
 | Fase | Che cosa | Stato |
 |---|---|---|
 | 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero, build di riferimento | fatta |
-| 1 | `docs/reports/ANALISI_FONTI_v1.26.0.md`: tabella DG, decisioni Q, differenze D | da fare |
+| 1 | `docs/reports/ANALISI_FONTI_v1.26.0.md`: tabella DG-01…DG-40, decisioni Q1–Q14, differenze D1–D6 | fatta |
 | 2 | nucleo puro `fx::dyna`, `dyna_test`, `tests/dyna_reference.py` | da fare |
 | 3 | controller e integrazioni, `dyna_flow_test`, Dyna → Available | da fare |
 | 4 | cancello | da fare |
