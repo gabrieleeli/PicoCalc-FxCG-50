@@ -4,14 +4,14 @@ Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
 > **v1.26.0 FATTA — Dyna Graph alla parità (5-42…5-44), Available.**
 > Branch **`claude/charming-lamport-o8enbn`** (fasi 0–5, base `main` =
-> `5f6a30a`), **non ancora unita**: PR verso `main` e tag `v1.26.0` solo con
-> la conferma del proprietario. Prossima: **Conic Graphs v1.27.0** sul modulo
+> `5f6a30a`), unita in `main` con la **PR #10**; tag e release `v1.26.0`
+> pubblicati con `.github/workflows/release.yml` (azione «publish») su
+> conferma del proprietario. Prossima: **Conic Graphs v1.27.0** sul modulo
 > comune `fx::conicmath`. Il punto di ripresa è la §2 qui sotto.
 
 Ultimo rilascio chiuso: **v1.25.0 — geometria analitica completa del piano in
 Geometry** (solo Pimoroni Pico Plus 2 W), unita in `main` con la PR #9
-(`5f6a30a`); il tag `v1.25.0` **non esiste ancora** (lo crea il proprietario
-con `.github/workflows/release.yml`, azione «publish», quando lo conferma).
+(`5f6a30a`), tag e release `v1.25.0` pubblicati il 6 dicembre 2026.
 Rapporti: `docs/reports/ANALISI_FONTI_v1.25.0.md` (voci GA-01…GA-84, decisioni
 D1–D15, tolleranze, formato `.pcgeo` v3), `docs/reports/SVILUPPO_v1.25.0.md`
 (che cosa cambia, copertura GA 84/84, decisioni D16–D26, errori E1–E4 con i
@@ -447,10 +447,8 @@ nuove 318–339.
 
 ### 2.2 Da fare, in quest'ordine
 
-1. **Con la conferma del proprietario**: il tag `v1.25.0` con il workflow
-   `release.yml` (azione «publish», note in `docs/releases/v1.25.0.md`); poi
-   la PR di `claude/charming-lamport-o8enbn` verso `main` e il tag `v1.26.0`
-   (note in `docs/releases/v1.26.0.md`).
+1. Fatto: tag e release `v1.25.0`; PR #10 unita in `main`, tag e release
+   `v1.26.0` (note in `docs/releases/v1.26.0.md`) con `release.yml`.
 2. **v1.27.0 — Conic Graphs (5-50)** sul modulo comune `fx::conicmath`
    della v1.25.0: forme polari e parametriche, direttrice, asse, latus
    rectum, ZOOM; tabella di parità prima del codice; schermate dalla **354**,

@@ -144,4 +144,4 @@ a passi con un budget di 20 ms per tick e la tastiera resta pronta.
 
 - Prove su hardware (HW-441…HW-462): nessuna. In particolare la fluidità
   dell'animazione e del Locus con 100 grafici sul Cortex-M33 (HW-456, HW-457).
-- PR verso `main` e tag `v1.26.0`: in attesa della conferma del proprietario.
+- PR #10 verso `main`, tag e release `v1.26.0` con `release.yml`: fatti su richiesta del proprietario (6 dicembre 2026).
