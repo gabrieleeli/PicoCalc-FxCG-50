@@ -1,4 +1,19 @@
-# Feature matrix — v1.27.0
+# Feature matrix — v1.28.0
+
+La v1.28.0, **solo sulla Pimoroni Pico Plus 2 W**, porta **Financial** alla
+parità con il capitolo 7 della fx-CG50 ed è **Available**: menu a due
+schermate, SET UP (Payment, Date Mode 365/360, Periods/YR., Graph Color),
+Simple, Compound, Cash Flow (List n, ▶LIST), Amortization, Conversion,
+Cost/Sel/Margin, Days (365/360, d1±D), Depreciation (SL, FP, SYD, DB, TABLE),
+Bond (PRC, INT, CST, YLD, MEMO), GRAPH con TRACE e FORMAT, OPTN › FINANCE e
+VARS › FINANCE in Run-Matrix, Bond_PRC/Bond_YLD e i comandi di SET UP anche
+in Program, striscia di eActivity, FINANCE in MEMORY, `.pcfin` e sezione
+`0x010B` versione 2
+([reports/ANALISI_FONTI_v1.28.0.md](reports/ANALISI_FONTI_v1.28.0.md),
+[reports/SVILUPPO_v1.28.0.md](reports/SVILUPPO_v1.28.0.md),
+[FINANCIAL.md](FINANCIAL.md)). Il **Raspberry Pi Pico 2 W resta congelato**:
+immagine della v1.27.0 salvo la versione. Nessuna voce è provata su hardware
+([HARDWARE_TEST_v1.28.0.md](HARDWARE_TEST_v1.28.0.md)).
 
 La v1.27.0, **solo sulla Pimoroni Pico Plus 2 W**, porta **Conic Graphs** alla
 parità con la fx-CG50 (5-48/5-49, 5-59…5-61, Modify 5-36…5-38) ed è
@@ -438,7 +453,8 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Conic Graphs: grafico sulla V-Window e con il Setup di Graph, Range ERROR, SHIFT 5 FORMAT, SHIFT F1 TRACE (X/Y, R/θ, T), F1…F6 senza SHIFT inerti, SHIFT F2 ZOOM, SHIFT F3 V-WIN, SHIFT F4 SKETCH, OPTN PAN, scorrimento, SHIFT MENU SET UP (CG-40…CG-51) | TESTED ON SIMULATOR | `conic_flow_test`; screenshot 138, 361, 369–372, 374 |
 | Conic Graphs: SHIFT F5 G-SOLVE per tipo (parabola FOCUS/VERTEX/LENGTH/e/DIRECTX/SYMMETRY/X-ICEPT/Y-ICEPT, circonferenza CENTER/RADIUS, ellisse FOCUS(2)/VERTEX(4)/CENTER/e, iperbole con ASYMPT), anche POL e PARAM, ← → ed EXE, «Not Found» (CG-52…CG-66) | TESTED ON SIMULATOR | `conic_test` (riferimento Python), `conic_flow_test`; screenshot 137, 364–368, 373, 375 |
 | Conic Graphs: strisce Conics Graph/Conics Editor, CONICS in MEMORY, `.pcconic` e sezione `0x0108` v2 con la v1 letta e il ritorno alla v1.26.0, registro Available, Pico 2 W e Geometry invariati, errori (CG-67…CG-75) | TESTED ON SIMULATOR | `conic_test`, `conic_flow_test`, `base_flow_test`, `architecture_test`; fuzzing `fuzz_conic`, `fuzz_modes`, `fuzz_workspace`; screenshot 105, 351 |
-| Financial (v1.17.0, Base, solo Plus): interesse semplice e composto (TVM sulle variabili di VARS › TVM, BGN/END), flussi di cassa (NPV, IRR, PBP, NFV), ammortamento PM1…PM2, conversione dei tassi, giorni tra due date; →Ans | TESTED ON SIMULATOR | `fuzz_modes`; screenshot 139, 140; [FINANCIAL.md](FINANCIAL.md) |
+| Financial (v1.28.0, **Available**, solo Plus): menu a due schermate, SET UP (Payment, Date Mode, Periods/YR., Graph Color, Label/Background/Fade di Graph), Simple 365/360, Compound (TVM con BGN/END, I% con Newton e bisezione), Cash Flow con List n e ▶LIST, Amortization (segno di PMT, I%'), Conversion, Cost/Sel/Margin, Days (Input a Date, PRD, d1±D, 360 giorni), Depreciation SL/FP/SYD/DB con TABLE, Bond (PRC, INT, CST, YLD, MEMO, CPD, Annual/Semi), risultato con REPEAT, GRAPH con TRACE e FORMAT, OPTN →Ans (FN-01…FN-87) | TESTED ON SIMULATOR | `financial_test` (riferimento Python `tests/financial_reference.py`, numpy-financial, QuantLib), `financial_flow_test`, `fuzz_financial`; screenshot 139, 140, 376–398; [FINANCIAL.md](FINANCIAL.md) |
+| Financial in Run-Matrix e Program (v1.28.0, solo Plus): OPTN › FINANCE a due livelli, VARS › FINANCE, Cmpd_… con P/Y e C/Y facoltativi e le variabili, Smpl_/Days_Prd con Date Mode, Amt_/Cmpd_ con Payment, Bond_PRC/Bond_YLD con Periods/YR., comandi DateMode365/360, PmtBgn/PmtEnd, PeriodsAnnual/Semi, CATALOG; libreria fx cost/sell/margin/bondPrc/bondYld; striscia, MEMORY, `.pcfin` e sezione `0x010B` v2 (FN-88…FN-105) | TESTED ON HOST | `financial_test`, `financial_flow_test`, `base_flow_test`, `workspace_v117_test`, `fuzz_modes`, `fuzz_workspace` |
 | Program (v1.20.0, Base, solo Plus): gestore dei file di `PICOCALC/CODE` con cartelle e progetti, NEW file/progetto/cartella dai modelli, EXE, EDIT, RENAME, COPY, MOVE, DEL, DEL-ALL con conferma, SEARCH dall'inizio del nome, SORT, password chiesta per EDIT | TESTED ON SIMULATOR | `program_flow_test`, `code_store_test`; screenshot 141, 142, 203–205, 215, 216; [PROGRAM.md](PROGRAM.md) |
 | Program: editor con numeri di riga, evidenziazione, rientro automatico, parentesi corrispondente, FIND/REPLACE, UNDO/REDO, JUMP, ERR, copia/incolla, SAVE/SAVE·AS atomici, file fino a 4 MB a blocchi (256 KB per intero) | TESTED ON SIMULATOR | `program_flow_test` (file di 3 MB), `code_store_test`, `fuzz_ui`; screenshot 206, 207, 211 |
 | Program: RUN a passi con input, Ctrl+D (EOF), AC = Break, errori con file, riga e colonna, cursore sull'errore; GRAPH per i disegni | TESTED ON SIMULATOR | `program_flow_test`, `program_lang_test`; screenshot 208–210 |

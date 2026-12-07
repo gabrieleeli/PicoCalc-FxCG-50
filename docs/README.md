@@ -1,9 +1,14 @@
 # Documentazione
 
-## Documenti attuali (v1.27.0)
+## Documenti attuali (v1.28.0)
 
 | Documento | Contenuto |
 |---|---|
+| [reports/ANALISI_FONTI_v1.28.0.md](reports/ANALISI_FONTI_v1.28.0.md) | v1.28.0: Financial, esempi del capitolo 7 (X1–X9), voci FN-01…FN-105 (menu, SET UP, grafici, nove pagine, funzioni di Run-Matrix e Program, integrazioni), decisioni Q1–Q21, differenze D1–D10, formule, tolleranze, voci da confermare V1–V5 |
+| [reports/SVILUPPO_v1.28.0.md](reports/SVILUPPO_v1.28.0.md) | v1.28.0: che cosa cambia e dove, copertura FN-01…FN-105 con i test, decisioni Q22–Q27, errori E1–E5 con i test, tempi, firmware e memoria, cancello |
+| [FINANCIAL.md](FINANCIAL.md) | v1.28.0 (Plus): guida di Financial alla parità: menu, SET UP, pagine, grafici, metodi iterativi, funzioni di Run-Matrix e Program, file, differenze |
+| [HARDWARE_TEST_v1.28.0.md](HARDWARE_TEST_v1.28.0.md) | collaudo della v1.28.0: aggiornamento, Pico 2 W invariato, menu e grafici, pagine, confronti con una fx-CG50 (V1–V5), Run-Matrix e Program, file e ritorno alla v1.27.0 (HW-485…HW-506) |
+| [releases/v1.28.0.md](releases/v1.28.0.md) | note di rilascio della v1.28.0 |
 | [reports/ANALISI_FONTI_v1.27.0.md](reports/ANALISI_FONTI_v1.27.0.md) | v1.27.0: Conic Graphs, i 30 modelli RECT/POL/PARAM con la fonte e la certezza, voci CG-01…CG-75 (liste, coefficienti, Modify, grafico, G-Solve, integrazioni), decisioni Q1–Q21, differenze D1–D9, formule, risposte del proprietario |
 | [reports/SVILUPPO_v1.27.0.md](reports/SVILUPPO_v1.27.0.md) | v1.27.0: che cosa cambia e dove, copertura CG-01…CG-75 con i test, decisioni Q22–Q26, errori E1–E2 con i test, tempo del disegno, firmware e memoria, cancello |
 | [CONIC_GRAPHS.md](CONIC_GRAPHS.md) | v1.27.0 (Plus): guida di Conic Graphs alla parità: modelli, coefficienti, Modify, grafico, G-Solve, file e strisce, differenze |
@@ -53,7 +58,7 @@
 | [reports/ANALISI_FONTI_v1.17.0.md](reports/ANALISI_FONTI_v1.17.0.md) | v1.17.0: fonti, fondamenta riusate, stato Base, casi d'inizializzazione C1–C7 e controlli K1–K6, progetto delle dieci modalità Base e del record v12, domande e risposte prima del codice |
 | [reports/SVILUPPO_v1.17.0.md](reports/SVILUPPO_v1.17.0.md) | v1.17.0: fase 1 (inizializzazione di tutte le modalità, errori trovati), fase 2 (dieci modalità Base, cosa manca alla parità), differenze, test, fuzzing, simulatore, firmware e flash per modalità, cancello |
 | [HARDWARE_TEST_v1.17.0.md](HARDWARE_TEST_v1.17.0.md) | collaudo della v1.17.0: segni Base, ogni modalità sul dispositivo, Python (coroutine, MSPLIM, AC), Link sulla USB con il PC, record v11 → v12 e ritorno, solo SRAM, Pico 2 W invariato (HW-220…HW-245) |
-| [SPREADSHEET.md](SPREADSHEET.md) · [RECURSION.md](RECURSION.md) · [CONIC_GRAPHS.md](CONIC_GRAPHS.md) · [FINANCIAL.md](FINANCIAL.md) | guide delle modalità Base della v1.17.0 (Pimoroni Pico Plus 2 W): tasti, barre F1–F6, file, limiti, cosa manca alla parità |
+| [SPREADSHEET.md](SPREADSHEET.md) · [RECURSION.md](RECURSION.md) · [CONIC_GRAPHS.md](CONIC_GRAPHS.md) | guide delle modalità Base della v1.17.0 (Pimoroni Pico Plus 2 W): tasti, barre F1–F6, file, limiti, cosa manca alla parità |
 | [LINK.md](LINK.md) · [PICTURE_PLOT.md](PICTURE_PLOT.md) · [PYTHON.md](PYTHON.md) | guide delle altre modalità Base (Link con `tools/picocalc_link.py`, Picture Plot) e di Python con MicroPython (alla parità dalla v1.22.0) |
 | [EACTIVITY.md](EACTIVITY.md) | guida di eActivity (v1.16.0): tasti della PicoCalc, elenco dei file, righe, barre, strisce, memorie e limiti per scheda |
 | [reports/ANALISI_FONTI_v1.16.0.md](reports/ANALISI_FONTI_v1.16.0.md) | M2: capitolo 10 del manuale, progetto (documento, strisce, espressioni nel testo, memorie per file), tabella di parità E01–E56 scritta prima del codice, differenze previste |
