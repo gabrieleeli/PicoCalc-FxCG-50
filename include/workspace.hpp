@@ -466,6 +466,10 @@ struct Workspace final : NameResolver, CollectionResolver, ServiceResolver {
 #endif
     int pixelTest(int row, int column) const override;
     std::string functionMemory(int n) const override;
+#if FXAI_MODE_FINANCIAL
+    FinanceSetup financeSetup() const override;
+    void storeTvm(const double values[7]) const override;
+#endif
     bool statisticVariable(const std::string& lowerName, double& out) const;
     // Memorizza un risultato lista / matrice / vettore in ListAns, o in MatAns
     // (e anche in VctAns quando ha una riga o una colonna, come sulla fx-CG50).

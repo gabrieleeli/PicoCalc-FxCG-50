@@ -215,10 +215,17 @@ constexpr AppInfo kApps[AppCount] = {
      d::Settings | d::Memory | d::Lists | d::Functions | d::View, 0, nullptr, Plus},
 #endif
 #if FXAI_BOARD_PICO_PLUS_2W
-    {AppId::Financial, "Financial", "C", rgb888To565(230, 190, 20), BaseStatus,
-     "Interesse semplice, TVM (n, I%, PV, PMT, FV, P/Y, C/Y) con BGN/END, Cash Flow (NPV, IRR, PBP, NFV), ammortamento, APR<->EFF, giorni; risultato in Ans",
-     "Base v1.17.0: mancano per la parita' (cap. 7) Cost/Sell/Margin, Depreciation, Bond, i grafici dei flussi e Date Mode 360.",
-     s::Expression | Ui | s::Storage | Shell | s::StepTask | Core, d::Settings | d::Memory | d::Strings | d::Financial, 0, FXAI_SRC(Financial), Plus},
+    // v1.28.0: parita' con il capitolo 7 (docs/reports/ANALISI_FONTI_v1.28.0.md, FN-01...FN-105).
+    {AppId::Financial, "Financial", "C", rgb888To565(230, 190, 20), AppStatus::Available,
+     "Interesse semplice (365/360), composto (n, I%, PV, PMT, FV, P/Y, C/Y con BGN/END), Cash Flow (NPV, IRR, PBP, NFV, List n), "
+     "ammortamento (BAL, INT, PRN, \xCE\xA3INT, \xCE\xA3PRN), conversione APR/EFF, Cost/Sel/Margin, giorni e date (365/360), "
+     "deprezzamento (SL, FP, SYD, DB con TABLE), obbligazioni (PRC, INT, CST, YLD, MEMO, Annual/Semi); GRAPH con TRACE e FORMAT, "
+     "SET UP, funzioni di OPTN \xE2\x80\xBA FINANCE in Run-Matrix e Program, file .pcfin",
+     nullptr,
+     // v1.28.0: Label, Background e Fade I/O di Graph (GraphCore, Files, Graph); Csh = List n (Lists);
+     // variabili TVM di VARS (modeVars, Strings).
+     s::Expression | Ui | s::Storage | Shell | s::GraphCore | s::Files | Core, d::Settings | d::Memory | d::Strings | d::Lists | d::Graph | d::Financial, 0,
+     FXAI_SRC(Financial), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::Financial, "Financial", "C", rgb888To565(230, 190, 20), AppStatus::Planned,
      "Interesse semplice e composto (TVM), flussi di cassa, ammortamento, conversioni di tasso",

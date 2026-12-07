@@ -400,6 +400,21 @@ void fxNpv(Vm& vm, NativeCall& c) { const auto v = cashArg(vm, c, 1); c.ret = re
 void fxNfv(Vm& vm, NativeCall& c) { const auto v = cashArg(vm, c, 1); c.ret = real(guard(vm, [&] { return calclib::cashNFV(D(c, 0), v); })); }
 void fxPbp(Vm& vm, NativeCall& c) { const auto v = cashArg(vm, c, 1); c.ret = real(guard(vm, [&] { return calclib::cashPBP(D(c, 0), v); })); }
 void fxIrr(Vm& vm, NativeCall& c) { const auto v = cashArg(vm, c, 0); c.ret = real(guard(vm, [&] { return calclib::cashIRR(v); })); }
+#if FXAI_MODE_FINANCIAL
+// v1.28.0: Cost/Sell/Margin e Bond (manuale 8-50) con il nucleo di Financial; Bond legge
+// Date Mode e Periods/YR. del SET UP (fx_command("DateMode360"), "PeriodsSemi").
+FXD(fxCost, calclib::cost(D(c, 0), D(c, 1)))
+FXD(fxSell, calclib::sell(D(c, 0), D(c, 1)))
+FXD(fxMargin, calclib::margin(D(c, 0), D(c, 1)))
+template <bool Yield> void fxBond(Vm& vm, NativeCall& c) {
+    bool d360 = false, semi = false;
+    vm.host().financeSetup(d360, semi);
+    c.ret = real(guard(vm, [&] {
+        const fin::Date a = calclib::dateArg(D(c, 0), D(c, 1), D(c, 2)), b = calclib::dateArg(D(c, 3), D(c, 4), D(c, 5));
+        return Yield ? fin::bondYield(a, b, D(c, 6), D(c, 7), D(c, 8), semi, d360) : fin::bondPrice(a, b, D(c, 6), D(c, 7), D(c, 8), semi, d360).prc;
+    }));
+}
+#endif
 #undef FXD
 void fxWaitKey(Vm& vm, NativeCall& c) {
     for (;;) {
@@ -450,6 +465,10 @@ const NativeEntry kFx[] = {
     FXC("amort_prn", "double(double,double,double,double,double,double,double)", fxAmort<2>), FXC("amort_sumint", "double(double,double,double,double,double,double,double)", fxAmort<3>),
     FXC("amort_sumprn", "double(double,double,double,double,double,double,double)", fxAmort<4>),
     FXC("eff", "double(double,double)", fxEff), FXC("apr", "double(double,double)", fxApr), FXC("days", "double(double,double,double,double,double,double)", fxDays),
+#if FXAI_MODE_FINANCIAL
+    FXC("cost", "double(double,double)", fxCost), FXC("sell", "double(double,double)", fxSell), FXC("margin", "double(double,double)", fxMargin),
+    FXC("bond_prc", "double(double,double,double,double,double,double,double,double,double)", fxBond<false>), FXC("bond_yld", "double(double,double,double,double,double,double,double,double,double)", fxBond<true>),
+#endif
     // C++
     FXP("calc", "double(string)", fxCalc), FXP("calcExact", "string(string)", fxCalcExact),
     FXP("getVar", "double(char)", fxGetVar), FXP("getVar", "double(string)", fxGetVar), FXP("setVar", "void(char,double)", fxSetVar), FXP("setVar", "void(string,double)", fxSetVar),
@@ -488,6 +507,10 @@ const NativeEntry kFx[] = {
     FXP("amortPrn", "double(double,double,double,double,double)", fxAmort<2>), FXP("amortPrn", "double(double,double,double,double,double,double,double)", fxAmort<2>), FXP("amortSumInt", "double(double,double,double,double,double)", fxAmort<3>),
     FXP("amortSumInt", "double(double,double,double,double,double,double,double)", fxAmort<3>), FXP("amortSumPrn", "double(double,double,double,double,double)", fxAmort<4>), FXP("amortSumPrn", "double(double,double,double,double,double,double,double)", fxAmort<4>),
     FXP("eff", "double(double,double)", fxEff), FXP("apr", "double(double,double)", fxApr), FXP("days", "double(double,double,double,double,double,double)", fxDays),
+#if FXAI_MODE_FINANCIAL
+    FXP("cost", "double(double,double)", fxCost), FXP("sell", "double(double,double)", fxSell), FXP("margin", "double(double,double)", fxMargin),
+    FXP("bondPrc", "double(double,double,double,double,double,double,double,double,double)", fxBond<false>), FXP("bondYld", "double(double,double,double,double,double,double,double,double,double)", fxBond<true>),
+#endif
     // C#
     FXS("Calc", "double(string)", fxCalc), FXS("CalcExact", "string(string)", fxCalcExact),
     FXS("GetVar", "double(char)", fxGetVar), FXS("GetVar", "double(string)", fxGetVar), FXS("SetVar", "void(char,double)", fxSetVar), FXS("SetVar", "void(string,double)", fxSetVar),
@@ -526,6 +549,10 @@ const NativeEntry kFx[] = {
     FXS("AmortPrn", "double(double,double,double,double,double)", fxAmort<2>), FXS("AmortPrn", "double(double,double,double,double,double,double,double)", fxAmort<2>), FXS("AmortSumInt", "double(double,double,double,double,double)", fxAmort<3>),
     FXS("AmortSumInt", "double(double,double,double,double,double,double,double)", fxAmort<3>), FXS("AmortSumPrn", "double(double,double,double,double,double)", fxAmort<4>), FXS("AmortSumPrn", "double(double,double,double,double,double,double,double)", fxAmort<4>),
     FXS("Eff", "double(double,double)", fxEff), FXS("Apr", "double(double,double)", fxApr), FXS("Days", "double(double,double,double,double,double,double)", fxDays),
+#if FXAI_MODE_FINANCIAL
+    FXS("Cost", "double(double,double)", fxCost), FXS("Sell", "double(double,double)", fxSell), FXS("Margin", "double(double,double)", fxMargin),
+    FXS("BondPrc", "double(double,double,double,double,double,double,double,double,double)", fxBond<false>), FXS("BondYld", "double(double,double,double,double,double,double,double,double,double)", fxBond<true>),
+#endif
     // Java (v1.21.0)
     FXJ("calc", "double(string)", fxCalc), FXJ("calcExact", "string(string)", fxCalcExact),
     FXJ("getVar", "double(char)", fxGetVar), FXJ("getVar", "double(string)", fxGetVar), FXJ("setVar", "void(char,double)", fxSetVar), FXJ("setVar", "void(string,double)", fxSetVar),
@@ -562,6 +589,10 @@ const NativeEntry kFx[] = {
     FXJ("amortPrn", "double(double,double,double,double,double)", fxAmort<2>), FXJ("amortPrn", "double(double,double,double,double,double,double,double)", fxAmort<2>), FXJ("amortSumInt", "double(double,double,double,double,double)", fxAmort<3>),
     FXJ("amortSumInt", "double(double,double,double,double,double,double,double)", fxAmort<3>), FXJ("amortSumPrn", "double(double,double,double,double,double)", fxAmort<4>), FXJ("amortSumPrn", "double(double,double,double,double,double,double,double)", fxAmort<4>),
     FXJ("eff", "double(double,double)", fxEff), FXJ("apr", "double(double,double)", fxApr), FXJ("days", "double(double,double,double,double,double,double)", fxDays),
+#if FXAI_MODE_FINANCIAL
+    FXJ("cost", "double(double,double)", fxCost), FXJ("sell", "double(double,double)", fxSell), FXJ("margin", "double(double,double)", fxMargin),
+    FXJ("bondPrc", "double(double,double,double,double,double,double,double,double,double)", fxBond<false>), FXJ("bondYld", "double(double,double,double,double,double,double,double,double,double)", fxBond<true>),
+#endif
 };
 #undef FXC
 #undef FXP
@@ -616,6 +647,9 @@ std::string WorkspaceHost::calcExact(const std::string& expression, const std::v
     return buf;
 }
 double WorkspaceHost::getVariable(char letter) { return ws_.memory.recall(letter); }
+#if FXAI_MODE_FINANCIAL
+void WorkspaceHost::financeSetup(bool& days360, bool& semi) { days360 = ws_.financial.set.days360; semi = ws_.financial.set.semi; }
+#endif
 void WorkspaceHost::setVariable(char letter, double value) { ws_.memory.store(letter, value); }
 double WorkspaceHost::getAnswer() { return ws_.memory.answer(); }
 void WorkspaceHost::setPlotColor(int color) { if (color >= 0 && color < GraphColorCount) ws_.graph.settings.plotColor = static_cast<std::uint8_t>(color); }

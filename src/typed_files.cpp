@@ -55,7 +55,12 @@ constexpr FileTypeInfo kTypes[FileTypeCount] = {
 #else
     {FileType::Conic, "Conic Graphs", "PICOCALC/CONIC", kConicExt, true, fourcc('P', 'C', 'C', 'N'), 1, 8, 64u * 1024u, b::PicoPlus2W},
 #endif
+#if FXAI_MODE_FINANCIAL
+    // v1.28.0: .pcfin v2 (SET UP, nove pagine, ultimo calcolo, variabili TVM; i v1 della v1.17.0 si leggono).
+    {FileType::Financial, "Financial", "PICOCALC/FIN", kFinExt, true, fourcc('P', 'C', 'F', 'N'), 2, 8, 64u * 1024u, b::PicoPlus2W},
+#else
     {FileType::Financial, "Financial", "PICOCALC/FIN", kFinExt, true, fourcc('P', 'C', 'F', 'N'), 1, 8, 64u * 1024u, b::PicoPlus2W},
+#endif
     {FileType::Link, "Link", "PICOCALC/LINK", kLinkExt, true, fourcc('P', 'C', 'L', 'K'), 1, 8, 8u * 1024u * 1024u, b::PicoPlus2W},
 };
 #else   // Pico 2 W congelato: la tabella della v1.16.0

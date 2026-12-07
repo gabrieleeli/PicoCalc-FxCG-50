@@ -205,7 +205,11 @@ const SectionCodec kCodecs[] = {
     FXAI_MODE_CODEC(progmode, program, Program),
 #endif
 #if FXAI_MODE_FINANCIAL
-    FXAI_MODE_CODEC(fin, financial, Financial),
+    // v1.28.0: sezione 0x010B v2 (SET UP, nove pagine, ultimo calcolo; la v1 della v1.17.0 si legge).
+    {modeId(app::AppId::Financial), fin::SectionVersion, [](const Workspace& ws) { fin::State d; fin::reset(d); return !(ws.financial == d); },
+     [](const Workspace& ws, std::vector<std::uint8_t>& out) { fin::encode(ws.financial, out); },
+     [](Workspace& ws, std::uint16_t v, const std::uint8_t* d, std::size_t n) { return fin::decode(ws.financial, v, d, n); },
+     [](Workspace& ws) { fin::reset(ws.financial); }},
 #endif
 #if FXAI_MODE_LINK
     FXAI_MODE_CODEC(link, link, Link),

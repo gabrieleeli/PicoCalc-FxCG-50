@@ -1511,7 +1511,35 @@ private:
 };
 #endif
 #if FXAI_MODE_FINANCIAL
-FXAI_BASE_APP(FinancialApp, Financial)
+// v1.28.0: Financial alla parita' del capitolo 7 (Available), con la sonda di financial_flow_test.
+class FinancialApp final : public App {
+public:
+    FinancialApp();
+    ~FinancialApp() override;
+    AppId id() const override { return AppId::Financial; }
+    void enter(Context& ctx) override;
+    void leave(Context& ctx) override;
+    void key(Context& ctx, const KeyEvent& ev) override;
+    void draw(Context& ctx, gfx::Canvas& c) override;
+    bool tick(Context& ctx) override;
+    bool ownsSetup() const override { return true; }
+    std::string screenName() const;      // menu, input, result, graph, trace, table, memo, cpd, setup, list
+    bool open() const noexcept { return v_ != nullptr; }
+    // Indicatori della testata (Q2): «→End»/«→Bgn», «365»/«360», «Annu 365».
+    std::string indicator(Context& ctx) const;
+    struct Probe {
+        std::string screen, page, trace, cpd, bottom, indicator;
+        int menuScreen{0}, row{0}, tableRow{0};
+        std::vector<std::string> fields, lines;
+        std::size_t marks{0}, traceCount{0}, tableRows{0};
+        bool background{false};
+        std::array<std::string, 6> fkeys;
+    };
+    Probe probe(Context& ctx) const;
+    struct View;
+private:
+    std::unique_ptr<View> v_;
+};
 #endif
 #if FXAI_MODE_LINK
 FXAI_BASE_APP(LinkApp, Link)

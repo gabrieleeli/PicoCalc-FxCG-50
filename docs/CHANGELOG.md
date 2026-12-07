@@ -1,5 +1,64 @@
 # Changelog
 
+## v1.28.0 — Financial alla parità (Available)
+
+Base: `main` = `800b325` (v1.27.0, PR #11). **Solo Pimoroni Pico Plus 2 W**;
+il **Raspberry Pi Pico 2 W resta congelato** (Financial non è nella sua
+immagine e OPTN › TVM di Run-Matrix resta quello della v1.16.0; immagine
+identica alla v1.27.0 salvo la versione; le 381 schermate degli script
+identiche, salvo la cifra della versione nella 295). Analisi:
+[reports/ANALISI_FONTI_v1.28.0.md](reports/ANALISI_FONTI_v1.28.0.md) (esempi
+del manuale X1–X9, voci FN-01…FN-105, decisioni Q1–Q21, differenze D1–D10,
+voci da confermare V1–V5: il manuale inglese non era scaricabile); rapporto:
+[reports/SVILUPPO_v1.28.0.md](reports/SVILUPPO_v1.28.0.md); guida:
+[FINANCIAL.md](FINANCIAL.md); formati: [FILE_FORMATS.md](FILE_FORMATS.md),
+[STORAGE.md](STORAGE.md). **Nessuna prova su hardware fisico**: procedura
+[HARDWARE_TEST_v1.28.0.md](HARDWARE_TEST_v1.28.0.md) (HW-485…HW-506).
+
+### Nuovo (solo Pimoroni Pico Plus 2 W)
+- **Financial Available** (capitolo 7): menu Financial(1/2) e (2/2); SET UP
+  Payment BEGIN/END, Date Mode 365/360, Periods/YR. Annual/Semi, Graph Color
+  (con Label, Background, Fade I/O di Graph); indicatori «→End», «365»,
+  «Annu 365».
+- Nove pagine con la schermata del risultato (REPEAT, AMORTZN/COMPND, TABLE,
+  MEMO, GRAPH; OPTN →Ans): Simple Interest 365/360, Compound Interest (I% con
+  Newton e bisezione di ripiego), Cash Flow con Csh = List n, ▶LIST e LIST,
+  Amortization (INT con il segno di PMT, I%'), Conversion, **Cost/Sel/Margin**,
+  **Days** con «Input a Date», d1±D e l'anno di 360 giorni, **Depreciation**
+  SL/FP/SYD/DB con I% di FP e la TABLE, **Bond** PRC/INT/CST/YLD con
+  Annual/Semi, 365/360 e MEMO con le date delle cedole.
+- **GRAPH** con la V-Window automatica, **SHIFT F1 TRACE**, **SHIFT 5
+  FORMAT**, etichette CASH/TIME e sfondo.
+- Run-Matrix: **OPTN › FINANCE** a due livelli, **VARS › FINANCE**,
+  `Cmpd_…` con P/Y e C/Y facoltativi che salvano argomenti e risultato nelle
+  variabili, SET UP rispettato da Smpl_, Cmpd_, Amt_, Days_Prd, **Bond_PRC**
+  (lista {PRC, INT, CST}) e **Bond_YLD**; comandi **DateMode365/360,
+  PmtBgn/PmtEnd, PeriodsAnnual/PeriodsSemi** (anche nel CATALOG).
+- Program: `cost`, `sell`, `margin`, `bondPrc`, `bondYld` nella libreria `fx`
+  dei quattro linguaggi; i comandi di SET UP con `command`.
+- Striscia **Financial** che riapre il risultato, voce **FINANCE** in MEMORY,
+  `.pcfin` e sezione **`0x010B` versione 2** (la v1 si legge; i flussi della
+  v1 vanno in List 1 se è vuota; la v1.27.0 conserva la sezione v2 senza
+  leggerla).
+- Un solo motore: sulla Plus le funzioni finanziarie di `calc_library` usano
+  il nucleo `fx::fin`.
+
+### Corretto
+- E1–E3 (fase 4, `fuzz_financial`): IRR e I% con flussi denormali o di un solo
+  segno davano un tasso qualsiasi; con FV enorme o PV = PMT = 0 si accettava un
+  tasso lontano dalla radice (tolleranza ora relativa ai termini
+  dell'equazione); il grafico di Amortization oltre il `double` aveva segni e
+  finestra infiniti («Math ERROR»).
+- Un campo non toccato tiene il valore pieno (YLD dopo PRC perdeva cifre).
+
+### Test
+- `financial_test` (67 casi, 358 controlli, con il riferimento Python
+  `tests/financial_reference.py --check` confrontato con numpy-financial e
+  QuantLib), `financial_flow_test` (60 casi, 254 controlli); `fuzz_financial`
+  nuovo. Plus 102/102, Pico 2 W 55/55, anche con ASan/UBSan e TSan; fuzzing
+  ≥ 300 s senza artefatti; simulatore: 382 schermate identiche (nuove
+  376–398); relay 15/15.
+
 ## v1.27.0 — Conic Graphs alla parità (Available)
 
 Base: `main` = `af59b99` (v1.26.0). **Solo Pimoroni Pico Plus 2 W**; il

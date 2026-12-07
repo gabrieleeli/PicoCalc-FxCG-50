@@ -2,14 +2,20 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
+> **v1.28.0 FATTA — Financial alla parità (capitolo 7), Available, solo
+> sulla Pimoroni Pico Plus 2 W.** Branch **`claude/bold-planck-gk3piw`**
+> (fasi 0–5, base `main` = `800b325`, merge della PR #11 della v1.27.0);
+> **PR #12 aperta**; tag e release `v1.28.0` **da fare dopo il merge** con
+> `release.yml` (da questo ambiente il push dei tag e la creazione delle
+> release sono rifiutati). Prossima: **Spreadsheet v1.29.0**. Il punto di ripresa è la
+> §2.2.
+>
 > **v1.27.0 FATTA — Conic Graphs alla parità (5-48/5-49, 5-59…5-61, Modify
 > 5-36…5-38), Available, solo sulla Pimoroni Pico Plus 2 W.** Branch
-> **`claude/eloquent-meitner-ykb4h4`** (fasi 0–5, base `main` = `af59b99`);
-> **PR e tag `v1.27.0` non ancora fatti**: solo con la conferma del
-> proprietario. Prossima: **Financial v1.28.0**. Il punto di ripresa è la §2.
-> Fonte della v1.27.0: Guida dell'utilizzatore fx-CG50 in italiano (software
-> 3.00), letta dalla storia di git (`b527364`) solo come descrizione del
-> comportamento, mai di nuovo nell'albero.
+> `claude/eloquent-meitner-ykb4h4`, **unita in `main` con la PR #11**
+> (`800b325`); tag e release `v1.27.0` pubblicati (6 dicembre 2026). Fonte: Guida dell'utilizzatore fx-CG50 in italiano
+> (software 3.00), letta dalla storia di git (`b527364`) solo come
+> descrizione del comportamento, mai di nuovo nell'albero.
 >
 > **v1.26.0 FATTA — Dyna Graph alla parità (5-42…5-44), Available.**
 > Branch `claude/charming-lamport-o8enbn`, unita in `main` con la **PR #10**;
@@ -117,18 +123,20 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.24.0 | **Recursion** (5-45…5-49) alla parità → **Available**; **migrazioni della flash interna tolte** (nessun soffitto; avviso in sola lettura per chi salta la v1.23.0) | **fatta** (PR #8 unita) |
 | v1.25.0 | **geometria analitica completa del piano in Geometry** (scelta del proprietario al posto di Dyna Graph): punti notevoli, rette e circonferenze da equazione, tangenti, fasci, coniche, luoghi, Formule | **fatta** (PR #9 unita, `5f6a30a`, tag `v1.25.0`) |
 | v1.26.0 | **Dyna Graph** (5-42…5-44): BUILT-IN, Locus, Dynamic Graph Memory → Available | **fatta** (PR #10 unita, `9f24db2`, tag `v1.26.0`) |
-| **v1.27.0** | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38) sul modulo comune `fx::conicmath`: RECT, POL, PARAM, MODIFY, FORMAT, G-SOLVE per tipo → Available | **IN CORSO** (branch `claude/eloquent-meitner-ykb4h4`) |
-| v1.28.0… | Financial, Spreadsheet, Picture Plot, Memory/System/Link, Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
+| v1.27.0 | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38) sul modulo comune `fx::conicmath`: RECT, POL, PARAM, MODIFY, FORMAT, G-SOLVE per tipo → Available | **fatta** (PR #11 unita, `800b325`, tag `v1.27.0`) |
+| v1.28.0 | **Financial** (cap. 7): nove pagine, SET UP (Payment, Date Mode, Periods/YR., Graph Color), GRAPH e TRACE, Cost/Sell/Margin, Depreciation, Bond, anno di 360 giorni, funzioni di Run-Matrix e Program → Available | **fatta** (PR #12 dal branch `claude/bold-planck-gk3piw`; tag e release dopo il merge) |
+| **v1.29.0** | **Spreadsheet** (cap. 9) | **la prossima** |
+| v1.30.0… | Picture Plot, Memory/System/Link, Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
 (niente codice, grafica o testi copiati da Casio); `ANALISI_FONTI_v<ver>.md`
 con la tabella di parità **prima** del codice; un test per voce; una modalità è
 Available solo con la tabella completa; nessun «TESTED ON HARDWARE» senza prova
-fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-484**).
+fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-506**).
 Plus: immagine < 90 % della partizione (fino a 0xEFC000; controllo bloccante);
 dalla v1.24.0 nessun soffitto (le righe informative di
 `check_firmware_size.cmake` dicono fin dove arriva il controllo in sola
-lettura della flash vecchia). Schermate nuove dalla **376** (v1.28.0); prove su hardware dalla **HW-485**.
+lettura della flash vecchia). Schermate nuove dalla **399** (v1.29.0); prove su hardware dalla **HW-507**.
 
 ### Decisioni prese
 
@@ -255,6 +263,26 @@ lettura della flash vecchia). Schermate nuove dalla **376** (v1.28.0); prove su 
 
 ## 1. Stato attuale
 
+**v1.28.0** (sopra la v1.27.0, branch `claude/bold-planck-gk3piw`): sulla
+**Pimoroni Pico Plus 2 W** Financial è alla parità con il capitolo 7 della
+fx-CG50 ed è **Available**: menu a due schermate, SET UP (Payment, Date Mode
+365/360, Periods/YR., Graph Color; Label/Background/Fade di Graph), Simple,
+Compound (I% con Newton e bisezione di ripiego), Cash Flow su List n con
+▶LIST, Amortization, Conversion, Cost/Sel/Margin, Days con «Input a Date» e
+360 giorni, Depreciation SL/FP/SYD/DB con TABLE, Bond PRC/INT/CST/YLD con MEMO
+e le date delle cedole, GRAPH con TRACE e FORMAT; OPTN › FINANCE e VARS ›
+FINANCE, Bond_PRC/Bond_YLD, comandi DateMode/Pmt/Periods in Run-Matrix e
+Program (libreria `fx`); striscia, FINANCE in MEMORY, `.pcfin` e sezione
+`0x010B` v2. Un solo motore (`fx::fin`, anche sotto `calc_library`).
+Correzioni E1–E3 (tolleranze dei metodi iterativi, grafico oltre il
+`double`). Copertura FN 105/105; Plus 4 081 280 B (+52 148), Pico 2 W
+1 957 784 B identico alla v1.27.0 salvo 5 byte (4 della versione, 1 della data
+di compilazione). Rapporti: `docs/reports/ANALISI_FONTI_v1.28.0.md`,
+`docs/reports/SVILUPPO_v1.28.0.md`; guida `docs/FINANCIAL.md`; collaudo
+`docs/HARDWARE_TEST_v1.28.0.md` (HW-485…HW-506, nessuna prova fisica). Il
+manuale inglese v3.60 non era scaricabile: le voci V1–V5 si confermano con
+una fx-CG50 (HW-489, 496, 497, 499, 503).
+
 **v1.27.0** (sopra la v1.26.0, branch `claude/eloquent-meitner-ykb4h4`): sulla
 **Pimoroni Pico Plus 2 W** Conic Graphs è alla parità con la fx-CG50 ed è
 **Available**: F1 RECT, F2 POL, F3 PARAM con i **30 modelli** (9 + 15 + 6,
@@ -369,7 +397,36 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.0 Stato del branch `claude/eloquent-meitner-ykb4h4` (v1.27.0 fatta)
+### 2.0 Stato del branch `claude/bold-planck-gk3piw` (v1.28.0, Financial)
+
+Obiettivo: **Financial alla parità completa** con la fx-CG50 (capitolo 7
+«Calcoli finanziari») → Available, solo sulla Pimoroni Pico Plus 2 W; Pico 2 W
+congelato (immagine identica alla v1.27.0 salvo i byte della versione,
+`architecture_test` invariato). Base `main` = `800b325` (merge della PR #11,
+v1.27.0). Fonte: Guida dell'utilizzatore fx-CG50 in italiano (software
+3.00), capitolo 7 (PDF 274–293), 8-48…8-50 (PDF 341–343), 1-29/1-32 (OPTN e
+VARS › FINANCE), Setup 1-3x, MEMORY 13-x, errori α-x; letta dalla storia di
+git (`b527364`) solo come descrizione del comportamento, **mai ricommittata**.
+Il manuale inglese v3.60 non è scaricabile da questo ambiente (casio.co.uk
+risponde 403 ai client automatici): le voci dubbie sono segnate in
+ANALISI_FONTI_v1.28.0.
+
+Build di riferimento della v1.27.0 (fase 0) nel worktree separato
+`/home/user/ref127` (`800b325`): Plus **4 029 132 B** (come BUILD_STATUS della
+v1.27.0; 34 100 B alla riga informativa 0x3E0000, non un soffitto), Pico 2 W
+**1 957 784 B** (SHA-256 dell'UF2 `b99a1a79…`), entrambe senza warning del
+compilatore.
+
+| Fase | Che cosa | Stato |
+|---|---|---|
+| 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero (v1.27.0 unita con la PR #11, tag non pubblicato), build di riferimento | fatta |
+| 1 | `docs/reports/ANALISI_FONTI_v1.28.0.md`: tabella FN-01…FN-105, esempi del manuale X1–X9, decisioni Q1–Q21, differenze D1–D9, tolleranze, voci da confermare V1–V5 (manuale inglese non scaricabile) | fatta |
+| 2 | nucleo puro `fx::fin` (calendario 365/360, Simple, Compound con Newton e bisezione di ripiego, Cash, Amortization con il segno di PMT, Conversion, Cost, Days, Depreciation SL/FP/SYD/DB, Bond con le cedole all'indietro e la regola di fine mese, grafici e TRACE, sezione `0x010B` e `.pcfin` v2 con la v1 letta), `calc_library` sopra il nucleo (solo Plus), `financial_test` (56 casi, 313 controlli), `tests/financial_reference.py --check` (confronto con numpy-financial e QuantLib) | fatta: Plus 101/101, Pico 2 W 55/55; `financial_app.cpp` solo adattato al nucleo (stessa Base), la fase 3 lo riscrive |
+| 3 | controller `src/apps/financial_app.cpp` riscritto (menu a due schermate, SET UP con Payment/Date Mode/Periods/YR./Graph Color e Label/Background/Fade di Graph, nove pagine, risultato con REPEAT/AMORTZN/COMPND/TABLE/MEMO/GRAPH, OPTN →Ans, «Input a Date», LIST e ▶LIST, FP › FP/I%, GRAPH con TRACE e FORMAT; un campo non toccato tiene il valore pieno), `FinancialApp::Probe`; integrazioni dietro `FXAI_MODE_FINANCIAL`: `ServiceResolver::financeSetup/storeTvm`, Smpl_/Cmpd_ (P/Y e C/Y facoltativi, variabili TVM)/Amt_/Days_Prd/Bond_PRC/Bond_YLD con il SET UP in `expression.cpp` (`MaxCallArguments` 9), comandi DateMode365/360, PmtBgn/PmtEnd, PeriodsAnnual/PeriodsSemi in `graph_commands.cpp`, OPTN › FINANCE a due livelli e VARS › FINANCE in Run-Matrix, CATALOG, libreria `fx` (cost, sell, margin, bondPrc, bondYld nei quattro linguaggi, `Host::financeSetup`), voce FINANCE di MEMORY; registro **Available**; `financial_flow_test` (61 casi, 254 controlli), `financial_test` 64 casi (347 controlli) | fatta: Plus 102/102, Pico 2 W 55/55 |
+| 4 | cancello (con `VERSION` ancora 1.27.0) | fatta: Plus 102/102, Pico 2 W 55/55, anche ASan/UBSan e TSan (nessun rapporto); fuzzing ≥ 300 s senza artefatti sul codice finale: `fuzz_financial` nuovo (i primi giri hanno trovato **E1** tolleranza con un minimo fisso e IRR con flussi di un solo segno, **E2** grafico di Amortization oltre il `double`, **E3** tolleranza relativa alla somma dei dati invece che ai termini; E4 dell'harness: NaN e residui mal condizionati; fixture `tests/fixtures/fuzz/fuzz_financial_*.bin`, test `cashIrrDegenerate`, `amortGraphOverflow`, `compoundRateTolerance`; poi 1 783 390 esecuzioni in 328 s), `fuzz_modes` 444 984 (333 s), `fuzz_ui` 16 372 (334 s), `fuzz_workspace` 1 970 816 (328 s), `fuzz_typedfile` 105 943 214 (330 s), `fuzz_eactivity` 1 600 (317 s); simulatore Plus 382 schermate identiche (23 nuove 376–398 in `tests/sim/financial_v128.txt`; rifatte per un cambiamento voluto 105 e 351 MEMORY con FINANCE, 128 e 172 menu senza il triangolo di Financial, 139–140 con `base_v117.txt` adattato); Pico 2 W: le 381 schermate degli script identiche tra il simulatore di `800b325` e questo; firmware senza warning: Plus **4 081 280 B** (+52 148 sulla v1.27.0; 10 059 750 B al budget del 90 %; oltre la riga informativa 0x3E0000: il controllo in sola lettura del record della v1.8.0 non è più attivo, come annunciato), RAM statica +120 B, frame di stack massimo invariato, i più grandi nuovi `fillPage` 920 B e `FinancialApp::key` 888 B; Pico 2 W **identico byte per byte** alla build di riferimento della v1.27.0 (SHA-256 dell'UF2 `b99a1a79…`); `architecture_test` sul Pico 2 W 2 697 controlli (uno in meno: l'`#include "financial.hpp"` di `workspace.hpp` è riconosciuto inattivo con il flag nuovo, gli altri identici); relay 15/15 |
+| 5 | chiusura: `VERSION` 1.28.0, `docs/FINANCIAL.md`, `docs/HARDWARE_TEST_v1.28.0.md` (HW-485…HW-506), `docs/reports/SVILUPPO_v1.28.0.md`, `docs/releases/v1.28.0.md`, CHANGELOG, BUILD_STATUS, FEATURE_MATRIX, ROADMAP, FILE_FORMATS, STORAGE (sezione `0x010B` v2), README, docs/README | fatta: Pico 2 W ricompilato con 5 byte diversi dalla v1.27.0 (la cifra «7» → «8» e un byte della data di compilazione: la build di riferimento è del giorno prima), 6 119 simboli agli stessi indirizzi, 380 delle 381 schermate identiche (la 295 solo nella cifra); Plus 4 081 280 B, la 295 rifatta, 382 schermate identiche; test 102/102 e 55/55 |
+
+### 2.0bis Stato del branch `claude/eloquent-meitner-ykb4h4` (v1.27.0 fatta, unita con la PR #11)
 
 Obiettivo: **Conic Graphs alla parità completa** con la fx-CG50 → Available,
 solo sulla Pimoroni Pico Plus 2 W (Pico 2 W congelato: immagine identica
@@ -506,19 +563,51 @@ nuove 318–339.
 
 1. Fatto: tag e release `v1.25.0`; PR #10 unita in `main`, tag e release
    `v1.26.0` (note in `docs/releases/v1.26.0.md`) con `release.yml`.
-2. **v1.27.0 — Conic Graphs**: fatta (§2.0) sul branch
-   `claude/eloquent-meitner-ykb4h4`. **Da fare con la conferma del
-   proprietario**: PR verso `main`, poi tag e release `v1.27.0` con
-   `release.yml` (note in `docs/releases/v1.27.0.md`).
-3. **v1.28.0 — Financial** (cap. 7): tabella di parità prima del codice;
-   schermate dalla **376**, prove su hardware dalla **HW-485**; il Pico 2 W
-   resta congelato.
-4. **Collaudo fisico** appena c'è la PicoCalc: HW-417…HW-440 (v1.25.0),
+2. **v1.27.0 — Conic Graphs**: fatta (§2.0bis), unita in `main` con la PR
+   #11 (`800b325`); tag e release `v1.27.0` pubblicati.
+3. **v1.28.0 — Financial**: fatta (§2.0), **PR #12** aperta dal branch
+   `claude/bold-planck-gk3piw`. **Da fare dal proprietario**: merge della PR
+   #12, poi Actions › «Build, test e release» › Run workflow da `main` con
+   **publish** (crea il tag `v1.28.0` sul commit di `main` e la release con
+   `docs/releases/v1.28.0.md` e gli UF2 compilati dalla stessa run). Da
+   questo ambiente il push dei tag è rifiutato dal proxy e la creazione delle
+   release non è permessa (HTTP 403). La prima CI della PR #12 è fallita su
+   `financial_reference_py` (E6: `.inc` dipendente da numpy e dalla versione
+   di Python), corretto. Il pacchetto locale della release
+   (commit `4033651`): UF2 Plus `121eff91…`, Pico 2 W `388ac8d4…`.
+4. **v1.29.0 — Spreadsheet** (cap. 9): tabella di parità prima del codice
+   (SEQ, SORT, CellIf/CellProd, formattazione condizionale, GRAPH e CALC dalle
+   celle…, da verificare sul manuale); schermate dalla **399**, prove su
+   hardware dalla **HW-507**; il Pico 2 W resta congelato. Build di
+   riferimento della v1.28.0 in un worktree separato come nella fase 0.
+5. **Collaudo fisico** appena c'è la PicoCalc: HW-485…HW-506 (v1.28.0, con
+   i confronti V1–V5 su una fx-CG50), HW-417…HW-440 (v1.25.0),
    HW-441…HW-462 (v1.26.0) e HW-463…HW-484 (v1.27.0: leggibilità delle
    formule a due livelli e delle icone, HW-465; tempo del disegno, HW-469), in particolare la fluidità dell'animazione e del
    Locus con 100 grafici sul Cortex-M33 (HW-456, HW-457), i tempi del
    ridisegno con 20 coniche e 10 luoghi (HW-440) e la schermata Formule
    (HW-431).
+
+### 2.2bis Riferimenti rapidi del codice della v1.28.0 (Financial)
+
+- Nucleo: `include/financial.hpp`, `src/financial.cpp` (calendario `Date`,
+  `dayNumber` dal 1/1/1901, `days360`, `addDays`; `Settings`; `simple`;
+  `solve` e `findRoot` con Newton, bisezione e scala dei termini; `npv`,
+  `irr`, `pbp`; `amortRows`; `depreciationTable`, `fpRate`; `bondDays`,
+  `couponDates`, `bondPrice`, `bondYield`; `compute` per ogni `Calc`;
+  `graph` con `Mark`/`TraceItem`; codifica v1/v2 e `.pcfin`).
+- Motore unico: `src/calc_library.cpp` (`#if FXAI_MODE_FINANCIAL`),
+  `src/expression.cpp` (`financeFunction`, `bond_prc` in `libraryCall`,
+  `ServiceResolver::financeSetup/storeTvm`), `src/graph_commands.cpp`
+  (`financeCommand`), `src/apps/run_matrix_app.cpp` (OPTN › FINANCE, VARS ›
+  FINANCE), `src/program_fx.cpp` (`fxBond`, `Host::financeSetup`).
+- Controller: `src/apps/financial_app.cpp` (schermate Menu, Input, Result,
+  Graph, Table, Memo, Setup, List; `applyPage` con `shown` per il valore
+  pieno), `FinancialApp::Probe` in `include/apps.hpp`.
+- Test: `tests/financial_test.cpp`, `tests/financial_flow_test.cpp`,
+  `tests/financial_reference.py` (`--check`, numpy-financial e QuantLib),
+  `tools/fuzz/fuzz_financial.cpp`; simulatore `tests/sim/financial_v128.txt`
+  (376–398).
 
 ### 2.3 Riferimenti rapidi del codice della v1.27.0 (Conic Graphs)
 

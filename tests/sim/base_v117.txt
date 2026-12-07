@@ -116,6 +116,8 @@ key EXIT
 key EXIT
 key MENU
 # ---- FINANCIAL: TVM che risolve FV, flussi di cassa
+# v1.28.0: Financial alla parita' (risultato su una schermata propria, Csh = List n
+# con F6 LIST e F5 ▶LIST): 139-140 rifatte.
 type c
 key DOWN
 key EXE
@@ -135,10 +137,24 @@ key EXE
 key F5
 shot 139_financial_compound.png
 key EXIT
-key DOWN
+key EXIT
+key F3
+key F6
+type 6
 key EXE
+key F5
+type -1000
+key EXE
+type 300
+key EXE
+type 400
+key EXE
+type 500
+key EXE
+key EXIT
 key F2
 shot 140_financial_cash_irr.png
+key EXIT
 key EXIT
 key MENU
 # ---- PROGRAM: nuovo programma C++, editor, esecuzione con input

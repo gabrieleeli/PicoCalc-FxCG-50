@@ -108,6 +108,14 @@ public:
     virtual int pixelTest(int row, int column) const { (void)row; (void)column; return 0; }
     // Testo della function memory n (1..20), vuoto se non definita.
     virtual std::string functionMemory(int n) const { (void)n; return {}; }
+#if FXAI_MODE_FINANCIAL
+    // v1.28.0 (Plus): SET UP di Financial per le funzioni di OPTN › FINANCE
+    // (Payment, Date Mode, Periods/YR.) e salvataggio di argomenti e risultato
+    // di Cmpd_… nelle variabili n, I%, PV, PMT, FV, P/Y, C/Y (manuale 8-49).
+    struct FinanceSetup { bool begin{false}, days360{false}, semi{false}; };
+    virtual FinanceSetup financeSetup() const { return {}; }
+    virtual void storeTvm(const double values[7]) const { (void)values; }
+#endif
 };
 
 // Facts about one evaluation that the caller may want to show.
@@ -151,7 +159,12 @@ const char* const* systemVariableNames() noexcept;
 // Overflow della fx-CG50: un risultato con |x| >= 10^100 e' un Math ERROR (manuale 2-4).
 constexpr double MaxMagnitude = 1e100;
 // Argomenti al massimo di una funzione (Amt_BAL( ne ha 7).
+#if FXAI_MODE_FINANCIAL
+// v1.28.0 (Plus): Bond_PRC( e Bond_YLD( ne hanno 9 (manuale 8-50).
+constexpr std::size_t MaxCallArguments = 9;
+#else
 constexpr std::size_t MaxCallArguments = 8;
+#endif
 
 // Limits that keep parsing and evaluation within the 32 KB stack of the RP2350.
 // Longer input raises "Memory ERROR", deeper nesting "Stack ERROR".

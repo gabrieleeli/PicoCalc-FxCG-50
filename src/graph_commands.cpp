@@ -27,6 +27,10 @@ enum class Cmd : std::uint8_t {
     // v1.26.0 (Plus): comandi di Dyna Graph (manuale 8-20, 8-41, 8-55, 8-56)
     DSelOn, DSelOff, DVar, YType, RType, ParamType, LocusOn, LocusOff, YDrawNorm, YDrawHigh,
 #endif
+#if FXAI_MODE_FINANCIAL
+    // v1.28.0 (Plus): comandi di SET UP di Financial (manuale 8-48, 8-56)
+    DateMode365, DateMode360, PmtBgn, PmtEnd, PeriodsAnnual, PeriodsSemi,
+#endif
 };
 struct Keyword { const char* word; Cmd cmd; };
 // Le parole piu' lunghe prima ("PlotOn" prima di "Plot", "F-Line" prima di "Line").
@@ -35,6 +39,10 @@ const Keyword kKeywords[] = {
     {"DSelOn", Cmd::DSelOn}, {"DSelOff", Cmd::DSelOff}, {"DVar", Cmd::DVar}, {"Y=Type", Cmd::YType}, {"r=Type", Cmd::RType},
     {"ParamType", Cmd::ParamType}, {"LocusOn", Cmd::LocusOn}, {"LocusOff", Cmd::LocusOff},
     {"Y=DrawSpeedNorm", Cmd::YDrawNorm}, {"Y=DrawSpeedHigh", Cmd::YDrawHigh},
+#endif
+#if FXAI_MODE_FINANCIAL
+    {"DateMode365", Cmd::DateMode365}, {"DateMode360", Cmd::DateMode360}, {"PmtBgn", Cmd::PmtBgn}, {"PmtEnd", Cmd::PmtEnd},
+    {"PeriodsAnnual", Cmd::PeriodsAnnual}, {"PeriodsSemi", Cmd::PeriodsSemi},
 #endif
     {"ViewWindow", Cmd::ViewWindow}, {"Graph(X,Y)=", Cmd::GraphParam}, {"GraphY=", Cmd::GraphY}, {"Graphr=", Cmd::GraphR},
     // Disequazioni (anche con >= e <= ASCII), G∫dx, immagini, Draw..., G-SelOn/Off (v1.12.0)
@@ -401,6 +409,10 @@ struct Runner {
             }
             break;
         }
+#if FXAI_MODE_FINANCIAL
+        case Cmd::DateMode365: case Cmd::DateMode360: case Cmd::PmtBgn: case Cmd::PmtEnd: case Cmd::PeriodsAnnual: case Cmd::PeriodsSemi:
+            break;                                         // v1.28.0: in financeCommand
+#endif
 #if FXAI_MODE_DYNAGRAPH
         case Cmd::DrawDyna:                                // v1.26.0: in dynaCommand
         case Cmd::DSelOn: case Cmd::DSelOff: case Cmd::DVar: case Cmd::YType: case Cmd::RType: case Cmd::ParamType:
@@ -603,14 +615,48 @@ bool dynaCommand(Workspace& ws, const Compact& c, Cmd cmd, std::size_t length) {
     return true;
 }
 } // namespace
+#if FXAI_MODE_FINANCIAL
+namespace {
+bool isFinance(Cmd k) noexcept {
+    switch (k) {
+    case Cmd::DateMode365: case Cmd::DateMode360: case Cmd::PmtBgn: case Cmd::PmtEnd: case Cmd::PeriodsAnnual: case Cmd::PeriodsSemi: return true;
+    default: return false;
+    }
+}
+} // namespace
+#endif
 bool opensGraph(const std::string& text) {
     Compact c = compact(text);
     LineStyle style{};
     if (stylePrefix(c, style)) return true;
     Cmd cmd{};
     std::size_t length = 0;
-    return !match(c, cmd, length) || !isDyna(cmd);
+    if (!match(c, cmd, length)) return true;
+#if FXAI_MODE_FINANCIAL
+    if (isFinance(cmd)) return false;                  // v1.28.0: cambiano solo il SET UP di Financial
+#endif
+    return !isDyna(cmd);
 }
+#endif
+#if FXAI_MODE_FINANCIAL
+namespace {
+// v1.28.0: DateMode365/360, PmtBgn/PmtEnd, PeriodsAnnual/PeriodsSemi cambiano il
+// SET UP di Financial (sezione 0x010B) senza argomenti; non toccano SKETCH.
+bool financeCommand(Workspace& ws, const Compact& c, Cmd cmd, std::size_t length) {
+    if (!isFinance(cmd)) return false;
+    if (length < c.text.size()) syntax("il comando non ha argomenti", c.origin[length], c.origin.back() - c.origin[length]);
+    fin::Settings& s = ws.financial.set;
+    switch (cmd) {
+    case Cmd::DateMode365: s.days360 = false; break;
+    case Cmd::DateMode360: s.days360 = true; break;
+    case Cmd::PmtBgn: s.begin = true; break;
+    case Cmd::PmtEnd: s.begin = false; break;
+    case Cmd::PeriodsAnnual: s.semi = false; break;
+    default: s.semi = true; break;
+    }
+    return true;
+}
+} // namespace
 #endif
 
 bool isCommand(const std::string& text) {
@@ -655,6 +701,9 @@ void execute(Workspace& ws, const std::string& text) {
     if (!match(c, cmd, length)) throw SyntaxError("Syntax ERROR: comando grafico sconosciuto", 0, static_cast<int>(text.size()));
 #if FXAI_MODE_DYNAGRAPH
     if (!styled && dynaCommand(ws, c, cmd, length)) return;
+#endif
+#if FXAI_MODE_FINANCIAL
+    if (!styled && financeCommand(ws, c, cmd, length)) return;
 #endif
     Runner r{ws, c, cmd, length, styled, style, CommandGraph{}, false};
     r.run();
