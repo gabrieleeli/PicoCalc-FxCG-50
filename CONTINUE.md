@@ -571,7 +571,9 @@ nuove 318–339.
    **publish** (crea il tag `v1.28.0` sul commit di `main` e la release con
    `docs/releases/v1.28.0.md` e gli UF2 compilati dalla stessa run). Da
    questo ambiente il push dei tag è rifiutato dal proxy e la creazione delle
-   release non è permessa (HTTP 403). Il pacchetto locale della release
+   release non è permessa (HTTP 403). La prima CI della PR #12 è fallita su
+   `financial_reference_py` (E6: `.inc` dipendente da numpy e dalla versione
+   di Python), corretto. Il pacchetto locale della release
    (commit `4033651`): UF2 Plus `121eff91…`, Pico 2 W `388ac8d4…`.
 4. **v1.29.0 — Spreadsheet** (cap. 9): tabella di parità prima del codice
    (SEQ, SORT, CellIf/CellProd, formattazione condizionale, GRAPH e CALC dalle

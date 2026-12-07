@@ -6,8 +6,8 @@ codice del firmware, con metodi diversi dove si puo':
   * calendario con datetime.date (giorni, giorno della settimana, somma);
   * regole dei 360 giorni (7-15) scritte a parte;
   * TVM chiuse (7-4); I% per bisezione pura su una griglia fitta;
-  * NPV, NFV, PBP (7-7, 7-8); IRR come radice reale del polinomio in
-    v = 1/(1+i) (numpy.roots se c'e', altrimenti bisezione);
+  * NPV, NFV, PBP (7-7, 7-8); IRR per bisezione (nei confronti anche come
+    radice reale del polinomio in v = 1/(1+i) con numpy.roots);
   * ammortamento con la ricorrenza di 7-9/7-10;
   * Depreciation SL, FP, SYD, DB (7-15, 7-16) alla lettera;
   * Bond: cedole all'indietro con l'aritmetica dei mesi e la regola di
@@ -33,6 +33,15 @@ import sys
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "financial_reference_cases.inc")
 
 # ------------------------------------------------------------------ calendario
+def fsum_seq(values):
+    """Somma da sinistra a destra: sum() dei float cambia dalla 3.12 (somma compensata),
+    il file .inc deve essere lo stesso con ogni versione di Python."""
+    total = 0.0
+    for v in values:
+        total += v
+    return total
+
+
 def day_count(d1, d2):
     return (datetime.date(*d2) - datetime.date(*d1)).days
 
@@ -111,7 +120,7 @@ def bisect_grid(f, lo, hi, start):
             continue
         if fa == 0:
             return a
-        if fa * fb < 0 and (best is None or abs((a + b) / 2 - start) < abs(sum(best) / 2 - start)):
+        if fa * fb < 0 and (best is None or abs((a + b) / 2 - start) < abs((best[0] + best[1]) / 2 - start)):
             best = (a, b)
     a, b = best
     fa = f(a)
@@ -128,7 +137,7 @@ def bisect_grid(f, lo, hi, start):
 # ------------------------------------------------------------------ flussi
 def npv(rate, cash):
     i = rate / 100.0
-    return sum(c / (1 + i) ** k for k, c in enumerate(cash))
+    return fsum_seq(c / (1 + i) ** k for k, c in enumerate(cash))
 
 
 def nfv(rate, cash):
@@ -136,20 +145,19 @@ def nfv(rate, cash):
 
 
 def irr(cash):
-    try:
-        import numpy
-        roots = numpy.roots(list(reversed(cash)))   # polinomio in v = 1/(1+i): sum c_k v^k
-        rates = []
-        for v in roots:
-            if abs(v.imag) < 1e-10 and v.real > 0:
-                rates.append(1 / v.real - 1)
-        rates = [r for r in rates if r > -0.99]
-        if rates:
-            r = min(rates, key=lambda x: abs(x - 0.1))
-            return r * 100
-    except ImportError:
-        pass
+    # Python puro (bisezione sulla griglia), cosi' il file .inc non dipende dai moduli
+    # installati: numpy e numpy-financial servono solo ai confronti esterni (--check).
     return bisect_grid(lambda i: npv(i * 100, cash), -0.99, 10.0, 0.1) * 100
+
+
+def irr_numpy(cash):
+    """IRR come radice reale del polinomio in v = 1/(1+i) (numpy.roots), per il confronto."""
+    import numpy
+    rates = []
+    for v in numpy.roots(list(reversed(cash))):
+        if abs(v.imag) < 1e-10 and v.real > 0 and 1 / v.real - 1 > -0.99:
+            rates.append(1 / v.real - 1)
+    return min(rates, key=lambda x: abs(x - 0.1)) * 100 if rates else float("nan")
 
 
 def pbp(rate, cash):
@@ -181,7 +189,7 @@ def amort(pm1, pm2, rate, pv, pmt, py, cy, begin):
         bal += pr
         rows.append((it, pr, bal))
     sel = rows[pm1 - 1:pm2]
-    return rows[pm2 - 1][2], rows[pm1 - 1][0], rows[pm1 - 1][1], sum(r[0] for r in sel), sum(r[1] for r in sel)
+    return rows[pm2 - 1][2], rows[pm1 - 1][0], rows[pm1 - 1][1], fsum_seq(r[0] for r in sel), fsum_seq(r[1] for r in sel)
 
 
 # ------------------------------------------------------------------ deprezzamento
@@ -270,7 +278,7 @@ def bond_price(d1, d2, rdv, cpn, yld, semi, d360):
     if N == 1:
         prc = -(rdv + c) / (1 + B / D * y) + A / D * c
     else:
-        prc = -rdv / (1 + y) ** (N - 1 + B / D) - sum(c / (1 + y) ** (k - 1 + B / D) for k in range(1, N + 1)) + A / D * c
+        prc = -rdv / (1 + y) ** (N - 1 + B / D) - fsum_seq(c / (1 + y) ** (k - 1 + B / D) for k in range(1, N + 1)) + A / D * c
     acc = -A / D * c
     return prc, acc, prc + acc
 
@@ -497,6 +505,9 @@ def crosscheck():
                 if not math.isnan(ref) and not close(irr(cash), ref, 1e-7):
                     bad += 1
                     print("IRR diverso:", cash, irr(cash), ref)
+                if not close(irr(cash), irr_numpy(cash), 1e-9):
+                    bad += 1
+                    print("IRR diverso dalla radice del polinomio:", cash, irr(cash), irr_numpy(cash))
         for pm1, pm2, i, pv, pmt, py, cy, b in AMORT_CASES:
             if py != cy or pv < 0:
                 continue
