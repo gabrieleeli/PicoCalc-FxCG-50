@@ -45,7 +45,7 @@ Branch `claude/bold-planck-gk3piw`, base `main` = `800b325` (merge della PR
 | 1 | `a4b3876` | `ANALISI_FONTI_v1.28.0.md` |
 | 2 | `4d5aa6b` | nucleo `fx::fin`, `calc_library` sopra il nucleo, `financial_test`, `tests/financial_reference.py` |
 | 3 | `779d2b4` | controller, integrazioni, registro Available, `financial_flow_test` |
-| 4 | `b2fe0df` | cancello: E1–E3, `fuzz_financial`, simulatore 376–398, schermate rifatte |
+| 4 | `232835f` | cancello: E1–E3, `fuzz_financial`, simulatore 376–398, schermate rifatte |
 | 5 | (questo) | `VERSION` 1.28.0, schermata 295, documentazione |
 
 ## 2. Che cosa cambia
