@@ -439,6 +439,7 @@ anno 1901–2099; il giorno impossibile (es. 31/4) si rifiuta al calcolo con
 | D7 | Messaggi in italiano dopo il nome Casio («Math ERROR: IRR non trovato»); errori interni come «Math ERROR» e non «Invalid setting» (Q16) | convenzione del progetto |
 | D8 | Formati dei numeri del SET UP di Run-Matrix (Display Norm1/Fix/Sci) | impostazione unica del progetto |
 | D9 | **OPTN →Ans** nella schermata del risultato (estensione della Base della v1.17.0, non nel manuale) | compatibilità con la Base |
+| D10 | F6 del menu con **▶** al posto di ▷ (aggiunta in fase 3, SVILUPPO Q22) | il font della PicoCalc non ha ▷, come le altre barre di più pagine |
 
 ## 7. Formule (nucleo, fase 2)
 

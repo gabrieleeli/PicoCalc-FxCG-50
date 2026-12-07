@@ -54,6 +54,9 @@ endif()
 if("FXAI_MODE_CONICGRAPHS=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_FUZZERS fuzz_conic)                  # v1.27.0, solo Pico Plus 2 W: Conic Graphs alla parita'
 endif()
+if("FXAI_MODE_FINANCIAL=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
+  list(APPEND FXAI_FUZZERS fuzz_financial)              # v1.28.0, solo Pico Plus 2 W: Financial alla parita'
+endif()
 if("FXAI_SERVICE_OLDFLASH=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_FUZZERS fuzz_oldflash)               # v1.24.0, solo Pico Plus 2 W: controllo in sola lettura della flash vecchia
 endif()

@@ -101,9 +101,14 @@ SimpleResult simple(double n, double rate, double pv, bool days360Mode) {
 namespace {
 // Radice di f: Newton con la derivata numerica dal punto `start`, poi
 // bisezione di ripiego sulla griglia [lo, hi] (cambio di segno piu' vicino a
-// `start`). Il risultato vale se |f| <= 1E-9 * scale.
-template <typename F> bool findRoot(F f, double start, double lo, double hi, double scale, double& out) {
-    const double tol = 1e-9 * std::max(scale, 1e-300);
+// `start`). Il risultato x vale se |f(x)| <= 1E-9 * scale(x), con scale(x) la
+// somma dei valori assoluti dei termini dell'equazione in x.
+// v1.28.0 (E1, E3, fuzz_financial): la scala era la somma dei dati con un minimo
+// fisso: con dati denormali (1E-321) ogni tasso andava bene, e con FV enorme (o
+// PV = PMT = 0) un tasso lontano dalla radice dava un residuo «piccolo» rispetto a FV.
+template <typename F, typename S> bool findRoot(F f, S scale, double start, double lo, double hi, double& out) {
+    // Termini tutti nulli (anche per underflow): nessuna radice, non un residuo nullo.
+    auto good = [&](double x, double y) { const double sc = scale(x); return std::isfinite(y) && sc > 0 && std::abs(y) <= 1e-9 * sc; };
     double x = start;
     for (int k = 0; k < 100; ++k) {
         const double y = f(x);
@@ -118,7 +123,7 @@ template <typename F> bool findRoot(F f, double start, double lo, double hi, dou
     }
     {
         const double y = f(x);
-        if (std::isfinite(y) && std::abs(y) <= tol && x > lo) { out = x; return true; }
+        if (x > lo && good(x, y)) { out = x; return true; }
     }
     // Bisezione di ripiego: griglia piu' fitta vicino a 0 (cubi), 2 x 200 punti.
     std::vector<double> grid;
@@ -143,8 +148,7 @@ template <typename F> bool findRoot(F f, double start, double lo, double hi, dou
         if ((fA <= 0 && fm <= 0) || (fA >= 0 && fm >= 0)) { a = m; fA = fm; } else b = m;
     }
     x = (a + b) / 2;
-    const double y = f(x);
-    if (!std::isfinite(y) || std::abs(y) > tol) return false;
+    if (!good(x, f(x))) return false;
     out = x;
     return true;
 }
@@ -188,9 +192,9 @@ double solve(TvmVar unknown, const Tvm& t, bool begin) {
         need(t.n > 0, "n>0");
         need(t.py > 0 && t.cy > 0, "P/Y>0, C/Y>0");
         auto f = [&](double i) { double a = 0, b = 0; factors(t.n, i, begin, a, b); return t.pv + a * t.pmt + b * t.fv; };
-        const double scale = std::abs(t.pv) + std::abs(t.pmt) * std::max(1.0, t.n) + std::abs(t.fv);
+        auto scale = [&](double i) { double a = 0, b = 0; factors(t.n, i, begin, a, b); return std::abs(t.pv) + std::abs(a * t.pmt) + std::abs(b * t.fv); };
         double i = 0;
-        if (scale == 0 || !findRoot(f, 0.01, -0.99, 10.0, scale, i)) mathError("I% non trovato");
+        if (!findRoot(f, scale, 0.01, -0.99, 10.0, i)) mathError("I% non trovato");
         return checked(rateFromPeriod(i, t.py, t.cy), "I% fuori intervallo");
     }
     const double i = periodRate(t.i, t.py, t.cy);
@@ -246,9 +250,13 @@ double nfv(double rate, const std::vector<double>& cash) {
 double irr(const std::vector<double>& cash) {
     needCash(cash, 2);
     double scale = 0;
-    for (double v : cash) scale += std::abs(v);
+    bool positive = false, negative = false;
+    for (double v : cash) { scale += std::abs(v); positive = positive || v > 0; negative = negative || v < 0; }
+    // NPV = 0 ha una radice solo con flussi di segno diverso (E1: flussi di un solo segno davano un tasso qualsiasi).
+    if (!positive || !negative) mathError("IRR non trovato");
+    auto terms = [&](double x) { double t = 0; for (std::size_t k = 0; k < cash.size(); ++k) t += std::abs(cash[k]) * std::pow(1 + x, -static_cast<double>(k)); return t; };
     double i = 0;
-    if (scale == 0 || !findRoot([&](double x) { return npvAt(x, cash, cash.size()); }, 0.1, -0.99, 10.0, scale, i)) mathError("IRR non trovato");
+    if (scale == 0 || !findRoot([&](double x) { return npvAt(x, cash, cash.size()); }, terms, 0.1, -0.99, 10.0, i)) mathError("IRR non trovato");
     return checked(i * 100, "IRR fuori intervallo");
 }
 double pbp(double rate, const std::vector<double>& cash) {
@@ -468,9 +476,15 @@ double bondYield(const Date& d1, const Date& d2, double rdv, double cpn, double 
     const BondDays b = bondDays(d1, d2, semi, days360Mode);
     if (b.d <= 0) mathError("D=0");
     auto f = [&](double yld) { return priceAt(b, rdv, cpn, yld, m) - prc; };
+    // termini del prezzo: rimborso e cedole scontati, rateo, PRC
+    auto scale = [&](double yld) {
+        const double c = cpn / m, g = 1 + yld / (100.0 * m), fr = b.b / b.d;
+        double t = std::abs(prc) + b.a / b.d * c + rdv * std::pow(g, -(b.n - 1 + fr));
+        for (int k = 1; k <= b.n; ++k) t += c * std::pow(g, -(k - 1 + fr));
+        return t;
+    };
     double y = 0;
-    const double scale = rdv + cpn + std::abs(prc);
-    if (scale == 0 || !findRoot(f, cpn > 0 ? cpn : 5.0, -99.0 * m, 1000.0, scale, y)) mathError("YLD non trovato");
+    if (rdv + cpn + std::abs(prc) == 0 || !findRoot(f, scale, cpn > 0 ? cpn : 5.0, -99.0 * m, 1000.0, y)) mathError("YLD non trovato");
     return checked(y, "YLD fuori intervallo");
 }
 
@@ -666,6 +680,9 @@ Result compute(State& s, Tvm& t, Calc c, const std::vector<double>& cash) {
 namespace {
 void window(Graph& g) {
     if (g.marks.empty()) return;
+    // E2 (fuzz_financial, fase 4): con n grande e tasso alto i saldi di Amortization superavano
+    // il double: segni e finestra infiniti. Come la calcolatrice, oltre 1E100 e' Math ERROR.
+    for (const Mark& m : g.marks) { checked(m.t, "grafico fuori intervallo"); checked(m.v, "grafico fuori intervallo"); }
     double t0 = g.marks.front().t, t1 = t0, v0 = 0, v1 = 0;
     for (const Mark& m : g.marks) { t0 = std::min(t0, m.t); t1 = std::max(t1, m.t); v0 = std::min(v0, m.v); v1 = std::max(v1, m.v); }
     g.xmin = t0 - 0.5;

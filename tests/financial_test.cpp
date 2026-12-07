@@ -156,6 +156,15 @@ void compoundRate() {
     const fin::Tvm hi = tvm(5, 0, -100, 0, 500, 1, 1);
     CHECK(near(fin::solve(fin::TvmVar::I, hi, false), (std::pow(5.0, 0.2) - 1) * 100, 1e-10));
 }
+// E3 (fuzz_financial, fase 4): la tolleranza e' relativa ai termini dell'equazione nel tasso trovato;
+// con FV enorme o PV = PMT = 0 un tasso che non e' radice non si accetta piu'.
+void compoundRateTolerance() {
+    CHECK(starts(thrown([] { (void)fin::solve(fin::TvmVar::I, tvm(154, 0, 0, 0, 1.78896e-305, 1, 1), false); }), "Math ERROR"));
+    CHECK(starts(thrown([] { (void)fin::solve(fin::TvmVar::I, tvm(42, 0, 0, 0, 5, 1, 7), false); }), "Math ERROR"));
+    const double r = fin::solve(fin::TvmVar::I, tvm(256, 0, 1, 0, -4.65316e129, 3, 3), false);
+    CHECK(near(r, (std::pow(4.65316e129, 1.0 / 256) - 1) * 300, 1e-9));
+    CHECK(starts(thrown([] { (void)fin::irr({0, 0, 1e-300}); }), "Math ERROR"));
+}
 void compoundGraph() {
     fin::State s;
     const fin::Tvm t = tvm(3, 5, -1000, -100, 0, 1, 1);
@@ -215,6 +224,16 @@ void cashErrors() {
     CHECK_NOTHROW(fin::npv(5, std::vector<double>(255, 1.0)));                            // n fino a 254
 }
 
+// E1 (fuzz_financial, fase 4): flussi denormali o di un solo segno non hanno IRR (prima un tasso qualsiasi).
+void cashIrrDegenerate() {
+    CHECK(starts(thrown([] { (void)fin::irr({3.78948e-321, 0, 0, 0}); }), "Math ERROR"));
+    CHECK(starts(thrown([] { (void)fin::irr({0, 7.22497e-309}); }), "Math ERROR"));
+    CHECK(starts(thrown([] { (void)fin::irr({-1e-320, -5e-321}); }), "Math ERROR"));
+    CHECK(near(fin::irr({-1e-300, 1.1e-300}), 10, 1e-9));                              // piccoli ma validi
+    CHECK(starts(thrown([] { (void)fin::solve(fin::TvmVar::I, tvm(10, 0, 1e-320, 0, -2e-320, 1, 1), false); }), "Math ERROR") ||
+          near(fin::solve(fin::TvmVar::I, tvm(10, 0, 1e-320, 0, -2e-320, 1, 1), false), (std::pow(2.0, 0.1) - 1) * 100, 1e-6));
+}
+
 // ---------------------------------------------------------------- Amortization
 fin::AmortResult amortRef(const FinRefAmort& c) { return fin::amortization(c.pm1, c.pm2, tvm(0, c.i, c.pv, c.pmt, 0, c.py, c.cy), c.begin); }
 // Tolleranza relativa al capitale (i saldi vicini a zero accumulano gli arrotondamenti delle rate).
@@ -257,6 +276,13 @@ void amortGraph() {
     CHECK(g.joined && g.marks.size() == 13 && g.trace.size() == 12);
     CHECK(near(g.trace[0].t, 1) && std::string(g.trace[0].name[1]) == "INT" && std::string(g.trace[0].name[2]) == "PRN");
     CHECK(near(g.trace[0].value[1], -50) && std::abs(g.marks.back().v) < 1e-6);
+}
+// E2 (fuzz_financial, fase 4): grafico con saldi oltre 1E100 -> Math ERROR, niente segni infiniti.
+void amortGraphOverflow() {
+    fin::State s;
+    s.pm1 = 1; s.pm2 = 1;
+    CHECK(starts(thrown([&] { (void)fin::graph(s, tvm(1000, 1000, 1e99, 0, 0), Calc::PRN, {}); }), "Math ERROR"));
+    CHECK(fin::graph(s, tvm(12, 6, 10000, -860.6642970708, 0), Calc::PRN, {}).marks.size() == 13);
 }
 void amortErrors() {
     const fin::Tvm t = tvm(12, 6, 10000, -860, 0);
@@ -627,6 +653,7 @@ int main() {
     compoundZeroRate();
     compoundPeriodRate();
     compoundRate();
+    compoundRateTolerance();
     compoundGraph();
     compoundNoSolution();
     cashNpv();
@@ -635,12 +662,14 @@ int main() {
     cashPbp();
     cashGraph();
     cashErrors();
+    cashIrrDegenerate();
     amortEnd();
     amortBegin();
     amortSums();
     amortRateConversion();
     amortGraph();
     amortErrors();
+    amortGraphOverflow();
     conversionFormulas();
     manualConversion();
     costFormulas();

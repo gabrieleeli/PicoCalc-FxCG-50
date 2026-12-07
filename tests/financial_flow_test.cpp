@@ -66,7 +66,7 @@ int darkIn(int x0, int y0, int w, int h) {
         for (int x = x0; x < x0 + w; ++x) n += c.getPixel(x, y) != 0xFFFF ? 1 : 0;
     return n;
 }
-const std::string Arrow = "\xE2\x96\xB6", Next = "\xE2\x96\xB7", Sigma = "\xCE\xA3";
+const std::string Arrow = "\xE2\x96\xB6", Next = "\xE2\x96\xB6", Sigma = "\xCE\xA3";
 // Stato pulito: Financial e SET UP iniziali, variabili TVM iniziali, menu aperto.
 void fresh(Rig& r) {
     r.closeError();
@@ -88,7 +88,7 @@ void page(Rig& r, Page p) {
     CHECK(screen(r) == "input" && r.ws().financial.page == p);
 }
 
-// FN-01: Financial(1/2) con le cinque righe e SIMPLE COMPND CASH AMORTZN CONVERT ▷.
+// FN-01: Financial(1/2) con le cinque righe e SIMPLE COMPND CASH AMORTZN CONVERT ▶.
 void menuPage1(Rig& r) {
     fresh(r);
     CHECK(fkeys(r, {"SIMPLE", "COMPND", "CASH", "AMORTZN", "CONVERT", Next.c_str()}) && probe(r).menuScreen == 0);

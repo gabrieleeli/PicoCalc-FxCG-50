@@ -41,8 +41,8 @@ constexpr int P(Page p) { return ActPage + static_cast<int>(p); }
 #define SIGMA "\xCE\xA3"
 // ---- barre F1-F6
 const FKeyPage kMenu1{{{"SIMPLE", P(Page::Simple)}, {"COMPND", P(Page::Compound)}, {"CASH", P(Page::Cash)}, {"AMORTZN", P(Page::Amort)},
-                       {"CONVERT", P(Page::Convert)}, {"\xE2\x96\xB7", ActNext}}};
-const FKeyPage kMenu2{{{"COST", P(Page::Cost)}, {"DAYS", P(Page::Days)}, {"DEPREC", P(Page::Depr)}, {"BOND", P(Page::Bond)}, {}, {"\xE2\x96\xB7", ActNext}}};
+                       {"CONVERT", P(Page::Convert)}, {"\xE2\x96\xB6", ActNext}}};
+const FKeyPage kMenu2{{{"COST", P(Page::Cost)}, {"DAYS", P(Page::Days)}, {"DEPREC", P(Page::Depr)}, {"BOND", P(Page::Bond)}, {}, {"\xE2\x96\xB6", ActNext}}};
 const FKeyMenu kMenu1Bar{&kMenu1, 1, nullptr}, kMenu2Bar{&kMenu2, 1, nullptr};
 const FKeyPage kSimplePage{{{"SI", C(Calc::SI)}, {"SFV", C(Calc::SFV)}, {}, {}, {}, {}}};
 const FKeyPage kCompoundPage{{{"n", C(Calc::N)}, {"I%", C(Calc::I)}, {"PV", C(Calc::PV)}, {"PMT", C(Calc::PMT)}, {"FV", C(Calc::FV)}, {"AMORTZN", ActToAmort}}};
