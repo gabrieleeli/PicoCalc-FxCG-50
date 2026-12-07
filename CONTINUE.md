@@ -5,15 +5,15 @@ Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 > **v1.28.0 FATTA — Financial alla parità (capitolo 7), Available, solo
 > sulla Pimoroni Pico Plus 2 W.** Branch **`claude/bold-planck-gk3piw`**
 > (fasi 0–5, base `main` = `800b325`, merge della PR #11 della v1.27.0);
-> **PR e tag `v1.28.0` non ancora fatti**: solo con la conferma del
-> proprietario. Prossima: **Spreadsheet v1.29.0**. Il punto di ripresa è la
+> **PR #12 aperta**; tag e release `v1.28.0` **da fare dopo il merge** con
+> `release.yml` (da questo ambiente il push dei tag e la creazione delle
+> release sono rifiutati). Prossima: **Spreadsheet v1.29.0**. Il punto di ripresa è la
 > §2.2.
 >
 > **v1.27.0 FATTA — Conic Graphs alla parità (5-48/5-49, 5-59…5-61, Modify
 > 5-36…5-38), Available, solo sulla Pimoroni Pico Plus 2 W.** Branch
 > `claude/eloquent-meitner-ykb4h4`, **unita in `main` con la PR #11**
-> (`800b325`); **tag `v1.27.0` non ancora pubblicato** (solo con la conferma
-> del proprietario). Fonte: Guida dell'utilizzatore fx-CG50 in italiano
+> (`800b325`); tag e release `v1.27.0` pubblicati (6 dicembre 2026). Fonte: Guida dell'utilizzatore fx-CG50 in italiano
 > (software 3.00), letta dalla storia di git (`b527364`) solo come
 > descrizione del comportamento, mai di nuovo nell'albero.
 >
@@ -123,8 +123,8 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.24.0 | **Recursion** (5-45…5-49) alla parità → **Available**; **migrazioni della flash interna tolte** (nessun soffitto; avviso in sola lettura per chi salta la v1.23.0) | **fatta** (PR #8 unita) |
 | v1.25.0 | **geometria analitica completa del piano in Geometry** (scelta del proprietario al posto di Dyna Graph): punti notevoli, rette e circonferenze da equazione, tangenti, fasci, coniche, luoghi, Formule | **fatta** (PR #9 unita, `5f6a30a`, tag `v1.25.0`) |
 | v1.26.0 | **Dyna Graph** (5-42…5-44): BUILT-IN, Locus, Dynamic Graph Memory → Available | **fatta** (PR #10 unita, `9f24db2`, tag `v1.26.0`) |
-| v1.27.0 | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38) sul modulo comune `fx::conicmath`: RECT, POL, PARAM, MODIFY, FORMAT, G-SOLVE per tipo → Available | **fatta** (PR #11 unita, `800b325`; tag da fare) |
-| v1.28.0 | **Financial** (cap. 7): nove pagine, SET UP (Payment, Date Mode, Periods/YR., Graph Color), GRAPH e TRACE, Cost/Sell/Margin, Depreciation, Bond, anno di 360 giorni, funzioni di Run-Matrix e Program → Available | **fatta** (branch `claude/bold-planck-gk3piw`; PR e tag con la conferma del proprietario) |
+| v1.27.0 | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38) sul modulo comune `fx::conicmath`: RECT, POL, PARAM, MODIFY, FORMAT, G-SOLVE per tipo → Available | **fatta** (PR #11 unita, `800b325`, tag `v1.27.0`) |
+| v1.28.0 | **Financial** (cap. 7): nove pagine, SET UP (Payment, Date Mode, Periods/YR., Graph Color), GRAPH e TRACE, Cost/Sell/Margin, Depreciation, Bond, anno di 360 giorni, funzioni di Run-Matrix e Program → Available | **fatta** (PR #12 dal branch `claude/bold-planck-gk3piw`; tag e release dopo il merge) |
 | **v1.29.0** | **Spreadsheet** (cap. 9) | **la prossima** |
 | v1.30.0… | Picture Plot, Memory/System/Link, Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
@@ -563,13 +563,16 @@ nuove 318–339.
 
 1. Fatto: tag e release `v1.25.0`; PR #10 unita in `main`, tag e release
    `v1.26.0` (note in `docs/releases/v1.26.0.md`) con `release.yml`.
-2. **v1.27.0 — Conic Graphs**: fatta (§2.0bis), **unita in `main` con la
-   PR #11** (`800b325`). **Da fare con la conferma del proprietario**: tag e
-   release `v1.27.0` con `release.yml` (note in `docs/releases/v1.27.0.md`).
-3. **v1.28.0 — Financial**: fatta (§2.0) sul branch
-   `claude/bold-planck-gk3piw`. **Da fare con la conferma del proprietario**:
-   PR verso `main`, poi tag e release `v1.28.0` con `release.yml` (note in
-   `docs/releases/v1.28.0.md`).
+2. **v1.27.0 — Conic Graphs**: fatta (§2.0bis), unita in `main` con la PR
+   #11 (`800b325`); tag e release `v1.27.0` pubblicati.
+3. **v1.28.0 — Financial**: fatta (§2.0), **PR #12** aperta dal branch
+   `claude/bold-planck-gk3piw`. **Da fare dal proprietario**: merge della PR
+   #12, poi Actions › «Build, test e release» › Run workflow da `main` con
+   **publish** (crea il tag `v1.28.0` sul commit di `main` e la release con
+   `docs/releases/v1.28.0.md` e gli UF2 compilati dalla stessa run). Da
+   questo ambiente il push dei tag è rifiutato dal proxy e la creazione delle
+   release non è permessa (HTTP 403). Il pacchetto locale della release
+   (commit `4033651`): UF2 Plus `121eff91…`, Pico 2 W `388ac8d4…`.
 4. **v1.29.0 — Spreadsheet** (cap. 9): tabella di parità prima del codice
    (SEQ, SORT, CellIf/CellProd, formattazione condizionale, GRAPH e CALC dalle
    celle…, da verificare sul manuale); schermate dalla **399**, prove su
