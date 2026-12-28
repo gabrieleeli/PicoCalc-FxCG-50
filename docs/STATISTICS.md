@@ -39,7 +39,9 @@ numeri di riga a sinistra, valore completo della cella in basso.
   cella della lista toglie la formula (DEL sulla testa la toglie). La testa
   della lista con una formula è sottolineata.
 - **COLOR**: colore dei dati della lista (Blue, Red, Magenta, Green, Cyan,
-  Yellow, Black); usato anche dai grafici con Color Link OnData.
+  Yellow, Black); usato anche dai grafici con Color Link OnData. Dalla v1.29.0
+  un dato può avere un colore suo, quello della cella di Spreadsheet da cui
+  arriva con STORE › LIST o FILE; COLOR toglie i colori dei singoli dati.
 - **FILE**: List File 1–6 (l'intestazione mostra «Fn» fuori dal File 1).
 - **CSV**: LOAD (dalla colonna del cursore), SAVE·AS (tutte le liste), SET
   (separatore e decimale); anche da OPTN. File in `PICOCALC/CSV` sull'archivio

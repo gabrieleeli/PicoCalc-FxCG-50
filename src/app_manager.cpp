@@ -147,6 +147,9 @@ void AppManager::showError(const char* what) {
                                           // v1.14.0 (3D Graph, Appendice α-12)
                                           "Invalid Setting", "Out of Domain", "INTSECT requires", "RELATION requires",
                                           // v1.16.0 (eActivity, Appendice α-6; Break del ricalcolo)
+#if FXAI_MODE_SPREADSHEET
+                                          "Invalid Data Size",      // v1.29.0 (CSV › LOAD di Spreadsheet, 9-4)
+#endif
                                           "Not Found", "No MEMO", "Invalid Name", "Break"};
     bool known = false;
     if (colon) for (const char* t : kTitles) known = known || (std::strncmp(what, t, std::strlen(t)) == 0 && what + std::strlen(t) == colon);

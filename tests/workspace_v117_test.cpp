@@ -50,8 +50,8 @@ SectionAt findSection(const std::vector<std::uint8_t>& rec, std::uint16_t id) {
 }
 void fillAll(Workspace& ws) {
     ws.memory.store('B', 7);
-    ws.sheet.sheet.set(sheet::Ref{0, 1}, "2");
-    ws.sheet.sheet.set(sheet::Ref{1, 1}, "=A1*3");
+    ws.sheet.sheet.setNumber(sheet::Ref{0, 1}, 2);
+    ws.sheet.sheet.setFormula(sheet::Ref{1, 1}, "=A1*3");
     ws.sheet.file = "CONTI.pcsheet";
     ws.dyna.legacy = "A sin(X)"; ws.dyna.speed = dyna::Speed::Slow;   // v1.26.0: funzione propria della v1.17.0
     ws.recursion.type = rec::Type::An2; ws.recursion.f[1][0] = "rec_an1+rec_an";

@@ -1,4 +1,16 @@
-# Feature matrix — v1.28.0
+# Feature matrix — v1.29.0
+
+La v1.29.0, **solo sulla Pimoroni Pico Plus 2 W**, porta **Spreadsheet** alla
+parità con il capitolo 9 della fx-CG50 ed è **Available**: celle, GRAB, CLIP,
+JUMP, SEQ, FILL, SORT, INSERT, DELETE, CLEAR, comandi Cell…, FORMAT, CONDIT,
+GRAPH e CALC con le schermate di Statistics, STORE e RECALL, CSV, Auto Save,
+striscia, S-SHEET in MEMORY, STORE › S-SHT in Geometry, `.pcsheet` e sezione
+`0x0103` versione 2
+([reports/ANALISI_FONTI_v1.29.0.md](reports/ANALISI_FONTI_v1.29.0.md),
+[reports/SVILUPPO_v1.29.0.md](reports/SVILUPPO_v1.29.0.md),
+[SPREADSHEET.md](SPREADSHEET.md)). Il **Raspberry Pi Pico 2 W resta congelato**:
+immagine della v1.28.0 salvo la versione e la data. Nessuna voce è provata su
+hardware ([HARDWARE_TEST_v1.29.0.md](HARDWARE_TEST_v1.29.0.md)).
 
 La v1.28.0, **solo sulla Pimoroni Pico Plus 2 W**, porta **Financial** alla
 parità con il capitolo 7 della fx-CG50 ed è **Available**: menu a due
@@ -437,7 +449,11 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | 3D Graph: V-Window (X/Y/Z, Xgrid/Ygrid, S/T, θ/φ, INITIAL, 3D-VMEM, Out of Domain / Invalid Setting), Setup (Axes, Box, Label, Plot/LineCol, tasti • e ,) | TESTED ON SIMULATOR | `graph3d_v114_test`; screenshot 99, 101, 102 |
 | 3D Graph: rotazione con i tasti e ROTATE (due giri, AC), ZOOM IN/OUT/VIEW-X/Y/Z/ORIGINAL, SKETCH, PICTURE, CAPTURE, TRACE (Next/Back, coordinate), G-Solve CROSS / INTSECT / RELATION (NOT FOUND, INFINITE) | TESTED ON SIMULATOR | `graph3d_v114_test` (geometria analitica e modalità); screenshot 93–98 |
 | 3D Graph: z-buffer condiviso in PSRAM (pittore senza PSRAM), taglio esatto al box, calcolo progressivo con AC, Memory ERROR senza memoria trattenuta, cache dell'immagine per TRACE | TESTED ON SIMULATOR | `graph3d_v114_test`, `graph3d_test`, `oom_test`, `limits_smoke`; fuzzing `tools/fuzz/fuzz_graph3d.cpp` |
-| Spreadsheet (v1.17.0, Base, solo Plus): griglia A1…Z999 con larghezze, numeri, testi e formule `=` con riferimenti relativi/assoluti e intervalli, ricalcolo automatico a passi (AC → Break), Circular ERROR, EDIT › COPY/CUT/PASTE/FILL/CLEAR su blocchi, LIST › colonna ↔ List, file `.pcsheet` | TESTED ON SIMULATOR | `base_modes_test`, `base_flow_test`, `fuzz_sheet`; screenshot 129, 130; [SPREADSHEET.md](SPREADSHEET.md) |
+| Spreadsheet (v1.29.0, **Available**, solo Plus): costanti, testi e formule, errori, casella di modifica, menu del manuale, GRAB, CLIP, righe, colonne e foglio interi, JUMP (SS-01…SS-32) | TESTED ON SIMULATOR | `spreadsheet_test` (riferimento Python `tests/spreadsheet_reference.py`), `spreadsheet_flow_test`; screenshot 129, 130, 399–405; [SPREADSHEET.md](SPREADSHEET.md) |
+| Spreadsheet: file con Auto Save (SD assente, piena, protetta, estratta, file diverso), NEW, OPEN, DELETE, SAVE·AS, RECALCS, ricalcolo a passi con AC, Circular ERROR, CSV (SS-33…SS-55, SS-134…SS-136, SS-138) | TESTED ON SIMULATOR | `spreadsheet_flow_test`, `spreadsheet_test`, `lists_csv_test`, `fuzz_sheetui`; screenshot 414–417, 433, 434 |
+| Spreadsheet: COPY, CUT, PASTE, SEQ, FILL, SORT, INSERT, DELETE, CLEAR con i riferimenti aggiornati (R1–R8), comandi CellIf…CellProd (SS-56…SS-88) | TESTED ON SIMULATOR | `spreadsheet_test` (riferimento Python), `spreadsheet_flow_test`, `fuzz_sheet`; screenshot 406, 407, 411 |
+| Spreadsheet: FORMAT, formattazione condizionale, GRAPH e CALC con Color Link, STORE, RECALL, SET UP (SS-89…SS-126, SS-137) | TESTED ON SIMULATOR | `spreadsheet_test`, `spreadsheet_flow_test`; screenshot 408–410, 412, 413, 418–431 |
+| Spreadsheet: striscia, S-SHEET in MEMORY, STORE › S-SHT di Geometry, `.pcsheet` e sezione `0x0103` v2 con la v1 letta, registro (SS-127…SS-133) | TESTED ON SIMULATOR | `spreadsheet_flow_test`, `spreadsheet_test`, `geometry_flow_test`, `architecture_test`; fuzzing `fuzz_sheet`, `fuzz_modes`, `fuzz_workspace`, `fuzz_typedfile`; screenshot 432 |
 | Dyna Graph (v1.26.0, **Available**, solo Plus): lista Y1–Y20 condivisa con Graph (Y=, r=, Param, FORMAT colore e stile) con la selezione propria (SELECT, «Invalid graph type», «No item is selected», «Too Many Functions»), DELETE, TYPE, scrittura, BUILT-IN (7 tipi), RECALL (DG-01…DG-08) | TESTED ON SIMULATOR | `dyna_test`, `dyna_flow_test`; screenshot 131, 340, 341, 350; [DYNA_GRAPH.md](DYNA_GRAPH.md) |
 | Dyna Graph: VAR con i coefficienti (variabili A–Z), SEL della Dynamic Var, «No Variable», SET Start/End/Pitch (Argument ERROR, Range ERROR oltre 100 grafici), SPEED Stop&Go/Slow/Normal/Fast con pause 600/300/150 ms (DG-09…DG-15) | TESTED ON SIMULATOR | `dyna_test` (riferimento Python `tests/dyna_reference.py`), `dyna_flow_test`; screenshot 342–344 |
 | Dyna Graph: DYNA a passi con la cache dei grafici, Cont, Stop (10 disegni), Stop&Go (EXE, → + ← −), AC = Break e menu della velocità, EXIT, valore e funzione sullo schermo, colore e stile della riga, r= e Param su Tθ, coefficiente legato solo nel calcolo, punti non definiti (DG-16…DG-27) | TESTED ON SIMULATOR | `dyna_test`, `dyna_flow_test` (con il tempo del fotogramma); screenshot 132, 345, 346 |

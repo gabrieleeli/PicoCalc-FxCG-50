@@ -1,9 +1,14 @@
 # Documentazione
 
-## Documenti attuali (v1.28.0)
+## Documenti attuali (v1.29.0)
 
 | Documento | Contenuto |
 |---|---|
+| [reports/ANALISI_FONTI_v1.29.0.md](reports/ANALISI_FONTI_v1.29.0.md) | v1.29.0: Spreadsheet, esempi del capitolo 9 (X1–X12), voci SS-01…SS-138, decisioni Q1–Q30, regole dei riferimenti R1–R8, Auto Save A1–A8, differenze D1–D9, formati, voci da confermare V1–V11 |
+| [reports/SVILUPPO_v1.29.0.md](reports/SVILUPPO_v1.29.0.md) | v1.29.0: che cosa cambia e dove, copertura SS-01…SS-138 con i test, errori con i test, tempi, firmware e memoria, cancello |
+| [SPREADSHEET.md](SPREADSHEET.md) | v1.29.0 (Plus): guida di Spreadsheet alla parità: celle, selezione, menu, ricalcolo, formati e condizioni, grafici, STORE e RECALL, file e Auto Save, limiti |
+| [HARDWARE_TEST_v1.29.0.md](HARDWARE_TEST_v1.29.0.md) | collaudo della v1.29.0: aggiornamento, Pico 2 W invariato, celle e ricalcolo, formati e grafici, microSD estratta o piena, confronti con una fx-CG50 (V1–V11), ritorno alla v1.28.0 (HW-507…HW-528) |
+| [releases/v1.29.0.md](releases/v1.29.0.md) | note di rilascio della v1.29.0 |
 | [reports/ANALISI_FONTI_v1.28.0.md](reports/ANALISI_FONTI_v1.28.0.md) | v1.28.0: Financial, esempi del capitolo 7 (X1–X9), voci FN-01…FN-105 (menu, SET UP, grafici, nove pagine, funzioni di Run-Matrix e Program, integrazioni), decisioni Q1–Q21, differenze D1–D10, formule, tolleranze, voci da confermare V1–V5 |
 | [reports/SVILUPPO_v1.28.0.md](reports/SVILUPPO_v1.28.0.md) | v1.28.0: che cosa cambia e dove, copertura FN-01…FN-105 con i test, decisioni Q22–Q27, errori E1–E5 con i test, tempi, firmware e memoria, cancello |
 | [FINANCIAL.md](FINANCIAL.md) | v1.28.0 (Plus): guida di Financial alla parità: menu, SET UP, pagine, grafici, metodi iterativi, funzioni di Run-Matrix e Program, file, differenze |
@@ -58,7 +63,7 @@
 | [reports/ANALISI_FONTI_v1.17.0.md](reports/ANALISI_FONTI_v1.17.0.md) | v1.17.0: fonti, fondamenta riusate, stato Base, casi d'inizializzazione C1–C7 e controlli K1–K6, progetto delle dieci modalità Base e del record v12, domande e risposte prima del codice |
 | [reports/SVILUPPO_v1.17.0.md](reports/SVILUPPO_v1.17.0.md) | v1.17.0: fase 1 (inizializzazione di tutte le modalità, errori trovati), fase 2 (dieci modalità Base, cosa manca alla parità), differenze, test, fuzzing, simulatore, firmware e flash per modalità, cancello |
 | [HARDWARE_TEST_v1.17.0.md](HARDWARE_TEST_v1.17.0.md) | collaudo della v1.17.0: segni Base, ogni modalità sul dispositivo, Python (coroutine, MSPLIM, AC), Link sulla USB con il PC, record v11 → v12 e ritorno, solo SRAM, Pico 2 W invariato (HW-220…HW-245) |
-| [SPREADSHEET.md](SPREADSHEET.md) · [RECURSION.md](RECURSION.md) · [CONIC_GRAPHS.md](CONIC_GRAPHS.md) | guide delle modalità Base della v1.17.0 (Pimoroni Pico Plus 2 W): tasti, barre F1–F6, file, limiti, cosa manca alla parità |
+| [RECURSION.md](RECURSION.md) · [CONIC_GRAPHS.md](CONIC_GRAPHS.md) | guide delle modalità arrivate come Base nella v1.17.0 e poi alla parità (Pimoroni Pico Plus 2 W): tasti, barre F1–F6, file, limiti |
 | [LINK.md](LINK.md) · [PICTURE_PLOT.md](PICTURE_PLOT.md) · [PYTHON.md](PYTHON.md) | guide delle altre modalità Base (Link con `tools/picocalc_link.py`, Picture Plot) e di Python con MicroPython (alla parità dalla v1.22.0) |
 | [EACTIVITY.md](EACTIVITY.md) | guida di eActivity (v1.16.0): tasti della PicoCalc, elenco dei file, righe, barre, strisce, memorie e limiti per scheda |
 | [reports/ANALISI_FONTI_v1.16.0.md](reports/ANALISI_FONTI_v1.16.0.md) | M2: capitolo 10 del manuale, progetto (documento, strisce, espressioni nel testo, memorie per file), tabella di parità E01–E56 scritta prima del codice, differenze previste |

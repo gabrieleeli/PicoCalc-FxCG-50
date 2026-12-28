@@ -11,6 +11,9 @@
 #include "geometry.hpp"
 #include "geometry_ui.hpp"
 #include "pict.hpp"
+#if FXAI_MODE_SPREADSHEET
+#include "spreadsheet.hpp"
+#endif
 #include "step_task.hpp"
 #include <algorithm>
 #include <cmath>
@@ -38,7 +41,11 @@ const char* const kDrawConic[] = {"Parab Foc+Dir", "Parab Vert+Foc", "Ellipse 2 
 const char* const kConstrConic[] = {"Foci", "Vertices", "Center", "Axes", "Directrices", "Asymptotes", "Locus"};
 const char* const kTransform[] = {"Reflection", "Translation", "Trans(Sel Vec)", "Rotation", "Dilation", "Symmetry"};
 const char* const kAnimate[] = {"Add Animation", "Replace Animation", "Trace", "Edit Animation", "Go (once)", "Go (repeat)", "Add Table", "Display Table"};
+#if FXAI_MODE_SPREADSHEET
+const char* const kStore[] = {"LIST", "S-SHT", "STAT"};             // v1.29.0: S-SHT (14-64)
+#else
 const char* const kStore[] = {"LIST", "STAT"};
+#endif
 const char* const kDelete[] = {"DELETE", "DEL-ALL"};
 const char* const kFormats[] = {"Fix0", "Fix1", "Fix2", "Fix3", "Fix4", "Fix5", "Fix6", "Fix7", "Fix8", "Fix9", "Sci1", "Sci2", "Sci3", "Sci4",
                                 "Sci5", "Sci6", "Sci7", "Sci8", "Sci9", "Sci10", "Norm"};
@@ -677,6 +684,9 @@ void menuAction(Context& ctx, View& v, int menu, int tab, int item) {
     case MenuStore: {
         geo::State& s = st(ctx);
         if (item == 0) { v.shell.ask.open("List (1-26):", AskList); return; }
+#if FXAI_MODE_SPREADSHEET
+        if (item == 1) { v.sheetFile.openSaveAs(ctx, ""); return; }  // nome di al piu' 8 caratteri
+#endif
         // STAT (A10): tutte le colonne in List 1... e Statistics
         const std::size_t cols = s.columns.size();
         for (std::size_t c = 0; c < cols && c < 26; ++c) {
@@ -717,6 +727,24 @@ std::vector<double> numbers(Context& ctx, const std::string& text) {
     if (!cur.empty()) out.push_back(evalNumber(ctx, cur));
     return out;
 }
+#if FXAI_MODE_SPREADSHEET
+// v1.29.0 (14-64): tutta la tabella di animazione in un foglio nuovo, una colonna per
+// colonna da A1; un valore indefinito resta una cella vuota.
+void storeSheet(Context& ctx, View& v) {
+    const geo::State& s = st(ctx);
+    const std::size_t cols = s.columns.size();
+    if (cols > static_cast<std::size_t>(sheet::Columns) || s.tableRows > static_cast<std::size_t>(sheet::Rows))
+        throw MathError("Range ERROR: la tabella non entra in un foglio");
+    sheet::Sheet out;
+    for (std::size_t r = 0; r < s.tableRows; ++r)
+        for (std::size_t c = 0; c < cols; ++c) {
+            const double x = s.table[r * cols + c];
+            if (x != geo::NoValue) out.setNumber(sheet::Ref{static_cast<int>(c), static_cast<int>(r) + 1}, x);
+        }
+    v.sheetFile.save(ctx, v.sheetFile.file(), sheet::encodeFile(out));
+    ctx.toast("Salvato " + v.sheetFile.file());
+}
+#endif
 void answer(Context& ctx, View& v, int tag) {
     geo::State& s = st(ctx);
     const std::string text = v.shell.ask.text();
@@ -1227,6 +1255,12 @@ void GeometryApp::key(Context& ctx, const KeyEvent& ev) {
         if (ev.is(Key::AC) || ev.is(Key::Exit)) stopJob(ctx, v);
         return;
     }
+#if FXAI_MODE_SPREADSHEET
+    if (v.sheetFile.active()) {                                      // v1.29.0: STORE > S-SHT
+        if (v.sheetFile.key(ev) == 1) storeSheet(ctx, v);
+        return;
+    }
+#endif
     if (v.files.active()) {
         // DELETE nell'elenco di Open (F1), con conferma
         if (v.files.purpose() == TypedFileMenu::Purpose::Open && ev.is(Key::F1)) { v.files.openList(ctx, TypedFileMenu::Purpose::Delete); return; }
@@ -1449,6 +1483,9 @@ void GeometryApp::draw(Context& ctx, gfx::Canvas& c) {
     }
     v.shell.drawModals(c);
     v.files.draw(c);
+#if FXAI_MODE_SPREADSHEET
+    v.sheetFile.draw(c);
+#endif
 }
 
 std::string GeometryApp::screenName() const {
@@ -1456,6 +1493,9 @@ std::string GeometryApp::screenName() const {
     const View& v = *v_;
     if (v.busy()) return v.job == Job::Animate ? "animate" : v.job == Job::Table ? "table-calc" : "solve";
     if (v.files.active()) return "file";
+#if FXAI_MODE_SPREADSHEET
+    if (v.sheetFile.active()) return "sheet-file";
+#endif
     if (v.shell.menu.open) return "menu";
     if (v.shell.ask.active()) return "ask";
     if (v.shell.confirm.active()) return "confirm";

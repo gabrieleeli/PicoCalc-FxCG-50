@@ -119,7 +119,17 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
         }
         case 7: { py::State s; roundtrip(p, m, py::decode, py::encode, s, ok); break; }
         case 8: { link::State s; roundtrip(p, m, link::decode, link::encode, s, ok); break; }
-        case 9: { sheet::State s; roundtrip(p, m, sheet::decode, sheet::encode, s, ok); break; }
+        case 9: {
+            // v1.29.0: sezione v2 (e v1); un foglio oltre RecordBytes torna solo per nome
+            sheet::State s;
+            if (sheet::decode(s, sheet::SectionVersion, p, m)) {
+                std::vector<std::uint8_t> out;
+                sheet::encode(s, out);
+                sheet::State b;
+                if (!sheet::decode(b, sheet::SectionVersion, out.data(), out.size()) || (!b.detached && !(b == s))) std::abort();
+            }
+            break;
+        }
         default: {
             // .pcprog: riga del dialetto ed evidenziazione di ogni riga
             const std::string text(reinterpret_cast<const char*>(p), m);

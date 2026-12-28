@@ -12,7 +12,17 @@ using namespace ui::theme;
 namespace {
 // v1.14.0: i dati del 3D Graph come nel Memory Manager della fx-CG50 (3DGRAPH,
 // 3DGMEM n, 3DVWIN_n): funzioni, V-Window e Setup; 3D G-Mem 1-20; 3D V-Win 1-6.
-#if FXAI_MODE_DYNAGRAPH && FXAI_MODE_CONICGRAPHS && FXAI_MODE_FINANCIAL
+#if FXAI_MODE_DYNAGRAPH && FXAI_MODE_CONICGRAPHS && FXAI_MODE_FINANCIAL && FXAI_MODE_SPREADSHEET
+// v1.29.0: S-SHEET, il foglio aperto e le impostazioni di Spreadsheet (manuale 11-4); i
+// file .pcsheet sono in FILES.
+const char* kItems[] = {"Storia Run-Matrix", "Variabili A-Z e Ans", "Liste 1-26 e sottonomi", "Funzioni Graph", "Coefficienti Equation",
+                        "Conversazioni AI", "3D Graph (funzioni)", "Matrici e vettori", "3D G-Mem 1-20", "3D V-Win 1-6", "DYNA MEM", "CONICS",
+                        "FINANCE", "S-SHEET"};
+constexpr int ItemCount = 14;
+constexpr int RowH = 16;
+#elif FXAI_MODE_SPREADSHEET
+#error "Spreadsheet senza Dyna, Conic Graphs e Financial: la voce S-SHEET di MEMORY e' la quattordicesima"
+#elif FXAI_MODE_DYNAGRAPH && FXAI_MODE_CONICGRAPHS && FXAI_MODE_FINANCIAL
 // v1.28.0: FINANCE, i dati di Financial (manuale 11-4: «Dati in modalità Financial»).
 const char* kItems[] = {"Storia Run-Matrix", "Variabili A-Z e Ans", "Liste 1-26 e sottonomi", "Funzioni Graph", "Coefficienti Equation",
                         "Conversazioni AI", "3D Graph (funzioni)", "Matrici e vettori", "3D G-Mem 1-20", "3D V-Win 1-6", "DYNA MEM", "CONICS",
@@ -40,6 +50,11 @@ const char* kItems[] = {"Storia Run-Matrix", "Variabili A-Z e Ans", "Liste 1-26 
                         "Conversazioni AI", "3D Graph (funzioni)", "Matrici e vettori", "3D G-Mem 1-20", "3D V-Win 1-6"};
 constexpr int ItemCount = 10;
 constexpr int RowH = 21;
+#endif
+#if FXAI_MODE_SPREADSHEET
+constexpr int RowBox = RowH;                                // 16 pixel: l'altezza del testo
+#else
+constexpr int RowBox = RowH - 1;
 #endif
 }
 
@@ -144,6 +159,9 @@ void MemoryApp::key(Context& ctx, const KeyEvent& ev) {
 #if FXAI_MODE_FINANCIAL
             case 12: fin::reset(ws.financial); break;          // SET UP e pagine; le variabili TVM sono di VARS
 #endif
+#if FXAI_MODE_SPREADSHEET
+            case 13: sheet::reset(ws.sheet); break;            // i .pcsheet sulla SD restano
+#endif
             default: break;
             }
             ctx.markDirty();
@@ -234,11 +252,19 @@ void MemoryApp::draw(Context& ctx, gfx::Canvas& c) {
         std::snprintf(counts[12], 40, "%s", ws.financial == d ? "valori iniziali" : pages[static_cast<int>(ws.financial.page) % 10]);
     }
 #endif
+#if FXAI_MODE_SPREADSHEET
+    {
+        const std::string name = ws.sheet.file.substr(0, ws.sheet.file.rfind('.'));
+        if (ws.sheet == sheet::State{}) std::snprintf(counts[13], 40, "valori iniziali");
+        else if (ws.sheet.detached) std::snprintf(counts[13], 40, "%.8s (sulla microSD)", name.c_str());
+        else std::snprintf(counts[13], 40, "%.8s, %u celle%s", name.c_str(), static_cast<unsigned>(ws.sheet.sheet.size()), ws.sheet.unsaved ? " !" : "");
+    }
+#endif
     int defined = 0; for (const auto& m : ws.matrices.mat) defined += m.empty() ? 0 : 1;
     for (const auto& v : ws.matrices.vct) defined += v.empty() ? 0 : 1;
     std::snprintf(counts[7], 40, "%d, %u elementi", defined, static_cast<unsigned>(ws.matrices.elements()));
     const int top = ui::ContentTop + 4;
-    for (int i = 0; i < ItemCount; ++i) ui::listRow(c, top + i * RowH, RowH - 1, kItems[i], counts[i], i == selected_);
+    for (int i = 0; i < ItemCount; ++i) ui::listRow(c, top + i * RowH, RowBox, kItems[i], counts[i], i == selected_);
     const auto blob = serializeWorkspace(ws);
     const std::size_t cap = ctx.platform.storageCapacity();
     const int y = top + ItemCount * RowH + 6;

@@ -66,8 +66,16 @@ int main() {
     // Funzioni nuove: valori iniziali.
     CHECK(w->conversion == ConversionState{} && w->graph.dual.initial() && !w->table.dual && w->preservedSections.empty());
     // ---- riscritto: identico byte per byte salvo la firma ("<scheda> <versione>")
+    // v1.29.0: la sezione di Spreadsheet (0x0103) passa alla versione 2; qui resta fuori
+    // dalle codifiche, quindi conservata intatta, e si confronta tutto il resto.
     {
-        const auto again = serializeWorkspace(*w);
+        std::size_t n = 0;
+        const SectionCodec* all = workspaceSectionCodecs(n);
+        std::vector<SectionCodec> rest;
+        for (std::size_t i = 0; i < n; ++i) if (all[i].id != section::ModeBase + static_cast<std::uint16_t>(app::AppId::Spreadsheet)) rest.push_back(all[i]);
+        auto kept = std::make_unique<Workspace>();
+        CHECK(deserializeWorkspace(kV1220, sizeof kV1220, *kept, rest.data(), rest.size()) && kept->preservedSections.size() == 1);
+        const auto again = serializeWorkspace(*kept, rest.data(), rest.size());
         const std::size_t oldSig = get16(&kV1220[6]), newSig = get16(&again[6]);
         const std::string sig(reinterpret_cast<const char*>(&again[8]), newSig);
         CHECK(sig == std::string("pico_plus_2w ") + FXAI_VERSION_STRING);
@@ -76,6 +84,10 @@ int main() {
         std::vector<std::uint8_t> tailNew(again.begin() + 8 + static_cast<std::ptrdiff_t>(newSig), again.end());
         std::vector<std::uint8_t> tailOld(kV1220 + 8 + oldSig, kV1220 + sizeof kV1220);
         CHECK(tailNew == tailOld);
+        // il foglio v1 riscritto in v2 si rilegge uguale
+        const auto v2 = serializeWorkspace(*w);
+        auto back = std::make_unique<Workspace>();
+        CHECK(deserializeWorkspace(v2.data(), v2.size(), *back) && back->sheet == w->sheet && !back->sheet.sheet.empty());
     }
     // ---- funzioni nuove nelle sezioni 0x0104, 0x0106, 0x0113
     w->conversion.rates[1] = 1.08; w->conversion.dpi = 300; w->conversion.favorites = {0x0000, 0x0200};

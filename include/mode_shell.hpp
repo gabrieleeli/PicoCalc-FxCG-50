@@ -173,9 +173,12 @@ struct ModeShell {
 class TypedFileMenu {
 public:
     explicit TypedFileMenu(files::FileType type) noexcept : type_(type) {}
-    enum class Purpose : std::uint8_t { None, Open, SaveAs, Delete };
+    enum class Purpose : std::uint8_t { None, Open, SaveAs, Delete, New };
     void openList(Context& ctx, Purpose purpose = Purpose::Open);   // elenco dei file del tipo
     void openSaveAs(Context& ctx, const std::string& currentStem);
+    void openNew();                                       // v1.29.0: nome di un file nuovo (file() anche se c'e' gia')
+    std::string selectedFile() const;                     // v1.29.0: voce evidenziata dell'elenco ("" se vuoto)
+    void close() noexcept { dialog_.close(); purpose_ = Purpose::None; }
     bool active() const noexcept { return dialog_.active(); }
     Purpose purpose() const noexcept { return purpose_; }
     // 1: scelta fatta (file() con l'estensione), -1: annullata, 0: ancora aperto.

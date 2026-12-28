@@ -60,7 +60,12 @@ Format formatOf(const Workspace& ws) { return Format{ws.settings.csvSeparator, w
 
 std::size_t maxFileBytes() noexcept {
     // Il caso piu' grande: tutte le liste o la matrice piu' grande, ~24 byte per cella.
+#if FXAI_MODE_SPREADSHEET
+    // v1.29.0: anche un foglio intero di Spreadsheet (26 x 999).
+    const std::size_t cells = std::max(limits::kSpreadsheetRows * limits::kSpreadsheetCols, std::max(limits::kListStoreElements, limits::kMatrixElements));
+#else
     const std::size_t cells = std::max(limits::kListStoreElements, limits::kMatrixElements);
+#endif
     return cells * 24 + 4096;
 }
 
@@ -102,6 +107,81 @@ std::size_t lineEnd(const std::uint8_t* data, std::size_t size, std::size_t at, 
 }
 } // namespace
 
+#if FXAI_MODE_SPREADSHEET
+// v1.29.0 (Plus): le due passate della v1.13.1 (E06) a passi. La prima conta righe
+// e colonne senza copiare nulla, cosi' un file con troppe righe o colonne da'
+// Dimension ERROR prima di allocare; la seconda legge i campi nella tabella.
+DecodeTask::DecodeTask(const std::uint8_t* data, std::size_t size, const Format& f, std::size_t maxRows, std::size_t maxCols, std::size_t maxCells)
+    : data_(data), size_(size), f_(f), maxRows_(maxRows), maxCols_(maxCols), maxCells_(maxCells) {
+    if (const std::string bad = validate(f); !bad.empty()) throw MathError("Argument ERROR: formato CSV non valido (" + bad + ")");
+}
+void DecodeTask::startFields() {
+    first_ = header_ && lastFilled_ >= 1 ? 1 : 0;
+    if (tab_) formatError("il tabulatore non e' un separatore ammesso");
+    table_.rows = lastFilled_ - first_;
+    table_.cols = cols_;
+    if (table_.rows == 0) formatError("file vuoto");
+    if (table_.rows > maxRows_ || table_.cols > maxCols_)
+        throw DimensionError("Dimension ERROR: il file ha " + std::to_string(table_.rows) + " righe e " + std::to_string(table_.cols) +
+                             " colonne (massimo " + std::to_string(maxRows_) + " x " + std::to_string(maxCols_) + ")");
+    if (table_.rows * table_.cols > maxCells_)
+        throw DimensionError("Dimension ERROR: il file ha " + std::to_string(table_.rows * table_.cols) + " celle (massimo " + std::to_string(maxCells_) + ")");
+    table_.cells.assign(table_.rows * table_.cols, 0.0);
+    table_.present.assign(table_.rows * table_.cols, 0);
+    at_ = 0;
+    if (first_) { std::size_t next = 0; (void)lineEnd(data_, size_, 0, next); at_ = next; }
+    fields_ = true;
+}
+bool DecodeTask::step(step::Budget& budget) {
+    // 1) Righe: CR, LF o CRLF; le righe vuote (spazi e tabulatori) in fondo non contano.
+    //    Riga 1 con virgolette: intestazione, ignorata (fx-CG50).
+    while (!fields_ && at_ < size_) {
+        std::size_t next = 0;
+        const std::size_t end = lineEnd(data_, size_, at_, next);
+        bool quote = false, tabHere = false, filled = false;
+        std::size_t fields = 1;
+        for (std::size_t i = at_; i < end; ++i) {
+            const char c = static_cast<char>(data_[i]);
+            if (c == '\0') formatError("file binario, non CSV");
+            if (c == '"' || c == '\'') quote = true;
+            if (c == '\t') tabHere = true;
+            else if (c != ' ') filled = true;
+            if (c == f_.separator) ++fields;
+        }
+        if (lines_ == 0 && quote) header_ = true;
+        else { colsSoFar_ = std::max(colsSoFar_, fields); tabSoFar_ = tabSoFar_ || tabHere; }
+        ++lines_;
+        if (filled) { lastFilled_ = lines_; cols_ = colsSoFar_; tab_ = tabSoFar_; }
+        at_ = next;
+        if (!budget.consume()) return false;
+    }
+    if (!fields_) startFields();
+    // 2) Campi.
+    while (row_ < table_.rows) {
+        std::size_t next = 0;
+        const std::size_t end = lineEnd(data_, size_, at_, next);
+        std::size_t start = at_, c = 0;
+        for (std::size_t i = at_; i <= end; ++i) {
+            if (i < end && static_cast<char>(data_[i]) != f_.separator) continue;
+            double v = 0;
+            const std::string field(reinterpret_cast<const char*>(data_ + start), i - start);
+            if (parseField(field, f_, v, row_ + first_, c)) { table_.cells[row_ * table_.cols + c] = v; table_.present[row_ * table_.cols + c] = 1; }
+            ++c; start = i + 1;
+        }
+        at_ = next;
+        ++row_;
+        if (!budget.consume() && row_ < table_.rows) return false;
+    }
+    return true;
+}
+Table decode(const std::uint8_t* data, std::size_t size, const Format& f, std::size_t maxRows, std::size_t maxCols, std::size_t maxCells) {
+    DecodeTask task(data, size, f, maxRows, maxCols, maxCells);
+    step::Budget all;
+    (void)task.step(all);
+    return task.take();
+}
+std::string numberText(double v, const Format& f) { return number(v, f); }
+#else
 // v1.13.1 (E06): due passate sul testo. La prima conta righe e colonne senza
 // copiare nulla, cosi' un file entro maxFileBytes ma con troppe righe o colonne
 // da' Dimension ERROR prima di allocare (prima una stringa per campo e per riga:
@@ -165,6 +245,7 @@ Table decode(const std::uint8_t* data, std::size_t size, const Format& f, std::s
     }
     return t;
 }
+#endif
 
 std::string pathOf(const std::string& name) { return files::join(Folder, name + Extension); }
 

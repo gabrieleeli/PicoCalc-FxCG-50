@@ -104,6 +104,11 @@ int buildFlag(const std::string& name) {
 #else
         {"FXAI_MODE_FINANCIAL", 0},
 #endif
+#if FXAI_MODE_SPREADSHEET
+        {"FXAI_MODE_SPREADSHEET", 1},                       // v1.29.0: Spreadsheet (solo Plus) nei file comuni
+#else
+        {"FXAI_MODE_SPREADSHEET", 0},
+#endif
 #if FXAI_MODE_DYNAGRAPH
         {"FXAI_MODE_DYNAGRAPH", 1},                         // v1.26.0: Dyna Graph (solo Plus) nei file comuni
 #else
@@ -311,7 +316,8 @@ int main() {
             // v1.26.0: Dyna Graph esce dalle Base (sezioni 5-42...5-44, DG-01...DG-40).
             // v1.27.0: Conic Graphs esce dalle Base (5-48/5-49, 5-59...5-61, Modify 5-36...5-38; CG-01...CG-75).
             // v1.28.0: Financial esce dalle Base (capitolo 7; FN-01...FN-105).
-            const std::set<AppId> v117Base = {AppId::Spreadsheet, AppId::Link, AppId::PicturePlot};
+            // v1.29.0: Spreadsheet esce dalle Base (capitolo 9; SS-01...SS-134).
+            const std::set<AppId> v117Base = {AppId::Link, AppId::PicturePlot};
             for (AppId id : v117Base)
                 ::testutil::report(appInfo(id).status == AppStatus::Base || !modeCompiled(id), "v1.17.0 modes are Base on the Plus", appInfo(id).name, 0, "Plus");
             ::testutil::report(appInfo(AppId::Geometry).status == AppStatus::Available || !modeCompiled(AppId::Geometry), "v1.19.0 Geometry e' Available", "Geometry", 0, "Plus");
@@ -327,6 +333,10 @@ int main() {
                                 (appInfo(AppId::Financial).services & service::GraphCore) && (appInfo(AppId::Financial).data & data::Financial) &&
                                 (appInfo(AppId::Financial).data & data::Lists)) ||
                                !modeCompiled(AppId::Financial), "v1.28.0 Financial e' Available", "Financial", 0, "Plus");
+            ::testutil::report((appInfo(AppId::Spreadsheet).status == AppStatus::Available && appInfo(AppId::Spreadsheet).missing == nullptr &&
+                                (appInfo(AppId::Spreadsheet).services & service::StepTask) && (appInfo(AppId::Spreadsheet).services & service::Stats) &&
+                                (appInfo(AppId::Spreadsheet).data & data::Sheet)) ||
+                               !modeCompiled(AppId::Spreadsheet), "v1.29.0 Spreadsheet e' Available", "Spreadsheet", 0, "Plus");
             ::testutil::report((appInfo(AppId::Program).status == AppStatus::Available && appInfo(AppId::Program).missing == nullptr) || !modeCompiled(AppId::Program),
                                "v1.21.0 Program e' Available", "Program", 0, "Plus");
             // v1.21.0: sulla Plus snprintf e' quello della newlib (esatto): il printf del Pico SDK
@@ -357,6 +367,20 @@ int main() {
             // statistics_app.cpp: sulla Plus il codice della v1.16.0 e' tutto nell'#else.
             const std::string old = readFile("src/apps/statistics_app.cpp");
             CHECK(old.find("#if FXAI_BOARD_PICO_PLUS_2W") != std::string::npos && old.find("#else") != std::string::npos);
+        }
+        // v1.29.0: Spreadsheet: nucleo puro senza interfaccia, un solo motore (parser, statistiche e
+        // grafici): il controller non richiama stats:: per i calcoli ne' statplot:: per i grafici.
+        if (modeCompiled(AppId::Spreadsheet)) {
+            for (const char* src : {"src/spreadsheet.cpp", "src/spreadsheet_edit.cpp", "src/spreadsheet_format.cpp", "src/spreadsheet_file.cpp"}) {
+                const std::string code = codeOnly(readFile(src));
+                for (const char* f : {"apps.hpp", "gfx::", "app::", " Context& ", "ui::", "Workspace", "strtod", "atof"})
+                    ::testutil::report(code.find(f) == std::string::npos, "nucleo di Spreadsheet senza interfaccia e senza parser propri", src, 0, f);
+            }
+            for (const char* src : {"src/apps/spreadsheet_app.cpp", "src/apps/spreadsheet_forms.cpp", "src/apps/spreadsheet_view.cpp"}) {
+                const std::string code = codeOnly(readFile(src));
+                for (const char* f : {"stats::oneVar", "stats::twoVar", "FitTask", "statplot::build", "statplot::draw", "strtod", "atof", "parseExpression("})
+                    ::testutil::report(code.find(f) == std::string::npos, "GRAPH e CALC di Spreadsheet sono quelli di Statistics", src, 0, f);
+            }
         }
         // v1.19.0: Geometry alla parita' (Available, nessun `missing`), con i lavori a passi, le
         // immagini Pict e il collegamento verso Statistics (STORE > STAT della tabella); un nucleo

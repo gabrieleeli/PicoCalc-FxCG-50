@@ -84,6 +84,7 @@ testo lungo (JUMP, DEL-LINE, INSERT, MATH, CHAR, A⇔a; EXIT o SHIFT ' torna).
 | Solver, Simul Equation, Poly Equation | Equation |
 | Matrix Editor / Vector Editor | editor MAT/VCT |
 | 3D Graph / 3D Graph Editor | 3D Graph: grafico / lista |
+| SpreadSheet (solo Pimoroni Pico Plus 2 W; alla parità dalla v1.29.0) | Spreadsheet con un foglio proprio della striscia: celle, formati, condizioni, grafici e impostazioni stanno nel documento; niente NEW né Auto Save, OPEN copia un `.pcsheet` nella striscia e SAVE·AS ne esporta una copia ([SPREADSHEET.md](SPREADSHEET.md)) |
 
 ## Memorie e limiti
 

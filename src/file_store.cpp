@@ -195,6 +195,98 @@ Status writeAtomic(FileSystem& fs, const std::string& path, const std::uint8_t* 
     return writeAtomic(fs, path, [&](Writer& w) { return size ? w.write(data, size) : Status::Ok; });
 }
 
+#if FXAI_MODE_SPREADSHEET
+AtomicWrite::AtomicWrite(FileSystem& fs, std::string path, std::vector<std::uint8_t> data) : fs_(fs), path_(std::move(path)), data_(std::move(data)) {}
+AtomicWrite::~AtomicWrite() = default;
+bool AtomicWrite::fail(Status s) {
+    status_ = s;
+    if (writer_) { (void)writer_->close(); writer_.reset(); }
+    reader_.reset();
+    if (phase_ >= 1 && phase_ <= 3) (void)fs_.remove(path_ + ".tmp");
+    phase_ = 4;
+    return true;
+}
+void AtomicWrite::cancelled() { if (phase_ < 4) (void)fail(Status::IoError); }
+bool AtomicWrite::step(step::Budget& budget) {
+    constexpr std::size_t Chunk = 4096;
+    if (phase_ == 4) return true;
+    if (phase_ == 0) {                                 // come writeAtomic: scheda, cartella con lo stesso nome, salvataggio interrotto
+        Status st = fs_.status();
+        if (st != Status::Ok) return fail(st);
+        Entry e;
+        if (fs_.stat(path_, e) == Status::Ok && e.directory) return fail(Status::Exists);
+        if ((st = recoverFile(fs_, path_)) != Status::Ok) return fail(st);
+        phase_ = 1;
+        if ((st = fs_.openWrite(path_ + ".tmp", writer_)) != Status::Ok) return fail(st);
+        if (!budget.consume()) return false;
+    }
+    while (phase_ == 1) {
+        const std::size_t n = std::min(Chunk, data_.size() - at_);
+        if (n) { const Status st = writer_->write(data_.data() + at_, n); if (st != Status::Ok) return fail(st); at_ += n; }
+        if (at_ >= data_.size()) {
+            const Status st = writer_->close();
+            writer_.reset();
+            if (st != Status::Ok) return fail(st);
+            phase_ = 2;
+            const Status open = fs_.openRead(path_ + ".tmp", reader_);
+            if (open != Status::Ok) return fail(open);
+        }
+        if (!budget.consume()) return false;
+    }
+    while (phase_ == 2) {
+        std::uint8_t buf[512];
+        for (std::size_t k = 0; k < Chunk / sizeof buf && phase_ == 2; ++k) {
+            std::size_t got = 0;
+            const Status st = reader_->read(buf, sizeof buf, got);
+            if (st != Status::Ok) return fail(st);
+            crc_ = storage::crc32(buf, got, crc_);
+            read_ += got;
+            if (got == 0) phase_ = 3;
+        }
+        at_ = data_.size() + std::min(read_, data_.size());
+        if (phase_ == 3) {
+            reader_.reset();
+            if (read_ != data_.size() || crc_ != storage::crc32(data_.data(), data_.size())) return fail(Status::IoError);
+        }
+        if (!budget.consume() && phase_ == 2) return false;
+    }
+    // Sostituzione: file -> .bak, .tmp -> file, via il .bak (recover la completa o la annulla).
+    const std::string tmp = path_ + ".tmp", bak = path_ + ".bak";
+    Status st = Status::Ok;
+    const bool hadOld = exists(fs_, path_);
+    if (hadOld) {
+        if (fileAt(fs_, bak) && (st = fs_.remove(bak)) != Status::Ok) return fail(st);
+        if ((st = fs_.rename(path_, bak)) != Status::Ok) return fail(st);
+    }
+    if ((st = fs_.rename(tmp, path_)) != Status::Ok) {
+        if (hadOld) (void)fs_.rename(bak, path_);
+        status_ = st;                                  // il .tmp verificato resta: lo toglie il salvataggio seguente
+        phase_ = 4;
+        return true;
+    }
+    if (hadOld) (void)fs_.remove(bak);
+    at_ = total();
+    phase_ = 4;
+    return true;
+}
+Status typedPayloadCrc(FileSystem& fs, const std::string& path, std::uint32_t& crc) {
+    Status st = fs.status();
+    if (st != Status::Ok) return st;
+    std::unique_ptr<Reader> r;
+    if ((st = fs.openRead(path, r)) != Status::Ok) return st;
+    std::uint8_t head[16];
+    std::size_t n = 0;
+    while (n < sizeof head) {
+        std::size_t got = 0;
+        if ((st = r->read(head + n, sizeof head - n, got)) != Status::Ok) return st;
+        if (got == 0) return Status::Corrupt;
+        n += got;
+    }
+    crc = static_cast<std::uint32_t>(head[12]) | (static_cast<std::uint32_t>(head[13]) << 8) | (static_cast<std::uint32_t>(head[14]) << 16) | (static_cast<std::uint32_t>(head[15]) << 24);
+    return Status::Ok;
+}
+#endif
+
 Status recover(FileSystem& fs, const std::string& dir) {
     std::vector<Entry> list;
     Status st = fs.list(dir, list);

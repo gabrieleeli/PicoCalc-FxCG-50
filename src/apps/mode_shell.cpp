@@ -296,10 +296,22 @@ void TypedFileMenu::openSaveAs(Context& ctx, const std::string& currentStem) {
     dialog_.openName("SAVE\xC2\xB7" "AS", currentStem);
     purpose_ = Purpose::SaveAs;
 }
+void TypedFileMenu::openNew() {
+    const files::FileType t = type_;
+    dialog_.setNameRule([t](char ch) { return files::typedNameChar(t, ch); }, [t](char ch) { return files::typedNameCase(t, ch); },
+                        files::fileType(type_).maxNameLength);
+    dialog_.setExisting({});
+    dialog_.openName("NEW", "");
+    purpose_ = Purpose::New;
+}
+std::string TypedFileMenu::selectedFile() const {
+    const auto i = static_cast<std::size_t>(dialog_.selectedIndex());
+    return purpose_ == Purpose::Open && dialog_.active() && i < names_.size() ? names_[i] : std::string();
+}
 int TypedFileMenu::key(const KeyEvent& ev) {
     const int r = dialog_.key(ev);
     if (r == 1) {
-        if (purpose_ == Purpose::SaveAs) {
+        if (purpose_ == Purpose::SaveAs || purpose_ == Purpose::New) {
             if (!files::validTypedName(type_, dialog_.name())) throw MathError("Invalid Name: nome non valido");
             file_ = files::TypedStore::fileName(type_, dialog_.name());
         } else {

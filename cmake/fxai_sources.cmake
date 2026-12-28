@@ -161,7 +161,11 @@ fxai_feature(SERVICE INTERP     BOARDS PICO_PLUS_2W SYMBOLS 4prog
 # l'opzione esiste gia' perche' il registro dichiara su quali schede possono esistere.
 fxai_feature(MODE EACTIVITY    BOARDS PICO_PLUS_2W PICO2W SYMBOLS EActivityApp SOURCES src/eactivity.cpp src/apps/eactivity_app.cpp)
 # v1.17.0: modalita' Base, solo sulla Pimoroni Pico Plus 2 W (controller + nucleo proprio).
-fxai_feature(MODE SPREADSHEET  BOARDS PICO_PLUS_2W SYMBOLS SpreadsheetApp SOURCES src/spreadsheet.cpp src/apps/spreadsheet_app.cpp)
+# v1.29.0: Spreadsheet alla parita' del capitolo 9 (nucleo puro in quattro file: celle e ricalcolo,
+# modifiche, condizioni e intervalli dei grafici, file e CSV).
+fxai_feature(MODE SPREADSHEET  BOARDS PICO_PLUS_2W SYMBOLS SpreadsheetApp 2fx5sheet
+  SOURCES src/spreadsheet.cpp src/spreadsheet_edit.cpp src/spreadsheet_format.cpp src/spreadsheet_file.cpp
+          src/apps/spreadsheet_app.cpp src/apps/spreadsheet_forms.cpp src/apps/spreadsheet_view.cpp)
 fxai_feature(MODE DYNAGRAPH    BOARDS PICO_PLUS_2W SYMBOLS DynaGraphApp SOURCES src/dyna.cpp src/apps/dyna_app.cpp)
 fxai_feature(MODE RECURSION    BOARDS PICO_PLUS_2W SYMBOLS RecursionApp SOURCES src/recursion.cpp src/apps/recursion_app.cpp)
 fxai_feature(MODE CONICGRAPHS  BOARDS PICO_PLUS_2W SYMBOLS ConicGraphsApp SOURCES src/conic.cpp src/apps/conic_app.cpp)
@@ -288,6 +292,7 @@ set(FXAI_PLUS_UI_SIZE_SOURCES
   ${FXAI_ROOT}/src/apps/equation_app.cpp ${FXAI_ROOT}/src/apps/matrix_editor.cpp ${FXAI_ROOT}/src/apps/link_app.cpp
   ${FXAI_ROOT}/src/apps/financial_app.cpp ${FXAI_ROOT}/src/apps/picture_plot_app.cpp ${FXAI_ROOT}/src/apps/distribution_app.cpp
   ${FXAI_ROOT}/src/apps/dyna_app.cpp ${FXAI_ROOT}/src/apps/recursion_app.cpp ${FXAI_ROOT}/src/apps/spreadsheet_app.cpp
+  ${FXAI_ROOT}/src/apps/spreadsheet_forms.cpp ${FXAI_ROOT}/src/apps/spreadsheet_view.cpp
   ${FXAI_ROOT}/src/apps/conic_app.cpp ${FXAI_ROOT}/src/apps/symbols_app.cpp ${FXAI_ROOT}/src/geometry_file.cpp
   # v1.25.0: i testi della schermata Formule di Geometry (costruiti a ogni F6, non nel disegno)
   ${FXAI_ROOT}/src/geometry_formula.cpp

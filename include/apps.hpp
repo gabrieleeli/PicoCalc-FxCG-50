@@ -522,6 +522,32 @@ private:
 };
 
 #if FXAI_BOARD_PICO_PLUS_2W
+#if FXAI_MODE_SPREADSHEET
+struct FKeyMenu;
+// v1.29.0: dati di GRAPH e CALC forniti da un'altra modalita' (Spreadsheet: gli
+// intervalli di celle, manuale 9-27…9-33). StatisticsApp e' la stessa: le 26
+// "liste" sono posti fissi, 7 per ogni StatGraph e 5 per CALC; lo stato
+// (StatGraph, risultati) e' della modalita', quello di Statistics non cambia.
+class StatSource {
+public:
+    using Lists = std::array<std::vector<double>, 26>;
+    enum Slot : int { X = 0, Y, Freq, Category, Data1, Data2, Data3, GraphSlots, OneX = 21, OneFreq, TwoX, TwoY, TwoFreq };
+    static constexpr int slot(int graph, int s) noexcept { return graph * GraphSlots + s; }
+    virtual ~StatSource() = default;
+    virtual stats::PlusState& state() = 0;
+    virtual const Lists& lists() const = 0;                          // dati letti dall'ultimo refresh
+    virtual void refreshGraph(int graph) = 0;                        // legge i dati (lancia Dimension ERROR…)
+    virtual void refreshCalc(bool twoVariables) = 0;
+    virtual std::string range(int index) const = 0;                  // "A1:A5"; "" = 1 (frequenze) o None
+    virtual void setRange(int index, const std::string& text) = 0;   // lancia Syntax ERROR
+    virtual std::uint16_t ink(int index, std::size_t k) const = 0;   // colore del dato k
+    virtual std::string category(int graph, std::size_t k) const = 0;
+    virtual void recolor(int index, std::size_t k, int color) = 0;   // SHIFT 5 in TRACE: colore 0-7 alla cella
+    virtual const char* title() const = 0;
+};
+extern const FKeyMenu kStatGraphMenu, kStatCalcMenu;                  // GRAPH e CALC della barra F1-F6
+bool isStatAction(int action) noexcept;                               // azione di una di queste barre
+#endif
 // v1.18.0 (solo Pimoroni Pico Plus 2 W): STATISTICS alla parita' del capitolo 6
 // (statistics_plus_app.cpp, stat_plot.cpp; nucleo stat_engine.hpp e dist_core.hpp):
 // editor delle liste a tre pagine (SRT-A/D su piu' liste, DEL, DEL-ALL, INS,
@@ -553,6 +579,14 @@ public:
     const char* const* softKeyLabels(Context& ctx) const;  // etichette F1-F6 mostrate (test)
     std::size_t drawnPlots() const noexcept;                // grafici dell'ultimo disegno (test)
     std::string traceText() const;                          // riga del TRACE (test)
+#if FXAI_MODE_SPREADSHEET
+    // v1.29.0: schermate di GRAPH e CALC dentro un'altra modalita', con i suoi dati.
+    void host(Context& ctx, StatSource* source);
+    void hostAction(Context& ctx, int action);              // una voce di kStatGraphMenu o kStatCalcMenu
+    bool hostIdle() const noexcept;                         // EXIT dall'ultima schermata: si torna alla modalita'
+    const std::vector<std::uint16_t>& plotInk(std::size_t plot) const noexcept;   // colori dei dati (test)
+    std::vector<std::string> plotLabels(std::size_t plot) const;
+#endif
     static constexpr int SubRow = -1, HeadRow = -2;
     struct View;
 private:
@@ -573,11 +607,25 @@ struct Plot {
     stats::Fit fit;
     bool hasFit{false};
     double mean{0}, sd{1};                                  // N-Dist
+#if FXAI_MODE_SPREADSHEET
+    // v1.29.0: grafico delle celle di Spreadsheet. Color Link: colore di ogni dato (o
+    // classe, fetta, barra); vuoto = Graph Color. Etichette di Category per Pie e Bar.
+    bool cells{false};
+    std::vector<std::uint16_t> ink;
+    std::array<std::vector<std::uint16_t>, 3> barInk;
+    std::vector<std::string> labels;
+#endif
 };
 struct Window { double xmin{-1}, xmax{1}, xscl{1}, ymin{-1}, ymax{1}, yscl{1}; };
 gfx::Rect plotArea();
 // Modello di StatGraph n dalle liste del workspace (MathError se i dati non vanno).
 Plot build(const Workspace& ws, std::size_t index, const stats::StatGraph& g, stats::QuartileRule rule);
+#if FXAI_MODE_SPREADSHEET
+// v1.29.0: lo stesso modello da 26 liste qualsiasi (StatSource); `trace` = elemento
+// evidenziato di Pie e Bar (-1 nessuno).
+Plot build(const std::array<std::vector<double>, 26>& lists, std::size_t index, const stats::StatGraph& g, stats::QuartileRule rule);
+void drawCells(gfx::Canvas& c, const Window& w, const std::vector<Plot>& plots, const stats::Fit* overlay, const Workspace& ws, int trace);
+#endif
 Window autoWindow(const std::vector<Plot>& plots);
 // overlay: curva di una regressione di CALC sopra i punti.
 void draw(gfx::Canvas& c, const Window& w, const std::vector<Plot>& plots, const stats::Fit* overlay, const Workspace& ws);
@@ -1364,7 +1412,36 @@ private:
         std::unique_ptr<View> v_;                                                 \
     };
 #if FXAI_MODE_SPREADSHEET
-FXAI_BASE_APP(SpreadsheetApp, Spreadsheet)
+// v1.29.0: Spreadsheet alla parita' (capitolo 9), con la sonda di spreadsheet_flow_test.
+class SpreadsheetApp final : public App {
+public:
+    SpreadsheetApp();
+    ~SpreadsheetApp() override;
+    AppId id() const override { return AppId::Spreadsheet; }
+    void enter(Context& ctx) override;
+    void leave(Context& ctx) override;
+    void key(Context& ctx, const KeyEvent& ev) override;
+    void draw(Context& ctx, gfx::Canvas& c) override;
+    bool tick(Context& ctx) override;
+    bool ownsSetup() const override { return true; }
+    // grid, edit, grab, go, form, condition, format, menu, confirm, open, new, save, csv, stat-…
+    std::string screenName() const;
+    bool open() const noexcept { return v_ != nullptr; }
+    struct Probe {
+        std::string screen, box, selection, title, formTitle;      // casella di modifica, "A1:B5", nome nella barra di stato
+        std::array<std::string, 6> fkeys;
+        std::vector<std::string> lines;                            // campi "etichetta=testo" del modulo o righe di CONDIT
+        bool editing{false}, pasting{false}, busy{false}, modal{false}, writing{false}, conditionIcon{false};
+    };
+    Probe probe(Context& ctx) const;
+    // Una cella come appare: testo (8 caratteri), Char Color, Area Color, Paint Style.
+    struct Shown { std::string text; int ink{0}, area{7}; bool normal{false}; };
+    Shown shown(Context& ctx, int col, int row) const;
+    const StatisticsApp* statistics() const noexcept;               // schermate di GRAPH e CALC aperte (nullptr: nessuna)
+    struct View;
+private:
+    std::unique_ptr<View> v_;
+};
 #endif
 #if FXAI_MODE_DYNAGRAPH
 // v1.26.0: Dyna Graph alla parita' (5-42...5-44), con la sonda di dyna_flow_test.
