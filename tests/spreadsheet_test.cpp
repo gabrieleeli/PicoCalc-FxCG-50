@@ -99,6 +99,12 @@ void textOnlyQuoted() {                                             // SS-03
     CHECK(s.cell(R("A2"))->kind == Kind::Number && val(s, "A2") == 30);
     put(s, "A3", "\"");
     CHECK(s.cell(R("A3"))->kind == Kind::Text);
+    // caratteri di controllo e UTF-8 spezzato: rifiutati, altrimenti il file non si rileggerebbe (E1, fuzz_sheet)
+    for (const std::string& t : {std::string("\"a\x01" "b"), std::string("\"\xC3"), std::string("=A1+\"\x93\""), std::string("\"\0t", 3)})
+        CHECK(starts(thrown([&] { put(s, "B1", t); }), "Syntax ERROR") && !s.cell(R("B1")));
+    CHECK(starts(thrown([&] { sheet::checkCondition("A1=\"\x02\""); }), "Syntax ERROR"));
+    put(s, "B1", "\"caff\xC3\xA8");
+    CHECK(text(s, "B1") == "\"caff\xC3\xA8");
 }
 void formulas() {                                                   // SS-04, SS-06
     ws().memory.store('A', 10);
@@ -130,6 +136,7 @@ void errorPropagation() {                                           // SS-08, SS
     CHECK_EQ_STR(sheet::errorName(Err::Math), "Math ERROR");
     CHECK(std::isnan(val(s, "B1")));
 }
+Sheet& s2() { static Sheet s; return s; }
 void gluedReferences() {                                            // SS-14
     const Sheet s = make({{"A1", "30"}, {"B2", "4"}, {"C1", "=sinA1"}, {"C2", "=2A1"}, {"C3", "=A1B2"}, {"C4", "=2*A1B2+1"}, {"C5", "=lnA1-ln(30)"}, {"C6", "=XA1"}});
     ws().memory.store('X', 0);
@@ -140,6 +147,8 @@ void gluedReferences() {                                            // SS-14
     ws().lists[0] = {7, 8};
     const Sheet u = make({{"A1", "=log10(100)"}, {"A2", "=1E3+E3"}, {"A3", "=List 1[2]"}, {"E3", "5"}});
     CHECK(val(u, "A1") == 2 && val(u, "A2") == 1005 && val(u, "A3") == 8);
+    // i nomi interni del lessico non sono riferimenti (E2, trovato da fuzz_sheet)
+    for (const char* t : {"=cell_b1", "=range_a1_b5", "=cellmark_out", "=CELL_B1+1"}) CHECK(starts(thrown([&] { put(s2(), "A1", t); }), "Syntax ERROR"));
 }
 void cellLimits() {                                                     // SS-16, SS-134
     Sheet s;

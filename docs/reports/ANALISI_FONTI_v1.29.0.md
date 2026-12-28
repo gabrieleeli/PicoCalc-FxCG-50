@@ -557,7 +557,7 @@ codifica del foglio (interi little endian; `str` = `u16` lunghezza + byte):
 | Parte | Contenuto |
 |---|---|
 | intestazione | `u8` versione 2 |
-| condizioni | `u16` numero; per ognuna due volte: `u8` tipo e operatore, `u8` tipo di Value (nessuno, numero, ERROR, BLANK), `f64` V1, `f64` V2, `str` espressione con i riferimenti relativi alla cella, `u8` formato presente, `u16` formato |
+| condizioni | `u16` numero; per ognuna due volte: `u8` operatore e segni (Expression, V1, V2, formato presenti), `u8` tipo di Value (nessuno, numero, ERROR, BLANK), `f64` Value, V1, V2, `str` espressione con i riferimenti relativi alla cella, `u16` formato |
 | celle | `u32` numero; per ognuna, in ordine crescente di chiave: `u16` chiave (riga × 32 + colonna), `u8` tipo e segni (formato, condizione, mai calcolata, valore corto, errore), `u16` formato e `u16` condizione se presenti, `str` (testo e formula), poi il valore: `i16` se è un intero fino a ±32 767, altrimenti `f64`; al suo posto `u8` se la formula è in errore |
 | grafici | StatGraph1–3 (tipo, segno, colore, Color Link, …) con i loro intervalli e gli intervalli di CALC |
 

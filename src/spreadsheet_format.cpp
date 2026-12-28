@@ -23,6 +23,7 @@ std::string detail::conditionBytes(const CondSet& s) {
 void checkCondition(const std::string& expression) {
     if (expression.size() > MaxInput) throw MathError("Memory ERROR: espressione oltre 255 byte");
     if (!expression.empty() && expression[0] == '=') throw SyntaxError("Syntax ERROR: l'espressione non inizia con =", 0, 1);
+    if (!detail::cleanText(expression, false)) throw SyntaxError("Syntax ERROR: carattere non ammesso");
     checkExpression(expression);
 }
 bool holds(const Sheet& sheet, Ref r, const Condition& c, const Evaluator& evaluator) {

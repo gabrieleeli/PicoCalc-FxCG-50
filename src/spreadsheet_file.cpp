@@ -114,14 +114,8 @@ bool CsvSaveTask::step(step::Budget& budget) {
 }
 
 // ---------------------------------------------------------------- codifica
-namespace {
-using codec::Reader;
-using codec::Writer;
-constexpr std::uint8_t KindMask = 0x03, HasFormat = 0x04, HasCond = 0x08, NotComputed = 0x10, Short = 0x20, HasError = 0x40;
-constexpr std::size_t MaxFormula = 1024;                           // testo di una formula in un file (le nostre: 255)
-
 // Testo leggibile: UTF-8 senza caratteri di controllo (\x01…\x03 solo nella forma relativa).
-bool cleanText(const std::string& s, bool relative) {
+bool detail::cleanText(const std::string& s, bool relative) {
     std::size_t i = 0;
     while (i < s.size()) {
         const auto c = static_cast<unsigned char>(s[i]);
@@ -133,6 +127,13 @@ bool cleanText(const std::string& s, bool relative) {
     }
     return true;
 }
+namespace {
+using codec::Reader;
+using codec::Writer;
+constexpr std::uint8_t KindMask = 0x03, HasFormat = 0x04, HasCond = 0x08, NotComputed = 0x10, Short = 0x20, HasError = 0x40;
+constexpr std::size_t MaxFormula = 1024;                           // testo di una formula in un file (le nostre: 255)
+
+using detail::cleanText;
 bool finiteValue(double v) { return std::isfinite(v) && std::abs(v) < MaxMagnitude; }
 
 void writeValue(Writer& w, double v) {

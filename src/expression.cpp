@@ -379,6 +379,8 @@ private:
     }
     // Una parola con le celle: come splitIdentifier, ma una lettera seguita da un
     // numero e' un riferimento ("sinA1", "xA1"): la lettura riprende da li'.
+    // I nomi interni (cell_b1, range_a1_b5, cellmark_out) non si scrivono: li crea solo il lessico.
+    static bool internalName(const std::string& n){return n.compare(0,5,"cell_")==0||n.compare(0,6,"range_")==0||n.compare(0,9,"cellmark_")==0;}
     void splitWithCells(const std::string& raw,std::size_t base,std::vector<Tok>& out){
         if(raw=="ERROR"||raw=="BLANK"){out.push_back({TT::Ident,raw=="ERROR"?"cellmark_error":"cellmark_blank",0,at(base),5});return;}
         std::size_t k=0;
@@ -386,7 +388,7 @@ private:
             std::size_t best=0;
             for(std::size_t len=raw.size()-k;len>=2;--len){
                 const std::string piece=lower(raw.substr(k,len));
-                if(isFunctionName(piece)||isConstantName(piece)||operatorWord(piece)){best=len;break;}
+                if(!internalName(piece)&&(isFunctionName(piece)||isConstantName(piece)||operatorWord(piece))){best=len;break;}
             }
             if(best){
                 const std::string word=lower(raw.substr(k,best));
@@ -399,6 +401,7 @@ private:
                 if(cellReference(out))return;              // il lexer continua dopo il riferimento
                 p_=base+raw.size();
             }
+            if(raw[k]=='_')throw SyntaxError("Syntax ERROR: _ fuori da un nome",static_cast<int>(base+k),1);
             splitIdentifier(raw.substr(k,1),base+k,out);++k;
         }
     }

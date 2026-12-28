@@ -386,8 +386,10 @@ scelti), **Clear All** (conferma).
 5. **Add Table** (o F4 TABLE nella casella): la misura diventa una colonna
    (al più 26; coordinate e componenti danno due colonne). **Display Table**
    mostra una riga per passo (calcolata a passi se l'animazione non è ancora
-   stata eseguita); F1 STORE › LIST salva la colonna in List 1–26, STORE › STAT
-   mette tutte le colonne in List 1… e apre Statistics; F2 DELETE / DEL-ALL.
+   stata eseguita); F1 STORE › LIST salva la colonna in List 1–26, STORE ›
+   S-SHT (v1.29.0) tutta la tabella in un foglio `.pcsheet` nuovo con il nome
+   scritto (un valore indefinito resta una cella vuota), STORE › STAT mette
+   tutte le colonne in List 1… e apre Statistics; F2 DELETE / DEL-ALL.
 
 ![Traccia del punto medio](screenshots/197_geometry_animation_trace.png)
 ![Tabella](screenshots/198_geometry_table.png)
@@ -500,5 +502,5 @@ luogo si aggiorna.
 | Oggetti | 1 000 con la PSRAM, 250 senza («Memory ERROR» oltre, nulla si perde); una conica, un luogo, un fascio contano uno (i 241 campioni del luogo non si salvano: si ricalcolano) |
 | Altri limiti | 50 vertici, 16 animazioni, 64 blocchi, 26 colonne, 100 righe, testi di 31 caratteri, etichette di 14; equazioni di 128 caratteri; misure con al più 4 operandi |
 | Tolleranze dichiarate (v1.25.0) | allineamento, posizioni, tangenza, «sulla curva»: 1·10⁻⁹ relativo alla scala; casi degeneri: 1·10⁻¹²; parabola se \|B²−4AC\| ≤ 1·10⁻⁹·(A²+B²+C²); luogo riconosciuto se il residuo massimo ≤ 1·10⁻⁶ della dimensione della curva (ANALISI_FONTI_v1.25.0 §6 e §8.3); nei testi delle coniche un asse entro 1·10⁻⁶ rad da un asse cartesiano è parallelo e i termini sotto 1·10⁻⁷ (relativi) valgono zero |
-| Differenze dalla fx-CG50 | ANALISI_FONTI §6 (D1–D9): grafica propria, tasti della PicoCalc, casella anche con OPTN, Option in Edit, Clr Constraint non tocca le costruzioni, nessun riscalamento nascosto, sfondi `.pcpict`, STORE › STAT al posto di S-SHT, voci in più (3-Point Arc, tratti Broken e Dot, Axes e Grid in View, Clear Picture) |
+| Differenze dalla fx-CG50 | ANALISI_FONTI §6 (D1–D9): grafica propria, tasti della PicoCalc, casella anche con OPTN, Option in Edit, Clr Constraint non tocca le costruzioni, nessun riscalamento nascosto, sfondi `.pcpict`, STORE › STAT in più di S-SHT (S-SHT c'è dalla v1.29.0: la D8 è risolta), voci in più (3-Point Arc, tratti Broken e Dot, Axes e Grid in View, Clear Picture) |
 | Estensioni della v1.25.0 | la geometria analitica (schede Analytic e Conic, misure nuove, F6 FORMULA, indice delle formule) **non c'è** nella fx-CG50: è un'aggiunta del progetto, con le decisioni D1–D15 di ANALISI_FONTI_v1.25.0 §11 e quelle di SVILUPPO_v1.25.0 |

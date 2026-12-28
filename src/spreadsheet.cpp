@@ -347,6 +347,7 @@ Cell makeCell(const Sheet& sheet, const std::string& input, const EvalContext& b
     Cell c;
     if (input.empty()) return c;
     if (input.size() > MaxInput) throw MathError("Memory ERROR: cella oltre 255 caratteri");
+    if (!detail::cleanText(input, false)) throw SyntaxError("Syntax ERROR: carattere non ammesso");       // il file non si rileggerebbe
     if (input[0] == '"') { c.kind = Kind::Text; c.text = input; return c; }
     if (input[0] == '=') {
         checkExpression(input.substr(1));

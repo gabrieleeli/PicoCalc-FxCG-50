@@ -73,6 +73,13 @@ void curve(gfx::Canvas& c, const Map& m, const std::function<double(double)>& f,
     }
 }
 #if FXAI_MODE_SPREADSHEET
+// Primi n caratteri UTF-8 di un'etichetta.
+std::string glyphs(const std::string& s, std::size_t n) {
+    std::size_t i = 0;
+    for (; i < s.size() && (n > 0 || (static_cast<unsigned char>(s[i]) & 0xC0) == 0x80); ++i)
+        if ((static_cast<unsigned char>(s[i]) & 0xC0) != 0x80) --n;
+    return s.substr(0, i);
+}
 // v1.29.0: area collegata al colore di una cella (6-5: Color Link disegna le aree «Lighter»).
 std::uint16_t lighter(std::uint16_t col) { return gfx::Canvas::blend(col, 0xFFFF, 110); }
 // Percentuale con 5 cifre significative troncate, come la schermata di 9-33 (19.791%, 25.52%).
@@ -109,7 +116,7 @@ void drawCellPie(gfx::Canvas& c, const Plot& p, const gfx::Rect& a, int trace) {
             c.line(cx, cy, pts[1].x, pts[1].y, Ink);
         }
         if (static_cast<int>(i) == trace) { markX = lx; markY = ly; }
-        else if (sweep >= 14) ui::textCenter(c, lx, ly - 6, p.labels[i].substr(0, 4).c_str(), Ink, font::Face::Small);
+        else if (sweep >= 14) ui::textCenter(c, lx, ly - 6, glyphs(p.labels[i], 4).c_str(), Ink, font::Face::Small);
         start += sweep;
     }
     const std::size_t first = trace >= rows ? static_cast<std::size_t>(trace - rows + 1) : 0;
@@ -434,14 +441,14 @@ bool tracePoint(const Plot& p, std::size_t k, double& x, double& y, std::string&
     case GraphType::Pie:
         if (k >= p.pie.size()) return false;
 #if FXAI_MODE_SPREADSHEET
-        if (p.cells) { label = head + p.labels[k].substr(0, 24) + "  " + formatReal(p.x[k], f) + "  " + percentText(p.pie[k]); return false; }
+        if (p.cells) { label = head + glyphs(p.labels[k], 24) + "  " + formatReal(p.x[k], f) + "  " + percentText(p.pie[k]); return false; }
 #endif
         std::snprintf(b, sizeof b, "%s[%zu]=%s  %.4g%%", "Data", k + 1, formatReal(p.x[k], f).c_str(), p.pie[k]);
         label = head + b; return false;
     case GraphType::Bar:
         if (k >= p.bars[0].size()) return false;
 #if FXAI_MODE_SPREADSHEET
-        if (p.cells) { label = head + p.labels[k].substr(0, 24) + "=" + formatReal(p.bars[0][k], f); return false; }
+        if (p.cells) { label = head + glyphs(p.labels[k], 24) + "=" + formatReal(p.bars[0][k], f); return false; }
 #endif
         label = head + "[" + std::to_string(k + 1) + "]=" + formatReal(p.bars[0][k], f); return false;
     case GraphType::Hist: case GraphType::Broken:
