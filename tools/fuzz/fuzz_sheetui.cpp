@@ -53,7 +53,16 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
             case 0xF4: for (int k2 = 0; k2 < 130; ++k2) { board::host::advance(250); if (r.fw.step()) r.fw.draw(board::graphics()); } break;   // riposo: Auto Save
             case 0xF5: r.home(); r.type("4"); break;                             // uscita e rientro
             case 0xF6: { sheet::Sheet o; o.setNumber(sheet::Ref{1, 1}, i); (void)files::TypedStore(card).save(files::FileType::Spreadsheet, "SHEET.pcsheet", sheet::encodeFile(o)); break; }
-            case 0xF7: { sheet::Sheet& o = r.ws().sheet.sheet; if (r.active<app::SpreadsheetApp>() && !r.active<app::SpreadsheetApp>()->probe(r.fw.apps().context()).busy) { for (int row = 1; row <= 400; ++row) o.setNumber(sheet::Ref{4, row}, row); } break; }
+            case 0xF7: {                                                         // 400 celle scritte da fuori (niente lavori o scritture in corso)
+                const auto* a = r.active<app::SpreadsheetApp>();
+                if (!a) break;
+                const auto p = a->probe(r.fw.apps().context());
+                if (p.busy || p.writing) break;
+                sheet::State& o = r.ws().sheet;
+                for (int row = 1; row <= 400; ++row) o.sheet.setNumber(sheet::Ref{4, row}, row);
+                o.unsaved = true;
+                break;
+            }
             case 0xF8: if (!r.fw.apps().context().dirty() || r.fw.saveNow()) check(r); break;
             default:
                 // tasto senza far finire il lavoro in corso (byte dispari) o fino in fondo

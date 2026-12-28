@@ -78,7 +78,9 @@ informative (non bloccanti): quanti byte mancano a 0x3E0000 e a 0x401000.
 
 Il controllo funziona **solo finché l'immagine resta sotto 0x3E0000** (record
 della v1.8.0) e 0x401000 (superblocco): una versione più grande scriverebbe
-quei settori con l'UF2 e non potrebbe più avvisare. Test: `old_flash_test`
+quei settori con l'UF2 e non potrebbe più avvisare. **Dalla v1.28.0 l'immagine
+supera 0x3E0000 e dalla v1.29.0 anche 0x401000**: i due controlli sono spenti e
+chi salta la v1.23.0 perde quei file senza avviso. Test: `old_flash_test`
 (flash reale della v1.22.1 non migrata, flash migrata dalla v1.23.0, flash
 vuota, dati non LittleFS, record della v1.8.0, regioni spente: la flash resta
 identica byte per byte), `board_profile_test`, `system_diag_test`,

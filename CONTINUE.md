@@ -2,10 +2,11 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
-> **v1.29.0 IN CORSO — Spreadsheet alla parità (capitolo 9), solo sulla
-> Pimoroni Pico Plus 2 W.** Branch **`claude/inspiring-dirac-tenqdj`**, base
-> `main` = `8ea7717` (merge della PR #12 della v1.28.0). Il punto di ripresa è
-> la §2.0.
+> **v1.29.0 FATTA — Spreadsheet alla parità (capitolo 9), Available, solo
+> sulla Pimoroni Pico Plus 2 W.** Branch **`claude/inspiring-dirac-tenqdj`**,
+> base `main` = `8ea7717` (merge della PR #12 della v1.28.0). PR, tag e release
+> **in attesa della conferma del proprietario**. Prossima: **Picture Plot
+> (v1.30.0)**, punto di ripresa nella §2.0.
 >
 > **v1.28.0 FATTA — Financial alla parità (capitolo 7), Available, solo
 > sulla Pimoroni Pico Plus 2 W.** Branch `claude/bold-planck-gk3piw`,
@@ -129,21 +130,37 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.26.0 | **Dyna Graph** (5-42…5-44): BUILT-IN, Locus, Dynamic Graph Memory → Available | **fatta** (PR #10 unita, `9f24db2`, tag `v1.26.0`) |
 | v1.27.0 | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38) sul modulo comune `fx::conicmath`: RECT, POL, PARAM, MODIFY, FORMAT, G-SOLVE per tipo → Available | **fatta** (PR #11 unita, `800b325`, tag `v1.27.0`) |
 | v1.28.0 | **Financial** (cap. 7): nove pagine, SET UP (Payment, Date Mode, Periods/YR., Graph Color), GRAPH e TRACE, Cost/Sell/Margin, Depreciation, Bond, anno di 360 giorni, funzioni di Run-Matrix e Program → Available | **fatta** (PR #12 unita, `8ea7717`; tag e release `v1.28.0` ancora da pubblicare) |
-| **v1.29.0** | **Spreadsheet** (cap. 9) alla parità → Available | **in corso** (branch `claude/inspiring-dirac-tenqdj`) |
-| v1.30.0… | Picture Plot, Memory/System/Link, Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
+| v1.29.0 | **Spreadsheet** (cap. 9): celle, GRAB, CLIP, SEQ, FILL, SORT, INSERT, DELETE, CellIf…CellProd, FORMAT, CONDIT, GRAPH e CALC, STORE e RECALL, CSV, Auto Save → Available | **fatta** (branch `claude/inspiring-dirac-tenqdj`, PR e tag da confermare) |
+| **v1.30.0** | **Picture Plot** (cap. 15) alla parità → Available | **prossima** |
+| v1.31.0… | Memory/System/Link, Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
 (niente codice, grafica o testi copiati da Casio); `ANALISI_FONTI_v<ver>.md`
 con la tabella di parità **prima** del codice; un test per voce; una modalità è
 Available solo con la tabella completa; nessun «TESTED ON HARDWARE» senza prova
-fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-506**).
+fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-528**).
 Plus: immagine < 90 % della partizione (fino a 0xEFC000; controllo bloccante);
 dalla v1.24.0 nessun soffitto (le righe informative di
 `check_firmware_size.cmake` dicono fin dove arriva il controllo in sola
-lettura della flash vecchia). Schermate nuove dalla **399** (v1.29.0); prove su hardware dalla **HW-507**.
+lettura della flash vecchia). Schermate nuove dalla **435** (v1.30.0); prove su hardware dalla **HW-529**.
 
 ### Decisioni prese
 
+- **Spreadsheet (v1.29.0, Plus, Available)**: nucleo `fx::sheet` in quattro
+  sorgenti (`src/spreadsheet.cpp`, `_edit`, `_format`, `_file`), controller in
+  tre (`src/apps/spreadsheet_app.cpp`, `_forms`, `_view`, stato in
+  `spreadsheet_ui.hpp`). Un solo lessico (`cellTokens()` di `expression.cpp`)
+  anche per spostare i riferimenti; regole R1–R8 per INSERT e DELETE. GRAPH e
+  CALC sono le schermate di `StatisticsApp` con i dati di uno **`StatSource`**
+  (26 posti): lo stesso aggancio serve a ogni modalità che voglia i grafici di
+  Statistics. Ogni lavoro è uno `step::Task` che si applica tutto insieme;
+  `afterRecalc` fa aspettare il ricalcolo a chi legge i valori.
+  **Auto Save** (A1–A8): il foglio è sempre nel record; il `.pcsheet` si scrive
+  solo se è cambiato, uscendo, prima di NEW e OPEN e dopo 30 s di riposo, al più
+  una volta al minuto, a passi con `files::AtomicWrite`; mai sopra un file con
+  un CRC diverso (nome libero). Sezione `0x0103` e `.pcsheet` v2 (v1 letta),
+  sezione comune nuova **`0x0002`** (colori dei singoli dati delle liste); la
+  `0x0101` di Statistics non cambia.
 - **File e stato (v1.23.0, Plus)**: ogni file dell'utente sulla **microSD**
   (`userFiles()` = `platform.files()`, `Platform::internalFiles()` nullo,
   `flash_fs.cpp` fuori dal firmware; nella v1.23.0 `lfs.c` con `LFS_READONLY`,
@@ -266,6 +283,19 @@ lettura della flash vecchia). Schermate nuove dalla **399** (v1.29.0); prove su 
   Limiti: 1 000 oggetti con la PSRAM, 250 senza.
 
 ## 1. Stato attuale
+
+**v1.29.0** (sopra la v1.28.0, branch `claude/inspiring-dirac-tenqdj`): sulla
+**Pimoroni Pico Plus 2 W** Spreadsheet è alla parità con il capitolo 9 della
+fx-CG50 ed è **Available**: costanti, testi e formule con GRAB, comandi
+CellIf…CellProd, CLIP, righe, colonne e foglio interi, JUMP, CUT, COPY, PASTE,
+SEQ, FILL, SORT, INSERT, DELETE, CLEAR, FORMAT, CONDIT, GRAPH e CALC con le
+schermate di Statistics e Color Link, STORE e RECALL, CSV, Auto Save, SET UP,
+striscia, S-SHEET in MEMORY, STORE › S-SHT in Geometry (D8 della v1.19.0
+risolta), `.pcsheet` e sezione `0x0103` v2. Copertura SS 138/138; @CONT_FW@.
+Rapporti: `docs/reports/ANALISI_FONTI_v1.29.0.md`,
+`docs/reports/SVILUPPO_v1.29.0.md`; guida `docs/SPREADSHEET.md`; collaudo
+`docs/HARDWARE_TEST_v1.29.0.md` (HW-507…HW-528, nessuna prova fisica); le voci
+V1–V11 si confermano con una fx-CG50.
 
 **v1.28.0** (sopra la v1.27.0, branch `claude/bold-planck-gk3piw`): sulla
 **Pimoroni Pico Plus 2 W** Financial è alla parità con il capitolo 7 della
@@ -401,7 +431,24 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.0 Stato del branch `claude/inspiring-dirac-tenqdj` (v1.29.0, Spreadsheet)
+### 2.0 Prossima: Picture Plot (v1.30.0)
+
+La v1.29.0 è chiusa sul branch `claude/inspiring-dirac-tenqdj`. Prima di
+cominciare la v1.30.0:
+
+1. il proprietario conferma PR verso `main`, tag e release della v1.29.0 (e il
+   tag `v1.28.0`, che manca ancora): `release.yml`, azione «publish», da `main`;
+2. **Picture Plot** (capitolo 15) alla parità, solo sulla Pimoroni Pico Plus 2 W,
+   da `main` con la v1.29.0: mancano fotogrammi, AXTRANS, Plot List, Fade I/O
+   ([docs/ROADMAP.md](docs/ROADMAP.md), [docs/PICTURE_PLOT.md](docs/PICTURE_PLOT.md)).
+   Fasi e metodo come nella v1.29.0: allineamento e build di riferimento,
+   `ANALISI_FONTI_v1.30.0.md` prima del codice, nucleo, controller, cancello,
+   chiusura. Il manuale si legge con `git show b527364:fx-CG50_Soft_IT.pdf`,
+   solo nello scratchpad;
+3. schermate dalla **435**, prove su hardware dalla **HW-529**; per grafici e
+   regressioni riusare `StatSource` e `stat_plot`; per i file, `AtomicWrite`.
+
+### 2.0a Stato del branch `claude/inspiring-dirac-tenqdj` (v1.29.0 fatta, Spreadsheet)
 
 Obiettivo: **Spreadsheet alla parità completa** con la fx-CG50 (capitolo 9
 «Foglio di calcolo») → Available, solo sulla Pimoroni Pico Plus 2 W; Pico 2 W
@@ -427,11 +474,11 @@ rispetto a BUILD_STATUS perché l'immagine contiene la data di compilazione.
 | Fase | Che cosa | Stato |
 |---|---|---|
 | 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero (PR #12 unita, tag `v1.28.0` non pubblicato), build di riferimento | fatta |
-| 1 | `docs/reports/ANALISI_FONTI_v1.29.0.md`: tabella SS-01…SS-134, esempi X1–X12, decisioni Q1–Q29, regole dei riferimenti R1–R8, Auto Save A1–A8, differenze D1–D9, voci da confermare V1–V11 | fatta |
+| 1 | `docs/reports/ANALISI_FONTI_v1.29.0.md`: tabella SS-01…SS-134 (138 con quelle scoperte dopo), esempi X1–X12, decisioni Q1–Q30, regole dei riferimenti R1–R8, Auto Save A1–A8, differenze D1–D9, voci da confermare V1–V11 | fatta |
 | 2 | nucleo `fx::sheet` in quattro sorgenti (`src/spreadsheet*.cpp`), comandi Cell… e confronti con ERROR/BLANK/testo nel motore unico, `csv::DecodeTask`, dati di altre modalità in `StatisticsApp` (`StatSource`), colori dei singoli dati delle liste (sezione `0x0002`); `spreadsheet_test` e `tests/spreadsheet_reference.py --check` | fatta |
 | 3 | controller in tre sorgenti (`src/apps/spreadsheet_{app,forms,view}.cpp`), Auto Save a passi (`files::AtomicWrite`), GRAPH e CALC con le schermate di Statistics, STORE/RECALL, CSV, MEMORY S-SHEET, Geometry STORE › S-SHT, registro Available; `spreadsheet_flow_test` (un caso per voce), `tests/sim/spreadsheet_v129.txt` (399–434) | fatta |
-| 4 | cancello | da fare |
-| 5 | chiusura | da fare |
+| 4 | @CONT_GATE@ | fatta |
+| 5 | chiusura: `VERSION` 1.29.0, `docs/SPREADSHEET.md` riscritta, `docs/HARDWARE_TEST_v1.29.0.md` (HW-507…HW-528), `docs/reports/SVILUPPO_v1.29.0.md`, `docs/releases/v1.29.0.md`, CHANGELOG, BUILD_STATUS, FEATURE_MATRIX, ROADMAP, FILE_FORMATS, STORAGE, EACTIVITY, GEOMETRY, STATISTICS, TESTING, README, docs/README | fatta |
 
 ### 2.0ter Stato del branch `claude/bold-planck-gk3piw` (v1.28.0 fatta, unita con la PR #12)
 

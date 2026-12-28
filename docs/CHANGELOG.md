@@ -1,5 +1,58 @@
 # Changelog
 
+## v1.29.0 — Spreadsheet alla parità (Available)
+
+Base: `main` = `8ea7717` (v1.28.0, PR #12). **Solo Pimoroni Pico Plus 2 W**; il
+**Raspberry Pi Pico 2 W resta congelato** (Spreadsheet non è nella sua immagine;
+immagine identica alla v1.28.0 salvo la versione e la data; schermate identiche,
+salvo la cifra della versione nella 295). Analisi:
+[reports/ANALISI_FONTI_v1.29.0.md](reports/ANALISI_FONTI_v1.29.0.md) (esempi
+X1–X12, voci SS-01…SS-138, decisioni Q1–Q30, differenze D1–D9, voci da
+confermare V1–V11); rapporto:
+[reports/SVILUPPO_v1.29.0.md](reports/SVILUPPO_v1.29.0.md); guida:
+[SPREADSHEET.md](SPREADSHEET.md); formati: [FILE_FORMATS.md](FILE_FORMATS.md),
+[STORAGE.md](STORAGE.md). **Nessuna prova su hardware fisico**: procedura
+[HARDWARE_TEST_v1.29.0.md](HARDWARE_TEST_v1.29.0.md) (HW-507…HW-528).
+
+### Nuovo (solo Pimoroni Pico Plus 2 W)
+- **Spreadsheet Available** (capitolo 9): costanti fissate all'immissione, testi
+  con le virgolette, formule con GRAB, $, :, If, CELL, RELATNL; una cella vuota
+  vale 0, un testo o un errore citati danno ERROR.
+- Comandi **CellIf, CellMin, CellMax, CellMean, CellMedian, CellSum, CellProd**.
+- Selezione con SHIFT 8, righe, colonne e foglio interi; JUMP con le cinque voci.
+- CUT, COPY e PASTE ripetibile, **SEQ**, FILL, **SORTASC/SORTDES**, **INSERT,
+  DELETE, CLEAR** con i riferimenti e gli intervalli aggiornati.
+- **FORMAT** (SHIFT 5) e **formattazione condizionale** con due condizioni per
+  cella e l'icona nella barra di stato.
+- **GRAPH e CALC** sugli intervalli di celle con le schermate di Statistics,
+  TRACE, Color Link, cambio del colore dal grafico alla cella.
+- **STORE** (VAR, LIST, FILE, MAT, VCT) e **RECALL** (LIST, FILE, MAT, VCT); i
+  colori delle celle arrivano nelle liste (sezione comune `0x0002`).
+- **Auto Save** sulla microSD (regole A1–A8), NEW con il nome, DELETE dalla lista,
+  **CSV** LOAD, SAVE·AS, SET con riga e colonna dell'errore.
+- Ricalcolo a passi anche nella ricerca delle dipendenze; AC lo ferma e i valori
+  nuovi restano.
+- SET UP Auto Calc, Show Cell, Move; striscia di eActivity con dati propri;
+  **S-SHEET** in MEMORY; **STORE › S-SHT** in Geometry; `.pcsheet` e sezione
+  `0x0103` **versione 2** (la v1 si legge senza perdite).
+
+### Cambiato
+- `sin 30` o `7+3` in una cella ora si calcolano (prima diventavano testo); un
+  testo nuovo vuole le virgolette. I testi dei fogli vecchi restano testi.
+- COL→L, L→COL, CALC e SELECT della Base sono sostituiti da STORE, RECALL, FILE ›
+  RECALCS e SHIFT 8.
+- L'immagine supera 0x401000: il controllo in sola lettura della flash della
+  v1.22.1 non è più attivo (annunciato dalla v1.24.0). Da ≤ v1.22.1 si passa
+  **prima dalla v1.23.0**: altrimenti i file della flash interna si perdono, senza
+  avviso.
+
+### Corretto
+- E1–E4 del rapporto (testi che il file non rileggeva, nomi interni delle celle
+  scrivibili, valori vecchi letti durante un ricalcolo, limite del record).
+
+### Test
+- @CHANGELOG_TEST@
+
 ## v1.28.0 — Financial alla parità (Available)
 
 Base: `main` = `800b325` (v1.27.0, PR #11). **Solo Pimoroni Pico Plus 2 W**;

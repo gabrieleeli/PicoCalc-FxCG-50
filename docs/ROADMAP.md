@@ -133,7 +133,7 @@ tale: le tabelle sotto elencano ciò che manca. Fanno eccezione **Run-Matrix**
 **3D Graph** (dalla v1.14.0, [reports/SVILUPPO_v1.14.0.md](reports/SVILUPPO_v1.14.0.md))
 ed **eActivity** (dalla v1.16.0, [reports/SVILUPPO_v1.16.0.md](reports/SVILUPPO_v1.16.0.md)),
 con ogni voce della tabella di parità presente o documentata come differenza
-inevitabile. Nove delle dieci modalità della v1.17.0 (tutte tranne Geometry) e Distribution (v1.18.0) sono **Base**: si usano, ma la
+inevitabile; dopo sono arrivate alla parità, sulla Plus, anche Program, Python, Graph e Table, Recursion, Dyna Graph, Conic Graphs, Financial e **Spreadsheet** (v1.29.0). Picture Plot, Link e Distribution sono ancora **Base**: si usano, ma la
 parità non c'è ancora ([reports/SVILUPPO_v1.17.0.md](reports/SVILUPPO_v1.17.0.md)). Il documento storico
 `archive/CG50_PARITY_ROADMAP.md` descrive gli obiettivi delle versioni precedenti.
 La v1.9.0 ha unito la v1.8.0 al supporto del Pimoroni Pico Plus 2 W
