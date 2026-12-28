@@ -60,7 +60,7 @@ const char* const kSrcGeometry[] = {"src/apps/geometry_app.cpp", "src/apps/geome
                                     "src/geometry_measure.cpp", "src/geometry_anim.cpp", "src/geometry_file.cpp",
                                     "src/geometry_analytic.cpp", "src/geometry_formula.cpp", "src/geometry_conic.cpp", "src/conic_math.cpp",
                                     nullptr};   // v1.25.0: nucleo analitico, Formule, coniche
-const char* const kSrcPicturePlot[] = {"src/apps/picture_plot_app.cpp", "src/picture_plot.cpp", nullptr};
+const char* const kSrcPicturePlot[] = {"src/apps/picture_plot_app.cpp", "src/picture_plot.cpp", "src/picture_plot_file.cpp", nullptr};
 const char* const kSrcPython[] = {"src/apps/python_app.cpp", "src/python_port.cpp", "src/python_modules.cpp", "src/python_files.cpp", nullptr};
 const char* const kSrcDistribution[] = {"src/apps/distribution_app.cpp", "src/distribution.cpp", nullptr};
 constexpr AppStatus BaseStatus = AppStatus::Base;

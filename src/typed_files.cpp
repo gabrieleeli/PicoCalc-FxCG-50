@@ -42,7 +42,12 @@ constexpr FileTypeInfo kTypes[FileTypeCount] = {
 #endif
     {FileType::Python, "Python", "PICOCALC/PY", kPyExt, false, 0, 1, 8, limits::kTextFileBytes, b::PicoPlus2W},
     {FileType::Geometry, "Geometry", "PICOCALC/GEOM", kGeomExt, true, fourcc('P', 'C', 'G', 'O'), 1, 8, limits::kTypedFileBytes, b::PicoPlus2W},
+#if FXAI_MODE_PICTUREPLOT
+    // v1.30.0: .pcplot v2, compagno dell'immagine con lo stesso nome (i v1 della v1.17.0 in PPLOT si leggono).
+    {FileType::PicturePlot, "Picture Plot", "PICOCALC/PPLOT", kPplotExt, true, fourcc('P', 'C', 'P', 'P'), 2, 8, limits::kTypedFileBytes, b::PicoPlus2W},
+#else
     {FileType::PicturePlot, "Picture Plot", "PICOCALC/PPLOT", kPplotExt, true, fourcc('P', 'C', 'P', 'P'), 1, 8, limits::kTypedFileBytes, b::PicoPlus2W},
+#endif
 #if FXAI_MODE_DYNAGRAPH
     // v1.26.0: .pcdyna v2 (una Dynamic Graph Memory; i v1 della v1.17.0 si leggono).
     {FileType::DynaGraph, "Dyna Graph", "PICOCALC/DYNA", kDynaExt, true, fourcc('P', 'C', 'D', 'Y'), 2, 8, 64u * 1024u, b::PicoPlus2W},

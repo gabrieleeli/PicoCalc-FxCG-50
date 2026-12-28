@@ -114,7 +114,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
         case 6: {
             pplot::State s; roundtrip(p, m, pplot::decode, pplot::encode, s, ok);
             pplot::State f;
-            if (pplot::decodeFile(p, m, f)) { const auto b = pplot::encodeFile(f); pplot::State g; if (!pplot::decodeFile(b.data(), b.size(), g) || !(g == f)) std::abort(); }
+            if (pplot::decodeFile(p, m, 2, f)) { const auto b = pplot::encodeFile(f); pplot::State g; if (!pplot::decodeFile(b.data(), b.size(), 2, g) || !(g == f)) std::abort(); }
             break;
         }
         case 7: { py::State s; roundtrip(p, m, py::decode, py::encode, s, ok); break; }

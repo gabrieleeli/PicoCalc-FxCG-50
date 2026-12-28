@@ -181,7 +181,7 @@ fxai_feature(MODE GEOMETRY     BOARDS PICO_PLUS_2W SYMBOLS GeometryApp 2fx3geo
   SOURCES src/geometry.cpp src/geometry_build.cpp src/geometry_measure.cpp src/geometry_anim.cpp src/geometry_file.cpp
           src/geometry_analytic.cpp src/geometry_formula.cpp src/geometry_conic.cpp
           src/apps/geometry_app.cpp src/apps/geometry_view.cpp)
-fxai_feature(MODE PICTUREPLOT  BOARDS PICO_PLUS_2W SYMBOLS PicturePlotApp SOURCES src/picture_plot.cpp src/apps/picture_plot_app.cpp)
+fxai_feature(MODE PICTUREPLOT  BOARDS PICO_PLUS_2W SYMBOLS PicturePlotApp SOURCES src/picture_plot.cpp src/picture_plot_file.cpp src/apps/picture_plot_app.cpp)
 # v1.18.0: Statistics alla parita' del capitolo 6 (nucleo, distribuzioni condivise,
 # controller) e Distribution come modalita' Base, solo sulla Pimoroni Pico Plus 2 W;
 # sul Pico 2 W congelato Statistics resta il codice della v1.16.0 (statistics_app.cpp).

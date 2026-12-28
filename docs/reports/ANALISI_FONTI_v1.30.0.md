@@ -282,7 +282,7 @@ nuovo `picture_plot_test` `section*`). «(V)» = da confermare su una fx-CG50
 | PP-82 | 15-11 | F5 **COPY**: la formula in una riga Yn della lista delle relazioni (condivisa con Graph) | M | I `regCopy` |
 | PP-83 | 15-11 | F6 **DRAW**: il grafico della regressione sopra i punti e l'immagine, con il nome «Regression»; si può seguire con TRACE e analizzare con G-SOLVE (15-2) | P (curva disegnata, nessuna analisi) | I `regQuadDraw`, `regTraceSolve` |
 | PP-84 | 6-16 | Dati insufficienti o non adatti (meno di 2 punti, Log con x ≤ 0…): l'errore di Statistics (Dimension ERROR, Math ERROR…) | P | N `regressionErrors`; I `regErrors` |
-| PP-85 | — | La regressione disegnata segue i punti: cambiando i punti si ricalcola (o si toglie se non è più calcolabile) (V) | P | N `regressionFollows` |
+| PP-85 | — | La regressione disegnata vale per i punti da cui è calcolata: cambiando i punti (nuovo punto, UNDO, EDIT, Plot List, RECALL) si toglie e si ridisegna con un altro DRAW; il colore dei punti non la tocca (V) | P | N `regressionFollows` |
 | PP-86 | — | La regressione di Picture Plot non cambia x̂/ŷ e i risultati di VARS › STAT di Statistics (stato della modalità) (V) | — | I `regKeepsStat` |
 
 ### 4.9 Y=f(x), DefG, MODIFY
@@ -591,7 +591,7 @@ un fotogramma non si legge o ha un'altra dimensione.
 | V2 | PP-32: coordinate del puntatore nel modo Plot | in basso con Coord On | HW-532 |
 | V3 | PP-65, Q15: RECALL di una lista di lunghezza diversa | righe aggiunte con 0 o tolte | HW-537 |
 | V4 | PP-79: AXTRANS senza punti | errore | HW-539 |
-| V5 | PP-85: la regressione disegnata segue i punti cambiati | si ricalcola | HW-541 |
+| V5 | PP-85: la regressione disegnata dopo un cambiamento dei punti | si toglie (DRAW di nuovo) | HW-541 |
 | V6 | PP-86: x̂/ŷ di Statistics dopo un REG di Picture Plot | non cambiano | HW-541 |
 | V7 | Q13: velocità di PLAY Auto | 300 ms per fotogramma | HW-535 |
 | V8 | Q17: asse verticale del lato destro con Axtrans Wind Manual | adattato ai punti, V-WIN propria | HW-538 |

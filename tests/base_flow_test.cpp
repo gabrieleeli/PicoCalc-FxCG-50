@@ -336,7 +336,7 @@ void picturePlot(std::unique_ptr<testrig::Rig>& r) {
     r->key(pk::F1); r->key(pk::F4);                                         // FILE > PICT
     CHECK(screen<PicturePlotApp>(*r) == "pict");
     r->key(pk::Enter);
-    CHECK(r->ws().pictplot.background == "PICT01.pcpict" && !r->error());
+    CHECK(r->ws().pictplot.path == "PICOCALC/PICT/PICT01.pcpict" && !r->error());
     for (int k = 0; k < 3; ++k) {
         for (int i = 0; i < 10; ++i) r->key(pk::Right);
         for (int i = 0; i < 5; ++i) r->key(pk::Up);
@@ -346,14 +346,14 @@ void picturePlot(std::unique_ptr<testrig::Rig>& r) {
     r->key(pk::F4);                                                         // LIST
     CHECK(r->ws().lists[0].size() == 3 && r->ws().lists[1].size() == 3);
     r->key(pk::F5); r->key(pk::Enter);                                      // REG > ax+b
-    CHECK(r->ws().pictplot.regression == 0 && !r->error());
+    CHECK(r->ws().pictplot.regXY.type == 0 && !r->error());
     r->key(pk::F3);                                                         // UNDO
     CHECK(r->ws().pictplot.points.size() == 2);
     r->key(pk::F1); r->key(pk::F3); r->enter("MELA");
     CHECK(fileExists("PICOCALC/PPLOT/MELA.pcplot"));
     r->home();
     reboot(r);
-    CHECK(r->ws().pictplot.points.size() == 2 && r->ws().pictplot.background == "PICT01.pcpict");
+    CHECK(r->ws().pictplot.points.size() == 2 && r->ws().pictplot.path == "PICOCALC/PICT/PICT01.pcpict");
 }
 
 void python(std::unique_ptr<testrig::Rig>& r) {

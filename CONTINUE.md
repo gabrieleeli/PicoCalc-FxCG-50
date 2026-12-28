@@ -471,7 +471,7 @@ perché l'immagine contiene la data di compilazione.
 |---|---|---|
 | 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero (PR #13 e #14 unite, tag `v1.29.0` non pubblicato), build di riferimento | fatta |
 | 1 | `docs/reports/ANALISI_FONTI_v1.30.0.md`: tabella PP-01…PP-112, esempi X1–X10, decisioni Q1–Q25, differenze D1–D9, formati, voci da confermare V1–V8, domande D-1…D-4 con le risposte del proprietario (file compagno, `.pcbook` con MAKE, `pict_tool.py`, 999 punti) | fatta |
-| 2 | nucleo `src/picture_plot*.cpp`, `picture_plot_test`, `tests/picture_plot_reference.py --check`, `tools/pict_tool.py` | da fare |
+| 2 | nucleo `src/picture_plot.cpp` e `src/picture_plot_file.cpp` (punti, UNDO, salti, tempo T, AXTRANS, Fade, PLAY, sezione `0x0111` v2 con la v1, compagno `.pcplot` v2 con la v1, flipbook `.pcbook` v1, MAKE), `picture_plot_test` (895 controlli + le immagini dello strumento), `tests/picture_plot_reference.py --check`, `tools/pict_tool.py` (`--self-test` in CTest) e le immagini di prova generate in `tests/sim/picture_plot_v130`; Plus 108/108 | fatta |
 | 3 | `GraphHost`, `drawFit` di `StatSource`, controller, MEMORY, eActivity, registro Available, `picture_plot_flow_test`, `tests/sim/picture_plot_v130.txt` (435…) | da fare |
 | 4 | cancello completo | da fare |
 | 5 | chiusura: `VERSION` 1.30.0, documenti, PR verso `main` | da fare |
