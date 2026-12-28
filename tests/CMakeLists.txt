@@ -104,7 +104,7 @@ endif()
 # v1.30.0: Picture Plot alla parita' del capitolo 15 (nucleo con il riferimento Python
 # indipendente, solo Pimoroni Pico Plus 2 W)
 if("FXAI_MODE_PICTUREPLOT=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
-  list(APPEND FXAI_TESTS picture_plot_test)
+  list(APPEND FXAI_TESTS picture_plot_test picture_plot_flow_test)
 endif()
 # v1.18.0: Statistics alla parita' del capitolo 6 (flusso dell'interfaccia, solo Pimoroni Pico Plus 2 W)
 if("FXAI_SERVICE_STATFULL=1" IN_LIST FXAI_FEATURE_DEFINITIONS)

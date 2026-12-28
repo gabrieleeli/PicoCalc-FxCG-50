@@ -190,6 +190,9 @@ private:
 #if FXAI_MODE_SPREADSHEET
 const FKeyMenu kStatGraphMenu{&kGraphPage, 1, nullptr};
 const FKeyMenu kStatCalcMenu{&kCalcPage, 1, nullptr};
+#if FXAI_MODE_PICTUREPLOT
+const FKeyMenu kStatRegMenu{kRegPages, 2, nullptr};
+#endif
 bool isStatAction(int a) noexcept {
     return (a >= ActGraph1 && a <= ActGraphSet) || a == Act1Var || a == Act2Var || a == ActCalcSet || (a >= ActRegBase && a < ActRegBase + static_cast<int>(Reg::Count));
 }
@@ -1609,6 +1612,10 @@ void StatisticsApp::key(Context& ctx, const KeyEvent& ev) {
     case Screen::Results: {
         const int a = v.shell.fkeys.key(ev, false);
         if (a == ActCopy && v.kind == View::Kind::Reg) { openCopy(ctx, v); return; }
+#if FXAI_MODE_PICTUREPLOT
+        // Picture Plot (15-11): DRAW disegna la regressione sopra i punti, Statistics torna inattiva.
+        if (a == ActDraw && v.kind == View::Kind::Reg && v.source && v.source->drawFit(ctx, v.fit)) { v.back.clear(); v.screen = Screen::Lists; barFor(v); return; }
+#endif
         if (a == ActDraw) { if (v.kind == View::Kind::Reg) drawRegression(ctx, v); else drawResult(v); return; }
         if (ev.is(Key::Exit)) { goBack(v); return; }
         (void)v.results.key(ev);

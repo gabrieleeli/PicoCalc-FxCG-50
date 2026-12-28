@@ -60,7 +60,7 @@ const char* const kSrcGeometry[] = {"src/apps/geometry_app.cpp", "src/apps/geome
                                     "src/geometry_measure.cpp", "src/geometry_anim.cpp", "src/geometry_file.cpp",
                                     "src/geometry_analytic.cpp", "src/geometry_formula.cpp", "src/geometry_conic.cpp", "src/conic_math.cpp",
                                     nullptr};   // v1.25.0: nucleo analitico, Formule, coniche
-const char* const kSrcPicturePlot[] = {"src/apps/picture_plot_app.cpp", "src/picture_plot.cpp", "src/picture_plot_file.cpp", nullptr};
+const char* const kSrcPicturePlot[] = {"src/apps/picture_plot_app.cpp", "src/apps/picture_plot_list.cpp", "src/apps/picture_plot_axtrans.cpp", "src/picture_plot.cpp", "src/picture_plot_file.cpp", nullptr};
 const char* const kSrcPython[] = {"src/apps/python_app.cpp", "src/python_port.cpp", "src/python_modules.cpp", "src/python_files.cpp", nullptr};
 const char* const kSrcDistribution[] = {"src/apps/distribution_app.cpp", "src/distribution.cpp", nullptr};
 constexpr AppStatus BaseStatus = AppStatus::Base;
@@ -275,10 +275,17 @@ constexpr AppInfo kApps[AppCount] = {
      s::Expression | Ui | s::MathCore | s::Storage | s::Models | Shell | s::StepTask | s::Graph2D, d::Settings | d::Memory, 0, nullptr, Plus},
 #endif
 #if FXAI_BOARD_PICO_PLUS_2W
-    {AppId::PicturePlot, "Picture Plot", "I", rgb888To565(40, 170, 80), BaseStatus,
-     "Sfondo .pcpict, punti messi con il cursore e numerati, coordinate in List 1 e List 2, regressione col motore di Statistics disegnata sopra lo sfondo; file .pcplot",
-     "Base v1.17.0: mancano per la parita' (cap. 15) i fotogrammi, AXTRANS, Plot List, Y=f(x) e Fade I/O.",
-     s::Expression | Ui | s::Stats | s::Storage | s::Files | Shell | s::Graph2D | Core, d::Settings | d::Memory | d::Lists | d::PicturePlot, 0, FXAI_SRC(PicturePlot), Plus},
+    // v1.30.0: parita' con il capitolo 15 (docs/reports/ANALISI_FONTI_v1.30.0.md, PP-01...PP-112).
+    {AppId::PicturePlot, "Picture Plot", "I", rgb888To565(40, 170, 80), AppStatus::Available,
+     "Punti su immagini .pcpict e flipbook .pcbook (un punto per fotogramma, PLAY), EDIT, colori e forme, Plot List con il tempo T, "
+     "STORE/RECALL, AXTRANS T-Y/T-X con Switch, Cutout e P-LINK, REG e grafici Y= sopra l'immagine con TRACE, ZOOM, V-WIN, SKETCH, "
+     "G-SOLVE, PAN, PICTURE e MODIFY di Graph, Fade I/O, SET UP, dati nel file compagno .pcplot",
+     nullptr,
+     // v1.30.0: la schermata e' la GraphApp ospitata (GraphHost: funzioni Y= di Graph, V-Window, SKETCH, PICTURE);
+     // REG apre le schermate di StatisticsApp (StatSource); Files: immagini, flipbook e compagni a passi.
+     s::Expression | Ui | s::Stats | s::Storage | s::Files | Shell | s::StepTask | s::Graph2D | s::GraphCore | Core,
+     d::Settings | d::Memory | d::Lists | d::Functions | d::View | d::Graph | d::PicturePlot, linkTo(AppId::Graph) | linkTo(AppId::Statistics),
+     FXAI_SRC(PicturePlot), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::PicturePlot, "Picture Plot", "I", rgb888To565(40, 170, 80), AppStatus::Planned,
      "Punti su un'immagine di sfondo, liste di coordinate e regressioni",
@@ -523,7 +530,8 @@ const char* const* modeCoreHeaders(AppId id) noexcept {
                                       // v1.29.0: STORE > S-SHT (14-64) scrive un file .pcsheet con il codificatore del
                                       // foglio; il foglio aperto di Spreadsheet (ws.sheet) non si tocca.
                                       "spreadsheet.hpp", nullptr};
-    static const char* const pp[] = {"picture_plot.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
+    // v1.30.0: lo stato del controller in tre sorgenti (picture_plot_ui.hpp); i flipbook e i fotogrammi (pict.hpp).
+    static const char* const pp[] = {"picture_plot.hpp", "picture_plot_ui.hpp", "pict.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
     static const char* const py[] = {"python_port.hpp", "python_files.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
     static const char* const dm[] = {"distribution.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
     static const char* const none[] = {nullptr};

@@ -320,8 +320,9 @@ void linkMode(std::unique_ptr<testrig::Rig>& r) {
 
 // v1.19.0: il flusso di Geometry (Available) e' in geometry_flow_test.
 
+// v1.30.0: Picture Plot e' Available; i casi per voce sono in picture_plot_flow_test. Qui
+// il giro di base: lista delle immagini al primo ingresso, apertura, tre punti, record.
 void picturePlot(std::unique_ptr<testrig::Rig>& r) {
-    // un'immagine di sfondo in PICOCALC/PICT
     {
         std::vector<std::uint16_t> px(320 * 100, 0xFFFF);
         for (int x = 0; x < 320; ++x) px[50 * 320 + x] = 0x001F;
@@ -332,28 +333,21 @@ void picturePlot(std::unique_ptr<testrig::Rig>& r) {
         CHECK(files::writeAtomic(board::host::ramCard(), "PICOCALC/PICT/PICT01.pcpict", bytes.data(), bytes.size()) == files::Status::Ok);
     }
     r->type("i");
-    CHECK(r->fw.apps().activeId() == AppId::PicturePlot && screen<PicturePlotApp>(*r) == "plot");
-    r->key(pk::F1); r->key(pk::F4);                                         // FILE > PICT
-    CHECK(screen<PicturePlotApp>(*r) == "pict");
-    r->key(pk::Enter);
-    CHECK(r->ws().pictplot.path == "PICOCALC/PICT/PICT01.pcpict" && !r->error());
+    CHECK(r->fw.apps().activeId() == AppId::PicturePlot && screen<PicturePlotApp>(*r) == "files");
+    r->key(pk::Enter);                                                      // [PICT]
+    r->key(pk::Enter);                                                      // PICT01.pcpict
+    CHECK(r->ws().pictplot.path == "PICOCALC/PICT/PICT01.pcpict" && screen<PicturePlotApp>(*r) == "main" && !r->error());
+    r->key(pk::F8); r->key(pk::F2);                                         // OPTN > Plot
+    CHECK(screen<PicturePlotApp>(*r) == "plot");
     for (int k = 0; k < 3; ++k) {
         for (int i = 0; i < 10; ++i) r->key(pk::Right);
-        for (int i = 0; i < 5; ++i) r->key(pk::Up);
-        r->key(pk::F2);                                                     // PLOT
+        r->key(pk::Enter);
     }
-    CHECK(r->ws().pictplot.points.size() == 3);
-    r->key(pk::F4);                                                         // LIST
-    CHECK(r->ws().lists[0].size() == 3 && r->ws().lists[1].size() == 3);
-    r->key(pk::F5); r->key(pk::Enter);                                      // REG > ax+b
-    CHECK(r->ws().pictplot.regXY.type == 0 && !r->error());
-    r->key(pk::F3);                                                         // UNDO
-    CHECK(r->ws().pictplot.points.size() == 2);
-    r->key(pk::F1); r->key(pk::F3); r->enter("MELA");
-    CHECK(fileExists("PICOCALC/PPLOT/MELA.pcplot"));
+    r->key(pk::Esc);
+    CHECK(r->ws().pictplot.points.size() == 3 && screen<PicturePlotApp>(*r) == "main");
     r->home();
     reboot(r);
-    CHECK(r->ws().pictplot.points.size() == 2 && r->ws().pictplot.path == "PICOCALC/PICT/PICT01.pcpict");
+    CHECK(r->ws().pictplot.points.size() == 3 && r->ws().pictplot.path == "PICOCALC/PICT/PICT01.pcpict");
 }
 
 void python(std::unique_ptr<testrig::Rig>& r) {

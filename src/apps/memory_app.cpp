@@ -12,7 +12,17 @@ using namespace ui::theme;
 namespace {
 // v1.14.0: i dati del 3D Graph come nel Memory Manager della fx-CG50 (3DGRAPH,
 // 3DGMEM n, 3DVWIN_n): funzioni, V-Window e Setup; 3D G-Mem 1-20; 3D V-Win 1-6.
-#if FXAI_MODE_DYNAGRAPH && FXAI_MODE_CONICGRAPHS && FXAI_MODE_FINANCIAL && FXAI_MODE_SPREADSHEET
+#if FXAI_MODE_DYNAGRAPH && FXAI_MODE_CONICGRAPHS && FXAI_MODE_FINANCIAL && FXAI_MODE_SPREADSHEET && FXAI_MODE_PICTUREPLOT
+// v1.30.0: PICTPLOT, i dati di Picture Plot del record (manuale 11-3, gruppo @PICTPLT):
+// immagine aperta, punti, impostazioni; le immagini e i .pcplot sono sulla microSD.
+const char* kItems[] = {"Storia Run-Matrix", "Variabili A-Z e Ans", "Liste 1-26 e sottonomi", "Funzioni Graph", "Coefficienti Equation",
+                        "Conversazioni AI", "3D Graph (funzioni)", "Matrici e vettori", "3D G-Mem 1-20", "3D V-Win 1-6", "DYNA MEM", "CONICS",
+                        "FINANCE", "S-SHEET", "PICTPLOT"};
+constexpr int ItemCount = 15;
+constexpr int RowH = 16;
+#elif FXAI_MODE_PICTUREPLOT && FXAI_MODE_SPREADSHEET
+#error "Picture Plot senza Dyna, Conic Graphs e Financial: la voce PICTPLOT di MEMORY e' la quindicesima"
+#elif FXAI_MODE_DYNAGRAPH && FXAI_MODE_CONICGRAPHS && FXAI_MODE_FINANCIAL && FXAI_MODE_SPREADSHEET
 // v1.29.0: S-SHEET, il foglio aperto e le impostazioni di Spreadsheet (manuale 11-4); i
 // file .pcsheet sono in FILES.
 const char* kItems[] = {"Storia Run-Matrix", "Variabili A-Z e Ans", "Liste 1-26 e sottonomi", "Funzioni Graph", "Coefficienti Equation",
@@ -162,6 +172,9 @@ void MemoryApp::key(Context& ctx, const KeyEvent& ev) {
 #if FXAI_MODE_SPREADSHEET
             case 13: sheet::reset(ws.sheet); break;            // i .pcsheet sulla SD restano
 #endif
+#if FXAI_MODE_PICTUREPLOT
+            case 14: pplot::reset(ws.pictplot); break;          // le immagini e i .pcplot sulla SD restano
+#endif
             default: break;
             }
             ctx.markDirty();
@@ -260,6 +273,14 @@ void MemoryApp::draw(Context& ctx, gfx::Canvas& c) {
         else std::snprintf(counts[13], 40, "%.8s, %u celle%s", name.c_str(), static_cast<unsigned>(ws.sheet.sheet.size()), ws.sheet.unsaved ? " !" : "");
     }
 #endif
+#if FXAI_MODE_PICTUREPLOT
+    {
+        const pplot::State& pp = ws.pictplot;
+        const std::string name = pp.path.empty() ? std::string() : pp.path.substr(pp.path.rfind('/') + 1);
+        if (pp == pplot::State{}) std::snprintf(counts[14], 40, "valori iniziali");
+        else std::snprintf(counts[14], 40, "%.12s, %u punti%s", name.empty() ? "-" : name.substr(0, name.rfind('.')).c_str(), static_cast<unsigned>(pp.points.size()), pp.modified ? " !" : "");
+    }
+#endif
     int defined = 0; for (const auto& m : ws.matrices.mat) defined += m.empty() ? 0 : 1;
     for (const auto& v : ws.matrices.vct) defined += v.empty() ? 0 : 1;
     std::snprintf(counts[7], 40, "%d, %u elementi", defined, static_cast<unsigned>(ws.matrices.elements()));
@@ -273,7 +294,11 @@ void MemoryApp::draw(Context& ctx, gfx::Canvas& c) {
     c.rect(8, y + 16, ui::ScreenW - 16, 10, Faint, false);
     const int w = cap ? static_cast<int>((ui::ScreenW - 18) * std::min<std::size_t>(blob.size(), cap) / cap) : 0;
     c.rect(9, y + 17, w, 8, blob.size() * 10 > cap * 8 ? Warn : Ok, true);
+#if FXAI_MODE_PICTUREPLOT
+    // v1.30.0: con la quindicesima voce la riga del salvataggio automatico non ci sta piu'.
+#else
     ui::text(c, 8, y + 34, "Salvataggio automatico A/B con CRC (flash interna).", Muted, font::Face::Small);
+#endif
     const char* k[6] = {"DELETE", nullptr, "FILES", nullptr, nullptr, "SAVE"};
     ui::softKeys(c, k);
     if (confirm_ >= 0) ui::errorBox(c, "ELIMINARE?", (std::string(kItems[confirm_]) + "  EXE = conferma").c_str());

@@ -1455,7 +1455,7 @@ void memoryItem(Rig& r) {                                           // SS-128 (1
     fresh(r);
     r.enter("5"); r.home();
     r.fw.apps().open(AppId::Memory);
-    r.key(pk::Up);                                                  // l'ultima voce: S-SHEET
+    r.key(pk::Up); r.key(pk::Up);                                   // la penultima voce: S-SHEET (v1.30.0: l'ultima e' PICTPLOT)
     r.key(pk::F1); r.key(EXE);
     CHECK(S(r).sheet.empty() && onCard("SHEET"));                   // il file resta (FILES)
     r.home();

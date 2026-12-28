@@ -120,6 +120,8 @@ public:
     void setPlotFormat(std::size_t plot, std::uint8_t color, LineStyle style) noexcept {
         if (plot < plots_.size()) { plots_[plot].color = color; plots_[plot].style = style; }
     }
+    // v1.30.0: nome di un grafico incollato (la regressione di Picture Plot, «Regression»).
+    void setPlotLabel(std::size_t plot, const std::string& label) { if (plot < plots_.size()) plots_[plot].label = label; }
     // Plot of an arbitrary expression (sketch Inverse, Modify preview); throws on syntax errors.
     Plot makePlot(const std::string& text, GraphType type, std::uint8_t color, LineStyle style) const;
 

@@ -525,6 +525,8 @@ nella Base).
 | D7 | Nessun contenuto CASIO da scaricare (edu.casio.com): immagini dell'utente | diritti |
 | D8 | MAKE nella lista dei file per creare un flipbook (estensione) | la PicoCalc non ha un altro modo di crearli |
 | D9 | Fino a 999 punti su un'immagine singola invece di 50 | scelta del proprietario (D-4), come la Base |
+| D10 | SAVE·AS: F1 SAVE·AS salva nella cartella aperta (alla radice: ROOT = `PICOCALC/PICT` o la cartella evidenziata), F2 OPEN o EXE entrano nella cartella evidenziata | la barra di una sola riga della PicoCalc (sulla fx-CG50 F1 vale OPEN o SAVE·AS secondo il passo) |
+| D11 | Gli SKETCH di Picture Plot sono propri della schermata di Picture Plot (non quelli salvati di Graph) e si tolgono aprendo un'altra immagine | lo stato di Graph (`ws.graph.sketch`) non si mescola con quello di Picture Plot |
 
 ## 7. Formati
 

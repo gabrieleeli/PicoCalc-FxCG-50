@@ -385,6 +385,8 @@ key EXIT
 key MENU
 type f
 key UP
+# v1.30.0: l'ultima voce e' PICTPLOT, S-SHEET la penultima
+key UP
 shot 432_memory_sheet.png
 key MENU
 # ---- CSV › LOAD con un testo: riga e colonna dell'errore (9-4)
