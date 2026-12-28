@@ -91,7 +91,17 @@ constexpr FnInfo kFunctions[] = {
     {"dotp",2,2,false},{"crossp",2,2,false},{"angle",2,2,false},{"unitv",1,1,false},{"norm",1,1,false},
     {"seq",5,5,true},{"mean",1,2,false},{"median",1,2,false},{"cuml",1,1,false},{"dlist",1,1,false},
     {"sorta",1,1,false},{"sortd",1,1,false},
+#if FXAI_MODE_SPREADSHEET
+    // v1.29.0 (Plus): comandi di Spreadsheet (manuale 9-19, 9-20), solo con i riferimenti di cella.
+    {"cellif",3,3,true},{"cellmin",1,1,false},{"cellmax",1,1,false},{"cellmean",1,1,false},{"cellmedian",1,1,false},
+    {"cellsum",1,1,false},{"cellprod",1,1,false},
+#endif
 };
+#if FXAI_MODE_SPREADSHEET
+bool isCellFunction(const std::string& f){
+    return f.size()>5&&f.compare(0,4,"cell")==0&&f[4]!='_'&&f!="cellmark_out"&&f!="cellmark_error"&&f!="cellmark_blank";
+}
+#endif
 // Funzioni con argomenti o risultato lista, matrice o vettore: i loro nodi
 // li valuta il valutatore delle collezioni (vedi CollEval).
 bool isCollectionFunction(const std::string& f,std::size_t argCount){
@@ -287,7 +297,11 @@ public:
                 out.push_back({TT::Op,std::string("#")+engFactor(s_[p_+1]),'#',at(p_),2});p_+=2;continue;
             }
             // v1.15.0 (F8): riferimenti di cella A1..Z999 ($ assoluto) e intervalli A1:B5.
+#if FXAI_MODE_SPREADSHEET
+            if(cells_&&(std::isalpha(c)||c=='$'||c=='?')&&cellReference(out))continue;
+#else
             if(cells_&&(std::isalpha(c)||c=='$')&&cellReference(out))continue;
+#endif
             if(std::isalpha(c)||c=='_'){
                 // Base-N esadecimale: le cifre A-F sono numeri anche attaccate agli
                 // operatori ("FFxor0F" = FF Xor 0F: l'editor non conserva gli spazi).
@@ -332,6 +346,63 @@ private:
     bool cells_{false};
     const std::vector<std::string>* bound_{nullptr};
     static std::uint16_t at(std::size_t p){return static_cast<std::uint16_t>(p);}
+#if FXAI_MODE_SPREADSHEET
+    // Una cella in p (lettera, numero di riga 1..999, $ facoltativi, v1.29.0 anche
+    // "?" al posto della lettera o del numero): fine o npos. Una lettera dopo il
+    // numero comincia un altro nome ("A1B2" = A1 B2): sulla fx-CG50 i tasti si
+    // leggono uno a uno. Una riga oltre 999 e' un errore di sintassi.
+    std::size_t cellAt(std::size_t p,std::string& name)const{
+        if(p<s_.size()&&s_[p]=='$')++p;
+        if(p>=s_.size())return std::string::npos;
+        const bool lost=s_[p]=='?';
+        if(!lost&&!std::isalpha(static_cast<unsigned char>(s_[p])))return std::string::npos;
+        const char col=static_cast<char>(std::tolower(static_cast<unsigned char>(s_[p])));++p;
+        if(p<s_.size()&&s_[p]=='$')++p;
+        if(p<s_.size()&&s_[p]=='?'){name="?";return p+1;}
+        const std::size_t d=p;
+        while(p<s_.size()&&std::isdigit(static_cast<unsigned char>(s_[p])))++p;
+        if(p==d||s_[d]=='0'||(p<s_.size()&&s_[p]=='_'))return std::string::npos;
+        if(p-d>3)throw SyntaxError("Syntax ERROR: le righe vanno da 1 a 999",static_cast<int>(d),static_cast<int>(p-d));
+        name=lost?std::string("?"):std::string(1,col)+s_.substr(d,p-d);
+        return p;
+    }
+    bool cellReference(std::vector<Tok>& out){
+        std::string a,b;
+        const std::size_t e=cellAt(p_,a);
+        if(e==std::string::npos)return false;
+        if(e<s_.size()&&s_[e]==':'){
+            const std::size_t e2=cellAt(e+1,b);
+            if(e2==std::string::npos)throw SyntaxError("Syntax ERROR: intervallo di celle non valido",static_cast<int>(p_),static_cast<int>(e-p_+1));
+            out.push_back({TT::Ident,a=="?"||b=="?"?std::string("cellmark_out"):"range_"+a+"_"+b,0,at(p_),at(e2-p_)});p_=e2;return true;
+        }
+        out.push_back({TT::Ident,a=="?"?std::string("cellmark_out"):"cell_"+a,0,at(p_),at(e-p_)});p_=e;return true;
+    }
+    // Una parola con le celle: come splitIdentifier, ma una lettera seguita da un
+    // numero e' un riferimento ("sinA1", "xA1"): la lettura riprende da li'.
+    void splitWithCells(const std::string& raw,std::size_t base,std::vector<Tok>& out){
+        if(raw=="ERROR"||raw=="BLANK"){out.push_back({TT::Ident,raw=="ERROR"?"cellmark_error":"cellmark_blank",0,at(base),5});return;}
+        std::size_t k=0;
+        while(k<raw.size()){
+            std::size_t best=0;
+            for(std::size_t len=raw.size()-k;len>=2;--len){
+                const std::string piece=lower(raw.substr(k,len));
+                if(isFunctionName(piece)||isConstantName(piece)||operatorWord(piece)){best=len;break;}
+            }
+            if(best){
+                const std::string word=lower(raw.substr(k,best));
+                if(const char op=operatorWord(word))out.push_back({TT::Op,{},op,at(base+k),at(best)});
+                else out.push_back({TT::Ident,word,0,at(base+k),at(best)});
+                k+=best;continue;
+            }
+            if(std::isalpha(static_cast<unsigned char>(raw[k]))){
+                p_=base+k;
+                if(cellReference(out))return;              // il lexer continua dopo il riferimento
+                p_=base+raw.size();
+            }
+            splitIdentifier(raw.substr(k,1),base+k,out);++k;
+        }
+    }
+#else
     // Una cella in p (lettera, numero di riga 1..999, $ facoltativi): fine o npos.
     std::size_t cellAt(std::size_t p,std::string& name)const{
         if(p<s_.size()&&s_[p]=='$')++p;
@@ -356,6 +427,7 @@ private:
         }
         out.push_back({TT::Ident,"cell_"+a,0,at(p_),at(e-p_)});p_=e;return true;
     }
+#endif
     // "[" dopo un valore (numero, nome, parentesi chiusa) e' un'unita'; dopo
     // Mat A / Vct A / List n e' l'indice di un elemento.
     static bool unitAllowed(const std::vector<Tok>& out){
@@ -545,6 +617,9 @@ private:
                 return;
             }
         }
+#if FXAI_MODE_SPREADSHEET
+        if(cells_){splitWithCells(raw,b,out);return;}
+#endif
         splitIdentifier(raw,b,out);
     }
     // Resolves an identifier, splitting e.g. "sinx" -> sin x, "2pix" -> pi x, "ab" -> a b.
@@ -873,6 +948,26 @@ private:
         }
         return ref;
     }
+#if FXAI_MODE_SPREADSHEET
+    // CellIf( vuole un'uguaglianza o una disuguaglianza (anche unite da And e Or),
+    // gli altri comandi un intervallo di celle (o una cella sola).
+    static bool isCondition(const ast::Node& node){
+        const ast::Node* n=&node;
+        while(n->kind==ast::Kind::Group&&n->children.size()==1&&n->children[0])n=n->children[0].get();
+        if(n->kind!=ast::Kind::Binary||n->text.size()!=1||n->children.size()!=2||!n->children[0]||!n->children[1])return false;
+        if(std::strchr("=n<>lg",n->text[0]))return true;
+        return (n->text[0]=='&'||n->text[0]=='|')&&isCondition(*n->children[0])&&isCondition(*n->children[1]);
+    }
+    static void checkCellCall(const ast::Node& call,const Tok& k){
+        if(k.text=="cellif"){
+            if(!isCondition(*call.children[0]))throw errorAt("Syntax ERROR: CellIf( vuole un confronto (=, \xE2\x89\xA0, <, >, \xE2\x89\xA4, \xE2\x89\xA5)",k);
+            return;
+        }
+        const ast::Node& a=*call.children[0];
+        if(a.kind!=ast::Kind::Token||!(cellName(a.text)||rangeName(a.text)||a.text=="cellmark_out"))
+            throw errorAt("Syntax ERROR: serve un intervallo di celle (A1:B5)",k);
+    }
+#endif
     ast::NodePtr atom(){
         const std::size_t s=i_;
         const Tok k=peek();
@@ -924,6 +1019,12 @@ private:
                 if(count<minArgs||count>maxArgs||(sumLike&&count==2))
                     throw SyntaxError("Argument ERROR: "+k.text+" numero di argomenti errato",k.pos,
                                       static_cast<int>(t_[i_-1].pos+t_[i_-1].len)-k.pos);
+#if FXAI_MODE_SPREADSHEET
+                if(isCellFunction(k.text)){                  // v1.29.0: risultato sempre un numero (flags 0)
+                    checkCellCall(*call,k);
+                    return span(call,s);
+                }
+#endif
                 call->flags=flagsOf(*call);
                 if(isCollectionFunction(k.text,count))call->flags|=ast::FlagCollection;
                 return span(call,s);
@@ -1767,6 +1868,35 @@ template<typename T> FXAI_NOINLINE double financeFunction(const ast::Node& n,Env
     return r;
 }
 #endif
+#if FXAI_MODE_SPREADSHEET
+// v1.29.0 (Plus): comandi di Spreadsheet (manuale 9-19, 9-20). CellIf( valuta
+// solo l'espressione scelta; gli altri leggono i numeri dell'intervallo dal
+// foglio (CollectionResolver::cellRange).
+template<typename T> FXAI_NOINLINE T cellFunction(const ast::Node& n,Env& env){
+    const std::string& f=n.text;
+    if(f=="cellif"){
+        const bool yes=!(evalNode<T>(*n.children.at(0),env)==T(0));
+        return evalNode<T>(*n.children.at(yes?1:2),env);
+    }
+    std::vector<double> v;
+    const ast::Node& a=*n.children.at(0);
+    env.at=&n;
+    if(a.text=="cellmark_out")throw MathError("Range ERROR: riferimento fuori dal foglio");
+    if(!env.ctx.collections||!env.ctx.collections->cellRange(a.text,v))throw MathError("Math ERROR: celle non disponibili qui");
+    if(f=="cellsum"){double t=0;for(double x:v)t+=x;return fromReal<T>(t);}
+    if(v.empty())throw MathError("Math ERROR: intervallo senza numeri");
+    if(f=="cellprod"){double t=1;for(double x:v)t*=x;return fromReal<T>(t);}
+    if(f=="cellmin")return fromReal<T>(*std::min_element(v.begin(),v.end()));
+    if(f=="cellmax")return fromReal<T>(*std::max_element(v.begin(),v.end()));
+    if(f=="cellmean"){double t=0;for(double x:v)t+=x;return fromReal<T>(t/static_cast<double>(v.size()));}
+    if(f=="cellmedian"){
+        std::sort(v.begin(),v.end());
+        const std::size_t m=v.size()/2;
+        return fromReal<T>(v.size()%2?v[m]:(v[m-1]+v[m])/2);
+    }
+    throw SyntaxError("Syntax ERROR: funzione sconosciuta "+f);
+}
+#endif
 template<typename T> FXAI_NOINLINE T callFunction(const ast::Node& n,Env& env){
     if(env.ctx.integerBase){
         // Base-N: solo Not (complemento a uno), Neg (complemento a due) e Abs.
@@ -1783,6 +1913,9 @@ template<typename T> FXAI_NOINLINE T callFunction(const ast::Node& n,Env& env){
     if(isLazyFunction(n.text))return callCalculus<T>(n,env);
     if(const int fm=functionMemoryIndex(n.text))return callFunctionMemory<T>(n,env,fm);
     if(n.text=="convert")return fromReal<T>(convertNode<T>(n,env));
+#if FXAI_MODE_SPREADSHEET
+    if(isCellFunction(n.text))return cellFunction<T>(n,env);
+#endif
     const std::size_t count=n.children.size();
     if(count>MaxCallArguments)throw SyntaxError("Argument ERROR: "+n.text+" numero di argomenti errato");
     // Funzioni che leggono il contesto: Rnd (SET UP Display), t( (dati di
@@ -1859,6 +1992,10 @@ template<typename T> FXAI_NOINLINE T evalToken(const ast::Node& n,Env& env){
             if(env.ctx.names&&env.ctx.names->resolve(low,v))return fromReal<T>(v);
             throw MathError("Math ERROR: "+n.text+" non disponibile qui");
         }
+#if FXAI_MODE_SPREADSHEET
+        if(low=="cellmark_out")throw MathError("Range ERROR: riferimento fuori dal foglio");
+        if(low=="cellmark_error"||low=="cellmark_blank")throw SyntaxError("Syntax ERROR: ERROR e BLANK si confrontano solo con una cella",n.pos,n.len);
+#endif
         throw SyntaxError("Syntax ERROR: nome sconosciuto "+n.text);
 }
 
@@ -1930,7 +2067,36 @@ template<typename T> T combine(const Env& env,char op,const T& a,const T& b){
 // Left-associative chains (1+2+3+..., 2*x*y) form left-deep trees. They are
 // walked iteratively so that the recursion depth follows the nesting of the
 // input, not its length.
+#if FXAI_MODE_SPREADSHEET
+// v1.29.0 (Plus): <cella>=ERROR, =BLANK, =<testo> e le forme con ≠ o invertite
+// (manuale 9-25): guardano lo stato della cella, non il suo valore.
+bool isCellMark(const ast::Node& n) noexcept {
+    return n.kind==ast::Kind::Token&&!n.text.empty()&&(n.text[0]=='"'||n.text=="cellmark_error"||n.text=="cellmark_blank");
+}
+bool isSingleCell(const ast::Node& n){return n.kind==ast::Kind::Token&&(n.text=="cellmark_out"||cellName(n.text));}
+bool isCellTest(const ast::Node& n){
+    if(n.kind!=ast::Kind::Binary||n.text.size()!=1||(n.text[0]!='='&&n.text[0]!='n')||n.children.size()!=2||!n.children[0]||!n.children[1])return false;
+    const ast::Node &a=*n.children[0],&b=*n.children[1];
+    return (isCellMark(b)&&isSingleCell(a))||(isCellMark(a)&&isSingleCell(b));
+}
+FXAI_NOINLINE double cellTest(const ast::Node& n,Env& env){
+    const bool markRight=isCellMark(*n.children[1]);
+    const ast::Node &cell=*n.children[markRight?0:1],&mark=*n.children[markRight?1:0];
+    using CellClass=CollectionResolver::CellClass;
+    CellClass kind=CellClass::Error;
+    std::string text;
+    env.at=&n;
+    if(cell.text!="cellmark_out"&&(!env.ctx.collections||!env.ctx.collections->cellClass(cell.text,kind,text)))
+        throw MathError("Math ERROR: celle non disponibili qui");
+    const bool same=mark.text=="cellmark_error"?kind==CellClass::Error:mark.text=="cellmark_blank"?kind==CellClass::Blank:
+                    kind==CellClass::Text&&text==mark.text.substr(1,mark.text.size()>1?mark.text.size()-2:0);
+    return same==(n.text[0]=='=')?1.0:0.0;
+}
+#endif
 bool isChainNode(const ast::Node& n) noexcept {
+#if FXAI_MODE_SPREADSHEET
+    if(isCellTest(n))return false;
+#endif
     return n.kind==ast::Kind::Binary&&n.text.size()==1&&std::strchr("+-*/%qr=n<>lg&|xXA",n.text[0])!=nullptr&&n.children.size()==2&&n.children[0]&&n.children[1];
 }
 template<typename T> FXAI_NOINLINE T evalChain(const ast::Node& top,Env& env){
@@ -1990,6 +2156,9 @@ template<typename T> T evalNode(const ast::Node& node,Env& env){
         }
     }
     case Kind::Binary:{
+#if FXAI_MODE_SPREADSHEET
+        if(isCellTest(n))return fromReal<T>(cellTest(n,env));
+#endif
         if(isChainNode(n))return evalChain<T>(n,env);
         const T a=evalNode<T>(*n.children.at(0),env);
         const T b=evalNode<T>(*n.children.at(1),env);
@@ -3682,6 +3851,17 @@ ast::NodePtr parseExpression(const std::string& expression,const ParseOptions& o
 }
 bool isCellVariableName(const std::string& lowerName) noexcept{try{return cellName(lowerName);}catch(...){return false;}}
 bool isCellRangeName(const std::string& lowerName) noexcept{try{return rangeName(lowerName);}catch(...){return false;}}
+#if FXAI_MODE_SPREADSHEET
+std::vector<CellToken> cellTokens(const std::string& text){
+    std::vector<CellToken> out;
+    for(const Tok& t:Lexer(text,10,false,true,nullptr).run()){
+        if(t.type!=TT::Ident)continue;
+        const bool range=rangeName(t.text)||(t.text=="cellmark_out"&&text.substr(t.pos,t.len).find(':')!=std::string::npos);
+        if(range||cellName(t.text)||t.text=="cellmark_out")out.push_back(CellToken{t.pos,t.len,range});
+    }
+    return out;
+}
+#endif
 ast::NodePtr parseExpression(const std::string& expression,unsigned integerBase){
     if(integerBase==0)return parseExpression(expression);
     if(integerBase!=2&&integerBase!=8&&integerBase!=10&&integerBase!=16)throw std::invalid_argument("base non valida");

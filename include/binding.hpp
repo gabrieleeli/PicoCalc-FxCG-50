@@ -43,6 +43,17 @@ public:
     bool bound(const std::string& lowerName) const noexcept;
     void clear() noexcept { names_.clear(); }
     void setCells(CellReader reader) { cells_ = std::move(reader); }
+#if FXAI_MODE_SPREADSHEET
+    // v1.29.0 (Spreadsheet): i numeri di un intervallo per colonne (il foglio e'
+    // sparso: legge solo le celle che ci sono) e lo stato di una cella per i
+    // confronti con ERROR, BLANK e i testi.
+    using RangeReader = std::function<void(CellRef from, CellRef to, std::vector<double>& out)>;
+    using ClassReader = std::function<CellClass(CellRef cell, std::string& text)>;
+    void setRanges(RangeReader reader) { ranges_ = std::move(reader); }
+    void setClasses(ClassReader reader) { classes_ = std::move(reader); }
+    bool cellRange(const std::string& lowerName, std::vector<double>& out) const override;
+    bool cellClass(const std::string& lowerName, CellClass& kind, std::string& text) const override;
+#endif
     // NameResolver: nomi legati, poi celle, poi il padre.
     bool resolve(const std::string& lowerName, double& out) const override;
     // CollectionResolver: intervalli di celle come liste, il resto dal padre.
@@ -56,6 +67,10 @@ private:
     const CollectionResolver* parentCollections_;
     std::vector<std::pair<std::string, double>> names_;
     CellReader cells_;
+#if FXAI_MODE_SPREADSHEET
+    RangeReader ranges_;
+    ClassReader classes_;
+#endif
 };
 
 // Celle e intervalli citati da un albero (visita iterativa, senza ricorsione).

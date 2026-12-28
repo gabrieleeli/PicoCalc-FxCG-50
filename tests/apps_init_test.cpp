@@ -79,7 +79,7 @@ std::vector<Mode> modes() {
                  [](Workspace&) { return std::string("symbols"); }, -1});
 #if FXAI_MODE_SPREADSHEET
     m.push_back({AppId::Spreadsheet, [](Rig& r) { r.enter("7"); r.enter("=A1*2"); r.settle(); },
-                 [](Workspace& w) { const sheet::Cell* c = w.sheet.sheet.cell(sheet::Ref{0, 2}); return c ? c->input : std::string(); },
+                 [](Workspace& w) { const sheet::Cell* c = w.sheet.sheet.cell(sheet::Ref{0, 2}); return c ? sheet::editText(*c) : std::string(); },
                  static_cast<int>(eact::StripKind::SpreadSheet)});
 #endif
 #if FXAI_MODE_DYNAGRAPH

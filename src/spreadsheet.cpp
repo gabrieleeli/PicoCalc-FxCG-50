@@ -1,93 +1,149 @@
-// Nucleo di Spreadsheet (v1.17.0): vedi spreadsheet.hpp.
+// Nucleo di Spreadsheet: celle, immissione, espressioni e ricalcolo (vedi spreadsheet.hpp).
 #include "spreadsheet.hpp"
 #include "binding.hpp"
 #include "limits.hpp"
-#include "mode_codec.hpp"
+#include "mem_pools.hpp"
+#include "spreadsheet_internal.hpp"
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <deque>
-#include <set>
 
 namespace fx::sheet {
 namespace {
-bool upperCol(char c) noexcept { return std::isalpha(static_cast<unsigned char>(c)) != 0; }
-// Riferimento A1..Z999 ($ facoltativi) che inizia in s[p], come il lexer
-// (cellAt in expression.cpp): fine del riferimento o npos.
-std::size_t refAt(const std::string& s, std::size_t p, Ref& r, bool& absCol, bool& absRow) {
-    absCol = absRow = false;
-    if (p < s.size() && s[p] == '$') { absCol = true; ++p; }
-    if (p >= s.size() || !upperCol(s[p])) return std::string::npos;
+bool letter(char c) noexcept { return std::isalpha(static_cast<unsigned char>(c)) != 0; }
+bool digit(char c) noexcept { return c >= '0' && c <= '9'; }
+// Riferimento intero in s[p] con i $ facoltativi: fine o npos.
+std::size_t refAt(const std::string& s, std::size_t p, Ref& r) noexcept {
+    if (p < s.size() && s[p] == '$') ++p;
+    if (p >= s.size() || !letter(s[p])) return std::string::npos;
     r.col = std::tolower(static_cast<unsigned char>(s[p])) - 'a';
     ++p;
-    if (p < s.size() && s[p] == '$') { absRow = true; ++p; }
+    if (p < s.size() && s[p] == '$') ++p;
     const std::size_t d = p;
-    while (p < s.size() && std::isdigit(static_cast<unsigned char>(s[p]))) ++p;
+    int row = 0;
+    while (p < s.size() && digit(s[p]) && p - d < 4) row = row * 10 + (s[p++] - '0');
     if (p == d || p - d > 3 || s[d] == '0') return std::string::npos;
-    if (p < s.size() && (std::isalnum(static_cast<unsigned char>(s[p])) || s[p] == '_')) return std::string::npos;
-    r.row = std::atoi(s.substr(d, p - d).c_str());
+    r.row = row;
     return p;
 }
-bool wordChar(char c) noexcept { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; }
-// Inizio possibile di un riferimento: non dentro una parola (Sum, Ans, xA1...).
-bool boundary(const std::string& s, std::size_t p) noexcept { return p == 0 || (!wordChar(s[p - 1]) && s[p - 1] != '$'); }
+ParseOptions cellOptions() {
+    ParseOptions o;
+    o.cellReferences = true;
+    return o;
+}
+bool isTest(const ast::Node& n) {
+    return n.kind == ast::Kind::Binary && (n.text == "=" || n.text == "n") && n.children.size() == 2 && n.children[0] && n.children[1];
+}
+bool isMark(const ast::Node& n) { return n.kind == ast::Kind::Token && !n.text.empty() && (n.text[0] == '"' || n.text == "cellmark_error" || n.text == "cellmark_blank"); }
+bool isCell(const ast::Node& n) { return n.kind == ast::Kind::Token && (n.text == "cellmark_out" || isCellVariableName(n.text)); }
+// Q30: la calcolatrice conta in decimale: 0,1 + 0,2 e' 0,3 e sin 30 e' 0,5. Se il
+// numero con 12 cifre significative dista meno di 4 unita' dell'ultimo bit, e' lui.
+double decimal(double v) noexcept {
+    if (v == 0 || !std::isfinite(v)) return v == 0 ? 0 : v;
+    const int e = 11 - static_cast<int>(std::floor(std::log10(std::abs(v))));
+    if (e < -22 || e > 22) return v;
+    static const double p10[] = {1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22};
+    const double m = std::nearbyint(e >= 0 ? v * p10[e] : v / p10[-e]);        // al piu' 12 cifre: esatto
+    const double r = e >= 0 ? m / p10[e] : m * p10[-e];
+    return std::abs(r - v) <= 8.9e-16 * std::abs(v) ? r : v;
+}
+// ERROR, BLANK e i testi solo in <cella>= o ≠ (SS-99); visita iterativa.
+void checkMarks(const ast::Node& root) {
+    if (isMark(root)) throw SyntaxError("Syntax ERROR: un testo si confronta solo con una cella", root.pos, root.len);
+    std::vector<const ast::Node*> stack{&root};
+    while (!stack.empty()) {
+        const ast::Node* n = stack.back();
+        stack.pop_back();
+        if (isTest(*n) && ((isMark(*n->children[0]) && isCell(*n->children[1])) || (isMark(*n->children[1]) && isCell(*n->children[0])))) continue;
+        for (const auto& c : n->children) {
+            if (!c) continue;
+            // Le stringhe delle funzioni del calcolatore (InvNormCD("L",...)) restano argomenti.
+            if (isMark(*c) && !(n->kind == ast::Kind::Call && c->text[0] == '"' && n->text != "cellif"))
+                throw SyntaxError("Syntax ERROR: ERROR, BLANK e i testi si confrontano solo con una cella", c->pos, c->len);
+            stack.push_back(c.get());
+        }
+    }
+}
 } // namespace
 
+// ---------------------------------------------------------------- nomi
 std::string refName(Ref r) { return std::string(1, static_cast<char>('A' + r.col)) + std::to_string(r.row); }
 bool parseRef(const std::string& text, Ref& out) noexcept {
     Ref r;
-    bool a, b;
-    if (refAt(text, 0, r, a, b) != text.size() || !r.valid()) return false;
+    if (refAt(text, 0, r) != text.size() || !r.valid()) return false;
     out = r;
     return true;
 }
-
-Kind classify(const std::string& input, double& number) {
-    number = 0;
-    if (input.empty()) return Kind::Empty;
-    if (input[0] == '=') return Kind::Formula;
-    // Numero: solo cifre, punto, esponente e segni, letto dal parser unico.
-    bool digit = false;
-    for (char c : input) {
-        if (std::isdigit(static_cast<unsigned char>(c))) digit = true;
-        else if (!(c == '.' || c == 'E' || c == 'e' || c == '-' || c == '+' || c == ' ')) return Kind::Text;
+std::string blockName(const Block& b) {
+    if (b.single()) return refName(b.a);
+    return refName(Ref{b.c0(), b.r0()}) + ":" + refName(Ref{b.c1(), b.r1()});
+}
+bool parseBlock(const std::string& text, Block& out) noexcept {
+    Block b;
+    const std::size_t e = refAt(text, 0, b.a);
+    if (e == std::string::npos || !b.a.valid()) return false;
+    if (e == text.size()) { b.b = b.a; out = b; return true; }
+    if (text[e] != ':' || refAt(text, e + 1, b.b) != text.size() || !b.b.valid()) return false;
+    out = b;
+    return true;
+}
+const char* errorName(Err e) noexcept {
+    static const char* const names[] = {"", "Syntax ERROR", "Math ERROR", CircularError, "Range ERROR", "Argument ERROR",
+                                        "Dimension ERROR", "Non-Real ERROR", "Memory ERROR", "Stack ERROR", "ERROR"};
+    return names[static_cast<std::size_t>(e) < static_cast<std::size_t>(Err::Count) ? static_cast<std::size_t>(e) : 0];
+}
+Err errorCode(const std::string& message) noexcept {
+    for (int k = 1; k < static_cast<int>(Err::Other); ++k) {
+        const char* n = errorName(static_cast<Err>(k));
+        if (message.compare(0, std::strlen(n), n) == 0) return static_cast<Err>(k);
     }
-    if (!digit) return Kind::Text;
-    try {
-        number = evaluateReal(*parseExpression(input), EvalContext{});
-        return Kind::Number;
-    } catch (const std::bad_alloc&) {
-        throw;
-    } catch (...) {
-        return Kind::Text;
-    }
+    return Err::Other;
+}
+std::uint16_t packFormat(const Format& f) noexcept {
+    return static_cast<std::uint16_t>(f.ink | (f.area << 4) | (f.normal ? 0x100 : 0));
+}
+bool unpackFormat(std::uint16_t v, Format& out) noexcept {
+    const Format f{static_cast<std::uint8_t>(v & 15u), static_cast<std::uint8_t>((v >> 4) & 15u), (v & 0x100u) != 0};
+    if (f.ink >= ColorCount || f.area >= ColorCount || (v & 0xFE00u)) return false;
+    out = f;
+    return true;
+}
+bool Condition::operator==(const Condition& o) const noexcept {
+    return expression == o.expression && op == o.op && kind == o.kind && value == o.value && has1 == o.has1 && has2 == o.has2 && v1 == o.v1 &&
+           v2 == o.v2 && expr == o.expr && hasFormat == o.hasFormat && format == o.format;
+}
+bool isDefault(const CondSet& s) noexcept { return s[0].isDefault() && s[1].isDefault(); }
+std::string editText(const Cell& c) {
+    if (c.kind != Kind::Number) return c.text;
+    char b[40];
+    std::snprintf(b, sizeof b, "%.15G", c.value);
+    return b;
+}
+Limits limitsNow() noexcept {
+    return limits::ram().graphLayerCache ? Limits{26000, RecordBytes} : Limits{3000, 48u * 1024u};   // con la PSRAM / solo SRAM
 }
 
-std::size_t Sheet::maxCells() noexcept { return limits::ram().graphLayerCache ? 26000 : 3000; }   // PSRAM attiva / solo SRAM
-void Sheet::set(Ref r, const std::string& input) {
-    if (!r.valid()) throw MathError("Range ERROR: cella fuori dal foglio");
-    if (input.empty()) { clear(r); return; }
-    if (input.size() > MaxInput) throw MathError("Memory ERROR: cella oltre 255 caratteri");
-    const auto k = key(r);
-    if (cells_.find(k) == cells_.end() && cells_.size() >= maxCells()) throw MathError("Memory ERROR: troppe celle per la memoria");
-    Cell c;
-    c.input = input;
-    c.kind = classify(input, c.value);
-    if (c.kind == Kind::Formula) {
-        ParseOptions opt;
-        opt.cellReferences = true;
-        (void)parseExpression(input.substr(1), opt);      // Syntax ERROR subito, la cella non cambia
-        c.stale = true;
+// ---------------------------------------------------------------- foglio
+std::size_t Sheet::cost(const Cell& c) noexcept {
+    std::size_t n = 3;                                             // chiave, tipo
+    if (!c.format.isDefault()) n += 2;
+    if (c.cond) n += 2;
+    switch (c.kind) {
+    case Kind::Number: return n + 8;
+    case Kind::Text: return n + 2 + c.text.size();
+    case Kind::Formula: return n + 2 + c.text.size() + 9;
+    default: return n;
     }
-    cells_[k] = std::move(c);
 }
-void Sheet::clear(Ref r) noexcept { cells_.erase(key(r)); }
+void Sheet::clearAll() noexcept {
+    cells_.clear();
+    bytes_ = 0;
+    conds_.clear();
+    condIndex_.clear();
+}
 const Cell* Sheet::cell(Ref r) const noexcept {
-    const auto it = cells_.find(key(r));
-    return it == cells_.end() ? nullptr : &it->second;
-}
-Cell* Sheet::cell(Ref r) noexcept {
     const auto it = cells_.find(key(r));
     return it == cells_.end() ? nullptr : &it->second;
 }
@@ -97,302 +153,347 @@ bool Sheet::numberAt(Ref r, double& out) const noexcept {
     out = c->value;
     return true;
 }
+void Sheet::check(const Change& change) const {
+    std::size_t cells = cells_.size(), bytes = bytes_;
+    auto remove = [&](std::uint32_t k) {
+        const auto it = cells_.find(k);
+        if (it != cells_.end()) { --cells; bytes -= cost(it->second); }
+    };
+    for (std::uint32_t k : change.drop) if (!change.put.count(k)) remove(k);
+    for (const auto& [k, c] : change.put) {
+        remove(k);
+        if (!c.plain()) { ++cells; bytes += cost(c); }
+    }
+    const Limits l = limitsNow();
+    if ((cells > l.cells && cells > cells_.size()) || (bytes > l.bytes && bytes > bytes_))
+        throw MathError("Memory ERROR: foglio troppo grande per la memoria");
+}
+void Sheet::apply(Change&& change) {
+    check(change);
+    // I nodi esistono gia' (li ha allocati chi ha preparato il Change): da qui niente puo' fallire.
+    for (std::uint32_t k : change.drop) {
+        const auto it = cells_.find(k);
+        if (it != cells_.end()) { bytes_ -= cost(it->second); cells_.erase(it); }
+    }
+    while (!change.put.empty()) {
+        auto node = change.put.extract(change.put.begin());
+        const auto it = cells_.find(node.key());
+        if (it != cells_.end()) { bytes_ -= cost(it->second); cells_.erase(it); }
+        if (node.mapped().plain()) continue;
+        bytes_ += cost(node.mapped());
+        cells_.insert(std::move(node));
+    }
+}
+void Sheet::put(Ref r, Cell c) {
+    if (!r.valid()) throw MathError("Range ERROR: cella fuori dal foglio");
+    mem::PlacementScope heavy(mem::Policy::PREFER_PSRAM);
+    Change change;
+    change.put.emplace(key(r), std::move(c));
+    apply(std::move(change));
+}
+namespace {
+Cell withContent(const Cell* old, Cell content) {
+    if (old) { content.format = old->format; content.cond = old->cond; }
+    return content;
+}
+Cell formulaCell(std::string text) {
+    Cell c;
+    c.kind = Kind::Formula;
+    c.text = std::move(text);
+    c.computed = false;
+    return c;
+}
+} // namespace
+void Sheet::setNumber(Ref r, double v) {
+    Cell c;
+    c.kind = Kind::Number;
+    c.value = v == 0 ? 0 : v;
+    put(r, withContent(cell(r), std::move(c)));
+}
+void Sheet::setText(Ref r, const std::string& quoted) {
+    Cell c;
+    c.kind = Kind::Text;
+    c.text = !quoted.empty() && quoted[0] == '"' ? quoted : "\"" + quoted;
+    put(r, withContent(cell(r), std::move(c)));
+}
+void Sheet::setFormula(Ref r, const std::string& text) {
+    if (text.size() > MaxInput) throw MathError("Memory ERROR: cella oltre 255 caratteri");
+    checkExpression(text.substr(1));
+    put(r, withContent(cell(r), formulaCell(text)));
+}
+void Sheet::setFormulaRaw(Ref r, const std::string& text) { put(r, withContent(cell(r), formulaCell(text))); }
+void Sheet::clearContent(Ref r) {
+    if (cell(r)) put(r, withContent(cell(r), Cell{}));
+}
+void Sheet::setFormat(Ref r, const Format& f) {
+    Cell c = cell(r) ? *cell(r) : Cell{};
+    c.format = f;
+    put(r, std::move(c));
+}
+void Sheet::setConditions(Ref r, const CondSet& s) {
+    Cell c = cell(r) ? *cell(r) : Cell{};
+    c.cond = intern(s);
+    put(r, std::move(c));
+}
+const CondSet* Sheet::conditionAt(std::uint16_t index) const noexcept {
+    return index == 0 || index > conds_.size() ? nullptr : &conds_[index - 1u];
+}
+const CondSet* Sheet::conditions(Ref r) const noexcept {
+    const Cell* c = cell(r);
+    return c ? conditionAt(c->cond) : nullptr;
+}
+std::uint16_t Sheet::intern(const CondSet& s) {
+    if (isDefault(s)) return 0;
+    mem::PlacementScope heavy(mem::Policy::PREFER_PSRAM);
+    const std::string id = detail::conditionBytes(s);
+    const auto it = condIndex_.find(id);
+    if (it != condIndex_.end()) return it->second;
+    if (conds_.size() >= 65000) throw MathError("Memory ERROR: troppe condizioni diverse");
+    conds_.push_back(s);
+    const auto index = static_cast<std::uint16_t>(conds_.size());
+    try { condIndex_.emplace(id, index); } catch (...) { conds_.pop_back(); throw; }
+    return index;
+}
+void Sheet::setResult(std::uint32_t k, double value, Err error) noexcept {
+    const auto it = cells_.find(k);
+    if (it == cells_.end() || it->second.kind != Kind::Formula) return;
+    it->second.value = error == Err::None ? value : 0;
+    it->second.error = error;
+    it->second.computed = true;
+}
+void Sheet::restructure(const std::function<bool(Ref& r)>& move, std::map<std::uint32_t, std::string>& texts,
+                        const std::map<std::uint32_t, std::uint16_t>& conds) noexcept {
+    std::map<std::uint32_t, Cell> next;
+    std::size_t bytes = 0;
+    while (!cells_.empty()) {
+        auto node = cells_.extract(cells_.begin());
+        const std::uint32_t old = node.key();
+        Ref r = refOf(old);
+        if (!move(r)) continue;
+        const auto t = texts.find(old);
+        if (t != texts.end()) node.mapped().text.swap(t->second);
+        const auto c = conds.find(old);
+        if (c != conds.end()) node.mapped().cond = c->second;
+        node.key() = key(r);
+        bytes += cost(node.mapped());
+        next.insert(next.end(), std::move(node));                  // righe e colonne spostate restano in ordine
+    }
+    cells_.swap(next);
+    bytes_ = bytes;
+}
 bool Sheet::operator==(const Sheet& o) const {
     if (cells_.size() != o.cells_.size()) return false;
-    for (auto a = cells_.begin(), b = o.cells_.begin(); a != cells_.end(); ++a, ++b)
-        if (a->first != b->first || a->second.input != b->second.input) return false;
+    for (auto a = cells_.begin(), b = o.cells_.begin(); a != cells_.end(); ++a, ++b) {
+        const Cell &x = a->second, &y = b->second;
+        if (a->first != b->first || x.kind != y.kind || x.text != y.text || !(x.format == y.format)) return false;
+        if (x.kind == Kind::Number && x.value != y.value) return false;
+        const CondSet *p = conditionAt(x.cond), *q = o.conditionAt(y.cond);
+        if ((p == nullptr) != (q == nullptr) || (p && *p != *q)) return false;
+    }
     return true;
 }
 
-bool shiftFormula(const std::string& f, int dCol, int dRow, std::string& out) {
-    out.clear();
-    bool ok = true;
-    bool inString = false;
-    for (std::size_t p = 0; p < f.size();) {
-        const char c = f[p];
-        if (c == '"') inString = !inString;
-        if (!inString && (c == '$' || upperCol(c)) && boundary(f, p)) {
-            Ref r;
-            bool ac, ar;
-            const std::size_t e = refAt(f, p, r, ac, ar);
-            if (e != std::string::npos) {
-                if (!ac) r.col += dCol;
-                if (!ar) r.row += dRow;
-                if (!r.valid()) { ok = false; r.col = std::clamp(r.col, 0, Columns - 1); r.row = std::clamp(r.row, 1, Rows); }
-                out += ac ? "$" : "";
-                out += static_cast<char>('A' + r.col);
-                out += ar ? "$" : "";
-                out += std::to_string(r.row);
-                p = e;
-                continue;
-            }
-        }
-        out += c;
-        ++p;
-    }
-    return ok;
-}
+// ---------------------------------------------------------------- espressioni
+void checkExpression(const std::string& expression) { checkMarks(*parseExpression(expression, cellOptions())); }
 
-std::vector<Block> formulaReferences(const std::string& f) {
-    std::vector<Block> out;
-    bool inString = false;
-    for (std::size_t p = 0; p < f.size();) {
-        const char c = f[p];
-        if (c == '"') inString = !inString;
-        if (!inString && (c == '$' || upperCol(c)) && boundary(f, p)) {
-            Ref a;
-            bool x, y;
-            const std::size_t e = refAt(f, p, a, x, y);
-            if (e != std::string::npos) {
-                Ref b = a;
-                std::size_t end = e;
-                if (e < f.size() && f[e] == ':') {
-                    const std::size_t e2 = refAt(f, e + 1, b, x, y);
-                    if (e2 != std::string::npos) end = e2; else b = a;
-                }
-                if (a.valid() && b.valid()) out.push_back(Block{a, b});
-                p = end;
-                continue;
+Evaluator::Evaluator(const Sheet& sheet, const EvalContext& base)
+    : sheet_(sheet), base_(base), resolver_(std::make_unique<bind::BindingResolver>(base.names, base.collections)) {
+    base_.complexMode = ComplexMode::Real;
+    base_.integerBase = 0;
+    const Sheet* s = &sheet_;
+    // Q4: una cella vuota vale 0 (9-14), un testo e una cella in errore danno errore.
+    resolver_->setCells([s](bind::CellRef c, double& out) {
+        const Cell* cell = s->cell(Ref{c.col, c.row});
+        if (!cell || cell->blank()) { out = 0; return true; }
+        if (cell->kind == Kind::Text) throw MathError("Math ERROR: " + refName(Ref{c.col, c.row}) + " contiene un testo");
+        if (cell->error != Err::None) throw MathError(std::string(errorName(cell->error)) + ": " + refName(Ref{c.col, c.row}));
+        out = cell->value;
+        return true;
+    });
+    resolver_->setRanges([s](bind::CellRef a, bind::CellRef b, std::vector<double>& out) {
+        // Solo le celle che ci sono, poi nell'ordine delle colonne (A1, A2, B1, B2).
+        std::vector<std::vector<double>> columns(static_cast<std::size_t>(b.col - a.col + 1));
+        for (int row = a.row; row <= b.row; ++row) {
+            const std::uint32_t last = key(Ref{b.col, row});
+            for (auto it = s->cells().lower_bound(key(Ref{a.col, row})); it != s->cells().end() && it->first <= last; ++it) {
+                const Cell& cell = it->second;
+                if (cell.blank() || cell.kind == Kind::Text) continue;
+                if (cell.error != Err::None) throw MathError(std::string(errorName(cell.error)) + ": " + refName(refOf(it->first)));
+                columns[it->first % 32u - static_cast<std::uint32_t>(a.col)].push_back(cell.value);
             }
         }
-        ++p;
+        for (auto& c : columns) out.insert(out.end(), c.begin(), c.end());
+    });
+    resolver_->setClasses([s](bind::CellRef c, std::string& text) {
+        using CellClass = CollectionResolver::CellClass;
+        const Cell* cell = s->cell(Ref{c.col, c.row});
+        if (!cell || cell->blank()) return CellClass::Blank;
+        if (cell->kind == Kind::Text) { text = cell->text.substr(1); return CellClass::Text; }
+        return cell->error != Err::None ? CellClass::Error : CellClass::Number;
+    });
+}
+Evaluator::~Evaluator() = default;
+double Evaluator::evaluate(const std::string& expression) const {
+    const auto tree = parseExpression(expression, cellOptions());
+    return decimal(evaluateReal(*tree, resolver_->context(base_)));
+}
+double Evaluator::evaluate(const std::string& expression, const char* variable, double x) const {
+    const auto tree = parseExpression(expression, cellOptions());
+    EvalContext ec = resolver_->context(base_);
+    ec.bind(variable, x);
+    return decimal(evaluateReal(*tree, ec));
+}
+Cell makeCell(const Sheet& sheet, const std::string& input, const EvalContext& base) {
+    Cell c;
+    if (input.empty()) return c;
+    if (input.size() > MaxInput) throw MathError("Memory ERROR: cella oltre 255 caratteri");
+    if (input[0] == '"') { c.kind = Kind::Text; c.text = input; return c; }
+    if (input[0] == '=') {
+        checkExpression(input.substr(1));
+        return formulaCell(input);
     }
-    return out;
+    checkExpression(input);
+    const double v = Evaluator(sheet, base).evaluate(input);
+    c.kind = Kind::Number;
+    c.value = v == 0 ? 0 : v;
+    return c;
+}
+void enter(Sheet& sheet, Ref r, const std::string& input, const EvalContext& base) {
+    if (!r.valid()) throw MathError("Range ERROR: cella fuori dal foglio");
+    if (input.empty()) { sheet.clearContent(r); return; }
+    mem::PlacementScope heavy(mem::Policy::PREFER_PSRAM);
+    Change change;
+    Cell c = withContent(sheet.cell(r), makeCell(sheet, input, base));
+    change.put.emplace(key(r), std::move(c));
+    sheet.apply(std::move(change));
 }
 
 // ---------------------------------------------------------------- ricalcolo
-Recalc::Recalc(Sheet& sheet, EvalContext base) : sheet_(sheet), base_(base) {
-    // Formule e loro dipendenze verso altre formule; Kahn: nessuna ricorsione.
-    std::vector<std::uint32_t> formulas;
-    for (const auto& [k, c] : sheet_.cells()) if (c.kind == Kind::Formula) formulas.push_back(k);
-    std::map<std::uint32_t, std::size_t> index;
-    for (std::size_t i = 0; i < formulas.size(); ++i) index[formulas[i]] = i;
-    std::vector<std::vector<std::size_t>> users(formulas.size());   // users[j]: formule che dipendono da j
-    std::vector<std::size_t> pending(formulas.size(), 0);
-    for (std::size_t i = 0; i < formulas.size(); ++i) {
-        const Cell* c = sheet_.cell(refOf(formulas[i]));
-        std::set<std::size_t> deps;
-        for (const Block& b : formulaReferences(c->input.substr(1))) {
-            // Solo le formule dentro il blocco (le celle sono in ordine riga, colonna).
-            for (int row = b.r0(); row <= b.r1(); ++row) {
-                const auto lo = sheet_.cells().lower_bound(key(Ref{b.c0(), row}));
-                const auto hi = sheet_.cells().upper_bound(key(Ref{b.c1(), row}));
-                for (auto it = lo; it != hi; ++it)
-                    if (it->second.kind == Kind::Formula) deps.insert(index[it->first]);
-            }
-        }
-        for (std::size_t d : deps) { users[d].push_back(i); ++pending[i]; }
+Recalc::Recalc(Sheet& sheet, const EvalContext& base, std::vector<Ref> first, std::vector<Ref> only)
+    : sheet_(sheet), evaluator_(sheet, base), first_(std::move(first)), only_(std::move(only)), limited_(!only_.empty()) {
+    marks_.assign(key(Ref{Columns - 1, Rows}) / 4 + 1, limited_ ? 0xAA : 0);        // limitato: tutte Done
+    if (limited_) {
+        for (Ref r : only_) if (const Cell* c = sheet_.cell(r); c && c->kind == Kind::Formula && mark(key(r)) == Done) { setMark(key(r), White); ++total_; }
+    } else {
+        for (const auto& [k, c] : sheet_.cells()) if (c.kind == Kind::Formula) ++total_;
     }
-    std::deque<std::size_t> ready;
-    for (std::size_t i = 0; i < formulas.size(); ++i) if (pending[i] == 0) ready.push_back(i);
-    std::vector<bool> placed(formulas.size(), false);
-    while (!ready.empty()) {
-        const std::size_t i = ready.front();
-        ready.pop_front();
-        placed[i] = true;
-        order_.push_back(formulas[i]);
-        for (std::size_t u : users[i]) if (--pending[u] == 0) ready.push_back(u);
-    }
-    // Le formule rimaste sono in un ciclo (o dipendono da un ciclo).
-    for (std::size_t i = 0; i < formulas.size(); ++i) {
-        if (placed[i]) continue;
-        Cell* c = sheet_.cell(refOf(formulas[i]));
-        c->error = CircularError;
-        c->stale = false;
-        c->value = 0;
-    }
-    for (std::uint32_t k : order_) sheet_.cell(refOf(k))->stale = true;
 }
-void Recalc::evaluate(std::uint32_t k) {
-    Cell* c = sheet_.cell(refOf(k));
-    if (!c) return;
-    c->stale = false;
-    c->error.clear();
-    bind::BindingResolver r(base_.names, base_.collections);
-    r.setCells([this](bind::CellRef cr, double& out) { return sheet_.numberAt(Ref{cr.col, cr.row}, out); });
-    try {
-        ParseOptions opt;
-        opt.cellReferences = true;
-        const auto tree = parseExpression(c->input.substr(1), opt);
-        EvalContext ec = r.context(base_);
-        ec.complexMode = ComplexMode::Real;
-        c->value = evaluateReal(*tree, ec);
-    } catch (const std::bad_alloc&) {
-        throw;
-    } catch (const std::exception& e) {
-        std::string m = e.what();
-        const std::size_t colon = m.find(':');
-        c->error = colon == std::string::npos ? m : m.substr(0, colon);
-        c->value = 0;
+void Recalc::setMark(std::uint32_t k, std::uint8_t m) noexcept {
+    std::uint8_t& b = marks_[k >> 2];
+    const unsigned shift = (k & 3u) * 2;
+    b = static_cast<std::uint8_t>((b & ~(3u << shift)) | (static_cast<unsigned>(m) << shift));
+}
+bool Recalc::nextRoot(std::uint32_t& k) {
+    const std::vector<Ref>& list = limited_ ? only_ : first_;
+    while (firstIndex_ < list.size()) {
+        const Ref r = list[firstIndex_++];
+        const Cell* c = r.valid() ? sheet_.cell(r) : nullptr;
+        if (c && c->kind == Kind::Formula && mark(key(r)) == White) { k = key(r); return true; }
+    }
+    if (limited_) return false;
+    for (auto it = sheet_.cells().lower_bound(scan_); it != sheet_.cells().end(); ++it) {
+        scan_ = it->first + 1;
+        if (it->second.kind == Kind::Formula && mark(it->first) == White) { k = it->first; return true; }
+    }
+    return false;
+}
+void Recalc::push(std::uint32_t k) {
+    setMark(k, Grey);
+    Frame f;
+    f.key = k;
+    f.index = f.low = ++counter_;
+    for (const RefToken& t : references(sheet_.cell(refOf(k))->text)) {
+        if (t.a.outCol || t.a.outRow || t.b.outCol || t.b.outRow) continue;
+        f.refs.push_back(Block{Ref{t.a.col, t.a.row}, Ref{t.b.col, t.b.row}});
+    }
+    open_.push_back(k);
+    index_[k] = f.index;
+    stack_.push_back(std::move(f));
+}
+void Recalc::compute(std::uint32_t k, bool circular) {
+    double v = 0;
+    Err e = circular ? Err::Circular : Err::None;
+    if (!circular) {
+        try {
+            v = evaluator_.evaluate(sheet_.cell(refOf(k))->text.substr(1));
+        } catch (const std::bad_alloc&) {
+            throw;
+        } catch (const std::exception& x) {
+            e = errorCode(x.what());
+        }
+    }
+    sheet_.setResult(k, v, e);
+    if (e == Err::Circular) ++circular_;
+    setMark(k, Done);
+    index_.erase(k);
+    ++done_;
+}
+void Recalc::finish() {
+    const Frame f = std::move(stack_.back());
+    stack_.pop_back();
+    if (!stack_.empty()) stack_.back().low = std::min(stack_.back().low, f.low);
+    if (f.low != f.index) return;                                  // fa parte di un ciclo ancora aperto piu' in su
+    const bool circular = f.self || open_.back() != f.key;
+    for (;;) {
+        const std::uint32_t k = open_.back();
+        open_.pop_back();
+        compute(k, circular);
+        if (k == f.key) return;
     }
 }
 bool Recalc::step(step::Budget& budget) {
-    while (next_ < order_.size()) {
-        evaluate(order_[next_++]);
-        if (!budget.consume()) break;
-    }
-    return next_ >= order_.size();
-}
-void Recalc::cancelled() {}
-void Recalc::runAll() { while (next_ < order_.size()) evaluate(order_[next_++]); }
-void recalculate(Sheet& sheet, const EvalContext& base) { Recalc r(sheet, base); r.runAll(); }
-
-// ---------------------------------------------------------------- appunti
-void copyBlock(const Sheet& sheet, Block b, bool cut, Clipboard& out) {
-    Clipboard c;
-    c.valid = true;
-    c.cut = cut;
-    c.source = b;
-    for (int row = b.r0(); row <= b.r1(); ++row)
-        for (int col = b.c0(); col <= b.c1(); ++col)
-            if (const Cell* cell = sheet.cell(Ref{col, row})) c.items.push_back({Ref{col - b.c0(), row - b.r0()}, cell->input});
-    out = std::move(c);
-}
-void paste(Sheet& sheet, Clipboard& clip, Ref at) {
-    if (!clip.valid) return;
-    const int w = clip.source.c1() - clip.source.c0(), h = clip.source.r1() - clip.source.r0();
-    if (at.col + w >= Columns || at.row + h > Rows) throw MathError("Range ERROR: il blocco esce dal foglio");
-    const int dc = at.col - clip.source.c0(), dr = at.row - clip.source.r0();
-    // Prima tutto in una copia: garanzia forte (Memory ERROR, Syntax ERROR).
-    Sheet next = sheet;
-    if (clip.cut) clearBlock(next, clip.source);
-    for (int row = at.row; row <= at.row + h; ++row)
-        for (int col = at.col; col <= at.col + w; ++col) next.clear(Ref{col, row});
-    for (const auto& [rel, input] : clip.items) {
-        std::string text = input;
-        if (!text.empty() && text[0] == '=' && !clip.cut) {
-            std::string shifted;
-            if (!shiftFormula(text, dc, dr, shifted)) throw MathError("Range ERROR: riferimento fuori dal foglio");
-            text = shifted;
+    mem::PlacementScope heavy(mem::Policy::PREFER_PSRAM);
+    for (;;) {
+        if (stack_.empty()) {
+            std::uint32_t k = 0;
+            if (!nextRoot(k)) return true;
+            push(k);
         }
-        next.set(Ref{at.col + rel.col, at.row + rel.row}, text);
-    }
-    sheet = std::move(next);
-    if (clip.cut) clip = Clipboard{};
-}
-void fill(Sheet& sheet, Block b, const std::string& input) {
-    Sheet next = sheet;
-    for (int row = b.r0(); row <= b.r1(); ++row)
-        for (int col = b.c0(); col <= b.c1(); ++col) {
-            std::string text = input;
-            if (!text.empty() && text[0] == '=') {
-                std::string shifted;
-                if (!shiftFormula(text, col - b.c0(), row - b.r0(), shifted)) throw MathError("Range ERROR: riferimento fuori dal foglio");
-                text = shifted;
+        Frame& f = stack_.back();
+        bool child = false;
+        while (f.ref < f.refs.size() && !child) {
+            const Block& b = f.refs[f.ref];
+            if (f.row == 0) { f.row = b.r0(); f.from = key(Ref{b.c0(), f.row}); }
+            while (f.row <= b.r1() && !child) {
+                const std::uint32_t last = key(Ref{b.c1(), f.row});
+                for (auto it = sheet_.cells().lower_bound(f.from); it != sheet_.cells().end() && it->first <= last; ++it) {
+                    if (it->second.kind != Kind::Formula) continue;
+                    const std::uint8_t m = mark(it->first);
+                    if (m == Done) continue;
+                    if (m == Grey) {                               // un ciclo con una cella aperta
+                        if (it->first == f.key) f.self = true;
+                        f.low = std::min(f.low, index_[it->first]);
+                        continue;
+                    }
+                    f.from = it->first + 1;                        // si riprende da qui
+                    const std::uint32_t next = it->first;
+                    push(next);                                    // f non e' piu' valido
+                    child = true;
+                    break;
+                }
+                if (child) break;
+                ++f.row;
+                f.from = key(Ref{b.c0(), f.row});
+                if ((f.row & 63) == 0 && !budget.consume()) return false;
             }
-            next.set(Ref{col, row}, text);
+            if (child) break;
+            ++f.ref;
+            f.row = 0;
         }
-    sheet = std::move(next);
-}
-void clearBlock(Sheet& sheet, Block b) noexcept {
-    for (int row = b.r0(); row <= b.r1(); ++row)
-        for (int col = b.c0(); col <= b.c1(); ++col) sheet.clear(Ref{col, row});
-}
-
-std::vector<double> columnValues(const Sheet& sheet, int col, int r0, int r1) {
-    std::vector<double> out;
-    for (int row = r0; row <= r1; ++row) {
-        double v;
-        if (sheet.numberAt(Ref{col, row}, v)) out.push_back(v);
+        if (child) { if (!budget.consume()) return false; continue; }
+        finish();
+        if (!budget.consume()) return false;
     }
-    return out;
 }
-void setColumn(Sheet& sheet, int col, int r0, const std::vector<double>& values) {
-    if (r0 + static_cast<int>(values.size()) - 1 > Rows) throw MathError("Range ERROR: la lista esce dal foglio");
-    Sheet next = sheet;
-    for (std::size_t i = 0; i < values.size(); ++i) {
-        // Il numero con 15 cifre significative, letto poi dal parser unico.
-        char buf[40];
-        std::snprintf(buf, sizeof(buf), "%.15G", values[i]);
-        next.set(Ref{col, r0 + static_cast<int>(i)}, buf);
-    }
-    sheet = std::move(next);
+void Recalc::runAll() {
+    step::Budget all;
+    while (!step(all)) {}
 }
+void recalculate(Sheet& sheet, const EvalContext& base) { Recalc(sheet, base).runAll(); }
 
-// ---------------------------------------------------------------- codifica
-namespace {
-struct Out {
-    std::vector<std::uint8_t>& b;
-    void u8(std::uint8_t v) { b.push_back(v); }
-    void u16(std::uint16_t v) { u8(static_cast<std::uint8_t>(v)); u8(static_cast<std::uint8_t>(v >> 8)); }
-    void u32(std::uint32_t v) { u16(static_cast<std::uint16_t>(v)); u16(static_cast<std::uint16_t>(v >> 16)); }
-    void str(const std::string& s) { u16(static_cast<std::uint16_t>(s.size())); b.insert(b.end(), s.begin(), s.end()); }
-};
-struct In {
-    const std::uint8_t* p; std::size_t n; std::size_t i{0}; bool ok{true};
-    bool need(std::size_t k) { if (!ok || k > n - i) ok = false; return ok; }
-    std::uint8_t u8() { return need(1) ? p[i++] : 0; }
-    std::uint16_t u16() { const std::uint16_t a = u8(); return static_cast<std::uint16_t>(a | (u8() << 8)); }
-    std::uint32_t u32() { const std::uint32_t a = u16(); return a | (static_cast<std::uint32_t>(u16()) << 16); }
-    std::string str(std::size_t max) {
-        const std::size_t k = u16();
-        if (k > max || !need(k)) { ok = false; return {}; }
-        std::string s(reinterpret_cast<const char*>(p + i), k);
-        i += k;
-        return s;
-    }
-};
-void writeCells(Out& o, const Sheet& s) {
-    o.u32(static_cast<std::uint32_t>(s.size()));
-    for (const auto& [k, c] : s.cells()) { o.u16(static_cast<std::uint16_t>(k)); o.str(c.input); }
+void EditTask::runAll() {
+    step::Budget all;
+    while (!step(all)) {}
+    apply();
 }
-bool readCells(In& in, Sheet& s) {
-    const std::uint32_t n = in.u32();
-    if (!in.ok || n > static_cast<std::uint32_t>(Columns * Rows)) return false;
-    Sheet out;
-    std::uint32_t previous = 0;
-    for (std::uint32_t i = 0; i < n && in.ok; ++i) {
-        const std::uint32_t k = in.u16();
-        const std::string input = in.str(MaxInput);
-        const Ref r = refOf(k);
-        if (!in.ok || !r.valid() || (i > 0 && k <= previous) || input.empty()) return false;
-        previous = k;
-        try { out.set(r, input); } catch (const std::bad_alloc&) { throw; } catch (...) { return false; }
-    }
-    if (!in.ok) return false;
-    s = std::move(out);
-    return true;
-}
-} // namespace
-
-void reset(State& s) { s = State{}; }
-void encode(const State& s, std::vector<std::uint8_t>& out) {
-    Out o{out};
-    o.u8(1);                                        // versione dei dati
-    writeCells(o, s.sheet);
-    o.u8(static_cast<std::uint8_t>(s.cursor.col)); o.u16(static_cast<std::uint16_t>(s.cursor.row));
-    o.u8(static_cast<std::uint8_t>(s.left)); o.u16(static_cast<std::uint16_t>(s.top));
-    o.str(s.file);
-    o.u8(s.autoCalc ? 1 : 0);
-}
-bool decode(State& s, const std::uint8_t* data, std::size_t size) {
-    In in{data, size};
-    if (in.u8() != 1) return false;
-    State t;
-    if (!readCells(in, t.sheet)) return false;
-    t.cursor.col = in.u8(); t.cursor.row = in.u16();
-    t.left = in.u8(); t.top = in.u16();
-    t.file = in.str(64);
-    const std::uint8_t ac = in.u8();
-    if (!in.ok || in.i != in.n || !t.cursor.valid() || t.left >= Columns || t.top < 1 || t.top > Rows || ac > 1) return false;
-    t.autoCalc = ac == 1;
-    s = std::move(t);
-    return true;
-}
-std::vector<std::uint8_t> encodeFile(const Sheet& sheet) {
-    std::vector<std::uint8_t> out;
-    Out o{out};
-    o.u8(1);
-    writeCells(o, sheet);
-    return out;
-}
-bool decodeFile(const std::uint8_t* data, std::size_t size, Sheet& out) {
-    In in{data, size};
-    if (in.u8() != 1) return false;
-    Sheet s;
-    if (!readCells(in, s) || in.i != in.n) return false;
-    out = std::move(s);
-    return true;
-}
-
 } // namespace fx::sheet

@@ -48,7 +48,7 @@ const char* const kEActivitySrc[] = {"src/apps/eactivity_app.cpp", "src/eactivit
 // v1.17.0: modalita' Base della Pimoroni Pico Plus 2 W (controller + nucleo proprio).
 #if FXAI_BOARD_PICO_PLUS_2W
 #define FXAI_SRC(name) kSrc##name
-const char* const kSrcSpreadsheet[] = {"src/apps/spreadsheet_app.cpp", "src/spreadsheet.cpp", nullptr};
+const char* const kSrcSpreadsheet[] = {"src/apps/spreadsheet_app.cpp", "src/spreadsheet.cpp", "src/spreadsheet_edit.cpp", "src/spreadsheet_format.cpp", "src/spreadsheet_file.cpp", nullptr};
 const char* const kSrcDyna[] = {"src/apps/dyna_app.cpp", "src/dyna.cpp", nullptr};
 const char* const kSrcRecursion[] = {"src/apps/recursion_app.cpp", "src/recursion.cpp", nullptr};
 const char* const kSrcConic[] = {"src/apps/conic_app.cpp", "src/conic.cpp", "src/conic_math.cpp", nullptr};   // v1.25.0: matematica comune
@@ -119,7 +119,7 @@ constexpr AppInfo kApps[AppCount] = {
     {AppId::Spreadsheet, "Spreadsheet", "4", rgb888To565(70, 150, 40), BaseStatus,
      "Foglio A..Z x 999 con numeri, testo e formule (=A1+B2*2, $A$1, A1:A10 con Sum/Mean/Min/Max/Median), ricalcolo automatico e Circular ERROR, CUT/COPY/PASTE e FILL, colonne <-> List, file .pcsheet",
      "Base v1.17.0: mancano per la parita' (cap. 9) SEQ, SORT, CellIf/CellProd, formattazione condizionale, GRAPH e CALC dalle celle, CSV e memorie verso matrici.",
-     s::Expression | Ui | s::Stats | s::Storage | Shell | s::TextEdit | s::StepTask | s::Binding | Core, d::Settings | d::Memory | d::Lists | d::Sheet, 0, FXAI_SRC(Spreadsheet), Plus},
+     s::Expression | Ui | s::Stats | s::Storage | s::Files | Shell | s::TextEdit | s::StepTask | s::Binding | s::Hardware | Core, d::Settings | d::Memory | d::Lists | d::Sheet, 0, FXAI_SRC(Spreadsheet), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::Spreadsheet, "Spreadsheet", "4", rgb888To565(70, 150, 40), AppStatus::Planned,
      "Foglio A..Z x 999 righe con valori e formule (=A1+B2), statistiche sulle colonne",
@@ -421,6 +421,9 @@ const MemberSection kMembers[] = {
 #if FXAI_MODE_RECURSION
     {"setRecursionTerm", d::Strings | d::Recursion},   // v1.24.0: formula an+1 di an (modeVars) o delle altre
 #endif
+#if FXAI_MODE_SPREADSHEET
+    {"listsOfFile", d::Lists}, {"storeListColumns", d::Lists | d::StatData}, {"listDataColor", d::Lists}, {"listDataColors", d::Lists},   // v1.29.0: STORE e RECALL
+#endif
 };
 } // namespace
 
@@ -502,7 +505,7 @@ const ServiceInfo& serviceInfo(std::size_t index) noexcept { return kServices[in
 const char* dataSectionName(std::size_t index) noexcept { return kDataNames[index < data::Count ? index : 0]; }
 #if FXAI_BOARD_PICO_PLUS_2W
 const char* const* modeCoreHeaders(AppId id) noexcept {
-    static const char* const sheet[] = {"spreadsheet.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
+    static const char* const sheet[] = {"spreadsheet.hpp", "spreadsheet_internal.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
     static const char* const dyna[] = {"dyna.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
     static const char* const rec[] = {"recursion.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
     static const char* const conic[] = {"conic.hpp", "conic_math.hpp", "mode_codec.hpp", "limits.hpp", nullptr};

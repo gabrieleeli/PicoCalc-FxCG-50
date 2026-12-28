@@ -109,8 +109,8 @@ EXIT, `w` = EXE, `f`/`c`/`d`/`e` = ↑/↓/←/→ quando sono frecce, `!.` = SH
 ## 3. Stato nella v1.28.0 (Base della v1.17.0)
 
 Griglia A1:Z999 con cinque colonne e tredici righe; «=» formula con
-riferimenti, intervalli e liste; ogni immissione che non è un numero diventa
-**testo** (`7+3` è un testo); una cella vuota citata da una formula dà Math
+riferimenti, intervalli e liste; ogni immissione che non ha solo cifre e segni
+diventa **testo** (`sin 30`, `A1*2`); una cella vuota citata da una formula dà Math
 ERROR; ricalcolo completo con Kahn (la costruzione del grafo **non è a
 passi**), interrotto = «...» nelle celle non calcolate; CUT/COPY/PASTE/FILL
 minimi (FILL dalla cella d'ancora), PASTE con un riferimento fuori dal foglio
@@ -146,7 +146,7 @@ confermare su una fx-CG50 (§9).
 | SS-13 | 9-8 | Un errore nell'immissione (Syntax ERROR, Math ERROR in una costante) lascia la casella aperta con il testo e la cella com'era | P | I `enterErrors` |
 | SS-14 | 9-11 | Riferimento digitato (`=A1+5`), anche attaccato a una funzione o a un altro riferimento (`=sinA1`, `=2A1`, `=A1B2`) | P (`sinA1` letto come sin(A)·1) | N `gluedReferences` |
 | SS-15 | 9-12 | Riferimenti relativi e assoluti `A1`, `$A1`, `A$1`, `$A$1`; tasto **$** nel menu d'immissione | F / M | N `copyRelative`; I `entryMenu` |
-| SS-16 | 9-1 | Al più 255 caratteri per cella; oltre, la digitazione si ferma | F | N `limits` |
+| SS-16 | 9-1 | Al più 255 caratteri per cella; oltre, la digitazione si ferma | F | N `cellLimits` |
 
 ### 4.2 Griglia, casella di modifica, menu
 
@@ -324,7 +324,7 @@ confermare su una fx-CG50 (§9).
 | SS-131 | — | La v1 si legge senza perdite: i testi senza virgolette restano testo, i numeri numeri, le formule formule | — | N `fileV1`, `sectionV1` |
 | SS-132 | — | Dati danneggiati rifiutati senza toccare il foglio aperto | F | N `fileCorrupt`; I `fileCorrupt`; `fuzz_sheet` |
 | SS-133 | — | Registro: `missing` vuoto, icona senza triangolo; Pico 2 W invariato | M | `architecture_test`; I `available` |
-| SS-134 | 9-1 | Memory ERROR oltre i limiti della scheda (§5.5), foglio intatto | F | N `limits` |
+| SS-134 | 9-1 | Memory ERROR oltre i limiti della scheda (§5.5), foglio intatto | F | N `cellLimits` |
 
 Le voci SS-135…SS-150 sono **riservate** a quelle che la fase 2 o la fase 3
 dovessero scoprire. La copertura si conta su quelle scritte: **134** alla
@@ -342,6 +342,11 @@ cambia il valore resta quello pieno.
 
 **Q2 — Costanti.** Si valutano con il parser unico in modo reale, con i
 riferimenti di cella ammessi. Le relazioni danno 1 o 0 come in Run-Matrix.
+
+**Q30 — Decimale.** La calcolatrice conta in decimale con 15 cifre, il motore
+in `double`: 0,1 + 0,2 darebbe 0,30000000000000004 e `sin 30` 0,49999999999999994,
+e i confronti con = sarebbero falsi. Il valore di una cella è quello con 12
+cifre significative quando dista meno di quattro unità dell'ultimo bit.
 
 **Q3 — Testo.** Le virgolette iniziali si conservano nel contenuto e non si
 mostrano; un'eventuale virgoletta finale si mostra (fa parte del testo).
@@ -487,7 +492,8 @@ lo sono neanche qui (D9).
 
 **Q22 — Colori delle liste.** La fx-CG50 dà un colore a ogni dato di una
 lista (3-5); Statistics del progetto ha un colore per lista. La v1.29.0
-aggiunge i **colori per elemento** (sezione `0x0101`, coda facoltativa): li
+aggiunge i **colori per elemento** (sezione comune nuova `0x0002`, scritta solo
+se ci sono; la `0x0101` non cambia e i firmware vecchi la leggono ancora): li
 scrive STORE, li mostra l'editor delle liste, li legge RECALL. Una lista
 senza colori per elemento si comporta come prima. White, che la tavolozza di
 Statistics non ha, diventa Black.

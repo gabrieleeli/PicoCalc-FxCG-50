@@ -50,6 +50,9 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#if FXAI_MODE_SPREADSHEET
+#include <map>
+#endif
 #include <memory>
 #include <string>
 #include <vector>
@@ -453,6 +456,18 @@ struct Workspace final : NameResolver, CollectionResolver, ServiceResolver {
     int listByName(const std::string& subName) const override;
     bool special(const std::string& lowerName, CalcValue& out) const override;   // VARS EQUATION, TABLE Result
     void selectListFile(std::size_t file);                    // 0..5; il file attivo passa in lists/listNames
+#if FXAI_MODE_SPREADSHEET
+    // v1.29.0 (Plus): STORE e RECALL di Spreadsheet (manuale 9-34…9-36, 3-5). Liste
+    // 1…columns.size() del List File `file` (0..5, anche quello attivo), con il colore
+    // di ogni dato (indici della tavolozza di Statistics): tutto o niente.
+    const std::array<std::vector<double>, ListCount>& listsOfFile(std::size_t file) const;
+    void storeListColumns(std::size_t file, std::size_t first, std::vector<std::vector<double>> columns, std::vector<std::vector<std::uint8_t>> colors);
+    // Colore del dato `element` (0-based) della lista: il suo, altrimenti quello della lista.
+    std::uint8_t listDataColor(std::size_t file, std::size_t list, std::size_t element) const;
+    // Colori dei singoli dati scritti da STORE (sezione 0x0002): chiave List File * 26 +
+    // lista, un colore per elemento; una lista che non c'e' ha il colore di Statistics.
+    std::map<std::uint16_t, std::vector<std::uint8_t>> listDataColors;
+#endif
     // Assegna una variabile di sistema (Xmin, Xfct, TblStart, D Start, R Start,
     // a0, n, I%, ...): false se il nome non e' assegnabile. Lancia Range ERROR /
     // Argument ERROR se il valore non e' valido, senza cambiare nulla.
@@ -481,6 +496,9 @@ struct Workspace final : NameResolver, CollectionResolver, ServiceResolver {
         // v1.12.0: anche Str, function memory e variabili di sistema assegnabili con ->.
         std::array<std::string, limits::kStrings> strings; std::array<std::string, limits::kFunctionMemories> functionMemories;
         ModeVariables modeVars; ViewWindow view; double tableStart{}, tableEnd{}, tableStep{}, xFactor{}, yFactor{};
+#if FXAI_MODE_SPREADSHEET
+        std::map<std::uint16_t, std::vector<std::uint8_t>> listDataColors;   // v1.29.0
+#endif
     };
     std::unique_ptr<CollectionSnapshot> snapshotCollections() const;
     void restoreCollections(CollectionSnapshot& snapshot);

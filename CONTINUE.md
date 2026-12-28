@@ -428,7 +428,7 @@ rispetto a BUILD_STATUS perché l'immagine contiene la data di compilazione.
 |---|---|---|
 | 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero (PR #12 unita, tag `v1.28.0` non pubblicato), build di riferimento | fatta |
 | 1 | `docs/reports/ANALISI_FONTI_v1.29.0.md`: tabella SS-01…SS-134, esempi X1–X12, decisioni Q1–Q29, regole dei riferimenti R1–R8, Auto Save A1–A8, differenze D1–D9, voci da confermare V1–V11 | fatta |
-| 2 | nucleo puro, `spreadsheet_test`, riferimento Python | da fare |
+| 2 | nucleo `fx::sheet` in quattro sorgenti (`src/spreadsheet*.cpp`), comandi Cell… e confronti con ERROR/BLANK/testo nel motore unico, `csv::DecodeTask`, dati di altre modalità in `StatisticsApp` (`StatSource`), colori dei singoli dati delle liste (sezione `0x0002`); `spreadsheet_test` e `tests/spreadsheet_reference.py --check` | fatta |
 | 3 | controller, integrazioni, `spreadsheet_flow_test` | da fare |
 | 4 | cancello | da fare |
 | 5 | chiusura | da fare |

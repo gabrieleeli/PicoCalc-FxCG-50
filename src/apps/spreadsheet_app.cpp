@@ -62,10 +62,11 @@ void changed(Context& ctx, SpreadsheetApp::View& v) {
 }
 std::string cellText(Context& ctx, const sheet::Cell* c) {
     if (!c) return {};
-    if (c->kind == sheet::Kind::Text) return c->input[0] == '"' ? c->input.substr(1) : c->input;
+    if (c->blank()) return {};
+    if (c->kind == sheet::Kind::Text) return c->text.substr(1);
     if (c->kind == sheet::Kind::Formula) {
-        if (!c->error.empty()) return c->error.find("Circular") != std::string::npos ? "Circ" : "ERR";
-        if (c->stale) return "...";
+        if (c->error != sheet::Err::None) return "ERROR";
+        if (!c->computed) return {};
     }
     return fmt(ctx, c->value);
 }
@@ -80,7 +81,7 @@ void scrollToCursor(sheet::State& s, int visibleRows) {
 int visibleRows() { return (ui::ContentBottom - ui::ContentTop - 18 - 20) / RowH; }
 void commit(Context& ctx, SpreadsheetApp::View& v) {
     sheet::State& s = st(ctx);
-    s.sheet.set(s.cursor, v.edit.text());             // Syntax ERROR / Memory ERROR: la cella resta com'era
+    sheet::enter(s.sheet, s.cursor, v.edit.text(), ctx.ws.evalContext());
     v.editing = false;
     changed(ctx, v);
 }
@@ -133,7 +134,7 @@ void SpreadsheetApp::key(Context& ctx, const KeyEvent& ev) {
         [&](int tag, bool yes) {
             if (!yes) return;
             if (tag == ConfirmNew) { s.sheet.clearAll(); s.file.clear(); s.cursor = {0, 1}; s.top = 1; s.left = 0; }
-            else { sheet::clearBlock(s.sheet, block(v, s)); v.selecting = false; }
+            else { sheet::BlockEdit e; e.content = true; sheet::BlockTask(s.sheet, block(v, s), e).runAll(); v.selecting = false; }
             changed(ctx, v);
         },
         [&](int tag) {
@@ -149,10 +150,10 @@ void SpreadsheetApp::key(Context& ctx, const KeyEvent& ev) {
                 if (n < 1 || n > 26 || n != static_cast<int>(n)) throw MathError("Argument ERROR: List 1...26");
                 const auto li = static_cast<std::size_t>(n) - 1;
                 if (tag == AskColToList) {
-                    ctx.ws.setList(li, sheet::columnValues(s.sheet, s.cursor.col, 1, sheet::Rows));
+                    ctx.ws.setList(li, sheet::blockValues(s.sheet, sheet::Block{{s.cursor.col, 1}, {s.cursor.col, 1}}).v);
                     ctx.toast("Colonna " + std::string(1, static_cast<char>('A' + s.cursor.col)) + " \xE2\x86\x92 List " + std::to_string(li + 1));
                 } else {
-                    sheet::setColumn(s.sheet, s.cursor.col, s.cursor.row, ctx.ws.lists[li]);
+                    { sheet::Values x; x.rows = ctx.ws.lists[li].size(); x.cols = 1; x.v = ctx.ws.lists[li]; s.sheet.apply(sheet::recallChange(s.sheet, s.cursor, x)); }
                     changed(ctx, v);
                 }
                 ctx.markDirty();
@@ -192,7 +193,7 @@ void SpreadsheetApp::key(Context& ctx, const KeyEvent& ev) {
         ctx.toast(action == ActCut ? "CUT: scegli dove incollare" : "COPY: scegli dove incollare");
         return;
     case ActPaste:
-        sheet::paste(s.sheet, v.clip, s.cursor);
+        sheet::PasteTask(s.sheet, v.clip, s.cursor).runAll();
         v.shell.fkeys.set(&kMainMenu);
         changed(ctx, v);
         return;
@@ -200,7 +201,7 @@ void SpreadsheetApp::key(Context& ctx, const KeyEvent& ev) {
         // FILL: la cella attuale (il suo testo) in tutto il blocco selezionato.
         const sheet::Cell* c = s.sheet.cell(v.anchor);
         if (!v.selecting) throw MathError("Argument ERROR: FILL vuole un blocco (EDIT > SELECT)");
-        sheet::fill(s.sheet, block(v, s), c ? c->input : std::string());
+        sheet::FillTask(s.sheet, block(v, s), c ? sheet::editText(*c) : std::string(), ctx.ws.evalContext()).runAll();
         v.selecting = false;
         v.shell.fkeys.set(&kMainMenu);
         changed(ctx, v);
@@ -209,7 +210,7 @@ void SpreadsheetApp::key(Context& ctx, const KeyEvent& ev) {
     case ActSelect: v.selecting = !v.selecting; v.anchor = s.cursor; v.shell.fkeys.set(&kMainMenu); return;
     case ActDelete:
         if (v.selecting) v.shell.confirm.open("Cancellare il blocco?", ConfirmDelete);
-        else { s.sheet.clear(s.cursor); changed(ctx, v); }
+        else { s.sheet.clearContent(s.cursor); changed(ctx, v); }
         return;
     case ActColToList: v.shell.fkeys.set(&kMainMenu); v.shell.ask.open("Colonna \xE2\x86\x92 List n", AskColToList); return;
     case ActListToCol: v.shell.fkeys.set(&kMainMenu); v.shell.ask.open("List n \xE2\x86\x92 colonna (dalla cella)", AskListToCol); return;
@@ -230,17 +231,17 @@ void SpreadsheetApp::key(Context& ctx, const KeyEvent& ev) {
         if (v.shell.fkeys.inSubmenu()) { v.shell.fkeys.back(); return; }
         ctx.home();
         return;
-    case Key::Del: case Key::DelForward: s.sheet.clear(s.cursor); changed(ctx, v); return;
+    case Key::Del: case Key::DelForward: s.sheet.clearContent(s.cursor); changed(ctx, v); return;
     case Key::Exe: {
         const sheet::Cell* c = s.sheet.cell(s.cursor);
-        v.edit.set(c ? c->input : std::string());
+        v.edit.set(c ? sheet::editText(*c) : std::string());
         v.editing = true;
         return;
     }
     case Key::Char:
         if (ev.ctrl) {
             if (ev.ch == 'c' || ev.ch == 'x') { sheet::copyBlock(s.sheet, block(v, s), ev.ch == 'x', v.clip); v.selecting = false; }
-            else if (ev.ch == 'v') { sheet::paste(s.sheet, v.clip, s.cursor); changed(ctx, v); }
+            else if (ev.ch == 'v') { sheet::PasteTask(s.sheet, v.clip, s.cursor).runAll(); changed(ctx, v); }
             return;
         }
         v.edit.clear();
@@ -287,7 +288,7 @@ void SpreadsheetApp::draw(Context& ctx, gfx::Canvas& c) {
             if (!cell) continue;
             const std::string t = cellText(ctx, cell);
             const bool num = cell->kind != sheet::Kind::Text;
-            const std::uint16_t ink = cell->kind == sheet::Kind::Formula && !cell->error.empty() ? Error : Ink;
+            const std::uint16_t ink = cell->error != sheet::Err::None ? Error : Ink;
             if (num) {
                 std::string shown = t;
                 while (shown.size() > 1 && font::measure(font::Face::Small, shown.c_str()).width > CellW - 4) shown.pop_back();
@@ -306,8 +307,8 @@ void SpreadsheetApp::draw(Context& ctx, gfx::Canvas& c) {
     if (v.editing) {
         v.edit.draw(c, 56, ly + 2, ui::ScreenW - 60, Ink);
     } else if (const sheet::Cell* cell = s.sheet.cell(s.cursor)) {
-        std::string line = cell->input;
-        if (cell->kind == sheet::Kind::Formula && !cell->error.empty()) line += "   " + cell->error;
+        std::string line = sheet::editText(*cell);
+        if (cell->error != sheet::Err::None) line += std::string("   ") + sheet::errorName(cell->error);
         ui::textFit(c, 56, ly + 3, line, ui::ScreenW - 60, Ink, font::Face::Small);
     }
     if (v.runner.running()) ui::textRight(c, ui::ScreenW - 3, ly + 3, (std::to_string(std::max(0, v.runner.percent())) + "%").c_str(), Warn, font::Face::Small);

@@ -94,6 +94,16 @@ public:
     // v1.13.0: matrici di VARS calcolate da un'altra modalita' (TABLE Result,
     // nome "tbl_result"; VARS › EQUATION passa da collection(Memory::Equation)).
     virtual bool special(const std::string& lowerName, CalcValue& out) const { (void)lowerName; (void)out; return false; }
+#if FXAI_MODE_SPREADSHEET
+    // v1.29.0 (Plus): celle di Spreadsheet per i comandi CellMin(...CellProd( e per
+    // i confronti <cella>=ERROR, =BLANK, =<testo>. cellRange aggiunge a `out` i
+    // numeri dell'intervallo ("range_a1_b5" o "cell_a1"): vuote e testi non
+    // contano, una cella in errore lancia il suo errore. false: niente celle qui.
+    enum class CellClass : std::uint8_t { Blank = 0, Number, Text, Error };
+    virtual bool cellRange(const std::string& lowerName, std::vector<double>& out) const { (void)lowerName; (void)out; return false; }
+    // Stato di una cella e testo mostrato (solo per Text).
+    virtual bool cellClass(const std::string& lowerName, CellClass& kind, std::string& text) const { (void)lowerName; (void)kind; (void)text; return false; }
+#endif
 };
 // True per i nomi delle matrici di VARS di special() ("tbl_result").
 bool isSpecialCollectionName(const std::string& lowerName) noexcept;
@@ -219,6 +229,18 @@ struct ParseOptions {
 ast::NodePtr parseExpression(const std::string& expression, const ParseOptions& options);
 bool isCellVariableName(const std::string& lowerName) noexcept;   // "cell_b12"
 bool isCellRangeName(const std::string& lowerName) noexcept;      // "range_a1_b5"
+#if FXAI_MODE_SPREADSHEET
+// v1.29.0 (Plus), sempre con cellReferences: una lettera seguita da 1-999 e' un
+// riferimento anche attaccata ad altro ("sinA1", "2A1", "A1B2"); "?" al posto
+// della colonna o della riga e' un riferimento uscito dal foglio ("cellmark_out",
+// Range ERROR quando si valuta); ERROR e BLANK si confrontano con una cella
+// (= o ≠), come i testi "..."; CellIf( CellMin( CellMax( CellMean( CellMedian(
+// CellSum( CellProd( sono i comandi di 9-19.
+// Posizioni dei riferimenti nel testo, dallo stesso lexer (per COPY, CUT, FILL,
+// INSERT, DELETE). Lancia SyntaxError se il testo non e' leggibile.
+struct CellToken { std::size_t pos{0}, len{0}; bool range{false}; };
+std::vector<CellToken> cellTokens(const std::string& text);
+#endif
 
 // Valore di una frazione come e' stata scritta con Simplify Manual (v1.12.0):
 // le operazioni tra interi e frazioni non riducono il risultato (somma e

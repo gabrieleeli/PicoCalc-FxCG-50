@@ -15,6 +15,9 @@
 // il file vecchio o quello nuovo, mai un misto.
 #include "file_store.hpp"
 #include "value.hpp"
+#if FXAI_MODE_SPREADSHEET
+#include "step_task.hpp"
+#endif
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -57,6 +60,34 @@ std::string encodeMatrix(const CalcValue& m, const Format& f);
 // celle). Le dimensioni si controllano prima di allocare la tabella (v1.13.1).
 Table decode(const std::uint8_t* data, std::size_t size, const Format& f, std::size_t maxRows, std::size_t maxCols,
              std::size_t maxCells = static_cast<std::size_t>(-1));
+
+#if FXAI_MODE_SPREADSHEET
+// v1.29.0 (Plus): la stessa lettura a passi, per i fogli grandi di Spreadsheet
+// (un'unita' per riga del file); decode() la esegue tutta insieme. I dati devono
+// restare validi finche' il lavoro non e' finito.
+class DecodeTask final : public step::Task {
+public:
+    DecodeTask(const std::uint8_t* data, std::size_t size, const Format& f, std::size_t maxRows, std::size_t maxCols,
+               std::size_t maxCells = static_cast<std::size_t>(-1));
+    bool step(step::Budget& budget) override;
+    std::size_t total() const override { return size_ * 2 + 1; }
+    std::size_t done() const override { return fields_ ? size_ + at_ : at_; }
+    const Table& table() const noexcept { return table_; }
+    Table take() { return std::move(table_); }
+    std::size_t headerRows() const noexcept { return first_; }      // 1 se la riga 1 (con virgolette) e' stata ignorata
+private:
+    void startFields();
+    const std::uint8_t* data_;
+    std::size_t size_;
+    Format f_;
+    std::size_t maxRows_, maxCols_, maxCells_;
+    std::size_t at_{0}, lines_{0}, lastFilled_{0}, colsSoFar_{0}, cols_{0}, first_{0}, row_{0};
+    bool header_{false}, tabSoFar_{false}, tab_{false}, fields_{false};
+    Table table_;
+};
+// Un numero come lo scrive il CSV (15 cifre, simbolo decimale scelto).
+std::string numberText(double v, const Format& f);
+#endif
 
 // Byte massimi di un file CSV letto (dipendono dalla scheda: liste e matrici piu' grandi sulla Plus).
 std::size_t maxFileBytes() noexcept;

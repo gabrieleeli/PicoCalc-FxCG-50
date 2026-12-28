@@ -165,14 +165,54 @@ bool convDecode(Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t
 }
 void convReset(Workspace& ws) { ws.conversion = ConversionState{}; }
 #endif
+#if FXAI_MODE_SPREADSHEET
+// ---- v1.29.0: Workspace::listDataColors. u16 numero, poi per lista (in ordine
+// crescente) u16 List File * 26 + lista, u16 lunghezza (1…999) e i colori (0-6).
+constexpr std::uint16_t ListColorsId = 0x0002;
+bool listColorsPresent(const Workspace& ws) { return !ws.listDataColors.empty(); }
+void listColorsEncode(const Workspace& ws, std::vector<std::uint8_t>& out) {
+    auto u16 = [&](std::size_t v) { out.push_back(static_cast<std::uint8_t>(v)); out.push_back(static_cast<std::uint8_t>(v >> 8)); };
+    u16(ws.listDataColors.size());
+    for (const auto& [k, colors] : ws.listDataColors) { u16(k); u16(colors.size()); out.insert(out.end(), colors.begin(), colors.end()); }
+}
+bool listColorsDecode(Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) {
+    std::size_t i = 0;
+    bool ok = true;
+    auto u16 = [&]() -> std::size_t { if (n - i < 2) { ok = false; return 0; } i += 2; return static_cast<std::size_t>(d[i - 2] | (d[i - 1] << 8)); };
+    std::map<std::uint16_t, std::vector<std::uint8_t>> fresh;
+    const std::size_t count = u16();
+    for (std::size_t k = 0; k < count && ok; ++k) {
+        const std::size_t id = u16(), length = u16();
+        if (!ok || id >= limits::kListFiles * limits::kListCount || length == 0 || length > limits::kListMaxLength || n - i < length ||
+            (!fresh.empty() && id <= fresh.rbegin()->first)) return false;
+        std::vector<std::uint8_t> colors(d + i, d + i + length);
+        i += length;
+        for (std::uint8_t c : colors) if (c >= stats::kPaletteColors) return false;
+        fresh.emplace(static_cast<std::uint16_t>(id), std::move(colors));
+    }
+    if (!ok || i != n) return false;
+    ws.listDataColors.swap(fresh);
+    return true;
+}
+void listColorsReset(Workspace& ws) { ws.listDataColors.clear(); }
+#endif
 const SectionCodec kCodecs[] = {
     // v1.18.0: Statistics (0x0101: StatGraph, SET, SET UP, colori e formule delle liste, risultati).
+#if FXAI_MODE_SPREADSHEET
+    // v1.29.0: colori dei singoli dati delle liste (0x0002), in una sezione comune cosi' la
+    // sezione 0x0101 di Statistics resta quella della v1.18.0 e i firmware vecchi la leggono.
+    {ListColorsId, 1, listColorsPresent, listColorsEncode, listColorsDecode, listColorsReset},
+#endif
     FXAI_MODE_CODEC(stats, statistics, Statistics),
 #if FXAI_MODE_EACTIVITY
     {EActivityId, 1, eactPresent, eactEncode, eactDecode},
 #endif
 #if FXAI_MODE_SPREADSHEET
-    FXAI_MODE_CODEC(sheet, sheet, Spreadsheet),
+    // v1.29.0: sezione 0x0103 versione 2 (formati, condizioni, grafici, impostazioni; la v1 della v1.17.0 si legge).
+    {modeId(app::AppId::Spreadsheet), sheet::SectionVersion, [](const Workspace& ws) { sheet::State d; sheet::reset(d); return !(ws.sheet == d); },
+     [](const Workspace& ws, std::vector<std::uint8_t>& out) { sheet::encode(ws.sheet, out); },
+     [](Workspace& ws, std::uint16_t v, const std::uint8_t* d, std::size_t n) { return sheet::decode(ws.sheet, v, d, n); },
+     [](Workspace& ws) { sheet::reset(ws.sheet); }},
 #endif
 #if FXAI_SERVICE_GRAPHPARITY
     {GraphId, 1, graphPresent, graphEncode, graphDecode, graphReset},   // v1.22.1: 0x0104
@@ -254,6 +294,9 @@ const SectionCodec* workspaceSectionCodecs(std::size_t& count) noexcept {
 #if FXAI_BOARD_PICO_PLUS_2W
 const char* sectionModeName(std::uint16_t id) noexcept {
     if (id == 0x0001) return "Archivio (migrazione della flash)";   // v1.23.0: la v1.24.0 la conserva intatta
+#if FXAI_MODE_SPREADSHEET
+    if (id == 0x0002) return "Liste (colori dei dati)";             // v1.29.0
+#endif
     if (id < section::ModeBase || id >= section::ModeBase + app::AppCount) return "?";
     return app::appInfo(static_cast<app::AppId>(id - section::ModeBase)).name;
 }

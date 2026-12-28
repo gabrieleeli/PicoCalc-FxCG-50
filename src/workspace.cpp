@@ -87,6 +87,9 @@ void Workspace::resetAll() {
 #if FXAI_SERVICE_UNITS
     conversion = ConversionState{};
 #endif
+#if FXAI_MODE_SPREADSHEET
+    listDataColors.clear();
+#endif
 #if FXAI_BOARD_PICO_PLUS_2W
     damagedSections.clear();
     recordOrigin.clear();
@@ -209,13 +212,56 @@ void Workspace::storeList(std::size_t index, const CalcValue& value) {
     mem::PlacementScope heavy(mem::Policy::PREFER_PSRAM);
     std::vector<double> fresh = value.re;       // strong guarantee on std::bad_alloc
     lists[index].swap(fresh);
+#if FXAI_MODE_SPREADSHEET
+    listDataColors.erase(static_cast<std::uint16_t>(settings.listFile * ListCount + index));   // dati nuovi: colore della lista
+#endif
 }
 void Workspace::setList(std::size_t index, std::vector<double> values) {
     if (index >= lists.size()) throw MathError("Argument ERROR: List da 1 a " + std::to_string(lists.size()));
     checkListLength(index, values.size());
     for (double d : values) if (!std::isfinite(d)) throw MathError("Math ERROR: valore non finito in una lista");
     lists[index].swap(values);
+#if FXAI_MODE_SPREADSHEET
+    listDataColors.erase(static_cast<std::uint16_t>(settings.listFile * ListCount + index));   // dati nuovi: colore della lista
+#endif
 }
+#if FXAI_MODE_SPREADSHEET
+const std::array<std::vector<double>, Workspace::ListCount>& Workspace::listsOfFile(std::size_t file) const {
+    if (file >= listFiles.size()) throw MathError("Argument ERROR: List File da 1 a " + std::to_string(listFiles.size()));
+    return file == settings.listFile ? lists : listFiles[file].lists;
+}
+void Workspace::storeListColumns(std::size_t file, std::size_t first, std::vector<std::vector<double>> columns, std::vector<std::vector<std::uint8_t>> colors) {
+    (void)listsOfFile(file);
+    if (first >= ListCount || first + columns.size() > ListCount) throw MathError("Argument ERROR: List da 1 a " + std::to_string(ListCount));
+    auto& target = file == settings.listFile ? lists : listFiles[file].lists;
+    std::size_t total = listElements();
+    for (std::size_t k = 0; k < columns.size(); ++k) {
+        if (columns[k].size() > MaxListLength) throw DimensionError("Dimension ERROR: massimo " + std::to_string(MaxListLength) + " elementi in una lista");
+        for (double d : columns[k]) if (!std::isfinite(d)) throw MathError("Math ERROR: valore non finito in una lista");
+        total = total - target[first + k].size() + columns[k].size();
+    }
+    if (total > MaxListElements) throw MathError("Memory ERROR: memoria delle liste piena");
+    // I colori si preparano prima di toccare le liste (std::bad_alloc: niente cambia).
+    auto fresh = listDataColors;
+    for (std::size_t k = 0; k < columns.size(); ++k) {
+        const auto id = static_cast<std::uint16_t>(file * ListCount + first + k);
+        fresh.erase(id);
+        const bool own = k < colors.size() && colors[k].size() == columns[k].size() &&
+                         std::any_of(colors[k].begin(), colors[k].end(), [](std::uint8_t c) { return c != 6; });
+        if (own) fresh.emplace(id, std::move(colors[k]));
+    }
+    listDataColors.swap(fresh);
+    for (std::size_t k = 0; k < columns.size(); ++k) {
+        target[first + k].swap(columns[k]);
+        if (file == settings.listFile) { statistics.listFormula[first + k].clear(); statistics.listColor[first + k] = 6; }   // dati a mano: niente formula
+    }
+}
+std::uint8_t Workspace::listDataColor(std::size_t file, std::size_t list, std::size_t element) const {
+    const auto it = listDataColors.find(static_cast<std::uint16_t>(file * ListCount + list));
+    if (it != listDataColors.end() && it->second.size() == listsOfFile(file)[list].size() && element < it->second.size()) return it->second[element];
+    return file == settings.listFile ? statistics.listColor[list] : 6;
+}
+#endif
 std::size_t Workspace::listElements() const noexcept {
     std::size_t n = 0;
     for (const auto& l : lists) n += l.size();
@@ -405,11 +451,17 @@ std::unique_ptr<Workspace::CollectionSnapshot> Workspace::snapshotCollections() 
     s->strings = strings; s->functionMemories = functionMemories; s->modeVars = modeVars; s->view = view;
     s->tableStart = table.start; s->tableEnd = table.end; s->tableStep = table.step;
     s->xFactor = graph.settings.xFactor; s->yFactor = graph.settings.yFactor;
+#if FXAI_MODE_SPREADSHEET
+    s->listDataColors = listDataColors;
+#endif
     return s;
 }
 void Workspace::restoreCollections(CollectionSnapshot& snapshot) {
     matrices = std::move(snapshot.matrices);
     lists = std::move(snapshot.lists);
+#if FXAI_MODE_SPREADSHEET
+    listDataColors = std::move(snapshot.listDataColors);
+#endif
     strings = std::move(snapshot.strings); functionMemories = std::move(snapshot.functionMemories); modeVars = snapshot.modeVars;
     view = snapshot.view; table.start = snapshot.tableStart; table.end = snapshot.tableEnd; table.step = snapshot.tableStep;
     graph.settings.xFactor = snapshot.xFactor; graph.settings.yFactor = snapshot.yFactor;

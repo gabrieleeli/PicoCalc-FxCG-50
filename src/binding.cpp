@@ -60,6 +60,10 @@ bool BindingResolver::special(const std::string& name, CalcValue& out) const {
         // Intervallo come lista, per colonne (A1:B2 = A1, A2, B1, B2): le celle vuote non contano.
         const int c0 = std::min(a.col, b.col), c1 = std::max(a.col, b.col), r0 = std::min(a.row, b.row), r1 = std::max(a.row, b.row);
         std::vector<double> values;
+#if FXAI_MODE_SPREADSHEET
+        if (ranges_) ranges_(CellRef{c0, r0}, CellRef{c1, r1}, values);
+        else
+#endif
         for (int col = c0; col <= c1; ++col)
             for (int row = r0; row <= r1; ++row) {
                 double v;
@@ -75,6 +79,23 @@ bool BindingResolver::special(const std::string& name, CalcValue& out) const {
     }
     return parentCollections_ && parentCollections_->special(name, out);
 }
+#if FXAI_MODE_SPREADSHEET
+bool BindingResolver::cellRange(const std::string& name, std::vector<double>& out) const {
+    CellRef a, b;
+    if (parseCellVariable(name, a)) b = a;
+    else if (!parseRangeVariable(name, a, b)) return parentCollections_ && parentCollections_->cellRange(name, out);
+    if (!ranges_) return false;
+    ranges_(CellRef{std::min(a.col, b.col), std::min(a.row, b.row)}, CellRef{std::max(a.col, b.col), std::max(a.row, b.row)}, out);
+    return true;
+}
+bool BindingResolver::cellClass(const std::string& name, CellClass& kind, std::string& text) const {
+    CellRef c;
+    if (!parseCellVariable(name, c)) return false;
+    if (!classes_) return parentCollections_ && parentCollections_->cellClass(name, kind, text);
+    kind = classes_(c, text);
+    return true;
+}
+#endif
 EvalContext BindingResolver::context(EvalContext base) const {
     base.names = this;
     base.collections = this;

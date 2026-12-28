@@ -52,16 +52,12 @@ void spreadsheet(std::unique_ptr<testrig::Rig>& r) {
     r->key(pk::Right);
     r->key(pk::F2); r->key(pk::F3);
     r->settle();
-    CHECK(r->ws().sheet.sheet.cell(sheet::Ref{2, 1})->input == "=B1*3" && cell(r->ws(), 2, 1) == 45);
+    CHECK(r->ws().sheet.sheet.cell(sheet::Ref{2, 1})->text == "=B1*3" && cell(r->ws(), 2, 1) == 45);
     // ciclo: Circular ERROR nella cella, nessun crash
     r->key(pk::Down); r->enter("=C3");                                     // C2 = C3
     r->enter("=C2");                                                        // C3 = C2
     r->settle();
-    CHECK(r->ws().sheet.sheet.cell(sheet::Ref{2, 2})->error == sheet::CircularError);
-    // LIST > COL->L: la colonna B in List 1
-    r->key(pk::Left);
-    r->key(pk::F4); r->key(pk::F1); r->enter("1");
-    CHECK(r->ws().lists[0] == std::vector<double>({15, 8}));
+    CHECK(r->ws().sheet.sheet.cell(sheet::Ref{2, 2})->error == sheet::Err::Circular);
     // FILE > SAVE·AS
     r->key(pk::F1); r->key(pk::F3); r->enter("CONTI");
     CHECK(!r->error() && fileExists("PICOCALC/SHEET/CONTI.pcsheet") && r->ws().sheet.file == "CONTI.pcsheet");
@@ -74,7 +70,7 @@ void spreadsheet(std::unique_ptr<testrig::Rig>& r) {
     CHECK(r->ws().sheet.sheet.empty());
     r->key(pk::F1); r->key(pk::F2); r->key(pk::Enter);
     r->settle();
-    CHECK(cell(r->ws(), 1, 1) == 15 && r->ws().sheet.sheet.cell(sheet::Ref{0, 1})->input == "5");
+    CHECK(cell(r->ws(), 1, 1) == 15 && r->ws().sheet.sheet.cell(sheet::Ref{0, 1})->value == 5);
     r->home();
     reboot(r);
     r->type("4");

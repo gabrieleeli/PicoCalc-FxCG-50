@@ -33,7 +33,13 @@ const char* const kLinkExt[] = {".pclink", nullptr};
 constexpr FileTypeInfo kTypes[FileTypeCount] = {
     {FileType::EActivity, "eActivity", "PICOCALC/EACT", kEactExt, true, fourcc('P', 'C', 'E', 'A'), 1, 8, limits::kEActivityDocumentBytes, b::Both},
     {FileType::Program, "Program", "PICOCALC/PROG", kProgExt, false, 0, 1, 8, limits::kTextFileBytes, b::PicoPlus2W},
+#if FXAI_MODE_SPREADSHEET
+    // v1.29.0: .pcsheet v2 (valori, formati, condizioni, grafici; i v1 della v1.17.0 si leggono). Un foglio
+    // v1 da 1 MB riscritto con i valori delle formule puo' superare 1 MB.
+    {FileType::Spreadsheet, "Spreadsheet", "PICOCALC/SHEET", kSheetExt, true, fourcc('P', 'C', 'S', 'H'), 2, 8, limits::kTypedFileBytes * 3 / 2, b::PicoPlus2W},
+#else
     {FileType::Spreadsheet, "Spreadsheet", "PICOCALC/SHEET", kSheetExt, true, fourcc('P', 'C', 'S', 'H'), 1, 8, limits::kTypedFileBytes, b::PicoPlus2W},
+#endif
     {FileType::Python, "Python", "PICOCALC/PY", kPyExt, false, 0, 1, 8, limits::kTextFileBytes, b::PicoPlus2W},
     {FileType::Geometry, "Geometry", "PICOCALC/GEOM", kGeomExt, true, fourcc('P', 'C', 'G', 'O'), 1, 8, limits::kTypedFileBytes, b::PicoPlus2W},
     {FileType::PicturePlot, "Picture Plot", "PICOCALC/PPLOT", kPplotExt, true, fourcc('P', 'C', 'P', 'P'), 1, 8, limits::kTypedFileBytes, b::PicoPlus2W},

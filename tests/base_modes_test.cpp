@@ -15,7 +15,6 @@
 #include "mode_codec.hpp"
 #include "python_port.hpp"
 #include "recursion.hpp"
-#include "spreadsheet.hpp"
 #include "statistics.hpp"
 #include "calc_library.hpp"
 #if FXAI_MODE_DISTRIBUTION
@@ -31,123 +30,8 @@
 using namespace fx;
 
 namespace {
-double cellValue(const sheet::Sheet& s, const char* ref) {
-    sheet::Ref r;
-    if (!sheet::parseRef(ref, r)) return NAN;
-    const sheet::Cell* c = s.cell(r);
-    return c ? c->value : NAN;
-}
-std::string cellError(const sheet::Sheet& s, const char* ref) {
-    sheet::Ref r;
-    (void)sheet::parseRef(ref, r);
-    const sheet::Cell* c = s.cell(r);
-    return c ? c->error : "<vuota>";
-}
-sheet::Ref R(const char* t) { sheet::Ref r; (void)sheet::parseRef(t, r); return r; }
+// v1.29.0: i casi del foglio sono in spreadsheet_test (parita' del capitolo 9).
 
-void spreadsheet() {
-    Workspace ws;
-    ws.memory.store('A', 10);
-    const EvalContext ec = ws.evalContext();
-    sheet::Ref r;
-    CHECK(sheet::parseRef("B12", r) && r.col == 1 && r.row == 12 && sheet::refName(r) == "B12");
-    CHECK(sheet::parseRef("$z$999", r) && r.col == 25 && r.row == 999);
-    CHECK(!sheet::parseRef("A0", r) && !sheet::parseRef("A1000", r) && !sheet::parseRef("AA1", r) && !sheet::parseRef("1A", r));
-    double n;
-    CHECK(sheet::classify("12.5", n) == sheet::Kind::Number && n == 12.5);
-    CHECK(sheet::classify("-3E2", n) == sheet::Kind::Number && n == -300);
-    CHECK(sheet::classify("Ciao", n) == sheet::Kind::Text && sheet::classify("=A1", n) == sheet::Kind::Formula && sheet::classify("", n) == sheet::Kind::Empty);
-    CHECK(sheet::classify("1-", n) == sheet::Kind::Text);
-    sheet::Sheet s;
-    s.set(R("A1"), "2");
-    s.set(R("B1"), "=A1*3");
-    s.set(R("C1"), "=B1+A");                                   // variabile A della memoria
-    sheet::recalculate(s, ec);
-    CHECK(cellValue(s, "B1") == 6 && cellValue(s, "C1") == 16);
-    for (int i = 1; i <= 5; ++i) s.set(sheet::Ref{3, i}, std::to_string(i * i));   // D1..D5 = 1 4 9 16 25
-    s.set(R("E1"), "=Sum(D1:D5)");
-    s.set(R("E2"), "=Mean(D1:D5)");
-    s.set(R("E3"), "=Min(D1:D5)");
-    s.set(R("E4"), "=Max(D1:D5)");
-    s.set(R("E5"), "=Median(D1:D5)");
-    s.set(R("E6"), "=$A$1+A1");
-    sheet::recalculate(s, ec);
-    CHECK(cellValue(s, "E1") == 55 && cellValue(s, "E2") == 11 && cellValue(s, "E3") == 1 && cellValue(s, "E4") == 25 && cellValue(s, "E5") == 9);
-    CHECK(cellValue(s, "E6") == 4);
-    // ricalcolo automatico: la catena segue la cella cambiata
-    s.set(R("A1"), "5");
-    sheet::recalculate(s, ec);
-    CHECK(cellValue(s, "B1") == 15 && cellValue(s, "C1") == 25);
-    // riferimenti circolari: le celle del ciclo e quelle che ne dipendono
-    s.set(R("F1"), "=G1+1");
-    s.set(R("G1"), "=F1+1");
-    s.set(R("H1"), "=F1*2");
-    s.set(R("F2"), "=F2");
-    sheet::recalculate(s, ec);
-    CHECK(cellError(s, "F1") == sheet::CircularError && cellError(s, "G1") == sheet::CircularError && cellError(s, "H1") == sheet::CircularError);
-    CHECK(cellError(s, "F2") == sheet::CircularError && cellError(s, "B1").empty());
-    // errori di una formula: la cella mostra l'errore, il foglio resta
-    s.set(R("I1"), "=1/0");
-    s.set(R("I2"), "=Z999+1");                                  // cella vuota
-    sheet::recalculate(s, ec);
-    CHECK(cellError(s, "I1").find("Math ERROR") != std::string::npos && !cellError(s, "I2").empty());
-    CHECK_THROWS(s.set(R("I3"), "=A1+"));                       // Syntax ERROR subito
-    CHECK(s.cell(R("I3")) == nullptr);
-    CHECK_THROWS(s.set(R("I3"), std::string(300, '1')));        // oltre 255 caratteri
-    s.set(R("J1"), "Ciao");
-    CHECK(s.cell(R("J1"))->kind == sheet::Kind::Text);
-    s.set(R("J1"), "");
-    CHECK(s.cell(R("J1")) == nullptr);
-    // spostamento dei riferimenti relativi (COPY/PASTE, FILL)
-    std::string out;
-    CHECK(sheet::shiftFormula("=A1+$B$2+C$3+$D4+Sum(A1:A3)", 1, 2, out) && out == "=B3+$B$2+D$3+$D6+Sum(B3:B5)");
-    CHECK(!sheet::shiftFormula("=A1", -1, 0, out));
-    CHECK(sheet::shiftFormula("=Ans+A1", 0, 1, out) && out == "=Ans+A2");
-    sheet::Clipboard clip;
-    sheet::copyBlock(s, sheet::Block{R("A1"), R("B1")}, false, clip);
-    sheet::paste(s, clip, R("A10"));
-    sheet::recalculate(s, ec);
-    CHECK(s.cell(R("B10"))->input == "=A10*3" && cellValue(s, "B10") == 15 && cellValue(s, "B1") == 15);
-    sheet::copyBlock(s, sheet::Block{R("A10"), R("B10")}, true, clip);
-    sheet::paste(s, clip, R("C20"));
-    sheet::recalculate(s, ec);
-    CHECK(s.cell(R("A10")) == nullptr && s.cell(R("D20"))->input == "=A10*3" && !clip.valid);
-    sheet::fill(s, sheet::Block{R("K1"), R("K4")}, "=D1*2");
-    sheet::recalculate(s, ec);
-    CHECK(s.cell(R("K3"))->input == "=D3*2" && cellValue(s, "K4") == 32);
-    CHECK_THROWS(sheet::paste(s, clip = sheet::Clipboard{true, false, sheet::Block{R("A1"), R("B2")}, {}}, R("Z999")));
-    // colonna <-> lista
-    CHECK(sheet::columnValues(s, 3, 1, 999) == std::vector<double>({1, 4, 9, 16, 25}));
-    sheet::setColumn(s, 12, 2, {1.5, 2.5, 1e-20});
-    CHECK(s.cell(R("M2"))->value == 1.5 && s.cell(R("M4"))->value == 1e-20 && s.cell(R("M1")) == nullptr);
-    CHECK_THROWS(sheet::setColumn(s, 0, 998, {1, 2, 3}));
-    // ricalcolo a passi: un'unita' = una formula; AC lascia le formule non valutate "stale"
-    {
-        sheet::Sheet big;
-        for (int i = 1; i <= 50; ++i) big.set(sheet::Ref{0, i}, i == 1 ? "1" : "=A" + std::to_string(i - 1) + "+1");
-        sheet::Recalc task(big, ec);
-        step::Budget b(10, 0, nullptr);
-        CHECK(!task.step(b) && task.done() == 10 && task.total() == 49);
-        CHECK(big.cell(R("A50"))->stale);
-        step::Budget all;
-        CHECK(task.step(all));
-        CHECK(cellValue(big, "A50") == 50 && !big.cell(R("A50"))->stale);
-    }
-    // codifica: stato e file
-    sheet::State st;
-    st.sheet = s;
-    st.cursor = R("C7"); st.top = 3; st.left = 2; st.file = "CONTI.pcsheet"; st.autoCalc = false;
-    std::vector<std::uint8_t> bytes;
-    sheet::encode(st, bytes);
-    sheet::State back;
-    CHECK(sheet::decode(back, bytes.data(), bytes.size()) && back == st);
-    bytes.back() = 9;
-    CHECK(!sheet::decode(back, bytes.data(), bytes.size()) && back == st);
-    const auto file = sheet::encodeFile(s);
-    sheet::Sheet fs;
-    CHECK(sheet::decodeFile(file.data(), file.size(), fs) && fs == s);
-    for (std::size_t cut : {file.size() - 1, std::size_t{3}, std::size_t{0}}) CHECK(!sheet::decodeFile(file.data(), cut, fs));
-}
 
 void dynaGraph() {
     CHECK(dyna::frameValues(1, 5, 1) == std::vector<double>({1, 2, 3, 4, 5}));
@@ -670,7 +554,6 @@ void distribution() {
 } // namespace
 
 int main() {
-    spreadsheet();
     dynaGraph();
     recursion();
     conics();
