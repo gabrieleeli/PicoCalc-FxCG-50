@@ -86,7 +86,7 @@ sullo schermo.
 | E-13 | Estrai la microSD. F4, `5`, `4`, EXE. Poi Esc, reinserisci la scheda, F4, `5`, `4`, `B`, EXE | senza scheda «Storage ERROR: microSD assente», nessun blocco; con la scheda «Progetto salvato: B» | |
 | E-14 | MENU, **aspetta 5 secondi**, spegni (USB scollegato), riaccendi; `1`, `A`, EXE | i calcoli di prima sono ancora lì e A vale 7 | |
 
-In E-12, se appare «Modifiche non salvate», premi F1 (Sì).
+In E-12 il secondo F1 risponde «Sì» alla domanda «Modifiche non salvate».
 
 ## D. Se tutto il resto è OK (facoltativo)
 
