@@ -117,7 +117,7 @@ bool CsvSaveTask::step(step::Budget& budget) {
 namespace {
 using codec::Reader;
 using codec::Writer;
-constexpr std::uint8_t KindMask = 0x03, HasFormat = 0x04, HasCond = 0x08, NotComputed = 0x10;
+constexpr std::uint8_t KindMask = 0x03, HasFormat = 0x04, HasCond = 0x08, NotComputed = 0x10, Short = 0x20, HasError = 0x40;
 constexpr std::size_t MaxFormula = 1024;                           // testo di una formula in un file (le nostre: 255)
 
 // Testo leggibile: UTF-8 senza caratteri di controllo (\x01…\x03 solo nella forma relativa).
@@ -135,7 +135,12 @@ bool cleanText(const std::string& s, bool relative) {
 }
 bool finiteValue(double v) { return std::isfinite(v) && std::abs(v) < MaxMagnitude; }
 
-void writeSheet(Writer& w, const Sheet& s) {
+void writeValue(Writer& w, double v) {
+    if (detail::shortInt(v)) w.u16(static_cast<std::uint16_t>(static_cast<std::int16_t>(v)));
+    else w.f64(v);
+}
+double readValue(Reader& in, std::uint8_t head) { return (head & Short) ? static_cast<double>(static_cast<std::int16_t>(in.u16())) : in.f64(); }
+void writeSheet(Writer& w, const Sheet& s, bool values = true) {
     // Solo le condizioni usate, rinumerate nell'ordine delle celle.
     std::map<std::uint16_t, std::uint16_t> number;
     std::vector<std::uint16_t> used;
@@ -149,13 +154,15 @@ void writeSheet(Writer& w, const Sheet& s) {
     w.u32(static_cast<std::uint32_t>(s.size()));
     for (const auto& [k, c] : s.cells()) {
         w.u16(static_cast<std::uint16_t>(k));
+        const bool formula = c.kind == Kind::Formula, value = formula && c.computed && values, error = value && c.error != Err::None;
+        const bool numeric = c.kind == Kind::Number || (value && !error);
         w.u8(static_cast<std::uint8_t>(static_cast<std::uint8_t>(c.kind) | (c.format.isDefault() ? 0 : HasFormat) | (c.cond ? HasCond : 0) |
-                                       (c.kind == Kind::Formula && !c.computed ? NotComputed : 0)));
+                                       (formula && !value ? NotComputed : 0) | (numeric && detail::shortInt(c.value) ? Short : 0) | (error ? HasError : 0)));
         if (!c.format.isDefault()) w.u16(packFormat(c.format));
         if (c.cond) w.u16(number[c.cond]);
-        if (c.kind == Kind::Number) w.f64(c.value);
-        else if (c.kind == Kind::Text) w.str(c.text);
-        else if (c.kind == Kind::Formula) { w.str(c.text); w.u8(static_cast<std::uint8_t>(c.error)); w.f64(c.value); }
+        if (c.kind == Kind::Text || formula) w.str(c.text);
+        if (error) w.u8(static_cast<std::uint8_t>(c.error));
+        else if (numeric) writeValue(w, c.value);
     }
 }
 bool readCondition(Reader& in, Condition& c) {
@@ -186,7 +193,7 @@ bool readSheet(Reader& in, Sheet& out) {
     for (std::uint32_t i = 0; i < n; ++i) {
         const std::uint32_t k = in.u16();
         const std::uint8_t head = in.u8();
-        if (!in.ok || !refOf(k).valid() || (i > 0 && k <= previous) || (head & ~(KindMask | HasFormat | HasCond | NotComputed))) return false;
+        if (!in.ok || !refOf(k).valid() || (i > 0 && k <= previous) || (head & 0x80)) return false;
         previous = k;
         Cell c;
         c.kind = static_cast<Kind>(head & KindMask);
@@ -196,25 +203,30 @@ bool readSheet(Reader& in, Sheet& out) {
             if (!in.ok || j == 0 || j > conds.size()) return false;
             c.cond = conds[j - 1u];
         }
-        if ((head & NotComputed) && c.kind != Kind::Formula) return false;
+        if ((head & (NotComputed | HasError)) && (c.kind != Kind::Formula || (head & NotComputed && head & HasError))) return false;
+        const bool number = c.kind == Kind::Number || (c.kind == Kind::Formula && !(head & (NotComputed | HasError)));
+        if ((head & Short) && !number) return false;
         switch (c.kind) {
-        case Kind::Number: c.value = in.f64(); if (!finiteValue(c.value)) return false; break;
+        case Kind::Number: c.value = readValue(in, head); break;
         case Kind::Text:
             c.text = in.str(MaxInput + 1);
             if (c.text.empty() || c.text[0] != '"' || !cleanText(c.text, false)) return false;
             break;
         case Kind::Formula: {
             c.text = in.str(MaxFormula);
-            const std::uint8_t e = in.u8();
-            c.value = in.f64();
             c.computed = (head & NotComputed) == 0;
-            if (c.text.empty() || c.text[0] != '=' || !cleanText(c.text, false) || e >= static_cast<std::uint8_t>(Err::Count) || !finiteValue(c.value)) return false;
-            c.error = static_cast<Err>(e);
+            if (c.text.empty() || c.text[0] != '=' || !cleanText(c.text, false)) return false;
+            if (head & HasError) {
+                const std::uint8_t e = in.u8();
+                if (e == 0 || e >= static_cast<std::uint8_t>(Err::Count)) return false;
+                c.error = static_cast<Err>(e);
+            } else if (number) c.value = readValue(in, head);
             break;
         }
         default: if (c.plain()) return false; break;
         }
-        if (!in.ok) return false;
+        // Un solo modo di scrivere un valore: corto quando si puo', mai -0.
+        if (!in.ok || !finiteValue(c.value) || (number && detail::shortInt(c.value) != ((head & Short) != 0)) || (c.value == 0 && std::signbit(c.value))) return false;
         change.put.emplace_hint(change.put.end(), k, std::move(c));
     }
     s.load(std::move(change.put));
@@ -329,7 +341,9 @@ void encode(const State& s, std::vector<std::uint8_t>& out) {
     w.str(s.file);
     w.u32(s.fileCrc);
     writeStat(w, s.stat);
-    writeSheet(w, detached ? Sheet{} : s.sheet);
+    std::size_t values = 0;
+    for (const auto& [k, c] : s.sheet.cells()) if (c.kind == Kind::Formula && c.computed) values += 8;
+    writeSheet(w, detached ? Sheet{} : s.sheet, s.sheet.bytes() + values <= RecordBytes);
 }
 bool decode(State& s, std::uint16_t version, const std::uint8_t* data, std::size_t size) {
     mem::PlacementScope heavy(mem::Policy::PREFER_PSRAM);

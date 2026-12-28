@@ -1508,11 +1508,11 @@ void largeSheet(Rig& r) {                                           // Q12: oltr
     fresh(r);
     sheet::Sheet s;
     std::map<std::uint32_t, sheet::Cell> cells;
-    for (int i = 0; i < 1500; ++i) { sheet::Cell c; c.kind = sheet::Kind::Text; c.text = "\"" + std::string(230, 'k'); cells[sheet::key(sheet::Ref{i / 999, i % 999 + 1})] = c; }
+    for (int i = 0; i < 2100; ++i) { sheet::Cell c; c.kind = sheet::Kind::Text; c.text = "\"" + std::string(230, 'k'); cells[sheet::key(sheet::Ref{i / 999, i % 999 + 1})] = c; }
     s.load(std::move(cells));
     writeSheet("GRANDE", s);
     newFile(r, "GRANDE");
-    CHECK(S(r).sheet.size() == 1500 && !r.error());
+    CHECK(S(r).sheet.size() == 2100 && !r.error());
     r.home();
     const auto rec = serializeWorkspace(r.ws());
     CHECK(rec.size() < 200000);
@@ -1520,7 +1520,7 @@ void largeSheet(Rig& r) {                                           // Q12: oltr
     CHECK(deserializeWorkspace(rec.data(), rec.size(), back) && back.sheet.detached);
     S(r) = back.sheet;
     r.type("4"); r.settle();
-    CHECK(S(r).sheet.size() == 1500 && !S(r).detached && !S(r).unsaved);
+    CHECK(S(r).sheet.size() == 2100 && !S(r).detached && !S(r).unsaved);
     r.home();
     S(r) = back.sheet;
     card().setPresent(false);
@@ -1530,9 +1530,9 @@ void largeSheet(Rig& r) {                                           // Q12: oltr
     CHECK(!error(r).empty() && S(r).detached && !P(r).editing);
     card().setPresent(true);
     r.key(pk::Down); r.settle();
-    CHECK(S(r).sheet.size() == 1500);
+    CHECK(S(r).sheet.size() == 2100);
     r.home();
-    CHECK(fileSheet("GRANDE").size() == 1500);
+    CHECK(fileSheet("GRANDE").size() == 2100);
 }
 void editCancel(Rig& r) {                                          // Q11: AC annulla una modifica lunga, foglio intatto
     fresh(r);

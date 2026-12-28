@@ -131,9 +131,9 @@ std::size_t Sheet::cost(const Cell& c) noexcept {
     if (!c.format.isDefault()) n += 2;
     if (c.cond) n += 2;
     switch (c.kind) {
-    case Kind::Number: return n + 8;
+    case Kind::Number: return n + (detail::shortInt(c.value) ? 2 : 8);
     case Kind::Text: return n + 2 + c.text.size();
-    case Kind::Formula: return n + 2 + c.text.size() + 9;
+    case Kind::Formula: return n + 2 + c.text.size();
     default: return n;
     }
 }

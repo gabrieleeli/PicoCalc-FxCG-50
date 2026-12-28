@@ -6,4 +6,6 @@
 
 namespace fx::sheet::detail {
 std::string conditionBytes(const CondSet& s);
+// Un valore che sta in un intero a 16 bit (non -0, che non c'e': i valori sono normalizzati).
+inline bool shortInt(double v) noexcept { return v >= -ShortInt && v <= ShortInt && v == static_cast<double>(static_cast<int>(v)); }
 } // namespace fx::sheet::detail

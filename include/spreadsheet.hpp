@@ -118,7 +118,8 @@ std::string editText(const Cell& c);
 
 struct Limits { std::size_t cells, bytes; };
 Limits limitsNow() noexcept;                       // con la PSRAM / solo SRAM (Q12)
-constexpr std::size_t RecordBytes = 320u * 1024u;  // oltre, il record tiene solo il nome del file
+constexpr std::size_t RecordBytes = 448u * 1024u;  // celle di un foglio nel record (slot da 512 KB); oltre, solo il nome del file
+constexpr int ShortInt = 32767;                    // interi fino a qui: 2 byte nei file e nel record
 
 class Sheet;
 // Modifiche preparate a parte: `put` sostituisce le celle intere, `drop` le toglie.
@@ -133,7 +134,7 @@ public:
     const Cell* cell(Ref r) const noexcept;
     const std::map<std::uint32_t, Cell>& cells() const noexcept { return cells_; }
     std::size_t size() const noexcept { return cells_.size(); }
-    std::size_t bytes() const noexcept { return bytes_; }          // dati codificati (stima esatta per cella)
+    std::size_t bytes() const noexcept { return bytes_; }          // celle codificate, senza i valori delle formule
     bool empty() const noexcept { return cells_.empty(); }
     void clearAll() noexcept;
     // Valore numerico mostrato (false: vuota, testo, errore o mai calcolata).
@@ -464,6 +465,7 @@ struct State {
     bool operator==(const State& o) const;
 };
 void reset(State& s);
+// I valori delle formule si scrivono solo se stanno in RecordBytes; altrimenti restano da calcolare.
 void encode(const State& s, std::vector<std::uint8_t>& out);
 // false (stato invariato) se i dati non sono validi; legge anche la versione 1.
 bool decode(State& s, std::uint16_t version, const std::uint8_t* data, std::size_t size);

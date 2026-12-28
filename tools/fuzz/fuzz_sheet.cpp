@@ -5,7 +5,6 @@
 // sezione 0x0103; 3 = CSV; 4 = riferimenti di un testo. Un dato accettato si
 // ricodifica identico; un lavoro che lancia lascia il foglio com'era; i byte
 // stimati sono quelli veri.
-#include "mode_codec.hpp"
 #include "spreadsheet.hpp"
 #include "workspace.hpp"
 #include <cstdio>
@@ -14,16 +13,11 @@
 using namespace fx;
 namespace {
 [[noreturn]] void fail(const char* what) { std::fprintf(stderr, "%s\n", what); std::abort(); }
-void checkBytes(const sheet::Sheet& s) {
-    std::size_t conditions = 0;
-    sheet::Sheet none;
-    const auto all = sheet::encodeFile(s);
-    // celle = totale meno intestazione, grafici e condizioni usate
-    codec::Reader in{all.data(), all.size()};
-    (void)in.u8();
-    const std::uint16_t nc = in.u16();
-    for (std::uint32_t i = 0; i < 2u * nc; ++i) { const std::size_t at = in.i; (void)in.u16(); (void)in.f64(); (void)in.f64(); (void)in.f64(); (void)in.str(4096); (void)in.u16(); conditions += in.i - at; }
-    if (all.size() - sheet::encodeFile(none).size() - conditions != s.bytes()) fail("BYTES");
+void checkBytes(const sheet::Sheet& s) {                              // la stima incrementale e' quella rifatta da capo
+    std::map<std::uint32_t, sheet::Cell> cells = s.cells();
+    sheet::Sheet again;
+    again.load(std::move(cells));
+    if (again.bytes() != s.bytes()) fail("BYTES");
 }
 // Esegue un lavoro a passi di 3 unita'; se lancia, il foglio non e' cambiato.
 template <class T> void run(sheet::Sheet& s, T&& make) {

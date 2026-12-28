@@ -168,7 +168,7 @@ void cellLimits() {                                                     // SS-16
     Sheet big;
     const std::string longText = "\"" + std::string(250, 'a');
     std::string what;
-    for (int i = 0; i < 2000 && what.empty(); ++i) what = thrown([&] { big.setText(Ref{i / 999, i % 999 + 1}, longText); });
+    for (int i = 0; i < 2600 && what.empty(); ++i) what = thrown([&] { big.setText(Ref{i / 999, i % 999 + 1}, longText); });
     const std::size_t cells = big.size(), bytes = big.bytes();
     CHECK(starts(what, "Memory ERROR") && bytes <= sheet::limitsNow().bytes && bytes + 256 > sheet::limitsNow().bytes);
     CHECK(starts(thrown([&] { big.setText(Ref{25, 999}, longText); }), "Memory ERROR") && big.size() == cells && big.bytes() == bytes);
@@ -177,7 +177,9 @@ void cellLimits() {                                                     // SS-16
     // la stima dei byte e' la lunghezza vera dei dati delle celle
     Sheet n = make({{"A1", "1"}, {"B1", "\"ab"}, {"C1", "=A1"}});
     const std::size_t base = sheet::encodeFile(Sheet{}).size();
-    CHECK(sheet::encodeFile(n).size() - base == n.bytes());
+    CHECK(sheet::encodeFile(n).size() - base == n.bytes() + 2);     // piu' il valore della formula, un intero corto
+    n.setNumber(R("D1"), 0.5); n.setNumber(R("D2"), 32768); n.setNumber(R("D3"), -32767);
+    CHECK(sheet::encodeFile(n).size() - base == n.bytes() + 2 && n.bytes() == 5 + 8 + 8 + 11 + 11 + 5);
 }
 
 // ---------------------------------------------------------------- riferimento Python
@@ -822,7 +824,7 @@ sheet::State sampleState() {
     st.unsaved = true; st.synced = true; st.fileCrc = 0x12345678;
     return st;
 }
-void sectionV2() {                                                  // SS-130
+void sectionV2() {                                                  // SS-130, Q12
     const sheet::State st = sampleState();
     std::vector<std::uint8_t> b;
     sheet::encode(st, b);
@@ -837,7 +839,7 @@ void sectionV2() {                                                  // SS-130
     sheet::State big;
     big.file = "GRANDE.pcsheet"; big.synced = true;
     std::map<std::uint32_t, sheet::Cell> cells;
-    for (int i = 0; i < 1400; ++i) { sheet::Cell c; c.kind = Kind::Text; c.text = "\"" + std::string(240, 'z'); cells[sheet::key(Ref{i / 999, i % 999 + 1})] = c; }
+    for (int i = 0; i < 2000; ++i) { sheet::Cell c; c.kind = Kind::Text; c.text = "\"" + std::string(240, 'z'); cells[sheet::key(Ref{i / 999, i % 999 + 1})] = c; }
     big.sheet.load(std::move(cells));
     CHECK(big.sheet.bytes() > sheet::RecordBytes);
     b.clear();
@@ -847,6 +849,29 @@ void sectionV2() {                                                  // SS-130
     b.clear();
     sheet::encode(big, b);
     CHECK(b.size() > sheet::RecordBytes);
+    // un foglio pieno: i valori delle formule restano fuori dal record quando non c'e' posto, le celle mai
+    sheet::State full;
+    cells.clear();
+    for (int c = 0; c < 26; ++c)
+        for (int r = 1; r <= 999; ++r) {
+            sheet::Cell x;
+            if (c < 13) { x.kind = Kind::Number; x.value = r * 0.1; }
+            else { x.kind = Kind::Formula; x.text = "=A" + std::to_string(r) + "*2+$A$1+1"; x.value = r * 0.3; }
+            cells[sheet::key(Ref{c, r})] = x;
+        }
+    full.sheet.load(std::move(cells));
+    CHECK(full.sheet.bytes() < sheet::RecordBytes);
+    b.clear();
+    sheet::encode(full, b);
+    CHECK(b.size() < sheet::RecordBytes + 500 && sheet::decode(t, 2, b.data(), b.size()) && t.sheet == full.sheet && !t.sheet.cell(R("N1"))->computed && val(t.sheet, "A5") == 0.5);
+    mem::testing::simulatePsram(8u * 1024u * 1024u);
+    {
+        Sheet s;
+        const auto file = sheet::encodeFile(full.sheet);
+        CHECK(sheet::decodeFile(file.data(), file.size(), s) && val(s, "N1") == 0.3);   // nel file ci sono sempre
+        CHECK(starts(thrown([&] { full.sheet.setText(R("A1"), "\"" + std::string(250, 'x')); for (int i = 1; i <= 999; ++i) full.sheet.setText(Ref{1, i}, "\"" + std::string(250, 'x')); }), "Memory ERROR"));
+    }
+    mem::testing::reset();
 }
 void fileV2() {
     const sheet::State st = sampleState();

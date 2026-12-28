@@ -785,7 +785,9 @@ void SpreadsheetApp::enter(Context& ctx) {
     showCell(s.top, s.left, s.cursor);
     refreshBar(ctx, v);
     if (s.detached) { loadSheet(ctx, v, s.file); return; }
-    if (s.autoCalc) recalc(ctx, v, {}, false);
+    std::vector<Ref> missing;                                      // valori lasciati fuori dal record (Q12) o mai calcolati
+    if (!s.autoCalc) for (const auto& [k, c] : s.sheet.cells()) if (c.kind == sheet::Kind::Formula && !c.computed) missing.push_back(sheet::refOf(k));
+    if (s.autoCalc || !missing.empty()) recalc(ctx, v, std::move(missing), false);
 }
 void SpreadsheetApp::leave(Context& ctx) {
     if (!v_) return;

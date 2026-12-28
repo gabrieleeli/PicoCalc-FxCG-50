@@ -435,11 +435,13 @@ di una scheda comune.
 ### 5.5 Limiti
 
 **Q12.** 26 000 celle con la PSRAM (tutto A1:Z999 anche solo formattato),
-3 000 solo in SRAM. I dati codificati del foglio possono crescere fino a
-**320 KB** (48 KB senza PSRAM): così il record da 512 KB contiene il foglio
-insieme alle liste e alle matrici. Oltre: Memory ERROR, foglio intatto. Un
-file già più grande (v1 fino a 1 MB) si apre lo stesso: il record tiene allora
-solo il nome e il CRC del file, e il foglio si rilegge dalla scheda.
+3 000 solo in SRAM. Le celle codificate possono crescere fino a **448 KB** (48
+KB senza PSRAM), dentro lo slot da 512 KB del record: un foglio pieno di 25 974
+celle con formule di 12 caratteri ci sta, come con la v1. I valori delle formule
+vanno nel record solo se restano in quel limite, altrimenti si ricalcolano
+all'ingresso; nel file ci sono sempre. Oltre: Memory ERROR, foglio intatto. Un
+file già più grande si apre lo stesso: il record tiene allora solo il nome e il
+CRC del file, e il foglio si rilegge dalla scheda.
 
 **Q13.** Le condizioni uguali si conservano una volta sola: l'espressione è
 scritta con i riferimenti relativi alla cella, quindi una colonna intera con
@@ -548,7 +550,7 @@ codifica del foglio (interi little endian; `str` = `u16` lunghezza + byte):
 |---|---|
 | intestazione | `u8` versione 2 |
 | condizioni | `u16` numero; per ognuna due volte: `u8` tipo e operatore, `u8` tipo di Value (nessuno, numero, ERROR, BLANK), `f64` V1, `f64` V2, `str` espressione con i riferimenti relativi alla cella, `u8` formato presente, `u16` formato |
-| celle | `u32` numero; per ognuna, in ordine crescente di chiave: `u16` chiave (riga × 32 + colonna), `u8` tipo e segni (formato, condizione, mai calcolata), `u16` formato e `u16` condizione se presenti, poi `f64` (numero), `str` (testo) o `str` + `u8` errore + `f64` valore (formula) |
+| celle | `u32` numero; per ognuna, in ordine crescente di chiave: `u16` chiave (riga × 32 + colonna), `u8` tipo e segni (formato, condizione, mai calcolata, valore corto, errore), `u16` formato e `u16` condizione se presenti, `str` (testo e formula), poi il valore: `i16` se è un intero fino a ±32 767, altrimenti `f64`; al suo posto `u8` se la formula è in errore |
 | grafici | StatGraph1–3 (tipo, segno, colore, Color Link, …) con i loro intervalli e gli intervalli di CALC |
 
 La sezione aggiunge: cursore, prima riga e colonna visibili, nome del file,
