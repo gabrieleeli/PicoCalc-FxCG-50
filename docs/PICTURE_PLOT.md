@@ -14,8 +14,8 @@ T-X o T-Y (AXTRANS). Nessuna prova su hardware:
 | File | Che cos'è | Da dove arriva |
 |---|---|---|
 | `.pcpict` | un'immagine (320 × 282 o più piccola) | PICTURE di Graph, CAPTURE, sfondi, `tools/pict_tool.py topict` dal PC |
-| `.pcbook` | un **flipbook**: da 1 a 30 fotogrammi della stessa dimensione (come i `g3b`) | `tools/pict_tool.py tobook` dal PC, oppure **MAKE** nella lista dei file da una cartella di `.pcpict` |
-| `.pcplot` | i dati di Picture Plot dell'immagine con lo stesso nome, **accanto all'immagine** (`FONTANA.pcpict` + `FONTANA.pcplot`): l'immagine non cambia mai e resta leggibile da ogni modalità, versione e scheda | FILE › SAVE e SAVE·AS |
+| `.pcbook` | un **flipbook**: da 1 a 30 fotogrammi della stessa dimensione (come i `g3b`) | `tools/pict_tool.py tobook` (immagini) o `video` (un video) dal PC, oppure **MAKE** nella lista dei file da una cartella di `.pcpict` |
+| `.pcplot` | i dati di Picture Plot dell'immagine con lo stesso nome, **accanto all'immagine** (`FONTANA.pcpict` + `FONTANA.pcplot`): l'immagine non cambia mai e resta leggibile da ogni modalità, versione e scheda | FILE › SAVE e SAVE·AS; `tools/pict_tool.py video` (o `tobook --step`) lo scrive con il tempo T |
 
 Le immagini stanno in `PICOCALC/PICT` e `PICOCALC/CAPT` (con le cartelle). I
 `.pcplot` della v1.17.0 (`PICOCALC/PPLOT`) si aprono ancora dalla cartella
@@ -37,7 +37,44 @@ python3 tools/pict_tool.py topng PALLA.pcbook -o controllo.png
 
 L'immagine si adatta dentro 320 × 282 (`--fit cover` la ritaglia) e i colori
 scendono a 4 096 (o a 512 se l'immagine compressa supererebbe 1 MB). Serve
-Pillow per PNG e JPEG; senza Pillow lo strumento legge e scrive PPM.
+Pillow per PNG e JPEG; senza Pillow lo strumento legge e scrive PPM. Con
+`--step S` (e `--t-start T`) `tobook` scrive anche il compagno `PALLA.pcplot`
+con il tempo T già impostato.
+
+### Dal PC: video
+
+```bash
+python3 tools/pict_tool.py video lancio.mp4 -o LANCIO.pcbook
+```
+
+```bash
+python3 tools/pict_tool.py video lancio.mp4 -o LANCIO.pcbook --start 2 --duration 1.5
+```
+
+Serve **ffmpeg** (con ffprobe) nel PATH; Pillow non serve. Va bene ogni
+formato che ffmpeg legge (MP4, MOV, AVI, MKV, WebM…). Lo strumento:
+
+1. legge con ffprobe la durata e i fotogrammi al secondo del video;
+2. prende **un fotogramma ogni K** del video, con K il più piccolo che fa stare
+   il tratto scelto (`--start`, `--duration`) in 30 fotogrammi (`--frames` per
+   meno), così i tempi sono quelli veri dei fotogrammi: 3 s a 30 fps → uno ogni
+   3, ogni 0,1 s. Si sceglie anche a mano: `--every K`, oppure `--fps F` (a
+   intervalli regolari, anche fra due fotogrammi del video);
+3. riduce ogni fotogramma a 320 × 282 (`--fit`), toglie il rumore della
+   fotocamera (filtro `hqdn3d`, `--no-denoise` per tenerlo) e usa 512 colori
+   (`--colors 4096` per averne di più): un video vero ha molti più dettagli
+   di un disegno e il flipbook deve restare sotto i 4 MB;
+4. scrive `LANCIO.pcbook` e accanto il compagno **`LANCIO.pcplot`** con il
+   **tempo T in secondi**: Start 0 (`--t-start` per un altro) e Step = tempo
+   fra due fotogrammi scelti (`--no-plot` per non scriverlo).
+
+Si copiano i due file nella stessa cartella di `PICOCALC/PICT`. Aperto il
+flipbook, Plot mette un punto per fotogramma e la colonna T di Plot List è già
+in secondi: AXTRANS T-Y e T-X e le regressioni danno posizione, velocità e
+accelerazione nelle unità del video. Se il tratto non sta nei 4 MB lo strumento
+lo dice: meno fotogrammi (`--frames`), un tratto più corto o meno mosso. I
+punti si mettono a mano, come sulla fx-CG50: non c'è un riconoscimento
+automatico dell'oggetto.
 
 ## Lista dei file
 

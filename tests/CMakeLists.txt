@@ -274,6 +274,7 @@ if(TARGET picture_plot_test)
     add_test(NAME pict_tool_py COMMAND ${Python3_EXECUTABLE} ${FXAI_ROOT}/tools/pict_tool.py --self-test)
   endif()
   target_compile_definitions(picture_plot_test PRIVATE FXAI_SOURCE_ROOT="${FXAI_ROOT}")
+  target_compile_definitions(picture_plot_flow_test PRIVATE FXAI_SOURCE_ROOT="${FXAI_ROOT}")
 endif()
 # The architecture test reads the sources it checks.
 target_compile_definitions(architecture_test PRIVATE FXAI_SOURCE_ROOT="${FXAI_ROOT}")

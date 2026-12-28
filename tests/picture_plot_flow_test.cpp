@@ -16,6 +16,8 @@
 #include "typed_files.hpp"
 #include <algorithm>
 #include <chrono>
+#include <fstream>
+#include <iterator>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -478,6 +480,27 @@ void bookOpen(Rig& r) {                                             // PP-34
     fresh(r);
     openFromList(r, "PALLA");
     CHECK(S(r).kind == pplot::Kind::Book && P(r).frames == 5);
+}
+// tools/pict_tool.py video: flipbook e compagno copiati dal PC nella stessa cartella; il
+// tempo T e' gia' in secondi e l'immagine e' quella del compagno (nessun avviso).
+std::vector<std::uint8_t> videoFixture(const char* name) {
+    std::ifstream f(std::string(FXAI_SOURCE_ROOT) + "/tests/fixtures/pictplot/" + name, std::ios::binary);
+    return std::vector<std::uint8_t>((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+}
+void bookFromVideo(Rig& r) {
+    fresh(r, false);
+    const auto book = videoFixture("VIDEO.pcbook");
+    writeFile("PICOCALC/PICT/VIDEO.pcbook", book);
+    writeFile("PICOCALC/PICT/VIDEO.pcplot", videoFixture("VIDEO.pcplot"));
+    openFromList(r, "VIDEO");
+    CHECK(scr(r) == "main" && S(r).kind == pplot::Kind::Book && P(r).frames == 5);
+    CHECK(S(r).tStep == 0.1 && S(r).tStart == 0 && S(r).imageCrc == storage::crc32(book.data(), book.size()));
+    CHECK(r.fw.apps().context().toastText().find("cambiata") == std::string::npos);
+    startPlot(r);
+    for (int k = 0; k < 5; ++k) plotAt(r, 3, -2);
+    CHECK(S(r).points.size() == 5);
+    r.key(EXIT);
+    CHECK(std::abs(pplot::timeAt(S(r), 4) - 0.4) < 1e-12);
 }
 void bookPlot(Rig& r) {                                             // PP-35, X8
     fresh(r);
@@ -1234,7 +1257,7 @@ int main() {
     mainScreen(*r); optnPages(*r); menuConditions(*r); scrollAxes(*r); graphKeys(*r); gtCycle(*r); exitMain(*r);
     plotMode(*r); pointerMove(*r); jumpKeys(*r); plotPoint(*r); undoRedo(*r); plotToEdit(*r); plotPicture(*r); plotExit(*r);
     tooManyPlots(*r); pointerCoords(*r);
-    bookOpen(*r); bookPlot(*r); bookLimit(*r); bookUndo(*r); playAuto(*r); playManual(*r); playExit(*r); bookEditFrame(*r);
+    bookOpen(*r); bookFromVideo(*r); bookPlot(*r); bookLimit(*r); bookUndo(*r); playAuto(*r); playManual(*r); playExit(*r); bookEditFrame(*r);
     editMode(*r); editMove(*r); editCancel(*r); editExit(*r); setupPlotColor(*r); formatAll(*r); listColors(*r); setupPlotType(*r); deleteAll(*r);
     plotListScreen(*r); plotListExample(*r); plotListCursor(*r); plotListEdit(*r); plotListExpr(*r); delBottom(*r); delAll(*r);
     timeSettingExample(*r); timeLimitsUi(*r); plotListJump(*r); plotListToPlot(*r); plotListReg(*r); plotListStore(*r); plotListRecall(*r);

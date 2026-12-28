@@ -5,7 +5,9 @@
 #include "expression.hpp"
 #include "graph_engine.hpp"
 #include "stat_engine.hpp"
+#include "storage.hpp"
 #include "test_util.hpp"
+#include "typed_files.hpp"
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -536,6 +538,32 @@ void toolFixtures() {
     pplot::Book b;
     CHECK(pplot::parseBook(book.data(), book.size(), b).empty() && b.frames.size() == 8);
 }
+// tools/pict_tool.py video: il compagno scritto dallo strumento (tempo T in secondi) e' quello
+// che il firmware scrive con FILE > SAVE per un flipbook appena aperto, byte per byte.
+std::vector<std::uint8_t> readVideoFixture(const char* name) {
+    std::ifstream f(std::string(FXAI_SOURCE_ROOT) + "/tests/fixtures/pictplot/" + name, std::ios::binary);
+    return std::vector<std::uint8_t>((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+}
+void toolVideoCompanion() {
+    const auto book = readVideoFixture("VIDEO.pcbook");
+    const auto plot = readVideoFixture("VIDEO.pcplot");
+    pplot::Book b;
+    CHECK(!book.empty() && pplot::parseBook(book.data(), book.size(), b).empty() && b.frames.size() == 5);
+    std::vector<std::uint8_t> payload;
+    std::uint16_t version = 0;
+    CHECK(files::decodeTypedFile(files::FileType::PicturePlot, plot, payload, &version) == files::Status::Ok && version == 2);
+    pplot::State t;
+    CHECK(pplot::decodeFile(payload.data(), payload.size(), version, t));
+    CHECK(t.kind == pplot::Kind::Book && t.imageCrc == storage::crc32(book.data(), book.size()));
+    CHECK(t.tStart == 0 && t.tStep == 0.1 && t.points.empty() && t.fade == 0 && t.view == ViewWindow{});
+    CHECK(t.set == pplot::Settings{} && t.ax == pplot::Axtrans{} && !t.regXY.present() && !t.regT.present());
+    CHECK(near(pplot::timeAt(t, 4), 0.4, 1e-12));
+    pplot::State s;
+    s.kind = pplot::Kind::Book;
+    s.imageCrc = t.imageCrc;
+    s.tStep = 0.1;
+    CHECK(files::encodeTypedFile(files::FileType::PicturePlot, pplot::encodeFile(s)) == plot);
+}
 } // namespace
 
 int main() {
@@ -545,6 +573,6 @@ int main() {
     recolorAll(); recolorOne(); editCoordinate(); deleteBottom(); recallColumn();
     axtransWind(); axtransPoints(); axtransTWindow(); axtransSettings(); axtransTransforms(); cutoutClamp();
     fadeClamp(); fadePixel(); sharedSettings();
-    sectionV2(); sectionV1(); fileRoundTrip(); fileV1(); fileV1BadWindow(); bookFormat(); bookFrames(); toolFixtures();
+    sectionV2(); sectionV1(); fileRoundTrip(); fileV1(); fileV1BadWindow(); bookFormat(); bookFrames(); toolFixtures(); toolVideoCompanion();
     return testutil::finish("picture_plot_test");
 }

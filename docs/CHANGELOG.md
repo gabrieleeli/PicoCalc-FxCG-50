@@ -42,6 +42,10 @@ confermare V1–V8, risposte del proprietario D-1…D-4); rapporto:
 - **PICTPLOT** in MEMORY; striscia «Picture Plot» di eActivity con lo stato v2.
 - **`tools/pict_tool.py`**: fotografie PNG/JPEG/BMP → `.pcpict`, sequenze →
   `.pcbook`, ritorno in PNG, immagini di prova (Pillow facoltativo).
+- **Video** con `tools/pict_tool.py video` (serve ffmpeg): un tratto del video
+  diventa un flipbook di al più 30 fotogrammi, presi uno ogni K del video, e il
+  compagno `.pcplot` con il **tempo T in secondi** già impostato; anche
+  `tobook --step`.
 
 ### Cambiato
 - Picture Plot apre la lista dei file al primo ingresso (la Base apriva la
@@ -59,9 +63,9 @@ confermare V1–V8, risposte del proprietario D-1…D-4); rapporto:
   iniziale (trovato da `fuzz_modes`).
 
 ### Test
-- `picture_plot_test` (902 controlli, con il riferimento Python
+- `picture_plot_test` (910 controlli, con il riferimento Python
   `tests/picture_plot_reference.py --check`), `picture_plot_flow_test`
-  (1 559), `pict_tool_py`; `fuzz_pictplot` nuovo. Plus 109/109, Pico 2 W 55/55,
+  (1 577), `pict_tool_py` (con un video vero quando c'è ffmpeg); `fuzz_pictplot` nuovo. Plus 109/109, Pico 2 W 55/55,
   anche con ASan/UBSan e TSan; fuzzing ≥ 300 s senza artefatti; simulatore: 450
   schermate identiche (nuove 435–466); relay 15/15.
 

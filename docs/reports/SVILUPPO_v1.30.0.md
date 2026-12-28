@@ -53,7 +53,7 @@ Branch `claude/wizardly-johnson-yinzzg`, base `main` = `990d88f` (v1.29.0, PR
 | Statistics | `StatSource` per Spreadsheet | `StatSource::drawFit` (DRAW preso dall'ospite), `kStatRegMenu` | `src/apps/statistics_plus_app.cpp` |
 | Controller | un sorgente della Base | tre sorgenti: schermata, Plot, EDIT, PLAY, Fade, file con `files::AtomicWrite` a passi; lista dei file, Plot List, SET UP, tempo T; AXTRANS e REG; `PicturePlotApp::Probe` | `src/apps/picture_plot_app.cpp`, `_list.cpp`, `_axtrans.cpp`, `picture_plot_ui.hpp` |
 | MEMORY | 14 voci | **PICTPLOT** (quindicesima) | `src/apps/memory_app.cpp` |
-| Strumenti | — | `tools/pict_tool.py` (fotografie, flipbook, ritorno in PNG, immagini di prova) | `tools/pict_tool.py` |
+| Strumenti | — | `tools/pict_tool.py` (fotografie, flipbook, ritorno in PNG, immagini di prova; **video** con ffmpeg → flipbook e compagno con il tempo T in secondi) | `tools/pict_tool.py`, `tests/fixtures/pictplot` |
 | Registro | Base | **Available**, `missing` vuoto | `src/app_registry.cpp` |
 
 Ogni modifica a un file comune è dietro `FXAI_MODE_PICTUREPLOT` con il codice
@@ -93,6 +93,7 @@ X1–X10 del manuale danno i valori stampati (X2: T = 1; 2,5; 4; 5,5).
 | D10 | SAVE·AS: F1 salva nella cartella aperta, F2 OPEN o EXE entrano nella cartella evidenziata |
 | D11 | Gli SKETCH di Picture Plot sono della sua schermata (non quelli salvati di Graph) e si tolgono aprendo un'altra immagine; anche i segni di G-SOLVE |
 | — | Sezione `0x0111` con la versione 2 nell'intestazione del record: la v1.29.0 la conserva senza leggerla (§7) |
+| D12 | Video (richiesta del proprietario dopo il cancello, solo lo strumento del PC; il firmware non cambia): `pict_tool.py video` usa ffmpeg e ffprobe, prende un fotogramma ogni K del video (K il più piccolo che fa stare il tratto in 30 fotogrammi, oppure `--every`, `--fps`), 512 colori e il filtro `hqdn3d` per stare nei 4 MB, e scrive il compagno `.pcplot` v2 con il tempo T in secondi. Il compagno è uguale byte per byte a quello che il firmware scrive con FILE › SAVE per un flipbook appena aperto (`toolVideoCompanion`); i fotogrammi estratti sono quelli del video al tempo Start + k·Step (23 su 23 identici in una prova a parte) |
 
 ## 5. Errori trovati
 
@@ -124,7 +125,7 @@ tastiera risponde, AC le interrompe. Sul Cortex-M33 i tempi sono da misurare
 
 | Voce | Risultato |
 |---|---|
-| CTest Plus | **109/109**: `picture_plot_test` 902 controlli, `picture_plot_flow_test` 1 559, `picture_plot_reference_py`, `pict_tool_py`, `architecture_test` 4 192 |
+| CTest Plus | **109/109**: `picture_plot_test` 910 controlli, `picture_plot_flow_test` 1 577, `picture_plot_reference_py`, `pict_tool_py`, `architecture_test` 4 192 |
 | CTest Pico 2 W | **55/55** (`architecture_test` 2 751, 23 modalità) |
 | ASan + UBSan, TSan | Plus 109/109, Pico 2 W 55/55, `mem_pools_tsan` superato sulle due schede; nessun rapporto |
 | Riferimento Python | `tests/picture_plot_reference.py --check`: Python puro; le 15 regressioni a forma chiusa coincidono entro 1E−9 relativo, Sin e Logistic hanno un residuo non più grande del riferimento |

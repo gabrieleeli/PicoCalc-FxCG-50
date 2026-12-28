@@ -34,7 +34,7 @@ sezione `0x0111` versione 2, flipbook `.pcbook`. **Nessuna prova su hardware.**
 
 | Suite | Pico Plus 2 W | Pico 2 W |
 |---|---|---|
-| CTest (`tests/run_host_tests.sh`) | **109/109** (nuovi: `picture_plot_test` 902 controlli, `picture_plot_flow_test` 1 559, `picture_plot_reference_py`, `pict_tool_py`; `architecture_test` 4 192) | **55/55** (`architecture_test` 2 751) |
+| CTest (`tests/run_host_tests.sh`) | **109/109** (nuovi: `picture_plot_test` 910 controlli, `picture_plot_flow_test` 1 577, `picture_plot_reference_py`, `pict_tool_py`; `architecture_test` 4 192) | **55/55** (`architecture_test` 2 751) |
 | AddressSanitizer + UBSan (`--sanitize`) | **109/109**, nessun rapporto | **55/55** |
 | ThreadSanitizer (`--tsan`) | superato (`mem_pools_tsan`) | superato |
 | Relay AI (Python, `unittest`) | 15/15 | — |
