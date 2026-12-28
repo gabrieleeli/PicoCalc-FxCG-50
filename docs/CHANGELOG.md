@@ -51,7 +51,11 @@ confermare V1–V11); rapporto:
   scrivibili, valori vecchi letti durante un ricalcolo, limite del record).
 
 ### Test
-- @CHANGELOG_TEST@
+- `spreadsheet_test` (10 944 controlli, con il riferimento Python
+  `tests/spreadsheet_reference.py --check`), `spreadsheet_flow_test` (1 864);
+  `fuzz_sheet` rifatto, `fuzz_sheetui` nuovo. Plus 105/105, Pico 2 W 55/55,
+  anche con ASan/UBSan e TSan; fuzzing ≥ 300 s senza artefatti; simulatore: 418
+  schermate identiche (nuove 399–434); relay 15/15.
 
 ## v1.28.0 — Financial alla parità (Available)
 

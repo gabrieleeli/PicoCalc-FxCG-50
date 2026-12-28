@@ -35,7 +35,7 @@ Branch `claude/inspiring-dirac-tenqdj`, base `main` = `8ea7717` (merge della PR
 | 1 | `1e0d8cc` | `ANALISI_FONTI_v1.29.0.md` |
 | 2 | `5068473` | nucleo, motore, CSV a passi, `StatSource`, `spreadsheet_test`, riferimento Python |
 | 3 | `3fda58e` | controller, integrazioni, registro Available, `spreadsheet_flow_test`, schermate 399–434 |
-| 4 | `2a41a23`…@F4@ | cancello: codifica compatta, attesa del ricalcolo (SS-138), errori E1–E5, `fuzz_sheetui` |
+| 4 | `2a41a23`…`3210a68` | cancello: codifica compatta, attesa del ricalcolo (SS-138), errori E1–E5, `fuzz_sheetui` |
 | 5 | (questo) | `VERSION` 1.29.0, documentazione |
 
 ## 2. Che cosa cambia
@@ -112,4 +112,48 @@ Sul PC (profilo Plus, `-O2`), con passi di 200 unità:
 Nel firmware ogni passo si ferma anche dopo 25 ms: la tastiera resta pronta. Sul
 Cortex-M33 i tempi sono da misurare (HW-517, HW-527).
 
-@GATE@
+## 7. Test, fuzzing, simulatore
+
+| Voce | Risultato |
+|---|---|
+| CTest Plus | **105/105**: `spreadsheet_test` 10 944 controlli, `spreadsheet_flow_test` 1 864, `architecture_test` 4 126, `spreadsheet_reference_py` |
+| CTest Pico 2 W | **55/55** (`architecture_test` 2 731, 23 modalità) |
+| ASan + UBSan, TSan | Plus 105/105, Pico 2 W 55/55, `mem_pools_tsan` superato sulle due schede; nessun rapporto |
+| Riferimento Python | `tests/spreadsheet_reference.py --check`: Python puro, stesso risultato con 3.11, 3.12 e 3.13 |
+| Fuzzing (≥ 300 s, senza artefatti) | `fuzz_sheet` 315 045 esecuzioni (321 s), `fuzz_sheetui` nuovo 13 856 (315 s), `fuzz_modes` 4 453 321 (304 s), `fuzz_ui` 11 321 (303 s), `fuzz_workspace` 1 723 935 (303 s), `fuzz_typedfile` 65 827 735 (307 s), `fuzz_eactivity` 2 123 (310 s) e 4 381 066 sui soli documenti (306 s), `fuzz_csv` 1 900 904 (306 s), `fuzz_geometry` 121 950 (302 s), `fuzz_expr` 347 621 (303 s), `fuzz_stats` 1 547 625 (310 s) |
+| Simulatore Plus | **418 identiche** a `docs/screenshots`: 376 identiche alla v1.28.0, **36 nuove** (399–434), 6 rifatte per un cambiamento voluto: 105 e 351 MEMORY con S-SHEET; 128 menu senza il triangolo di Spreadsheet; 129 e 130 Spreadsheet alla parità, con `base_v117.txt` adattato; 295 la versione |
+| Simulatore Pico 2 W | 417 schermate, simulatori compilati da `8ea7717` e da questo codice: 416 identiche, la 295 cambia solo nella cifra della versione |
+| Ritorno alla v1.28.0 | un record della v1.29.0 letto e riscritto dal codice di `8ea7717` e riletto dalla v1.29.0: foglio, formati e colori dei dati uguali |
+| Relay AI | 15/15 |
+
+## 8. Firmware e memoria
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Immagine | **4 239 720 B** (`__flash_binary_end` = `0x1040B168`), +158 440 B sulla v1.28.0 (4 081 280 B); UF2 8 480 256 B | **1 957 784 B**, come la v1.28.0; UF2 3 916 288 B |
+| Budget del 90 % (14 141 030 B) | restano **9 901 310 B** | — |
+| RAM statica | 318 112 B, +832 B | invariata (307 404 B) |
+| Frame di stack | massimo invariato `conicmath::recognize` 4 576 B; i più grandi nuovi `loadSheet` **1 776 B**, `CellSource::load` **1 624 B**, `MemoryApp::draw` **1 592 B** (con la voce S-SHEET) | invariati |
+| Confronto con la v1.28.0 | — | **4 byte** diversi, la cifra della versione nelle quattro stringhe; **6 119 simboli agli stessi indirizzi** |
+| Warning del compilatore | nessuno | nessuno |
+
+## 9. Cancello
+
+| Requisito | Esito |
+|---|---|
+| Tabella di parità completa, un test per voce | 138/138 |
+| Test su entrambi i profili, anche con ASan/UBSan e TSan | Plus 105/105, Pico 2 W 55/55 |
+| Fuzzing ≥ 300 s per harness nuovo o toccato, nessun artefatto | sì (§7) |
+| Vecchie schermate identiche, nuove dalla 399 | sì, con 6 rifatte per un cambiamento voluto |
+| Plus sotto il 90 % della partizione | sì: 4 239 720 B su 14 141 030 B |
+| Pico 2 W congelato (immagine, simboli, schermate, 23 modalità) | sì |
+| Relay | 15/15 |
+| «TESTED ON HARDWARE» | **no**: nessuna prova fisica (HW-507…HW-528 da fare) |
+
+## 10. Non fatto
+
+- Prove su hardware (HW-507…HW-528): nessuna; in particolare i confronti con una
+  fx-CG50 delle voci V1–V11 e i tempi sul Cortex-M33 (HW-517, HW-527).
+- Lo scambio di fogli con la fx-CG50 (`.g3m`): formati propri del progetto (D3).
+- PR verso `main`, tag e release `v1.29.0` (e il tag `v1.28.0`): in attesa della
+  conferma del proprietario.

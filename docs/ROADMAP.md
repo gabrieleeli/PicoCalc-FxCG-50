@@ -67,6 +67,9 @@ PR #11 (`800b325`), tag `v1.27.0`. La **v1.28.0** porta Financial alla parità e
 `claude/inspiring-dirac-tenqdj` (base `main` = `8ea7717`). Prossima:
 **Picture Plot** (v1.30.0).
 
+**Budget della Plus nella v1.29.0**: immagine di **4 239 720 B** (+158 440 B sulla
+v1.28.0), restano **9 901 310 B** nel budget del 90 %.
+
 **Budget della Plus nella v1.28.0**: immagine di **4 081 280 B** (+52 148 B
 sulla v1.27.0), restano **10 059 750 B** nel budget del 90 %; l'immagine
 supera la riga informativa 0x3E0000: il controllo in sola lettura del record

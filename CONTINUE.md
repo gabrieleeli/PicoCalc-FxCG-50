@@ -291,7 +291,7 @@ CellIf…CellProd, CLIP, righe, colonne e foglio interi, JUMP, CUT, COPY, PASTE,
 SEQ, FILL, SORT, INSERT, DELETE, CLEAR, FORMAT, CONDIT, GRAPH e CALC con le
 schermate di Statistics e Color Link, STORE e RECALL, CSV, Auto Save, SET UP,
 striscia, S-SHEET in MEMORY, STORE › S-SHT in Geometry (D8 della v1.19.0
-risolta), `.pcsheet` e sezione `0x0103` v2. Copertura SS 138/138; @CONT_FW@.
+risolta), `.pcsheet` e sezione `0x0103` v2. Copertura SS 138/138; Plus 4 239 720 B (+158 440), Pico 2 W 1 957 784 B identico alla v1.28.0 salvo i 4 byte della versione.
 Rapporti: `docs/reports/ANALISI_FONTI_v1.29.0.md`,
 `docs/reports/SVILUPPO_v1.29.0.md`; guida `docs/SPREADSHEET.md`; collaudo
 `docs/HARDWARE_TEST_v1.29.0.md` (HW-507…HW-528, nessuna prova fisica); le voci
@@ -477,7 +477,7 @@ rispetto a BUILD_STATUS perché l'immagine contiene la data di compilazione.
 | 1 | `docs/reports/ANALISI_FONTI_v1.29.0.md`: tabella SS-01…SS-134 (138 con quelle scoperte dopo), esempi X1–X12, decisioni Q1–Q30, regole dei riferimenti R1–R8, Auto Save A1–A8, differenze D1–D9, voci da confermare V1–V11 | fatta |
 | 2 | nucleo `fx::sheet` in quattro sorgenti (`src/spreadsheet*.cpp`), comandi Cell… e confronti con ERROR/BLANK/testo nel motore unico, `csv::DecodeTask`, dati di altre modalità in `StatisticsApp` (`StatSource`), colori dei singoli dati delle liste (sezione `0x0002`); `spreadsheet_test` e `tests/spreadsheet_reference.py --check` | fatta |
 | 3 | controller in tre sorgenti (`src/apps/spreadsheet_{app,forms,view}.cpp`), Auto Save a passi (`files::AtomicWrite`), GRAPH e CALC con le schermate di Statistics, STORE/RECALL, CSV, MEMORY S-SHEET, Geometry STORE › S-SHT, registro Available; `spreadsheet_flow_test` (un caso per voce), `tests/sim/spreadsheet_v129.txt` (399–434) | fatta |
-| 4 | @CONT_GATE@ | fatta |
+| 4 | cancello: Plus 105/105, Pico 2 W 55/55, anche ASan/UBSan e TSan (nessun rapporto); fuzzing ≥ 300 s senza artefatti sul codice finale: `fuzz_sheet` 315 045 esecuzioni (321 s), `fuzz_sheetui` nuovo 13 856 (315 s), `fuzz_modes` 4 453 321 (304 s), `fuzz_ui` 11 321 (303 s), `fuzz_workspace` 1 723 935 (303 s), `fuzz_typedfile` 65 827 735 (307 s), `fuzz_eactivity` 2 123 (310 s) e 4 381 066 sui soli documenti (306 s), `fuzz_csv` 1 900 904 (306 s), `fuzz_geometry` 121 950 (302 s), `fuzz_expr` 347 621 (303 s), `fuzz_stats` 1 547 625 (310 s) (errori E1–E5 in SVILUPPO §5); simulatore Plus 418 schermate identiche (36 nuove 399–434; 6 rifatte: 105 e 351 MEMORY con S-SHEET; 128 menu senza il triangolo di Spreadsheet; 129 e 130 Spreadsheet alla parità, con `base_v117.txt` adattato; 295 la versione); Pico 2 W 416 su 417 identiche, la 295 solo nella cifra; firmware senza warning: Plus **4 239 720 B**, RAM statica +832 B; Pico 2 W 4 byte diversi (la versione), 6 119 simboli agli stessi indirizzi; relay 15/15 | fatta |
 | 5 | chiusura: `VERSION` 1.29.0, `docs/SPREADSHEET.md` riscritta, `docs/HARDWARE_TEST_v1.29.0.md` (HW-507…HW-528), `docs/reports/SVILUPPO_v1.29.0.md`, `docs/releases/v1.29.0.md`, CHANGELOG, BUILD_STATUS, FEATURE_MATRIX, ROADMAP, FILE_FORMATS, STORAGE, EACTIVITY, GEOMETRY, STATISTICS, TESTING, README, docs/README | fatta |
 
 ### 2.0ter Stato del branch `claude/bold-planck-gk3piw` (v1.28.0 fatta, unita con la PR #12)

@@ -1,9 +1,48 @@
-# Build status — v1.28.0 (Financial alla parità sulla Plus; Raspberry Pi Pico 2 W congelato)
+# Build status — v1.29.0 (Spreadsheet alla parità sulla Plus; Raspberry Pi Pico 2 W congelato)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.28.0" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.29.0" descrivono le build delle versioni precedenti.
 
-## v1.28.0 — branch `claude/bold-planck-gk3piw`
+## v1.29.0 — branch `claude/inspiring-dirac-tenqdj`
+
+Build con `scripts/build.sh --board <scheda>` (Release, `-O2` con gli elenchi
+`-Os` della v1.28.0 più i tre sorgenti del controller di Spreadsheet), Pico SDK
+2.2.0, `gcc-arm-none-eabi` 13.2.1. Novità solo sulla Plus
+([reports/SVILUPPO_v1.29.0.md](reports/SVILUPPO_v1.29.0.md)): Spreadsheet alla
+parità (Available), `.pcsheet` e sezione `0x0103` versione 2, sezione comune
+`0x0002`. **Nessuna prova su hardware.**
+
+> **Raspberry Pi Pico 2 W congelato**: 1 957 784 byte, **identico alla v1.28.0**
+> salvo la versione: **4 byte** diversi, la cifra «8» → «9» nelle quattro
+> stringhe di «1.28.0» (build di riferimento dello stesso giorno, da `8ea7717`);
+> i **6 119 simboli di `arm-none-eabi-nm` agli stessi indirizzi**. 55/55 test; le
+> 417 schermate di tutti gli script uguali pixel per pixel tra i simulatori
+> compilati da `8ea7717` e da questo codice, salvo la 295 (la cifra della
+> versione).
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (8 480 256 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 916 288 byte) |
+| Partizione | invariata (0x000000–0xEFBFFF, record 0xEFF000) | 2 MB, invariata |
+| Immagine flash | **4 239 720 byte** (`__flash_binary_end` = `0x1040B168`) = 26 % della partizione; budget 90 % = 14 141 030 B: restano **9 901 310 B**; **+158 440 byte** sulla v1.28.0 (4 081 280 B); l'immagine supera anche 0x401000: i due controlli in sola lettura della flash vecchia (record della v1.8.0 e LittleFS della v1.22.1) non sono più attivi, come annunciato dalla v1.24.0 (da ≤ v1.22.1 si passa prima dalla v1.23.0) | **1 957 784 byte**, come la v1.28.0 |
+| RAM statica | `__end__` = `0x2004D2A0`, **+832 B** (318 112 B di `.data/.bss`): stato di Spreadsheet e colori dei dati delle liste nel Workspace | invariata |
+| Frame di stack | massimo invariato `conicmath::recognize` **4 576 B**; i più grandi nuovi `loadSheet` **1 776 B**, `CellSource::load` **1 624 B**, `MemoryApp::draw` **1 592 B** (con la voce S-SHEET) | invariati |
+| Warning | **nessuno** del compilatore | nessuno |
+| SHA-256 dell'UF2 locale | `d8773af1842f716b1b1366890dfdde6f63745814e2636d6164cca31771dfbf16` | `6033dd862c6504a06f8d784f3426ecc91288b5985726045a67591d7ebd693a72` |
+
+### Test
+
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | **105/105** (nuovi: `spreadsheet_test` 10 944 controlli, `spreadsheet_flow_test` 1 864, `spreadsheet_reference_py`; `architecture_test` 4 126) | **55/55** (`architecture_test` 2 731) |
+| AddressSanitizer + UBSan (`--sanitize`) | **105/105**, nessun rapporto | **55/55** |
+| ThreadSanitizer (`--tsan`) | superato (`mem_pools_tsan`) | superato |
+| Relay AI (Python, `unittest`) | 15/15 | — |
+| Fuzzing (≥ 300 s per harness nuovo o toccato) | `fuzz_sheet` 315 045 esecuzioni (321 s), `fuzz_sheetui` nuovo 13 856 (315 s), `fuzz_modes` 4 453 321 (304 s), `fuzz_ui` 11 321 (303 s), `fuzz_workspace` 1 723 935 (303 s), `fuzz_typedfile` 65 827 735 (307 s), `fuzz_eactivity` 2 123 (310 s) e 4 381 066 sui soli documenti (306 s), `fuzz_csv` 1 900 904 (306 s), `fuzz_geometry` 121 950 (302 s), `fuzz_expr` 347 621 (303 s), `fuzz_stats` 1 547 625 (310 s). **Nessun crash, timeout o artefatto** sul codice finale | — |
+| Compatibilità | sezione `0x0103` v1 e `.pcsheet` v1 letti (`sectionV1`, `fileV1`); un record della v1.29.0 passato dalla v1.28.0 torna uguale (foglio, formati, colori dei dati) | record della v1.28.0 come prima |
+| Simulatore (`tools/sim_compare.py`) | **418 identiche a `docs/screenshots`**: 376 identiche alla v1.28.0, 36 nuove (399–434, `spreadsheet_v129.txt`), 6 rifatte per un cambiamento voluto (105 e 351 MEMORY con S-SHEET; 128 menu senza il triangolo di Spreadsheet; 129 e 130 Spreadsheet alla parità, con `base_v117.txt` adattato; 295 la versione) | 417 schermate: 416 identiche alla v1.28.0, la 295 diversa solo nella cifra della versione |
+
+## v1.28.0 — branch `claude/bold-planck-gk3piw` (PR #12, unita in `main`)
 
 Build con `scripts/build.sh --board <scheda>` (Release, `-O2` con gli stessi
 elenchi `-Os` della v1.27.0), Pico SDK 2.2.0, `gcc-arm-none-eabi` 13.2.1.
