@@ -53,7 +53,7 @@ verificabili:
 | X6 | 15-11 | Regressione quadratica sui punti, risultato con a, b, c, r², MSe, la formula y=ax²+bx+c, COPY e DRAW (i numeri della schermata vengono da una foto: si verifica la regressione X² sui punti di X1 contro il riferimento Python) | `picture_plot_test` `regressionReference`; `picture_plot_flow_test` `regQuadDraw` |
 | X7 | 15-9 | Spostamento di un punto: EDIT parte dal primo punto, ←/→ scelgono, EXE seleziona (lampeggia), il puntatore porta il punto, EXE lo mette e passa al punto successivo; in basso «T=…» e «n/N» | `picture_plot_flow_test` `editMove` |
 | X8 | 15-8 | Flipbook: ogni punto messo fa passare al fotogramma successivo; PLAY Auto mostra tutti i fotogrammi **tre volte**; Manual con ←/→ | `picture_plot_flow_test` `bookPlot`, `playAuto`, `playManual` |
-| X9 | 15-7 | Fino a **50 punti** su un'immagine singola, uno per fotogramma su un flipbook; oltre: «Too many plots» (α-11) | `picture_plot_test` `plotLimit`; `picture_plot_flow_test` `tooManyPlots` |
+| X9 | 15-7 | Fino a **50 punti** su un'immagine singola nella fx-CG50 (qui **999**, risposta D-4), uno per fotogramma su un flipbook; oltre: «Too many plots» (α-11) | `picture_plot_test` `plotLimit`; `picture_plot_flow_test` `tooManyPlots` |
 | X10 | 15-16, 15-17 | AXTRANS: Switch in tre modi (compressa in orizzontale, ritaglio con Cutout spostato con ←/→, proporzionale); P-LINK fa lampeggiare il primo punto a sinistra e a destra, ←/→ lo spostano | `picture_plot_test` `axtransTransforms`; `picture_plot_flow_test` `axtransSwitch`, `axtransCutout`, `pLink` |
 
 ## 2. Che cosa dice il manuale (riassunto con parole nostre)
@@ -203,7 +203,7 @@ nuovo `picture_plot_test` `section*`). «(V)» = da confermare su una fx-CG50
 | PP-28 | 15-7 | OPTN F3 **EDIT** dal modo Plot entra nello spostamento dei punti | M | I `plotToEdit` |
 | PP-29 | 15-3 | OPTN F1 **PICTURE** dal modo Plot: Picture Memory 1~20 e SAVE·AS (come PP-82) | M | I `plotPicture` |
 | PP-30 | 15-7 | EXIT o SHIFT EXIT (QUIT) finiscono il modo Plot | M | I `plotExit` |
-| PP-31 | 15-7, α-11 | Al più **50 punti** su un'immagine singola; il 51° dà «**Too many plots**» | M (999) | N `plotLimit`; I `tooManyPlots` |
+| PP-31 | 15-7, α-11 | Al più **999 punti** su un'immagine singola (la fx-CG50 ne ha 50: estensione scelta dal proprietario, D-4); il 1000° dà «**Too many plots**» | P (999, errore diverso) | N `plotLimit`; I `tooManyPlots` |
 | PP-32 | 15-1 | Coordinate visibili: nella riga in basso X e Y del puntatore (Coord On del SET UP) (V) | P | I `pointerCoords` |
 | PP-33 | 15-7 | Un punto messo fuori dalla V-Window (dopo uno scorrimento) resta nei dati e si rivede quando torna visibile | M | N `pointsOutside` |
 
@@ -414,8 +414,7 @@ Test in CTest con immagini generate (nessuna fotografia nel repository).
 
 **Q7 — `.pcplot` v1.** I file della Base (in `PICOCALC/PPLOT`, con lo sfondo
 per nome) compaiono nella lista come cartella «PPLOT»: aprirli carica
-l'immagine nominata (da `PICT` o `CAPT`), i punti (anche oltre 50: si
-tengono, ma non se ne aggiungono altri finché sono più di 50), la finestra
+l'immagine nominata (da `PICT` o `CAPT`), i punti (fino a 999), la finestra
 (diventa la V-Window) e la regressione (diventa disegnata). SAVE li scrive
 poi come compagno v2 dell'immagine.
 
@@ -492,8 +491,9 @@ alterna il suo colore e il bianco ogni 250 ms.
 
 ### 5.6 Altro
 
-**Q21 — Limite.** 50 punti su un'immagine, tanti punti quanti fotogrammi su un
-flipbook (domanda D-4: 50 come la fx-CG50, o 999 come la Base).
+**Q21 — Limite (risposta D-4: 999).** 999 punti su un'immagine (come la Base
+della v1.17.0; la fx-CG50 ne ha 50), tanti punti quanti fotogrammi su un
+flipbook; oltre, «Too many plots».
 
 **Q22 — SHIFT F6 G⇔T.** Il giro parte dalla schermata Picture Plot e passa
 per le schermate aperte almeno una volta da quando il file è aperto (si
@@ -524,6 +524,7 @@ nella Base).
 | D6 | Disegni dei punti, del puntatore, del cursore della luminosità propri | nessuna grafica di Casio |
 | D7 | Nessun contenuto CASIO da scaricare (edu.casio.com): immagini dell'utente | diritti |
 | D8 | MAKE nella lista dei file per creare un flipbook (estensione) | la PicoCalc non ha un altro modo di crearli |
+| D9 | Fino a 999 punti su un'immagine singola invece di 50 | scelta del proprietario (D-4), come la Base |
 
 ## 7. Formati
 
@@ -597,9 +598,11 @@ un fotogramma non si legge o ha un'altra dimensione.
 
 ## 10. Domande per il proprietario (una sola richiesta, prima della fase 2)
 
-| # | Domanda | Proposta |
-|---|---|---|
-| D-1 | Dove salvare i dati di Picture Plot (Q4) | file compagno `.pcplot` accanto all'immagine |
-| D-2 | Flipbook (Q5) | formato nuovo `.pcbook`, dal PC e con MAKE sulla PicoCalc |
-| D-3 | Convertitore delle fotografie (Q6) | `tools/pict_tool.py` con i test |
-| D-4 | Limite dei punti di un'immagine (Q21) | 50, come la fx-CG50 |
+Risposte del proprietario (28 dicembre 2026), prima della fase 2:
+
+| # | Domanda | Proposta | Risposta |
+|---|---|---|---|
+| D-1 | Dove salvare i dati di Picture Plot (Q4) | file compagno `.pcplot` accanto all'immagine | **file compagno** |
+| D-2 | Flipbook (Q5) | formato nuovo `.pcbook`, dal PC e con MAKE sulla PicoCalc | **`.pcbook`, dal PC e con MAKE** |
+| D-3 | Convertitore delle fotografie (Q6) | `tools/pict_tool.py` con i test | **sì** |
+| D-4 | Limite dei punti di un'immagine (Q21) | 50, come la fx-CG50 | **999, come la Base** (D9) |

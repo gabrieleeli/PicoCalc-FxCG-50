@@ -470,7 +470,7 @@ perché l'immagine contiene la data di compilazione.
 | Fase | Che cosa | Stato |
 |---|---|---|
 | 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero (PR #13 e #14 unite, tag `v1.29.0` non pubblicato), build di riferimento | fatta |
-| 1 | `docs/reports/ANALISI_FONTI_v1.30.0.md`: tabella PP-01…PP-112, esempi X1–X10, decisioni Q1–Q25, differenze D1–D8, formati, voci da confermare V1–V8, domande D-1…D-4 per il proprietario | fatta |
+| 1 | `docs/reports/ANALISI_FONTI_v1.30.0.md`: tabella PP-01…PP-112, esempi X1–X10, decisioni Q1–Q25, differenze D1–D9, formati, voci da confermare V1–V8, domande D-1…D-4 con le risposte del proprietario (file compagno, `.pcbook` con MAKE, `pict_tool.py`, 999 punti) | fatta |
 | 2 | nucleo `src/picture_plot*.cpp`, `picture_plot_test`, `tests/picture_plot_reference.py --check`, `tools/pict_tool.py` | da fare |
 | 3 | `GraphHost`, `drawFit` di `StatSource`, controller, MEMORY, eActivity, registro Available, `picture_plot_flow_test`, `tests/sim/picture_plot_v130.txt` (435…) | da fare |
 | 4 | cancello completo | da fare |
