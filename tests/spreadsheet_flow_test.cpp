@@ -1551,6 +1551,43 @@ void editCancel(Rig& r) {                                          // Q11: AC an
     r.key(pk::F5); r.key(pk::F2); r.settle();                       // CLEAR, FORMAT
     CHECK(S(r).sheet.size() == 1);
 }
+void waitRecalc(Rig& r) {                                          // SS-138: chi legge i valori aspetta il ricalcolo
+    fresh(r);
+    sheet::Sheet& s = S(r).sheet;
+    s.clearAll();                                                   // una catena di 4 994 formule: A1, A2…A999, C1…C999, …, F999
+    s.setNumber(R("A1"), 1);
+    std::string before = "A1";
+    for (int c : {0, 2, 3, 4, 5})
+        for (int i = c == 0 ? 2 : 1; i <= 999; ++i) { const sheet::Ref at{c, i}; s.setFormula(at, "=" + before + "+1"); before = sheet::refName(at); }
+    auto slow = [&](const char* keys) { for (const char* p = keys; *p; ++p) r.fw.rawKey(testrig::press(static_cast<std::uint8_t>(*p))); };
+    r.key(pk::Home);
+    slow("101"); r.fw.rawKey(testrig::press(EXE));                  // parte il ricalcolo
+    CHECK(P(r).busy && !P(r).modal);
+    r.fw.rawKey(testrig::press(pk::Right));
+    slow("F999*2"); r.fw.rawKey(testrig::press(EXE));               // una costante che cita l'ultima
+    CHECK(P(r).modal && P(r).editing);
+    r.settle();
+    CHECK(!P(r).editing && val(r, "B2") == 2 * 5095);
+    slow("7"); r.fw.rawKey(testrig::press(EXE));                    // STORE › VAR di una cella lontana
+    r.key(pk::Home);
+    slow("1"); r.fw.rawKey(testrig::press(EXE));
+    CHECK(P(r).busy);
+    r.fw.rawKey(testrig::press(pk::F6)); r.fw.rawKey(testrig::press(pk::F3)); r.fw.rawKey(testrig::press(pk::F1));
+    slow("F999"); r.fw.rawKey(testrig::press(EXE)); r.fw.rawKey(testrig::press(pk::F6));
+    CHECK(P(r).modal);
+    r.settle();
+    CHECK(r.ws().memory.recall('A') == 4995);
+    // AC ferma il ricalcolo e l'azione non parte; l'immissione resta aperta
+    r.key(pk::Home);
+    slow("501"); r.fw.rawKey(testrig::press(EXE));
+    r.fw.rawKey(testrig::press(pk::Right));
+    slow("F999"); r.fw.rawKey(testrig::press(EXE));
+    CHECK(P(r).modal);
+    r.fw.rawKey(testrig::press(AC));
+    CHECK(P(r).editing && !P(r).modal && val(r, "F999") == 4995);
+    r.key(EXIT);
+    r.home();
+}
 void available(Rig& r) {                                            // SS-133
     const AppInfo& a = appInfo(AppId::Spreadsheet);
     CHECK(a.status == AppStatus::Available && a.missing == nullptr);
@@ -1576,6 +1613,6 @@ int main() {
     RUN(graphScatter); RUN(graphSelect); RUN(graphSet); RUN(graphTypes); RUN(graphTrace); RUN(pieColorLink); RUN(pieRecolor); RUN(colorLinkTypes);
     RUN(calcTwoVar); RUN(calcOneVar); RUN(calcRegression); RUN(calcSet); RUN(statisticsUntouched);
     RUN(storeVar); RUN(storeList); RUN(storeFile); RUN(storeMatVct); RUN(recallList); RUN(recallFileMatVct); RUN(setup); RUN(showCell);
-    RUN(strip); RUN(memoryItem); RUN(geometryStore); RUN(fileCorrupt); RUN(largeSheet); RUN(editCancel); RUN(available);
+    RUN(strip); RUN(memoryItem); RUN(geometryStore); RUN(fileCorrupt); RUN(largeSheet); RUN(editCancel); RUN(waitRecalc); RUN(available);
     return ::testutil::finish("spreadsheet_flow_test");
 }

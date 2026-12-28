@@ -120,7 +120,7 @@ senza nome. Mancano: SEQ, SORT, DELETE/INSERT di righe e colonne, CLEAR,
 comandi Cell…, FORMAT, CONDIT, GRAPH, CALC, STORE/RECALL, CSV, Auto Save,
 Show Cell, Move, GRAB, S-SHEET in MEMORY, S-SHT in Geometry.
 
-## 4. Tabella di parità SS-01…SS-134
+## 4. Tabella di parità SS-01…SS-138
 
 Stato nella v1.28.0: **F** fatto, **P** parziale, **M** manca. Test: **N** =
 `spreadsheet_test` (nucleo puro, fase 2, con il riferimento Python), **I** =
@@ -326,9 +326,16 @@ confermare su una fx-CG50 (§9).
 | SS-133 | — | Registro: `missing` vuoto, icona senza triangolo; Pico 2 W invariato | M | `architecture_test`; I `available` |
 | SS-134 | 9-1 | Memory ERROR oltre i limiti della scheda (§5.5), foglio intatto | F | N `cellLimits` |
 
-Le voci SS-135…SS-150 sono **riservate** a quelle che la fase 2 o la fase 3
-dovessero scoprire. La copertura si conta su quelle scritte: **134** alla
-fine della fase 1.
+### 4.14 Voci scoperte durante lo sviluppo (fasi 2–4)
+
+| Voce | Pag. | Comportamento atteso | v1.28.0 | Test |
+|---|---|---|---|---|
+| SS-135 | — | Una modifica lunga (FORMAT, FILL, PASTE, INSERT… su tutto il foglio) gira a passi con la percentuale; **AC** la annulla e il foglio resta com'era (Q11) | M | N `recalcSteps`; I `editCancel` |
+| SS-136 | — | Un foglio più grande del record resta sulla scheda: nel record il nome, all'ingresso si rilegge; senza scheda non si può modificare né perdere (Q12) | M | N `sectionV2`; I `largeSheet` |
+| SS-137 | 3-5, 9-34 | I colori dei singoli dati di una lista restano nel record (sezione `0x0002`) e si vedono nell'editor di Statistics (Q22) | M | N `storeColors`; I `storeList` |
+| SS-138 | 9-5 | GRAPH, CALC, STORE, SEQ, CSV SAVE·AS e una costante che cita celle, chiesti durante un ricalcolo, aspettano che finisca (con la percentuale) e leggono i valori nuovi; AC ferma il ricalcolo e l'azione | M | I `waitRecalc` |
+
+La copertura si conta su **138** voci: 134 della fase 1 e 4 aggiunte.
 
 ## 5. Decisioni tecniche (risposte scritte)
 
@@ -365,7 +372,7 @@ da un numero 1–999 è sempre un riferimento, anche dopo un nome di funzione o
 prima di un'altra lettera (`sinA1`, `A1B2`), come sulla calcolatrice dove i
 tasti si leggono uno a uno. Un numero di riga oltre 999 è Syntax ERROR.
 
-**Q7 — Immissione.** ↑ e ↓ durante l'immissione confermano e si spostano,
+**Q7 — Immissione.** OPTN apre il CATALOG e VARS le variabili. ↑ e ↓ durante l'immissione confermano e si spostano,
 EXE su una cella ferma la apre in modifica, DEL la svuota: estensioni della
 Base che il manuale non contraddice. Un'immissione cancellata del tutto
 svuota il contenuto.
@@ -419,7 +426,7 @@ la copia sulla scheda.
 
 | # | Regola |
 |---|---|
-| A1 | Il file si scrive **solo se il foglio è cambiato** dopo l'ultima scrittura (cella, formato, condizione, impostazioni del grafico; il ricalcolo, il cursore e lo scorrimento non contano) |
+| A1 | Il file si scrive **solo se il foglio è cambiato** dopo l'ultima scrittura (cella, formato, condizione, impostazioni del grafico; il ricalcolo automatico, il cursore e lo scorrimento non contano, RECALCS sì) |
 | A2 | Quando: uscendo dalla modalità, prima di NEW e OPEN, e dopo **30 s** senza tasti con modifiche in sospeso, al più **una volta al minuto** |
 | A3 | Come: `writeAtomic` (file temporaneo riletto e verificato): resta sempre il file vecchio o il nuovo. L'Auto Save a riposo scrive a passi, la tastiera risponde |
 | A4 | SD assente, piena, protetta o estratta: il foglio resta «da salvare» nel record, un avviso breve, «!» accanto al nome; nuovo tentativo alla regola A2 seguente (a riposo ogni minuto). Nessun dato si perde: anche spegnendo il foglio è nel record |
@@ -521,7 +528,8 @@ celle vuote finiscono in fondo (V).
 LIST; F5 CALC da FILE › RECALCS; EDIT › SELECT da CLIP.
 
 **Q28 — GO** di JUMP e GRAB accetta anche un intervallo (`A1:C5`), che
-seleziona: estensione.
+seleziona: estensione. Dopo un salto torna la barra principale (o EDIT con
+PASTE, se si sta incollando).
 
 **Q29 — File.** Il nome del file segue la regola dei `.pcsheet` (A–Z, a–z,
 0–9, _, −). La cartella dei CSV è quella del progetto (`PICOCALC/CSV`), senza

@@ -2,7 +2,7 @@
 
 Solo **Pimoroni Pico Plus 2 W**. MENU › **4**. Parità con il capitolo 9 della
 fx-CG50 «Foglio di calcolo» (e 1-37, 3-18…3-20, 10-17, 11-4, 14-64, α-6): voci
-SS-01…SS-134 di
+SS-01…SS-138 di
 [reports/ANALISI_FONTI_v1.29.0.md](reports/ANALISI_FONTI_v1.29.0.md),
 sviluppo in [reports/SVILUPPO_v1.29.0.md](reports/SVILUPPO_v1.29.0.md),
 collaudo in [HARDWARE_TEST_v1.29.0.md](HARDWARE_TEST_v1.29.0.md). Il manuale è

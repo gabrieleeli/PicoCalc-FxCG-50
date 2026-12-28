@@ -1,6 +1,6 @@
 // SPREADSHEET (solo Pimoroni Pico Plus 2 W). v1.17.0: modalita' Base.
 // v1.29.0: parita' con il capitolo 9 della fx-CG50 (descrizione del
-// comportamento, nessun codice, testo o grafica copiati); voci SS-01…SS-134 di
+// comportamento, nessun codice, testo o grafica copiati); voci SS-01…SS-138 di
 // docs/reports/ANALISI_FONTI_v1.29.0.md. In questo file i tasti della griglia:
 //  * barra FILE, EDIT, DELETE, INSERT, CLEAR ▶ GRAPH, CALC, STORE, RECALL, CONDIT;
 //    durante l'immissione GRAB, $, :, If, CELL, RELATNL;
@@ -179,9 +179,15 @@ void stopWork(View& v) {
     v.runner.reset();
     v.task.reset();
     v.done = {};
-    v.modalJob = false;
+    v.modalJob = v.waiting = false;
     v.shownTask.reset();
     v.shownDirty = true;
+}
+bool afterRecalc(View& v, std::function<void()> then) {
+    if (!v.runner.running() || v.modalJob) return false;
+    v.modalJob = v.waiting = true;
+    v.done = [before = std::move(v.done), then = std::move(then)] { if (before) before(); then(); };
+    return true;
 }
 void run(Context& ctx, View& v, std::unique_ptr<step::Task> task, std::string name, std::function<void()> done) {
     stopWork(v);
@@ -214,7 +220,7 @@ bool pump(Context& ctx, View& v) {
     const bool modal = v.modalJob;
     v.runner.reset();
     v.done = {};
-    v.modalJob = false;
+    v.modalJob = v.waiting = false;
     v.shownDirty = true;
     const bool again = modal && v.recalcAgain;
     if (modal) v.recalcAgain = false;
@@ -293,6 +299,9 @@ void commit(Context& ctx, View& v, int dc, int dr) {
     sheet::State& s = st(ctx);
     const std::string text = v.edit.text();
     ctx.ws.apply();
+    // Una costante si fissa adesso: se cita delle celle servono i loro valori nuovi.
+    const bool constant = v.target != Target::Expression && !text.empty() && text[0] != '=' && text[0] != '"' && text != v.original;
+    if (constant && !sheet::references(text).empty() && afterRecalc(v, [&ctx, &v, dc, dr] { commit(ctx, v, dc, dr); })) return;
     if (v.target == Target::Cell) {
         const Ref at = s.cursor;
         const bool same = text == v.original;                      // un numero non toccato tiene tutte le cifre (Q1)
@@ -474,6 +483,7 @@ void openCondition(Context& ctx, View& v) {
     v.screen = sheetui::Screen::Condition;
 }
 void openStat(Context& ctx, View& v, int action) {
+    if (afterRecalc(v, [&ctx, &v, action] { openStat(ctx, v, action); })) return;
     sheet::State& s = st(ctx);
     const Block b = selection(v, s);
     if (!b.single() && !(v.statFilled && v.statBlock == b)) {       // 9-28, 9-30: intervalli dalla selezione nuova (Q19)
@@ -732,11 +742,11 @@ void dispatch(Context& ctx, View& v, const KeyEvent& ev) {
     }
     if (v.runner.running() && v.modalJob) {                        // una modifica in corso: solo AC o EXIT, tutto o niente
         if (ev.is(Key::AC) || ev.is(Key::Exit)) {
-            const bool again = v.recalcAgain;
+            const bool again = v.recalcAgain, waiting = v.waiting;
             stopWork(v);
             v.recalcAgain = false;
             if (again && st(ctx).autoCalc) recalc(ctx, v, {}, false);
-            ctx.toast("Break: annullato");
+            ctx.toast(waiting ? "Break: ricalcolo interrotto" : "Break: annullato");
         }
         return;
     }

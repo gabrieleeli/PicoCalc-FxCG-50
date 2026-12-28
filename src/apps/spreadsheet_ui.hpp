@@ -125,6 +125,7 @@ struct SpreadsheetApp::View {
     std::unique_ptr<step::Task> task;
     std::function<void()> done;
     bool modalJob{false};                                           // la modifica in corso si annulla con AC
+    bool waiting{false};                                            // un'azione aspetta la fine del ricalcolo
     bool recalcAgain{false};                                        // un ricalcolo interrotto da una modifica
     std::string jobName;
     std::size_t circular{0};
@@ -170,6 +171,9 @@ void edit(Context& ctx, View& v, std::unique_ptr<sheet::EditTask> task, const ch
 void changed(Context& ctx, View& v, std::vector<Ref> formulas, bool recalcAll = false);
 void touched(Context& ctx, View& v);                                // modifica senza ricalcolo (formati, grafici)
 void recalc(Context& ctx, View& v, std::vector<Ref> only, bool announce, bool manual = false);
+// Chi legge i valori (GRAPH, CALC, STORE, SEQ, CSV, una costante con riferimenti) aspetta
+// la fine del ricalcolo: vero se `then` e' stato rimandato. AC ferma il ricalcolo e lo lascia perdere.
+bool afterRecalc(View& v, std::function<void()> then);
 bool pump(Context& ctx, View& v);                                   // un passo del lavoro in corso
 void clearSelection(View& v);
 

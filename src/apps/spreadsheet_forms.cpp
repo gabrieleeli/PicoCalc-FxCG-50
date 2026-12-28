@@ -240,6 +240,7 @@ void recalled(Context& ctx, View& v, Ref first, const sheet::Values& x) {
     changed(ctx, v, {});
 }
 void runForm(Context& ctx, View& v) {
+    if (afterRecalc(v, [&ctx, &v] { runForm(ctx, v); })) return;
     sheet::State& s = st(ctx);
     ctx.ws.apply();
     auto close = [&] { v.screen = Screen::Grid; v.formKind = FormKind::None; clearSelection(v); };
@@ -616,20 +617,18 @@ void filesKey(Context& ctx, View& v, const KeyEvent& ev) {
     }
     ctx.toast("Salvato " + file);
 }
-void csvKey(Context& ctx, View& v, const KeyEvent& ev) {
-    if (v.csv.key(ev) != 1) return;
-    const std::string name = v.csv.name();
-    ctx.ws.apply();
-    if (v.csvSaving) {                                             // 9-4: i valori mostrati, senza ricalcolare
-        auto task = std::make_unique<sheet::CsvSaveTask>(st(ctx).sheet, csv::formatOf(ctx.ws));
-        const sheet::CsvSaveTask* t = task.get();
-        run(ctx, v, std::move(task), "CSV", [&ctx, t, name] {
-            const files::Status s = csv::save(storageOf(ctx), name, t->text());
-            if (s != files::Status::Ok) storageError(s);
-            ctx.toast("Salvato " + name + ".csv");
-        });
-        return;
-    }
+namespace {
+void saveCsv(Context& ctx, View& v, const std::string& name) {      // 9-4: i valori mostrati, senza ricalcolare
+    if (afterRecalc(v, [&ctx, &v, name] { saveCsv(ctx, v, name); })) return;
+    auto task = std::make_unique<sheet::CsvSaveTask>(st(ctx).sheet, csv::formatOf(ctx.ws));
+    const sheet::CsvSaveTask* t = task.get();
+    run(ctx, v, std::move(task), "CSV", [&ctx, t, name] {
+        const files::Status s = csv::save(storageOf(ctx), name, t->text());
+        if (s != files::Status::Ok) storageError(s);
+        ctx.toast("Salvato " + name + ".csv");
+    });
+}
+void loadCsv(Context& ctx, View& v, const std::string& name) {
     std::vector<std::uint8_t> bytes;
     const files::Status s = csv::load(storageOf(ctx), name, bytes);
     if (s != files::Status::Ok) storageError(s);
@@ -645,5 +644,13 @@ void csvKey(Context& ctx, View& v, const KeyEvent& ev) {
         v.circular = 0;
         changed(ctx, v, {});
     });
+}
+} // namespace
+void csvKey(Context& ctx, View& v, const KeyEvent& ev) {
+    if (v.csv.key(ev) != 1) return;
+    const std::string name = v.csv.name();
+    ctx.ws.apply();
+    if (v.csvSaving) saveCsv(ctx, v, name);
+    else loadCsv(ctx, v, name);
 }
 } // namespace fx::app::sheetui
