@@ -670,6 +670,10 @@ nuove 318–339.
 
 ## 4. Collaudo fisico
 
+Per primo il collaudo breve
+[docs/HARDWARE_TEST_ESSENZIALE.md](docs/HARDWARE_TEST_ESSENZIALE.md) (E-01…E-14,
+nessun esito ancora ricevuto); poi la procedura completa.
+
 Resta prioritario appena la PicoCalc è disponibile: HW-01…HW-440 (log USB
 dall'accensione, righe `[psram]`, `[flash]`, `[mem]`, `[DIAG]`, `[fault]`,
 foto). Per la v1.17.0 in particolare: la coroutine di Python sul Cortex-M33

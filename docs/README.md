@@ -7,6 +7,7 @@
 | [reports/ANALISI_FONTI_v1.28.0.md](reports/ANALISI_FONTI_v1.28.0.md) | v1.28.0: Financial, esempi del capitolo 7 (X1–X9), voci FN-01…FN-105 (menu, SET UP, grafici, nove pagine, funzioni di Run-Matrix e Program, integrazioni), decisioni Q1–Q21, differenze D1–D10, formule, tolleranze, voci da confermare V1–V5 |
 | [reports/SVILUPPO_v1.28.0.md](reports/SVILUPPO_v1.28.0.md) | v1.28.0: che cosa cambia e dove, copertura FN-01…FN-105 con i test, decisioni Q22–Q27, errori E1–E5 con i test, tempi, firmware e memoria, cancello |
 | [FINANCIAL.md](FINANCIAL.md) | v1.28.0 (Plus): guida di Financial alla parità: menu, SET UP, pagine, grafici, metodi iterativi, funzioni di Run-Matrix e Program, file, differenze |
+| [HARDWARE_TEST_ESSENZIALE.md](HARDWARE_TEST_ESSENZIALE.md) | **da fare per primo**: collaudo breve della v1.28.0 sulla PicoCalc (avvio, display, tastiera, DIAG, microSD, salvataggio; E-01…E-14) |
 | [HARDWARE_TEST_v1.28.0.md](HARDWARE_TEST_v1.28.0.md) | collaudo della v1.28.0: aggiornamento, Pico 2 W invariato, menu e grafici, pagine, confronti con una fx-CG50 (V1–V5), Run-Matrix e Program, file e ritorno alla v1.27.0 (HW-485…HW-506) |
 | [releases/v1.28.0.md](releases/v1.28.0.md) | note di rilascio della v1.28.0 |
 | [reports/ANALISI_FONTI_v1.27.0.md](reports/ANALISI_FONTI_v1.27.0.md) | v1.27.0: Conic Graphs, i 30 modelli RECT/POL/PARAM con la fonte e la certezza, voci CG-01…CG-75 (liste, coefficienti, Modify, grafico, G-Solve, integrazioni), decisioni Q1–Q21, differenze D1–D9, formule, risposte del proprietario |
