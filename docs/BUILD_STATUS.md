@@ -1,9 +1,48 @@
-# Build status — v1.29.0 (Spreadsheet alla parità sulla Plus; Raspberry Pi Pico 2 W congelato)
+# Build status — v1.30.0 (Picture Plot alla parità sulla Plus; Raspberry Pi Pico 2 W congelato)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.29.0" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.30.0" descrivono le build delle versioni precedenti.
 
-## v1.29.0 — branch `claude/inspiring-dirac-tenqdj`
+## v1.30.0 — branch `claude/wizardly-johnson-yinzzg`
+
+Build con `scripts/build.sh --board <scheda>` (Release, `-O2` con gli elenchi
+`-Os` della v1.29.0 più `picture_plot_list.cpp`), Pico SDK 2.2.0,
+`gcc-arm-none-eabi` 13.2.1. Novità solo sulla Plus
+([reports/SVILUPPO_v1.30.0.md](reports/SVILUPPO_v1.30.0.md)): Picture Plot alla
+parità (Available), `GraphHost` in GraphApp, `StatSource::drawFit`, `.pcplot` e
+sezione `0x0111` versione 2, flipbook `.pcbook`. **Nessuna prova su hardware.**
+
+> **Raspberry Pi Pico 2 W congelato**: 1 957 784 byte, **identico alla v1.29.0**
+> salvo la versione: **8 byte** diversi, le cifre «29» → «30» nelle quattro
+> stringhe di «1.29.0» (build di riferimento dello stesso giorno, da `990d88f`;
+> con `VERSION` ancora 1.29.0 l'immagine era identica byte per byte); i **6 119
+> simboli di `arm-none-eabi-nm` agli stessi indirizzi**. 55/55 test; le 417
+> schermate di tutti gli script uguali pixel per pixel tra i simulatori compilati
+> da `990d88f` e da questo codice, salvo la 295 (le cifre della versione).
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (8 612 864 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 916 288 byte) |
+| Partizione | invariata (0x000000–0xEFBFFF, record 0xEFF000) | 2 MB, invariata |
+| Immagine flash | **4 305 960 byte** (`__flash_binary_end` = `0x1041B428`) = 27 % della partizione; budget 90 % = 14 141 030 B: restano **9 835 070 B**; **+66 240 byte** sulla v1.29.0 (4 239 720 B) | **1 957 784 byte**, come la v1.29.0 |
+| RAM statica | **+256 B** (318 368 B di `.data/.bss`): stato di Picture Plot nel Workspace | invariata |
+| Frame di stack | massimo invariato `conicmath::recognize` **4 576 B**; il più grande nuovo `ppui::openSetup` **1 544 B**, poi `ppui::drawAxtrans` 576 B | invariati |
+| Warning | **nessuno** del compilatore | nessuno |
+| SHA-256 dell'UF2 locale | `b506089cf1d9277db32051f088bfbb03378b455ccbc93537815de5cba95ae3fa` | `a48024b797e768bc313b4b23d80706a53d236009cc826b9487200b22d72c5695` |
+
+### Test
+
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | **109/109** (nuovi: `picture_plot_test` 902 controlli, `picture_plot_flow_test` 1 559, `picture_plot_reference_py`, `pict_tool_py`; `architecture_test` 4 192) | **55/55** (`architecture_test` 2 751) |
+| AddressSanitizer + UBSan (`--sanitize`) | **109/109**, nessun rapporto | **55/55** |
+| ThreadSanitizer (`--tsan`) | superato (`mem_pools_tsan`) | superato |
+| Relay AI (Python, `unittest`) | 15/15 | — |
+| Fuzzing (≥ 300 s per harness nuovo o toccato) | `fuzz_pictplot` nuovo 1 508 e 1 769 esecuzioni (308 s, 317 s), `fuzz_modes` 4 360 693 (306 s), `fuzz_workspace` 1 192 193 (304 s), `fuzz_eactivity` 1 329 (309 s) e 3 752 232 sui soli documenti (303 s), `fuzz_ui` 10 974 (307 s), `fuzz_dual` 14 192 (318 s), `fuzz_stats` 1 493 783 (308 s), `fuzz_sheetui` 10 839 (306 s), `fuzz_typedfile` 74 818 147 (305 s). **Nessun crash, timeout o artefatto** sul codice finale (un giro precedente di `fuzz_modes` ha trovato E1, corretto) | — |
+| Compatibilità | sezione `0x0111` v1 e `.pcplot` v1 letti (`sectionV1`, `fileV1`, `fileV1BadWindow`); un record della v1.30.0 passato dalla v1.29.0 torna uguale (Picture Plot, variabili, liste) | record della v1.29.0 come prima |
+| Simulatore (`tools/sim_compare.py`) | **450 identiche a `docs/screenshots`**: 412 identiche alla v1.29.0, 32 nuove (435–466, `picture_plot_v130.txt`), 6 rifatte per un cambiamento voluto (105, 351, 432 MEMORY con PICTPLOT; 145 Picture Plot alla parità, con `base_v117.txt` adattato; 172 menu senza il triangolo di Picture Plot; 295 la versione) | 417 schermate: 416 identiche alla v1.29.0, la 295 diversa solo nelle cifre della versione |
+
+## v1.29.0 — branch `claude/inspiring-dirac-tenqdj` (PR #13, unita in `main`)
 
 Build con `scripts/build.sh --board <scheda>` (Release, `-O2` con gli elenchi
 `-Os` della v1.28.0 più i tre sorgenti del controller di Spreadsheet), Pico SDK
