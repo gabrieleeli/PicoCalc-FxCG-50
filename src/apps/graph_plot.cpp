@@ -20,9 +20,11 @@
 // v1.30.0: dentro Picture Plot gli SKETCH e il colore di SKETCH sono dell'ospite (GraphHost).
 #define FX_SKETCH(ctx) (host_ ? hostSketch_ : (ctx).ws.graph.sketch)
 #define FX_SKETCH_COLOR(ctx) sketchColor(ctx)
+#define FX_SKETCH_COLOR_GS(ctx) sketchColor(ctx)
 #else
 #define FX_SKETCH(ctx) ((ctx).ws.graph.sketch)
 #define FX_SKETCH_COLOR(ctx) ((ctx).ws.graph.settings.plotColor)
+#define FX_SKETCH_COLOR_GS(ctx) gs.plotColor          // dove c'e' il riferimento locale gs: lo stesso codice della v1.29.0
 #endif
 namespace fx::app {
 using namespace ui::theme;
@@ -646,14 +648,14 @@ void GraphApp::drawOverlays(Context& ctx, gfx::Canvas& c) {
         if (havePoint1_) {
             const int x1 = static_cast<int>(std::lround(vp.screenX(p1x_))), y1 = static_cast<int>(std::lround(vp.screenY(p1y_)));
             if (action_ == Action::ZoomBox) c.dottedRect(std::min(x1, px_), std::min(y1, py_), std::abs(px_ - x1) + 1, std::abs(py_ - y1) + 1, Ink);
-            else if (action_ == Action::FLine) c.dashedLine(x1, y1, px_, py_, graphColor(FX_SKETCH_COLOR(ctx)));
+            else if (action_ == Action::FLine) c.dashedLine(x1, y1, px_, py_, graphColor(FX_SKETCH_COLOR_GS(ctx)));
             else if (action_ == Action::Circle) {
                 const double r = std::hypot(x - p1x_, y - p1y_);
-                c.ellipse(x1, y1, std::max(1, static_cast<int>(std::lround(r / vp.xdot()))), std::max(1, static_cast<int>(std::lround(r / vp.ydot()))), graphColor(FX_SKETCH_COLOR(ctx)));
+                c.ellipse(x1, y1, std::max(1, static_cast<int>(std::lround(r / vp.xdot()))), std::max(1, static_cast<int>(std::lround(r / vp.ydot()))), graphColor(FX_SKETCH_COLOR_GS(ctx)));
             }
         }
         if (action_ == Action::Pen && pen_.size() >= 4)
-            for (std::size_t i = 2; i + 1 < pen_.size(); i += 2) mathSegment(c, vp, pen_[i - 2], pen_[i - 1], pen_[i], pen_[i + 1], penFor(gs.sketchLine, false), graphColor(FX_SKETCH_COLOR(ctx)));
+            for (std::size_t i = 2; i + 1 < pen_.size(); i += 2) mathSegment(c, vp, pen_[i - 2], pen_[i - 1], pen_[i], pen_[i + 1], penFor(gs.sketchLine, false), graphColor(FX_SKETCH_COLOR_GS(ctx)));
         c.resetClip();
         cross(px_, py_, action_ == Action::Pan && panGrab_ ? Accent : Error);
         if (gs.coord) bottomText_ = "X=" + value(x, df) + "  Y=" + value(y, df);
@@ -1140,7 +1142,7 @@ void GraphApp::traceKey(Context& ctx, const KeyEvent& ev) {
             // E1: Sketch Line and Plot/LineCol of the Setup, or the FORMAT of the operation (manual 5-52, 5-53).
             if (kParity) {
                 const GraphSettings& gs = ctx.ws.graph.settings;
-                s.color = sketchFormatSet_ ? sketchFormat_.color : FX_SKETCH_COLOR(ctx);
+                s.color = sketchFormatSet_ ? sketchFormat_.color : FX_SKETCH_COLOR_GS(ctx);
                 s.style = sketchFormatSet_ ? sketchFormat_.style : gs.sketchLine;
             }
             s.x0 = x; s.y0 = y;
@@ -1252,7 +1254,7 @@ void GraphApp::pointerKey(Context& ctx, const KeyEvent& ev) {
 // elements drawn next in the same operation.
 void GraphApp::sketchFormatOpen(Context& ctx) {
     const GraphSettings& gs = ctx.ws.graph.settings;
-    if (!sketchFormatSet_) sketchFormat_ = {FX_SKETCH_COLOR(ctx), gs.sketchLine};
+    if (!sketchFormatSet_) sketchFormat_ = {FX_SKETCH_COLOR_GS(ctx), gs.sketchLine};
     openFormat(ctx, -1, -2);
 }
 
@@ -1271,7 +1273,7 @@ void GraphApp::pointerDone(Context& ctx) {
     const double x = vp.mathX(px_), y = vp.mathY(py_);
     const GraphSettings& gs = ctx.ws.graph.settings;
     SketchItem s;
-    s.color = sketchFormatSet_ ? sketchFormat_.color : FX_SKETCH_COLOR(ctx);
+    s.color = sketchFormatSet_ ? sketchFormat_.color : FX_SKETCH_COLOR_GS(ctx);
     s.style = sketchFormatSet_ ? sketchFormat_.style : gs.sketchLine;
     s.x0 = x; s.y0 = y;
     switch (action_) {

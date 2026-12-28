@@ -15,6 +15,7 @@
 #include "test_util.hpp"
 #include "typed_files.hpp"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -1204,6 +1205,24 @@ void recordRoundTrip(Rig& r) {                                      // PP-111 (W
     auto back = std::make_unique<Workspace>();
     CHECK(deserializeWorkspace(blob.data(), blob.size(), *back) && back->pictplot == S(r));
 }
+// Tempi del disegno sul PC (rapporto SVILUPPO §6; sul Cortex-M33 HW-536, HW-546): la schermata
+// con l'immagine e 999 punti, AXTRANS con 999 punti. Solo misure, nessun limite.
+void drawTime(Rig& r) {
+    fresh(r);
+    for (std::size_t k = 0; k < pplot::MaxPoints; ++k) pplot::addPoint(S(r), -6 + 12.0 * static_cast<double>(k) / 999, std::sin(static_cast<double>(k)), 0);
+    auto time = [&](const char* what) {
+        r.fw.draw(board::graphics());
+        const auto t0 = std::chrono::steady_clock::now();
+        for (int i = 0; i < 20; ++i) app(r)->draw(r.fw.apps().context(), board::graphics());
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / 20;
+        std::printf("drawTime %s: %.3f ms\n", what, ms);
+        CHECK(ms > 0);
+    };
+    time("schermata, immagine e 999 punti");
+    optn(r, 2, pk::F1); r.key(pk::F1);
+    time("AXTRANS T-Y, 999 punti");
+    r.key(EXIT); r.key(EXIT);
+}
 } // namespace
 
 int main() {
@@ -1227,6 +1246,6 @@ int main() {
     fadeSlider(*r); fadeExample(*r); fadeDraw(*r); fadeSaved(*r);
     tracePlots(*r); traceFormat(*r); zoom(*r); vwin(*r); sketch(*r); gsolve(*r); pan(*r); pictureStore(*r);
     setupScreen(*r); settingsFromFile(*r); settingsCalculator(*r);
-    graphBackground(*r); stripPicturePlot(*r); memoryPictplot(*r); recordRoundTrip(*r);
+    graphBackground(*r); stripPicturePlot(*r); memoryPictplot(*r); recordRoundTrip(*r); drawTime(*r);
     return testutil::finish("picture_plot_flow_test");
 }

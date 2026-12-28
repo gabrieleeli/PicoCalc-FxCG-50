@@ -462,6 +462,23 @@ void fileRoundTrip() {
     CHECK(pplot::companionPath("PICOCALC/PICT/GIRO.pcbook") == "PICOCALC/PICT/GIRO.pcplot");
     CHECK(pplot::companionPath("PICOCALC/PICT.D/SENZA") == "PICOCALC/PICT.D/SENZA.pcplot");
 }
+// E1 (fuzz_modes): un .pcplot v1 con una finestra che la V-Window rifiuta si apre con la
+// V-Window iniziale e si riscrive in v2 che si rilegge uguale.
+std::vector<std::uint8_t> crashModes() {
+    std::ifstream f(std::string(FXAI_SOURCE_ROOT) + "/tests/fixtures/fuzz/fuzz_modes_pictplot_view_1.bin", std::ios::binary);
+    return std::vector<std::uint8_t>((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+}
+void fileV1BadWindow() {
+    const auto raw = crashModes();
+    CHECK(raw.size() > 1 && raw[0] % 16 == 6);
+    pplot::State f;
+    CHECK(pplot::decodeFile(raw.data() + 1, raw.size() - 1, 2, f));
+    CHECK(f.view == ViewWindow{});
+    for (std::size_t k = 0; k < f.regXY.ncoef; ++k) CHECK(std::isfinite(f.regXY.coef[k]));
+    const auto b = pplot::encodeFile(f);
+    pplot::State g;
+    CHECK(pplot::decodeFile(b.data(), b.size(), 2, g) && g == f);
+}
 // PP-14, Q7: .pcplot v1 della v1.17.0.
 void fileV1() {
     auto body = v1Body("PICT02.pcpict", 2, false);
@@ -528,6 +545,6 @@ int main() {
     recolorAll(); recolorOne(); editCoordinate(); deleteBottom(); recallColumn();
     axtransWind(); axtransPoints(); axtransTWindow(); axtransSettings(); axtransTransforms(); cutoutClamp();
     fadeClamp(); fadePixel(); sharedSettings();
-    sectionV2(); sectionV1(); fileRoundTrip(); fileV1(); bookFormat(); bookFrames(); toolFixtures();
+    sectionV2(); sectionV1(); fileRoundTrip(); fileV1(); fileV1BadWindow(); bookFormat(); bookFrames(); toolFixtures();
     return testutil::finish("picture_plot_test");
 }

@@ -5,6 +5,9 @@
 #include "graph3d_model.hpp"
 #include "expression.hpp"
 #include "eactivity.hpp"
+#if FXAI_MODE_PICTUREPLOT
+#include "picture_plot.hpp"
+#endif
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -40,6 +43,26 @@ static const unsigned char f1140[] = {
 };
 int main(int, char** argv) {
     std::string out = argv[1];
+#if FXAI_MODE_PICTUREPLOT
+    // v1.30.0: semi di fuzz_pictplot (sezione, compagno, flipbook) e un record con Picture Plot
+    {
+        Workspace wp;
+        pplot::State& s = wp.pictplot;
+        s.path = "PICOCALC/PICT/A.pcpict"; s.kind = pplot::Kind::Picture; s.everOpened = true;
+        for (int k = 0; k < 4; ++k) pplot::addPoint(s, k * 0.5, 2 - k * 0.3, 0);
+        s.tStart = 1; s.tStep = 1.5; s.fade = 20; s.ax.layout = pplot::Layout::Cutout; s.ax.cutout = 16;
+        std::vector<std::uint8_t> sec{0x00};
+        pplot::encode(s, sec);
+        put(out + "/pp/section", sec.data(), sec.size());
+        std::vector<std::uint8_t> file{0x01};
+        const auto f = pplot::encodeFile(s);
+        file.insert(file.end(), f.begin(), f.end());
+        put(out + "/pp/file", file.data(), file.size());
+        const auto rp = serializeWorkspace(wp); put(out + "/ws/pictplot", rp.data(), rp.size());
+        const unsigned char keys[][12] = {{0x40, 0x26, 0x26, 0x22, 0x0D, 0x27, 0x27, 0x0D, 0x26}, {0x41, 0x26, 0x26, 0x1C, 0x13, 0x26, 0x0E, 0x14, 0x0C, 0x1A}};
+        put(out + "/pp/ui0", keys[0], 9); put(out + "/pp/ui1", keys[1], 10);
+    }
+#endif
     put(out + "/ws/f6", f6, sizeof f6); put(out + "/ws/f8", f8, sizeof f8); put(out + "/ws/f9", f9, sizeof f9);
     put(out + "/ws/f10", f10, sizeof f10); put(out + "/ws/f11", f11, sizeof f11); put(out + "/ws/f11r", f11r, sizeof f11r); put(out + "/ws/f12", f12, sizeof f12);
     put(out + "/ws/f1131", f1131, sizeof f1131);

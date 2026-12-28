@@ -110,13 +110,16 @@ bool readV1(codec::Reader& r, State& t, std::string& background) {
         t.points.push_back(p);
     }
     if (!r.ok) return false;
-    t.view = v;
+    // E1 (fuzz_modes): la v1.17.0 accettava finestre che la V-Window non accetta (larghezza
+    // troppo piccola): allora la V-Window iniziale, i punti restano (si risalva in v2).
+    t.view = validateView(v).empty() ? v : ViewWindow{};
     // La regressione della Base (tipi 0..8 = stats::Reg) diventa disegnata (Q7).
     if (reg >= 0 && t.points.size() >= 2) {
         try {
             std::vector<double> xs, ys;
             regressionData(t, false, xs, ys);
             t.regXY = Drawn::of(stats::fit(static_cast<stats::Reg>(reg), xs, ys));
+            for (std::size_t i = 0; i < t.regXY.ncoef; ++i) if (!std::isfinite(t.regXY.coef[i])) t.regXY = Drawn{};
         } catch (const std::bad_alloc&) { throw; } catch (...) { t.regXY = Drawn{}; }
     }
     return true;
