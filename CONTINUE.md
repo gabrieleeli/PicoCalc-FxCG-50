@@ -2,13 +2,17 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
+> **v1.29.0 IN CORSO — Spreadsheet alla parità (capitolo 9), solo sulla
+> Pimoroni Pico Plus 2 W.** Branch **`claude/inspiring-dirac-tenqdj`**, base
+> `main` = `8ea7717` (merge della PR #12 della v1.28.0). Il punto di ripresa è
+> la §2.0.
+>
 > **v1.28.0 FATTA — Financial alla parità (capitolo 7), Available, solo
-> sulla Pimoroni Pico Plus 2 W.** Branch **`claude/bold-planck-gk3piw`**
-> (fasi 0–5, base `main` = `800b325`, merge della PR #11 della v1.27.0);
-> **PR #12 aperta**; tag e release `v1.28.0` **da fare dopo il merge** con
-> `release.yml` (da questo ambiente il push dei tag e la creazione delle
-> release sono rifiutati). Prossima: **Spreadsheet v1.29.0**. Il punto di ripresa è la
-> §2.2.
+> sulla Pimoroni Pico Plus 2 W.** Branch `claude/bold-planck-gk3piw`,
+> **unita in `main` con la PR #12** (`8ea7717`). Il **tag e la release
+> `v1.28.0` non esistono ancora** (controllato il 28 dicembre 2026 con
+> `git ls-remote --tags` e l'elenco delle release: l'ultimo è `v1.27.0`): li
+> crea il proprietario con `release.yml`, azione «publish», da `main`.
 >
 > **v1.27.0 FATTA — Conic Graphs alla parità (5-48/5-49, 5-59…5-61, Modify
 > 5-36…5-38), Available, solo sulla Pimoroni Pico Plus 2 W.** Branch
@@ -124,8 +128,8 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.25.0 | **geometria analitica completa del piano in Geometry** (scelta del proprietario al posto di Dyna Graph): punti notevoli, rette e circonferenze da equazione, tangenti, fasci, coniche, luoghi, Formule | **fatta** (PR #9 unita, `5f6a30a`, tag `v1.25.0`) |
 | v1.26.0 | **Dyna Graph** (5-42…5-44): BUILT-IN, Locus, Dynamic Graph Memory → Available | **fatta** (PR #10 unita, `9f24db2`, tag `v1.26.0`) |
 | v1.27.0 | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38) sul modulo comune `fx::conicmath`: RECT, POL, PARAM, MODIFY, FORMAT, G-SOLVE per tipo → Available | **fatta** (PR #11 unita, `800b325`, tag `v1.27.0`) |
-| v1.28.0 | **Financial** (cap. 7): nove pagine, SET UP (Payment, Date Mode, Periods/YR., Graph Color), GRAPH e TRACE, Cost/Sell/Margin, Depreciation, Bond, anno di 360 giorni, funzioni di Run-Matrix e Program → Available | **fatta** (PR #12 dal branch `claude/bold-planck-gk3piw`; tag e release dopo il merge) |
-| **v1.29.0** | **Spreadsheet** (cap. 9) | **la prossima** |
+| v1.28.0 | **Financial** (cap. 7): nove pagine, SET UP (Payment, Date Mode, Periods/YR., Graph Color), GRAPH e TRACE, Cost/Sell/Margin, Depreciation, Bond, anno di 360 giorni, funzioni di Run-Matrix e Program → Available | **fatta** (PR #12 unita, `8ea7717`; tag e release `v1.28.0` ancora da pubblicare) |
+| **v1.29.0** | **Spreadsheet** (cap. 9) alla parità → Available | **in corso** (branch `claude/inspiring-dirac-tenqdj`) |
 | v1.30.0… | Picture Plot, Memory/System/Link, Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
@@ -397,7 +401,39 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.0 Stato del branch `claude/bold-planck-gk3piw` (v1.28.0, Financial)
+### 2.0 Stato del branch `claude/inspiring-dirac-tenqdj` (v1.29.0, Spreadsheet)
+
+Obiettivo: **Spreadsheet alla parità completa** con la fx-CG50 (capitolo 9
+«Foglio di calcolo») → Available, solo sulla Pimoroni Pico Plus 2 W; Pico 2 W
+congelato (immagine identica alla v1.28.0 salvo i byte della versione e della
+data, `architecture_test` con le 23 modalità). Base `main` = `8ea7717` (merge
+della PR #12). Fonte: Guida dell'utilizzatore fx-CG50 in italiano (software
+3.00), capitolo 9 (PDF 361–396), 1-37 (PDF 44), 3-18…3-20 (PDF 133–135),
+capitolo 6 (grafici e calcoli), 10-17 (PDF 413), 11-4 (PDF 423), 14-64 (PDF
+520), α-6 (PDF 558); letta dalla storia di git (`b527364`) solo nello
+scratchpad come descrizione del comportamento, **mai ricommittata**.
+
+Build di riferimento della v1.28.0 (fase 0) nel worktree separato
+`/home/user/ref128` (`8ea7717`), senza warning del compilatore:
+
+| Scheda | Immagine | SHA-256 dell'UF2 |
+|---|---|---|
+| Pimoroni Pico Plus 2 W | **4 081 280 B** (margine al 90 %: 10 059 750 B) | `0b378b71788d025f0711f3503eb66c3b58cae5cc6d722a788f0b8cb92490da74` |
+| Raspberry Pi Pico 2 W | **1 957 784 B** | `0df1c0c68c5bd909a8f7ab3d21c2078e1ee6514bdd18721e16eb59b5e329de3e` |
+
+Le dimensioni sono quelle di BUILD_STATUS della v1.28.0; gli SHA-256 cambiano
+rispetto a BUILD_STATUS perché l'immagine contiene la data di compilazione.
+
+| Fase | Che cosa | Stato |
+|---|---|---|
+| 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero (PR #12 unita, tag `v1.28.0` non pubblicato), build di riferimento | fatta |
+| 1 | `docs/reports/ANALISI_FONTI_v1.29.0.md` | da fare |
+| 2 | nucleo puro, `spreadsheet_test`, riferimento Python | da fare |
+| 3 | controller, integrazioni, `spreadsheet_flow_test` | da fare |
+| 4 | cancello | da fare |
+| 5 | chiusura | da fare |
+
+### 2.0ter Stato del branch `claude/bold-planck-gk3piw` (v1.28.0 fatta, unita con la PR #12)
 
 Obiettivo: **Financial alla parità completa** con la fx-CG50 (capitolo 7
 «Calcoli finanziari») → Available, solo sulla Pimoroni Pico Plus 2 W; Pico 2 W
@@ -565,21 +601,17 @@ nuove 318–339.
    `v1.26.0` (note in `docs/releases/v1.26.0.md`) con `release.yml`.
 2. **v1.27.0 — Conic Graphs**: fatta (§2.0bis), unita in `main` con la PR
    #11 (`800b325`); tag e release `v1.27.0` pubblicati.
-3. **v1.28.0 — Financial**: fatta (§2.0), **PR #12** aperta dal branch
-   `claude/bold-planck-gk3piw`. **Da fare dal proprietario**: merge della PR
-   #12, poi Actions › «Build, test e release» › Run workflow da `main` con
-   **publish** (crea il tag `v1.28.0` sul commit di `main` e la release con
+3. **v1.28.0 — Financial**: fatta (§2.0ter), unita in `main` con la **PR
+   #12** (`8ea7717`). **Da fare dal proprietario**: Actions › «Build, test e
+   release» › Run workflow da `main` con **publish** (crea il tag `v1.28.0` sul commit di `main` e la release con
    `docs/releases/v1.28.0.md` e gli UF2 compilati dalla stessa run). Da
    questo ambiente il push dei tag è rifiutato dal proxy e la creazione delle
    release non è permessa (HTTP 403). La prima CI della PR #12 è fallita su
    `financial_reference_py` (E6: `.inc` dipendente da numpy e dalla versione
    di Python), corretto. Il pacchetto locale della release
    (commit `4033651`): UF2 Plus `121eff91…`, Pico 2 W `388ac8d4…`.
-4. **v1.29.0 — Spreadsheet** (cap. 9): tabella di parità prima del codice
-   (SEQ, SORT, CellIf/CellProd, formattazione condizionale, GRAPH e CALC dalle
-   celle…, da verificare sul manuale); schermate dalla **399**, prove su
-   hardware dalla **HW-507**; il Pico 2 W resta congelato. Build di
-   riferimento della v1.28.0 in un worktree separato come nella fase 0.
+4. **v1.29.0 — Spreadsheet** (cap. 9): **in corso** (§2.0); schermate dalla
+   **399**, prove su hardware dalla **HW-507**; il Pico 2 W resta congelato.
 5. **Collaudo fisico** appena c'è la PicoCalc: HW-485…HW-506 (v1.28.0, con
    i confronti V1–V5 su una fx-CG50), HW-417…HW-440 (v1.25.0),
    HW-441…HW-462 (v1.26.0) e HW-463…HW-484 (v1.27.0: leggibilità delle
