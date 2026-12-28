@@ -166,7 +166,9 @@ Resid List, Q1Q3 Type, Angle, Display.
 ## 11. Limiti e differenze
 
 26 000 celle (3 000 senza PSRAM) e 448 KB di dati per foglio; un file già più
-grande si apre e resta sulla scheda. Le differenze dalla fx-CG50 (schermo 5 × 12,
+grande si apre e resta sulla scheda. La memoria interna tiene in tutto 512 KB
+(foglio, liste, matrici, grafici…): se non bastano un avviso lo dice, e il foglio
+si salva comunque nel suo `.pcsheet`. Le differenze dalla fx-CG50 (schermo 5 × 12,
 tasti, file sulla microSD, ▶, CSV in una cartella) e le voci ancora da
 confermare su una calcolatrice vera sono in
 [ANALISI_FONTI §6 e §9](reports/ANALISI_FONTI_v1.29.0.md#6-differenze-inevitabili-dalla-fx-cg50).

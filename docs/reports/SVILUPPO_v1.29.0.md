@@ -152,6 +152,9 @@ Cortex-M33 i tempi sono da misurare (HW-517, HW-527).
 
 ## 10. Non fatto
 
+- Un foglio vicino al massimo (448 KB) insieme a liste e matrici piene può superare
+  i 512 KB del record: il firmware avvisa, come nelle versioni precedenti, e il
+  foglio resta nel suo file sulla scheda.
 - Prove su hardware (HW-507…HW-528): nessuna; in particolare i confronti con una
   fx-CG50 delle voci V1–V11 e i tempi sul Cortex-M33 (HW-517, HW-527).
 - Lo scambio di fogli con la fx-CG50 (`.g3m`): formati propri del progetto (D3).
