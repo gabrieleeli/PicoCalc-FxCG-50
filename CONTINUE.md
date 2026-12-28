@@ -3,17 +3,16 @@
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
 > **v1.29.0 FATTA — Spreadsheet alla parità (capitolo 9), Available, solo
-> sulla Pimoroni Pico Plus 2 W.** Branch **`claude/inspiring-dirac-tenqdj`**,
-> base `main` = `8ea7717` (merge della PR #12 della v1.28.0). PR, tag e release
-> **in attesa della conferma del proprietario**. Prossima: **Picture Plot
+> sulla Pimoroni Pico Plus 2 W.** Branch `claude/inspiring-dirac-tenqdj`,
+> **unita in `main` con la PR #13** (`0f980cf`, 28 dicembre 2026). **Tag e
+> release `v1.29.0` non ancora pubblicati**: li crea il proprietario con
+> `release.yml`, azione «publish», da `main`. Prossima: **Picture Plot
 > (v1.30.0)**, punto di ripresa nella §2.0.
 >
 > **v1.28.0 FATTA — Financial alla parità (capitolo 7), Available, solo
 > sulla Pimoroni Pico Plus 2 W.** Branch `claude/bold-planck-gk3piw`,
-> **unita in `main` con la PR #12** (`8ea7717`). Il **tag e la release
-> `v1.28.0` non esistono ancora** (controllato il 28 dicembre 2026 con
-> `git ls-remote --tags` e l'elenco delle release: l'ultimo è `v1.27.0`): li
-> crea il proprietario con `release.yml`, azione «publish», da `main`.
+> unita in `main` con la PR #12 (`8ea7717`); tag e release `v1.28.0`
+> pubblicati (28 dicembre 2026).
 >
 > **v1.27.0 FATTA — Conic Graphs alla parità (5-48/5-49, 5-59…5-61, Modify
 > 5-36…5-38), Available, solo sulla Pimoroni Pico Plus 2 W.** Branch
@@ -129,8 +128,8 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.25.0 | **geometria analitica completa del piano in Geometry** (scelta del proprietario al posto di Dyna Graph): punti notevoli, rette e circonferenze da equazione, tangenti, fasci, coniche, luoghi, Formule | **fatta** (PR #9 unita, `5f6a30a`, tag `v1.25.0`) |
 | v1.26.0 | **Dyna Graph** (5-42…5-44): BUILT-IN, Locus, Dynamic Graph Memory → Available | **fatta** (PR #10 unita, `9f24db2`, tag `v1.26.0`) |
 | v1.27.0 | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38) sul modulo comune `fx::conicmath`: RECT, POL, PARAM, MODIFY, FORMAT, G-SOLVE per tipo → Available | **fatta** (PR #11 unita, `800b325`, tag `v1.27.0`) |
-| v1.28.0 | **Financial** (cap. 7): nove pagine, SET UP (Payment, Date Mode, Periods/YR., Graph Color), GRAPH e TRACE, Cost/Sell/Margin, Depreciation, Bond, anno di 360 giorni, funzioni di Run-Matrix e Program → Available | **fatta** (PR #12 unita, `8ea7717`; tag e release `v1.28.0` ancora da pubblicare) |
-| v1.29.0 | **Spreadsheet** (cap. 9): celle, GRAB, CLIP, SEQ, FILL, SORT, INSERT, DELETE, CellIf…CellProd, FORMAT, CONDIT, GRAPH e CALC, STORE e RECALL, CSV, Auto Save → Available | **fatta** (branch `claude/inspiring-dirac-tenqdj`, PR e tag da confermare) |
+| v1.28.0 | **Financial** (cap. 7): nove pagine, SET UP (Payment, Date Mode, Periods/YR., Graph Color), GRAPH e TRACE, Cost/Sell/Margin, Depreciation, Bond, anno di 360 giorni, funzioni di Run-Matrix e Program → Available | **fatta** (PR #12 unita, `8ea7717`, tag `v1.28.0`) |
+| v1.29.0 | **Spreadsheet** (cap. 9): celle, GRAB, CLIP, SEQ, FILL, SORT, INSERT, DELETE, CellIf…CellProd, FORMAT, CONDIT, GRAPH e CALC, STORE e RECALL, CSV, Auto Save → Available | **fatta** (PR #13 unita, `0f980cf`; tag `v1.29.0` ancora da pubblicare) |
 | **v1.30.0** | **Picture Plot** (cap. 15) alla parità → Available | **prossima** |
 | v1.31.0… | Memory/System/Link, Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
@@ -433,11 +432,10 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ### 2.0 Prossima: Picture Plot (v1.30.0)
 
-La v1.29.0 è chiusa sul branch `claude/inspiring-dirac-tenqdj`. Prima di
-cominciare la v1.30.0:
+La v1.29.0 è in `main` (PR #13, `0f980cf`). Prima di cominciare la v1.30.0:
 
-1. il proprietario conferma PR verso `main`, tag e release della v1.29.0 (e il
-   tag `v1.28.0`, che manca ancora): `release.yml`, azione «publish», da `main`;
+1. il proprietario pubblica tag e release `v1.29.0`: `release.yml`, azione
+   «publish», da `main`;
 2. **Picture Plot** (capitolo 15) alla parità, solo sulla Pimoroni Pico Plus 2 W,
    da `main` con la v1.29.0: mancano fotogrammi, AXTRANS, Plot List, Fade I/O
    ([docs/ROADMAP.md](docs/ROADMAP.md), [docs/PICTURE_PLOT.md](docs/PICTURE_PLOT.md)).
@@ -448,7 +446,7 @@ cominciare la v1.30.0:
 3. schermate dalla **435**, prove su hardware dalla **HW-529**; per grafici e
    regressioni riusare `StatSource` e `stat_plot`; per i file, `AtomicWrite`.
 
-### 2.0a Stato del branch `claude/inspiring-dirac-tenqdj` (v1.29.0 fatta, Spreadsheet)
+### 2.0a Stato del branch `claude/inspiring-dirac-tenqdj` (v1.29.0 fatta, unita con la PR #13)
 
 Obiettivo: **Spreadsheet alla parità completa** con la fx-CG50 (capitolo 9
 «Foglio di calcolo») → Available, solo sulla Pimoroni Pico Plus 2 W; Pico 2 W
@@ -648,18 +646,16 @@ nuove 318–339.
    `v1.26.0` (note in `docs/releases/v1.26.0.md`) con `release.yml`.
 2. **v1.27.0 — Conic Graphs**: fatta (§2.0bis), unita in `main` con la PR
    #11 (`800b325`); tag e release `v1.27.0` pubblicati.
-3. **v1.28.0 — Financial**: fatta (§2.0ter), unita in `main` con la **PR
-   #12** (`8ea7717`). **Da fare dal proprietario**: Actions › «Build, test e
-   release» › Run workflow da `main` con **publish** (crea il tag `v1.28.0` sul commit di `main` e la release con
-   `docs/releases/v1.28.0.md` e gli UF2 compilati dalla stessa run). Da
-   questo ambiente il push dei tag è rifiutato dal proxy e la creazione delle
-   release non è permessa (HTTP 403). La prima CI della PR #12 è fallita su
-   `financial_reference_py` (E6: `.inc` dipendente da numpy e dalla versione
-   di Python), corretto. Il pacchetto locale della release
-   (commit `4033651`): UF2 Plus `121eff91…`, Pico 2 W `388ac8d4…`.
-4. **v1.29.0 — Spreadsheet** (cap. 9): **in corso** (§2.0); schermate dalla
-   **399**, prove su hardware dalla **HW-507**; il Pico 2 W resta congelato.
-5. **Collaudo fisico** appena c'è la PicoCalc: HW-485…HW-506 (v1.28.0, con
+3. **v1.28.0 — Financial**: fatta (§2.0ter), unita in `main` con la PR
+   #12 (`8ea7717`); tag e release `v1.28.0` pubblicati.
+4. **v1.29.0 — Spreadsheet** (cap. 9): fatta (§2.0a), unita in `main` con la
+   **PR #13** (`0f980cf`). **Da fare dal proprietario**: Actions › «Build, test
+   e release» › Run workflow da `main` con **publish** (crea il tag `v1.29.0` e
+   la release con `docs/releases/v1.29.0.md` e gli UF2 della stessa run): da
+   questo ambiente il push dei tag e la creazione delle release non sono
+   permessi. Poi la **v1.30.0 — Picture Plot** (§2.0).
+5. **Collaudo fisico** appena c'è la PicoCalc: HW-507…HW-528 (v1.29.0, con i
+   confronti V1–V11 sulla fx-CG50), HW-485…HW-506 (v1.28.0, con
    i confronti V1–V5 su una fx-CG50), HW-417…HW-440 (v1.25.0),
    HW-441…HW-462 (v1.26.0) e HW-463…HW-484 (v1.27.0: leggibilità delle
    formule a due livelli e delle icone, HW-465; tempo del disegno, HW-469), in particolare la fluidità dell'animazione e del
