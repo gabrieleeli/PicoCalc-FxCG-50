@@ -2,12 +2,18 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
+> **v1.30.0 IN CORSO — Picture Plot alla parità (capitolo 15), solo sulla
+> Pimoroni Pico Plus 2 W.** Branch `claude/wizardly-johnson-yinzzg`, base
+> `main` = `990d88f` (v1.29.0 con i documenti della PR #14). Stato delle
+> fasi nella §2.0.
+>
 > **v1.29.0 FATTA — Spreadsheet alla parità (capitolo 9), Available, solo
 > sulla Pimoroni Pico Plus 2 W.** Branch `claude/inspiring-dirac-tenqdj`,
-> **unita in `main` con la PR #13** (`0f980cf`, 28 dicembre 2026). **Tag e
-> release `v1.29.0` non ancora pubblicati**: li crea il proprietario con
-> `release.yml`, azione «publish», da `main`. Prossima: **Picture Plot
-> (v1.30.0)**, punto di ripresa nella §2.0.
+> **unita in `main` con la PR #13** (`0f980cf`) e con i documenti della
+> **PR #14** (`990d88f`, 28 dicembre 2026). **Tag e release `v1.29.0` non
+> ancora pubblicati** (controllato il 28 dicembre 2026: l'ultima release è
+> `v1.28.0`): li crea il proprietario con `release.yml`, azione «publish», da
+> `main`.
 >
 > **v1.28.0 FATTA — Financial alla parità (capitolo 7), Available, solo
 > sulla Pimoroni Pico Plus 2 W.** Branch `claude/bold-planck-gk3piw`,
@@ -129,8 +135,8 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.26.0 | **Dyna Graph** (5-42…5-44): BUILT-IN, Locus, Dynamic Graph Memory → Available | **fatta** (PR #10 unita, `9f24db2`, tag `v1.26.0`) |
 | v1.27.0 | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38) sul modulo comune `fx::conicmath`: RECT, POL, PARAM, MODIFY, FORMAT, G-SOLVE per tipo → Available | **fatta** (PR #11 unita, `800b325`, tag `v1.27.0`) |
 | v1.28.0 | **Financial** (cap. 7): nove pagine, SET UP (Payment, Date Mode, Periods/YR., Graph Color), GRAPH e TRACE, Cost/Sell/Margin, Depreciation, Bond, anno di 360 giorni, funzioni di Run-Matrix e Program → Available | **fatta** (PR #12 unita, `8ea7717`, tag `v1.28.0`) |
-| v1.29.0 | **Spreadsheet** (cap. 9): celle, GRAB, CLIP, SEQ, FILL, SORT, INSERT, DELETE, CellIf…CellProd, FORMAT, CONDIT, GRAPH e CALC, STORE e RECALL, CSV, Auto Save → Available | **fatta** (PR #13 unita, `0f980cf`; tag `v1.29.0` ancora da pubblicare) |
-| **v1.30.0** | **Picture Plot** (cap. 15) alla parità → Available | **prossima** |
+| v1.29.0 | **Spreadsheet** (cap. 9): celle, GRAB, CLIP, SEQ, FILL, SORT, INSERT, DELETE, CellIf…CellProd, FORMAT, CONDIT, GRAPH e CALC, STORE e RECALL, CSV, Auto Save → Available | **fatta** (PR #13 unita, `0f980cf`, documenti con la PR #14 `990d88f`; tag `v1.29.0` ancora da pubblicare) |
+| **v1.30.0** | **Picture Plot** (cap. 15) alla parità → Available | **in corso** (branch `claude/wizardly-johnson-yinzzg`) |
 | v1.31.0… | Memory/System/Link, Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
@@ -430,21 +436,45 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.0 Prossima: Picture Plot (v1.30.0)
+### 2.0 In corso: Picture Plot (v1.30.0), branch `claude/wizardly-johnson-yinzzg`
 
-La v1.29.0 è in `main` (PR #13, `0f980cf`). Prima di cominciare la v1.30.0:
+Obiettivo: **Picture Plot alla parità completa** con il capitolo 15 della
+fx-CG50 → Available, solo sulla Pimoroni Pico Plus 2 W; Pico 2 W congelato
+(immagine identica alla v1.29.0 salvo i byte della versione e della data,
+simboli controllati con `arm-none-eabi-nm`, `architecture_test` con le 23
+modalità). Base `main` = `990d88f` (v1.29.0: PR #13 `0f980cf` e documenti
+della PR #14). Fonte: Guida dell'utilizzatore fx-CG50 in italiano (software
+3.00), capitolo 15 (PDF 521–538) e i rimandi (1-38, 5-5…5-12, 5-20…5-22,
+5-36…5-38, 5-50…5-54, 6-16/6-17/6-24, 10-17, 11-3…11-6, 13-5, α-11), letta
+con `git show b527364:fx-CG50_Soft_IT.pdf` solo nello scratchpad, **mai
+ricommittata**. Schermate nuove dalla **435**, prove su hardware dalla
+**HW-529**.
 
-1. il proprietario pubblica tag e release `v1.29.0`: `release.yml`, azione
-   «publish», da `main`;
-2. **Picture Plot** (capitolo 15) alla parità, solo sulla Pimoroni Pico Plus 2 W,
-   da `main` con la v1.29.0: mancano fotogrammi, AXTRANS, Plot List, Fade I/O
-   ([docs/ROADMAP.md](docs/ROADMAP.md), [docs/PICTURE_PLOT.md](docs/PICTURE_PLOT.md)).
-   Fasi e metodo come nella v1.29.0: allineamento e build di riferimento,
-   `ANALISI_FONTI_v1.30.0.md` prima del codice, nucleo, controller, cancello,
-   chiusura. Il manuale si legge con `git show b527364:fx-CG50_Soft_IT.pdf`,
-   solo nello scratchpad;
-3. schermate dalla **435**, prove su hardware dalla **HW-529**; per grafici e
-   regressioni riusare `StatSource` e `stat_plot`; per i file, `AtomicWrite`.
+Stato controllato nella fase 0 (28 dicembre 2026): PR #13 e #14 unite in
+`main`; CI di `main` verde sul merge della PR #13 (run 52322628697), quella
+sul merge della PR #14 (documenti) in corso; tag e release `v1.29.0` **non
+ancora pubblicati** (ultima release `v1.28.0`).
+
+Build di riferimento della v1.29.0 (fase 0) nel worktree separato
+`/home/user/ref129` (`990d88f`, Pico SDK 2.2.0 come in `release.yml`), senza
+warning del compilatore:
+
+| Scheda | Immagine | SHA-256 dell'UF2 |
+|---|---|---|
+| Pimoroni Pico Plus 2 W | **4 239 720 B** (`__flash_binary_end` = `0x1040B168`; margine al 90 %: 9 901 310 B) | `d8773af1842f716b1b1366890dfdde6f63745814e2636d6164cca31771dfbf16` |
+| Raspberry Pi Pico 2 W | **1 957 784 B** (`0x101DDF98`, 6 119 simboli) | `6033dd862c6504a06f8d784f3426ecc91288b5985726045a67591d7ebd693a72` |
+
+Le dimensioni sono quelle di BUILD_STATUS della v1.29.0; gli SHA-256 cambiano
+perché l'immagine contiene la data di compilazione.
+
+| Fase | Che cosa | Stato |
+|---|---|---|
+| 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero (PR #13 e #14 unite, tag `v1.29.0` non pubblicato), build di riferimento | fatta |
+| 1 | `docs/reports/ANALISI_FONTI_v1.30.0.md`: tabella PP-01…PP-112, esempi X1–X10, decisioni Q1–Q25, differenze D1–D8, formati, voci da confermare V1–V8, domande D-1…D-4 per il proprietario | fatta |
+| 2 | nucleo `src/picture_plot*.cpp`, `picture_plot_test`, `tests/picture_plot_reference.py --check`, `tools/pict_tool.py` | da fare |
+| 3 | `GraphHost`, `drawFit` di `StatSource`, controller, MEMORY, eActivity, registro Available, `picture_plot_flow_test`, `tests/sim/picture_plot_v130.txt` (435…) | da fare |
+| 4 | cancello completo | da fare |
+| 5 | chiusura: `VERSION` 1.30.0, documenti, PR verso `main` | da fare |
 
 ### 2.0a Stato del branch `claude/inspiring-dirac-tenqdj` (v1.29.0 fatta, unita con la PR #13)
 

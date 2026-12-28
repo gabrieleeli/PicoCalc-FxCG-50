@@ -28,7 +28,7 @@ budget, relay, documentazione) e un solo commit su `main`.
 | v1.27.0 | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38; fatta, PR #11 dal branch `claude/eloquent-meitner-ykb4h4` unita in `800b325`, tag con la conferma del proprietario) | RECT (9 modelli), POL e PARAM con tutti i modelli delle liste, coefficienti con le condizioni, MODIFY, FORMAT, G-SOLVE per tipo (anche sulle forme POL e PARAM), TRACE, ZOOM, SKETCH, PAN, V-Window e Setup condivisi, strisce di eActivity, voce CONICS in MEMORY, `.pcconic` e sezione `0x0108` v2 (sul modulo comune `fx::conicmath` della v1.25.0) → Available, [reports/ANALISI_FONTI_v1.27.0.md](reports/ANALISI_FONTI_v1.27.0.md) | Plus |
 | v1.28.0 | **Financial** (cap. 7; fatta, PR #12 unita in `8ea7717`, tag `v1.28.0`) | menu a due schermate, SET UP (Payment, Date Mode 365/360, Periods/YR., Graph Color), Simple, Compound, Cash Flow su List n, Amortization, Conversion, Cost/Sel/Margin, Days con 360 giorni, Depreciation SL/FP/SYD/DB con TABLE, Bond PRC/YLD con MEMO, GRAPH con TRACE e FORMAT, OPTN › FINANCE e VARS › FINANCE, Bond_PRC/Bond_YLD e comandi di SET UP in Run-Matrix e Program, `.pcfin` e sezione `0x010B` v2 → Available, [reports/ANALISI_FONTI_v1.28.0.md](reports/ANALISI_FONTI_v1.28.0.md) | Plus |
 | v1.29.0 | **Spreadsheet** (cap. 9; fatta, PR #13 dal branch `claude/inspiring-dirac-tenqdj` unita in `0f980cf`, tag `v1.29.0` ancora da pubblicare) | costanti, testi e formule come nel manuale, GRAB, CLIP, JUMP, SEQ, FILL, SORT, INSERT, DELETE, CLEAR, CellIf…CellProd, FORMAT, CONDIT, GRAPH e CALC con le schermate di Statistics e Color Link, STORE e RECALL, CSV, Auto Save sulla microSD, striscia, S-SHEET in MEMORY, STORE › S-SHT in Geometry, `.pcsheet` e sezione `0x0103` v2 → Available, [reports/ANALISI_FONTI_v1.29.0.md](reports/ANALISI_FONTI_v1.29.0.md) | Plus |
-| **v1.30.0** | **Picture Plot** (cap. 15, prossima) | fotogrammi, AXTRANS, Plot List, Fade I/O | Plus |
+| **v1.30.0** | **Picture Plot** (cap. 15, in corso sul branch `claude/wizardly-johnson-yinzzg`, base `main` = `990d88f`) | apertura delle immagini e flipbook, Plot con un punto per fotogramma, EDIT, PLAY, Plot List con il tempo T, AXTRANS, regressioni e Y=f(x) sopra l'immagine con le schermate di Graph e Statistics, Fade I/O, SET UP, file, [reports/ANALISI_FONTI_v1.30.0.md](reports/ANALISI_FONTI_v1.30.0.md) | Plus |
 | v1.31.0 | Memory, System e Link (cap. 11–13) | Link: più file, immagini dello schermo | Plus |
 | v1.32.0 | Distribution (cap. 18) | dalla Base della v1.18.0: schermo diviso dal vivo, limiti sul grafico, tabella, strisce | Plus |
 | v1.33.0 | chiusura: revisione completa e recap | | entrambe |
@@ -65,8 +65,9 @@ PR #11 (`800b325`), tag `v1.27.0`. La **v1.28.0** porta Financial alla parità e
 **v1.29.0** porta Spreadsheet alla parità ed è Available
 ([reports/SVILUPPO_v1.29.0.md](reports/SVILUPPO_v1.29.0.md)), sul branch
 `claude/inspiring-dirac-tenqdj` (base `main` = `8ea7717`), unita con la PR #13
-(`0f980cf`); il tag `v1.29.0` è ancora da pubblicare. Prossima:
-**Picture Plot** (v1.30.0).
+(`0f980cf`) e con i documenti della PR #14 (`990d88f`); il tag `v1.29.0` è
+ancora da pubblicare. In corso: **Picture Plot** (v1.30.0), branch
+`claude/wizardly-johnson-yinzzg`.
 
 **Budget della Plus nella v1.29.0**: immagine di **4 239 720 B** (+158 440 B sulla
 v1.28.0), restano **9 901 310 B** nel budget del 90 %.
