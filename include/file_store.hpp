@@ -6,6 +6,9 @@
 //  - host tests and simulator: RamFileSystem (no card, full card, I/O errors,
 //    power loss after n bytes, failure of the n-th operation).
 // Paths use '/' and are case-insensitive like FAT: "PICOCALC/GRAPH/SINE.pcgraph".
+#if FXAI_MODE_SPREADSHEET
+#include "step_task.hpp"
+#endif
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -61,6 +64,34 @@ Status readAll(FileSystem& fs, const std::string& path, std::vector<std::uint8_t
 Status writeAtomic(FileSystem& fs, const std::string& path, const std::uint8_t* data, std::size_t size);
 Status writeAtomic(FileSystem& fs, const std::string& path, const std::function<Status(Writer&)>& producer);
 Status recover(FileSystem& fs, const std::string& dir);
+#if FXAI_MODE_SPREADSHEET
+// v1.29.0 (Plus): writeAtomic a passi, per l'Auto Save di Spreadsheet a riposo (la
+// tastiera risponde anche con un foglio grande). Un'unita' = un blocco di 4 KB
+// scritto o riletto. Il percorso e i dati sono copie: il foglio puo' cambiare.
+class AtomicWrite final : public step::Task {
+public:
+    AtomicWrite(FileSystem& fs, std::string path, std::vector<std::uint8_t> data);
+    ~AtomicWrite() override;
+    bool step(step::Budget& budget) override;       // true: finito, con o senza errore (status())
+    void cancelled() override;                      // toglie il file temporaneo
+    std::size_t total() const override { return data_.size() * 2 + 2; }
+    std::size_t done() const override { return at_; }
+    Status status() const noexcept { return status_; }
+private:
+    bool fail(Status s);
+    FileSystem& fs_;
+    std::string path_;
+    std::vector<std::uint8_t> data_;
+    std::unique_ptr<Writer> writer_;
+    std::unique_ptr<Reader> reader_;
+    std::size_t at_{0}, read_{0};
+    std::uint32_t crc_{0};
+    std::uint8_t phase_{0};
+    Status status_{Status::Ok};
+};
+// CRC-32 dei dati nell'intestazione di un file tipizzato (16 byte letti); NotFound se manca.
+Status typedPayloadCrc(FileSystem& fs, const std::string& path, std::uint32_t& crc);
+#endif
 
 // 1..maxLength characters A-Z a-z 0-9 _ - (fx-CG50 file names have 8).
 bool validName(const std::string& name, std::size_t maxLength = 8);

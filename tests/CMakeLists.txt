@@ -79,7 +79,7 @@ if("FXAI_MODE_SPREADSHEET=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_TESTS base_modes_test base_flow_test workspace_v117_test)
   # v1.29.0: Spreadsheet alla parita' del capitolo 9 (nucleo con il riferimento Python
   # indipendente, solo Pimoroni Pico Plus 2 W)
-  list(APPEND FXAI_TESTS spreadsheet_test)
+  list(APPEND FXAI_TESTS spreadsheet_test spreadsheet_flow_test)
 endif()
 # v1.24.0: Recursion alla parita' delle sezioni 5-45...5-49 (nucleo con il riferimento
 # Python indipendente e flusso dei tasti, solo Pimoroni Pico Plus 2 W)

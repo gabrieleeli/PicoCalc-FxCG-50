@@ -388,7 +388,7 @@ private:
 
 // ---------------------------------------------------------------- STORE, RECALL, CSV
 // Valori di un blocco per righe (SS-119): 0 per le celle vuote, i testi e gli errori.
-struct Values { std::size_t rows{0}, cols{0}; std::vector<double> v; std::vector<std::uint8_t> ink; };
+struct Values { std::size_t rows{0}, cols{0}; std::vector<double> v; std::vector<std::uint8_t> ink, present; };   // present vuoto: tutti
 Values blockValues(const Sheet& sheet, Block block);
 // Costanti da `first` (Range ERROR se escono dal foglio); ink vuoto = Black, formato iniziale.
 Change recallChange(const Sheet& sheet, Ref first, const Values& values);

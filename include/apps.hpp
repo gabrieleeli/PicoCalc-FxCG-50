@@ -1412,7 +1412,36 @@ private:
         std::unique_ptr<View> v_;                                                 \
     };
 #if FXAI_MODE_SPREADSHEET
-FXAI_BASE_APP(SpreadsheetApp, Spreadsheet)
+// v1.29.0: Spreadsheet alla parita' (capitolo 9), con la sonda di spreadsheet_flow_test.
+class SpreadsheetApp final : public App {
+public:
+    SpreadsheetApp();
+    ~SpreadsheetApp() override;
+    AppId id() const override { return AppId::Spreadsheet; }
+    void enter(Context& ctx) override;
+    void leave(Context& ctx) override;
+    void key(Context& ctx, const KeyEvent& ev) override;
+    void draw(Context& ctx, gfx::Canvas& c) override;
+    bool tick(Context& ctx) override;
+    bool ownsSetup() const override { return true; }
+    // grid, edit, grab, go, form, condition, format, menu, confirm, open, new, save, csv, stat-…
+    std::string screenName() const;
+    bool open() const noexcept { return v_ != nullptr; }
+    struct Probe {
+        std::string screen, box, selection, title, formTitle;      // casella di modifica, "A1:B5", nome nella barra di stato
+        std::array<std::string, 6> fkeys;
+        std::vector<std::string> lines;                            // campi "etichetta=testo" del modulo o righe di CONDIT
+        bool editing{false}, pasting{false}, busy{false}, modal{false}, writing{false}, conditionIcon{false};
+    };
+    Probe probe(Context& ctx) const;
+    // Una cella come appare: testo (8 caratteri), Char Color, Area Color, Paint Style.
+    struct Shown { std::string text; int ink{0}, area{7}; bool normal{false}; };
+    Shown shown(Context& ctx, int col, int row) const;
+    const StatisticsApp* statistics() const noexcept;               // schermate di GRAPH e CALC aperte (nullptr: nessuna)
+    struct View;
+private:
+    std::unique_ptr<View> v_;
+};
 #endif
 #if FXAI_MODE_DYNAGRAPH
 // v1.26.0: Dyna Graph alla parita' (5-42...5-44), con la sonda di dyna_flow_test.

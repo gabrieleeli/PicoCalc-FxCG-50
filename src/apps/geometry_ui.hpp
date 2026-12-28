@@ -39,6 +39,9 @@ constexpr int AreaH = ui::ContentBottom - AreaTop;  // la vista si mappa sempre 
 struct View {
     ModeShell shell;
     TypedFileMenu files{files::FileType::Geometry};
+#if FXAI_MODE_SPREADSHEET
+    TypedFileMenu sheetFile{fx::files::FileType::Spreadsheet};           // v1.29.0: STORE > S-SHT
+#endif
     Screen screen{Screen::Main};
     double px{0}, py{0};                        // puntatore nel piano
     std::vector<geo::Id> sel;                    // selezione nell'ordine

@@ -810,7 +810,7 @@ void animate(Rig& r) {
     T("A09 STORE > LIST 3", r.ws().lists[2].size() == 5 && near(r.ws().lists[2][0], std::hypot(-2.0, 2.0)));
     r.key(pk::F2); r.type("1");
     T("A11 DELETE di una colonna", S(r).columns.size() == 1);
-    r.key(pk::F1); r.type("2");
+    r.key(pk::F1); r.type("3");                              // v1.29.0: LIST, S-SHT, STAT
     T("A10 STORE > STAT: Statistics con List 1", r.fw.apps().activeId() == AppId::Statistics && r.ws().lists[0].size() == 5);
     g = openGeo(r);
     menu(r, pk::F6, 0, 8);

@@ -38,6 +38,7 @@ Change recallChange(const Sheet& sheet, Ref first, const Values& in) {
         for (std::size_t c = 0; c < in.cols; ++c) {
             const Ref at{first.col + static_cast<int>(c), first.row + static_cast<int>(r)};
             const std::size_t i = r * in.cols + c;
+            if (i < in.present.size() && !in.present[i]) continue;
             Cell cell;
             cell.kind = Kind::Number;
             cell.value = in.v[i] == 0 ? 0 : in.v[i];
