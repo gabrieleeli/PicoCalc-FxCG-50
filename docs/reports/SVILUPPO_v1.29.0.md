@@ -158,5 +158,5 @@ Cortex-M33 i tempi sono da misurare (HW-517, HW-527).
 - Prove su hardware (HW-507…HW-528): nessuna; in particolare i confronti con una
   fx-CG50 delle voci V1–V11 e i tempi sul Cortex-M33 (HW-517, HW-527).
 - Lo scambio di fogli con la fx-CG50 (`.g3m`): formati propri del progetto (D3).
-- PR verso `main`, tag e release `v1.29.0` (e il tag `v1.28.0`): in attesa della
-  conferma del proprietario.
+- Tag e release `v1.29.0`: li pubblica il proprietario (la PR #13 è unita in
+  `main`, `0f980cf`).
