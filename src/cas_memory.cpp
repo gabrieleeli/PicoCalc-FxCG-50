@@ -48,7 +48,7 @@ Engine* g_engine = nullptr;
 char* g_pristine = nullptr;        // PC: copia di fxcas_data prima di ogni costruttore
 #endif
 std::size_t g_used = 0, g_peak = 0, g_fast = 0;
-std::uint32_t g_allocations = 0;
+std::uint32_t g_allocations = 0, g_pollEvery = 128;
 std::uint32_t g_polls = 0;
 Poll g_poll = nullptr;
 void* g_pollUser = nullptr;
@@ -82,7 +82,7 @@ void checkStack() {
 void* allocate(std::size_t size) {
     if (!g_engine) return nullptr;
     // Qualche ciclo di Giac non chiede mai se deve fermarsi: lo si chiede ogni tanto da qui.
-    if (g_stop == Stop::None && (++g_allocations & 127u) == 0) detail::poll(); else checkStack();
+    if (g_stop == Stop::None && ++g_allocations % g_pollEvery == 0) detail::poll(); else checkStack();
     const std::size_t limit = g_engine->cap + (g_stop == Stop::None ? 0 : Emergency);
     void* p = nullptr;
     if (usedNow() + size <= limit) {
@@ -153,10 +153,13 @@ void open(const Config& config) {
     restoreGlobals();
     bool ok = true;
     try {
+        // Aprire dura un istante e non si interrompe a meta': la domanda si rifa' subito dopo.
+        struct Quiet { Poll saved; Quiet() : saved(g_poll) { g_poll = nullptr; } ~Quiet() { g_poll = saved; } } quiet;
         for (FxcasInit* f = __start_fxcas_init; f != __stop_fxcas_init; ++f)
             if (*f) (*f)();
+        ok = detail::engineOpen();
     } catch (...) { ok = false; }
-    if (!ok || !detail::engineOpen()) {
+    if (!ok) {
         close();
         throw std::bad_alloc();
     }
@@ -177,6 +180,7 @@ void close() noexcept {
 
 bool isOpen() noexcept { return g_engine != nullptr; }
 void setPoll(Poll poll, void* user) noexcept { g_poll = poll; g_pollUser = user; }
+void setAllocationPoll(std::uint32_t every) noexcept { g_pollEvery = every ? every : 128; }
 void setStackLimit(const void* lowest) noexcept { g_stackLimit = reinterpret_cast<std::uintptr_t>(lowest); }
 
 Reply eval(const char* command, const Settings& settings) {
@@ -257,6 +261,9 @@ void* fxcas_realloc(void* p, std::size_t size) {
     fxcas_free(p);
     return q;
 }
+
+void* fxcas_mp_realloc(void* p, std::size_t, std::size_t size) { return fxcas_realloc(p, size); }   // LibTomMath
+void fxcas_mp_free(void* p, std::size_t) noexcept { fxcas_free(p); }
 
 char* fxcas_strdup(const char* s) {
     const std::size_t n = std::strlen(s) + 1;

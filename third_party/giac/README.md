@@ -28,6 +28,8 @@ Ogni modifica è segnata `FXAI` nel sorgente ed è in `fxai.patch`.
 | `usual.cc` | `rad2deg_e` e `rad2grad_e` puntavano alla funzione `_prod` invece che a `__prod`; `grad2rad_e` usava 180 invece di 200 (la tabella non `alias` dello stesso file ha 200) | derivare arcsin, arccos, arctan in gradi mandava in crash; derivate in gradianti sbagliate |
 | `usual.cc` (`sto`), `sym2poly.cc` (`normal`) | senza contesto nessuna ipotesi e nessuna memorizzazione | scriveva il valore nella variabile stessa, che per le lettere è una costante: crash (sulla scheda, una scrittura in flash) |
 | `vector.h` | un indice fuori da un `imvector` chiama `fxai_cas_bad_access()` | leggeva memoria a caso: ora il calcolo si ferma con un messaggio |
+| `vector.h` | `_realloc` alloca prima di cambiare `_taille` | un'eccezione da `new` (AC, memoria finita) lasciava il vettore a metà: crash |
+| `first.h`, `index.h`, `monomial.h` | niente `<cassert>` | `assert` è in `compat/fxai_giac.h` e ferma il calcolo invece del programma |
 | `intg.cc` | `integrate_id_rem` controlla che `propf` non sia vuoto | `int(sqrt(sin(10/x)),x)`: `back()` di un vettore vuoto |
 | `poly.h` | `Tsqff_char0` ha un numero massimo di giri | con un coefficiente indefinito (`factor(1/((x+1)-(x+1))…)`) non finiva e AC non lo fermava |
 | `global.cc`, `input_lexer.ll` | due conversioni da puntatore a intero scritte per esteso, in funzioni che il CAS non chiama | clang a 64 bit (il fuzzer) non le accettava; sulla scheda il codice è lo stesso |
@@ -35,6 +37,11 @@ Ogni modifica è segnata `FXAI` nel sorgente ed è in `fxai.patch`.
 | `help.cc` | niente testi di aiuto né file di aiuto | 826 KB inutili qui |
 | `kdisplay.h` | `printf(...)` vuota | non c'è una console |
 | `input_parser.yy` | `%lex-param` | bison recente non usa più `YYLEX_PARAM` |
+
+`compat/fxai_giac.h` (nostro, incluso per primo) dà a Giac `malloc`, `calloc`, `realloc`,
+`exit`, `abort` e `assert` dichiarate come funzioni che **possono lanciare**: quelle di
+sistema sono `noexcept`, e un'eccezione che le attraversa chiuderebbe il firmware.
+LibTomMath riceve le stesse con le sue macro `MP_MALLOC`…, senza modifiche ai sorgenti.
 
 File tolti perché qui vuoti o dannosi: `first.cc` (ridefinisce `operator new` globale),
 `cocoa.cc`, `pari.cc`, `quater.cc`, `mathml.cc`, `kdisplay.cc`, `kadd.cc`,

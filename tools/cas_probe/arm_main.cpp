@@ -45,7 +45,26 @@ int main() {
             port::close(); port::open();
             if (port::eval("factor(x^2-1)", settings).text != "(x-1)*(x+1)" ) ++bad;
         }
-    std::printf("interruzioni %d, calcoli dopo sbagliati %d\n", stops, bad);
+    // Un arresto a un'allocazione qualsiasi, come la memoria finita (cas_port_test fa lo stesso sul PC).
+    port::setAllocationPoll(1);
+    std::uint32_t seed = 1;
+    int anywhere = 0;
+    for (const char* c : kCases) {
+        g_polls = 0; g_stopAt = 1L << 30;
+        (void)port::eval(c, settings);
+        const long total = g_polls;
+        for (int i = 0; i < 12 && total > 1; ++i) {
+            seed = seed * 1664525u + 1013904223u;
+            g_polls = 0; g_stopAt = static_cast<long>((seed >> 8) % static_cast<std::uint32_t>(total));
+            const port::Reply r = port::eval(c, settings);
+            g_stopAt = -1;
+            if (r.stop == port::Stop::Break) ++anywhere;
+            port::close(); port::open();
+        }
+        if (port::eval("factor(x^2-1)", settings).text != "(x-1)*(x+1)") ++bad;
+    }
+    port::setAllocationPoll(0);
+    std::printf("interruzioni %d, a un'allocazione qualsiasi %d, calcoli dopo sbagliati %d\n", stops, anywhere, bad);
     port::close();
     port::open();
     std::printf("riaperto: %u B\n", static_cast<unsigned>(port::stats().used));

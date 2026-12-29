@@ -81,15 +81,13 @@ namespace std {
 	return;
       }
       if (_taille<=0){ // dyn alloc the vector
-	_taille=(_taille?-_taille:immvector_max);
 	n=nextpow2(n);
-	_Tp * _newbegin = new _Tp[n];
-	if (_taille<immvector_max){
-	  for (int i=0;i<_taille;++i){
-	    _newbegin[i] = ((_Tp *)_tab)[i];
-	  }
+	_Tp * _newbegin = new _Tp[n]; // FXAI: prima di cambiare _taille, perche' new puo' lanciare (AC, memoria finita)
+	for (int i=0;i<-_taille;++i){
+	  _newbegin[i] = ((_Tp *)_tab)[i];
 	}
 	_free_tab();
+	_taille=(_taille?-_taille:immvector_max);
 	_begin_immediate_vect=_newbegin;
 	_endalloc_immediate_vect=_begin_immediate_vect+n;
 	return;

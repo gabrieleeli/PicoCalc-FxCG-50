@@ -463,7 +463,9 @@ typedef int ref_count_t;
 #endif // USE_GMP_REPLACEMENTS
 
 #ifndef FXCG
+#ifndef FXAI_CAS // FXAI: assert e' in compat/fxai_giac.h e lancia, non chiude il programma
 #include <cassert>
+#endif
 #endif
 
 class init_gmp_memory 

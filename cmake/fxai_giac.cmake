@@ -40,6 +40,9 @@ function(fxai_giac_object out)
   add_library(fxai_giac_port OBJECT ${FXAI_ROOT}/src/cas_port.cpp)
   target_compile_options(fxai_giac_port PRIVATE ${_opt} ${_cxx} -Wall -Wextra -Wno-psabi)
   add_library(fxai_tommath OBJECT ${_tom})
+  # In C malloc e' nota al compilatore come funzione che non lancia: sull'ARM chi la chiama diventa
+  # «cantunwind» e un'eccezione (AC, memoria finita) ci si ferma. Con questi nomi no.
+  target_compile_definitions(fxai_tommath PRIVATE MP_MALLOC=fxcas_malloc MP_REALLOC=fxcas_mp_realloc MP_CALLOC=fxcas_calloc MP_FREE=fxcas_mp_free)
   target_compile_options(fxai_tommath PRIVATE ${_opt} -fexceptions -ffunction-sections -fdata-sections -fno-common -w)
   foreach(_t fxai_giac fxai_giac_port)
     target_include_directories(${_t} PRIVATE ${FXAI_ROOT}/include)

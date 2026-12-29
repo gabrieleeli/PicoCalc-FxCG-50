@@ -1,5 +1,37 @@
 # Changelog
 
+## v1.33.0 — CAS, fase A (Base)
+
+Base: `main` = `6629ac2` (v1.32.0, PR #18). Funzioni nuove **solo sulla Pimoroni Pico Plus
+2 W**; il **Raspberry Pi Pico 2 W** è identico salvo la versione. Progetto:
+[reports/PROGETTO_CAS.md](reports/PROGETTO_CAS.md) (CA-01…CA-50, X1…X30); analisi:
+[reports/ANALISI_FONTI_v1.33.0.md](reports/ANALISI_FONTI_v1.33.0.md); rapporto:
+[reports/SVILUPPO_v1.33.0.md](reports/SVILUPPO_v1.33.0.md); guida: [CAS.md](CAS.md).
+**Nessuna prova su hardware fisico**, tempi compresi: procedura
+[HARDWARE_TEST_v1.33.0.md](HARDWARE_TEST_v1.33.0.md) (HW-607…HW-625).
+
+### Nuovo (solo Pimoroni Pico Plus 2 W)
+- Modalità **CAS** (MENU › P, Base): simplify, expand, factor, apart, together, collect,
+  subst, trigexp, trigred, lnexp, lncol, gcd, lcm, quo, rem, approx, diff, int, limit,
+  taylor, sum, prod, solve, system, nsolve, domain.
+- Foglio di lavoro con input e risultati in 2D, condizioni («con x≠1»), soluzioni scartate,
+  modifica di una riga con il ricalcolo delle seguenti, S⇔D, COPY, GRAPH, variabili e
+  funzioni proprie, SET UP.
+- Ogni risultato è ricontrollato da codice nostro; se il controllo non riesce non si mostra.
+- AC ferma ogni calcolo; memoria (1 MB), pila e tempo hanno un tetto; uscendo la memoria
+  torna tutta.
+- Sezione del record `0x0118`, file `.pccas`, voce **CAS** di MEMORY; bloccata in
+  Examination.
+- SYSTEM › DIAG › F3 CAS: trenta esempi con i millisecondi.
+
+### Componenti
+- **Giac** 2.1.0 (GPL-3.0-or-later), modificato: `third_party/giac` con l'elenco delle
+  modifiche; LibTomMath 1.3.0 (Unlicense). Il README non dice più che tutto il firmware è
+  scritto da zero.
+
+### Invariato
+- `fx::exact` e Run-Matrix; il firmware del Pico 2 W.
+
 ## v1.32.0 — Distribution alla parità (Available), motore delle distribuzioni
 
 Base: `main` = `58a7eeb` (v1.31.0, PR #17). Funzioni nuove **solo sulla Pimoroni Pico

@@ -25,7 +25,9 @@
 #include <cmath>
 #include <map>
 #include <string>
+#ifndef FXAI_CAS // FXAI: assert e' in compat/fxai_giac.h e lancia, non chiude il programma
 #include <cassert>
+#endif
 #ifdef USTL
 #include <pair>
 #endif

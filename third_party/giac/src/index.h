@@ -21,7 +21,9 @@
 #include "vector.h"
 #include <iostream>
 #include <string>
+#ifndef FXAI_CAS // FXAI: assert e' in compat/fxai_giac.h e lancia, non chiude il programma
 #include <cassert>
+#endif
 
 //////////////////////////////////////////
 /// this commented and the old put back due to build issues... temporary change to get build going

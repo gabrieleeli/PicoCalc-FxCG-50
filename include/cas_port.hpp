@@ -57,6 +57,9 @@ bool isOpen() noexcept;
 // Domanda ricorrente di Giac: Stop::None per continuare. Qui la coroutine cede il controllo.
 using Poll = Stop (*)(void* user);
 void setPoll(Poll poll, void* user) noexcept;
+// La stessa domanda si fa anche ogni `every` allocazioni (0 = predefinito): Giac ha cicli che
+// non chiedono mai. I test la fanno a ogni allocazione, come se la memoria finisse proprio li'.
+void setAllocationPoll(std::uint32_t every) noexcept;
 // Indirizzo piu' basso che la pila puo' raggiungere (nullptr = nessun controllo).
 void setStackLimit(const void* lowest) noexcept;
 

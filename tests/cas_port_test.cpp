@@ -3,6 +3,7 @@
 #include "cas.hpp"
 #include "mem_pools.hpp"
 #include "test_util.hpp"
+#include <cstdlib>
 #include <cstring>
 #include <iostream>
 #include <malloc.h>
@@ -98,6 +99,33 @@ int main(int argc, char** argv) {
         CHECK(interrupted > 250);
         Engine::close();
         CHECK(live() == before);
+    }
+    {
+        // Trovato da fuzz_cas: un vettore di Giac restava a meta' se l'eccezione usciva da new.
+        SECTION("arresto a un'allocazione qualsiasi (come la memoria finita): il motore resta sano");
+        const int turns = argc > 2 && !std::strcmp(argv[1], "stress") ? std::atoi(argv[2]) : 30;
+        port::setAllocationPoll(1);
+        const std::size_t before = live();
+        Engine::open();
+        std::uint32_t seed = argc > 3 ? static_cast<std::uint32_t>(std::atoi(argv[3])) : 1;
+        int stopped = 0;
+        for (const char* c : kCases) {
+            (void)run(c);
+            const std::uint32_t total = port::stats().polls;
+            for (int i = 0; i < turns && total > 1; ++i) {
+                seed = seed * 1664525u + 1013904223u;
+                const Outcome o = run(c, static_cast<long>((seed >> 8) % total));
+                stopped += o.hit ? 1 : 0;
+                if (o.hit && o.stop != Stop::Break && argc > 1) std::printf("  %s: arresto %d\n", c, static_cast<int>(o.stop));
+                CHECK(!o.hit || o.stop == Stop::Break);
+            }
+            CHECK(run("factor(x^2-1)").reply.text == "(x-1)*(x+1)");
+        }
+        std::printf("  %d arresti\n", stopped);
+        CHECK(stopped > 20 * turns);
+        Engine::close();
+        CHECK(live() == before);
+        port::setAllocationPoll(0);
     }
     {
         SECTION("tetto della memoria: Memory ERROR, poi si continua");
