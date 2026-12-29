@@ -83,7 +83,8 @@ double betaLowerLarge(double x, double y, double a, double b, double term) noexc
 double saddleTerm(double x, double r, double p, double q) noexcept {
     const double n = x + r, diff = r * p - x * q;          // n p - x = -(n q - r)
     const double e = stirlingError(n) - stirlingError(x) - stirlingError(r) - deviance(x, n * p, diff) - deviance(r, n * q, -diff);
-    return std::exp(e) * std::sqrt(n / x / r / kTwoPi);
+    const double g = n / x / r / kTwoPi;                   // n/x esce dal double solo con x < 1E-8 e r enorme: g = 1/(2 pi x)
+    return std::exp(e) * std::sqrt(std::isfinite(g) ? g : 1 / (kTwoPi * std::min(x, r)));
 }
 // I_x(a,b) per x <= a/(a+b): serie a termini positivi o quadratura.
 double betaLower(double x, double y, double a, double b) noexcept {
@@ -179,8 +180,8 @@ double studentPdf(double t, double df) noexcept {
     return std::exp(e - (df + 1) / 2 * l) / kSqrtTwoPi;
 }
 double chiPdf(double x, double df) noexcept {
-    const double a = df / 2, h = x / 2;
-    return a / x * poissonTerm(a, h);
+    const double a = df / 2, term = poissonTerm(a, x / 2);
+    return term > 0 ? a / x * term : 0;                   // a/x puo' essere infinito: mai infinito per zero
 }
 double fPdf(double x, double d1, double d2) noexcept {
     const double a = d1 / 2, b = d2 / 2, s = d1 * x + d2;

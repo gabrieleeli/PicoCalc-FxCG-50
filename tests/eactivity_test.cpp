@@ -153,6 +153,14 @@ int main() {
         CHECK(eact::validName("FISICA") && eact::validName("A{1}'~") && !eact::validName("fisica") && !eact::validName("TOOLONGNAME") && !eact::validName(""));
         // E37/E46/E47: tabella dei 24 tipi di striscia e disponibilita' per scheda
         CHECK(eact::StripKindCount == 24 + (FXAI_MODE_DISTRIBUTION ? 1 : 0));        // v1.32.0: Distribution, solo Plus
+        // v1.32.0: i dati di ogni striscia che si apre si rileggono (Distribution e' la 24a modalita').
+        for (std::size_t i = 0; i < eact::StripKindCount; ++i) {
+            const auto kind = static_cast<eact::StripKind>(i);
+            if (!eact::stripAvailable(kind) || eact::stripParts(kind).empty()) continue;
+            auto from = std::make_unique<Workspace>(), to = std::make_unique<Workspace>();
+            const auto data = encodeParts(*from, eact::stripParts(kind));
+            ::testutil::report(decodeParts(*to, data.data(), data.size()) && encodeParts(*to, eact::stripParts(kind)) == data, "dati della striscia riletti", "eactivity_test", 0, eact::stripInfo(kind).name);
+        }
         CHECK(std::string(eact::stripInfo(StripKind::Run).name) == "RUN" && std::string(eact::stripInfo(StripKind::PicturePlot).name) == "Picture Plot");
         CHECK(eact::stripAvailable(StripKind::Run) && eact::stripAvailable(StripKind::Graph) && eact::stripAvailable(StripKind::Notes) &&
               eact::stripAvailable(StripKind::Graph3D) && eact::stripAvailable(StripKind::SimulEquation));

@@ -1953,8 +1953,8 @@ bool decodeParts(Workspace& ws, const std::uint8_t* data, std::size_t size) {
         }
 #endif
 #if FXAI_BOARD_PICO_PLUS_2W
-        // Parti delle modalita' Base: bit 8 + (id - ModeBase), al piu' 23 modalita'.
-        const bool modePart = modePartCodec(id) != nullptr && id - part::ModeBase < 23;
+        // Parti delle modalita' Base: bit 8 + (id - ModeBase), al piu' 24 modalita' (v1.32.0: anche Distribution, id 23).
+        const bool modePart = modePartCodec(id) != nullptr && id - part::ModeBase < 24;
         const std::uint32_t bit = modePart ? (1u << (8 + id - part::ModeBase)) : (id < part::Count ? 1u << id : 0u);
         if (!r.ok || id == 0 || bit == 0 || (seen & bit) || !r.need(len)) return false;
         seen |= bit;

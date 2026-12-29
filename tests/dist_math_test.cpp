@@ -141,6 +141,8 @@ void robust() {
         fine("poisson", distmath::poissonTails(std::floor(x), a), x, a, 0);
         for (double b : v) fine("f", distmath::fTails(x, a, b), x, a, b);
         CHECK(!std::isnan(distmath::studentPdf(x, a)) && !std::isnan(distmath::poissonTerm(x, a)));
+        CHECK(!std::isnan(distmath::chiPdf(x, a)));                               // trovato da fuzz_dist: infinito per zero
+        for (double b : v) CHECK(!std::isnan(distmath::fPdf(x, a, b)));
     }
     for (double n : {0.0, 1.0, 1000.0, 1e6}) for (double p : {0.0, 1e-300, 1e-6, 0.5, 1 - 1e-12, 1.0}) for (double x : {-1.0, 0.0, 1.0, 500.0, 1e6})
         fine("binomial", distmath::binomialTails(x, n, p), x, n, p);

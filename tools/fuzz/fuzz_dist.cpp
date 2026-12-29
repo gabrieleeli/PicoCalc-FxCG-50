@@ -40,7 +40,7 @@ template <class F> void guard(F&& f) { try { f(); } catch (const MathError&) {} 
 void checkTails(const char* what, const distmath::Tails& t, double a, double b, double c, double d = 0) {
     if (!(t.lower >= 0 && t.lower <= 1 && t.upper >= 0 && t.upper <= 1) || std::abs(t.lower + t.upper - 1) > 1e-9) fail(what, a, b, c, d);
 }
-void math(Bytes& b) {
+void engine(Bytes& b) {
     const double x = b.num(), a = std::abs(b.num()), c = std::abs(b.num()), w = std::floor(std::abs(b.num()));
     if (!std::isfinite(x) || !std::isfinite(a) || !std::isfinite(c) || !std::isfinite(w)) return;
     checkTails("normal", distmath::normalTails(x), x, 0, 0);
@@ -149,7 +149,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
     if (n < 2) return 0;
     Bytes b{d + 1, n - 1};
     switch (d[0] % 8) {
-    case 0: case 1: math(b); break;
+    case 0: case 1: engine(b); break;
     case 2: case 3: core(b); break;
     default: if (n <= 300) keys(b); break;
     }

@@ -803,6 +803,7 @@ int main() {
             const std::size_t end = line.find_last_not_of(" |\r"), cell = line.rfind(" | ", end);
             const std::string tests = line.substr(cell + 3, end - cell - 2);
             const std::string* code = nullptr;
+            std::string named;
             for (std::size_t i = 0; i < tests.size(); ++i) {
                 if (tests.compare(i, 3, "N `") == 0) code = &core;
                 else if (tests.compare(i, 3, "I `") == 0) code = &flow;
@@ -811,13 +812,16 @@ int main() {
                 const std::size_t close = tests.find('`', i + 1);
                 const std::string name = tests.substr(i + 1, close - i - 1);
                 i = close;
-                if (!code || name.find("_test") != std::string::npos) { code = nullptr; continue; }
+                // `xxx_test` da solo dice il file dei casi che seguono: nessun nome si salta.
+                if (name.size() > 5 && name.compare(name.size() - 5, 5, "_test") == 0) { named = readFile(("tests/" + name + ".cpp").c_str()); CHECK(!named.empty()); code = &named; continue; }
+                CHECK(code != nullptr);
+                if (!code) continue;
                 ::testutil::report(code->find("void " + name + "(") != std::string::npos && code->find(name + "(", code->find("int main(")) != std::string::npos,
                                    "caso della tabella di parita' DS", line.substr(2, 5).c_str(), 0, name);
                 ++cases;
             }
         }
-        CHECK(rows == 81 && cases > 90);
+        CHECK(rows == 81 && cases == 96);
     }
 #endif
     // ---------------------------------------------------------------- v1.23.0: che cosa va dove

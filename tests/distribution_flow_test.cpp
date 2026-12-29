@@ -267,7 +267,9 @@ void bars(Rig& r) {
     const int left = pixels(ink(0), kPlot);
     CHECK(left > 200);
     r.key(OPTN); key(r, pk::F5);                                              // X= : una barra sola
-    CHECK(P(r).filled == 1 && pixels(ink(0), kPlot) < left * 3 / 4 && pixels(ink(0), kPlot) > 50);
+    CHECK(P(r).filled == 1 && P(r).bars == 13);
+    // i pixel pieni stanno come le probabilita': 0.1933 su 0.3872 (gli assi ridisegnati sopra ne tolgono pochi)
+    CHECK_NEAR(double(pixels(ink(0), kPlot)) / left, 0.193359375 / 0.38720703125, 0.04);
 }
 void area(Rig& r) {
     normal(r);
@@ -714,18 +716,44 @@ void strip(Rig& r) {
     auto& ctx = r.fw.apps().context();
     CHECK(eact::stripAvailable(eact::StripKind::Distribution) && std::string(eact::stripInfo(eact::StripKind::Distribution).name) == "Distribution");
     CHECK(static_cast<int>(eact::StripKind::Distribution) == 24);              // in coda: i documenti vecchi non cambiano
-    ctx.beginStrip(AppId::EActivity, AppId::Distribution, static_cast<std::uint8_t>(eact::StripKind::Distribution));
-    r.fw.apps().open(AppId::Distribution); r.settle();
-    CHECK(screen(r) == "select");
+    // I valori del menu principale, diversi da quelli della striscia: devono restare.
+    set(r, Family::Binomial).x = 7; set(r, Family::Normal).par[1] = 35; r.ws().distribution.row = 6;
+    const dmode::State menu = r.ws().distribution;
+    // Dai tasti: documento nuovo, STRIP › Distribution, titolo, apertura.
+    auto& ram = board::host::ramCard();
+    (void)ram.makeDirs("PICOCALC/EACT");
+    r.type("3");
+    r.key(pk::F2); r.enter("DISTR"); r.settle();
+    auto* ea = r.active<EActivityApp>();
+    CHECK(ea && ea->documentOpen());
+    r.key(pk::F2);
+    for (int k = 0; k < static_cast<int>(eact::StripKind::Distribution); ++k) r.key(pk::Down);
+    r.key(EXE); r.key(EXE); r.settle();
+    if (!r.active<DistributionApp>()) { r.key(EXE); r.settle(); }
+    CHECK(ctx.inStrip(AppId::Distribution) && screen(r) == "select" && r.ws().distribution == dmode::State{});
+    if (screen(r) != "select") return;
     r.key(EXE); r.key(pk::Down); r.enter("2"); r.enter("5"); r.enter("0.5"); key(r, EXE);
-    CHECK(screen(r) == "graph" && r.ws().distribution.shown == 2);
-    ctx.endStrip();
+    CHECK(screen(r) == "graph" && same(P(r).formula, "P(X" LE "2)=0.5"));
+    r.home();                                                                 // MENU: torna al documento
+    CHECK(r.active<EActivityApp>() != nullptr && !r.error() && r.ws().distribution == menu);
+    key(r, EXE);                                                              // riaperta sul grafico lasciato
+    CHECK(ctx.inStrip(AppId::Distribution) && screen(r) == "graph" && same(P(r).formula, "P(X" LE "2)=0.5"));
+    r.type("4"); key(r, EXE);                                                 // modifica
+    CHECK(same(P(r).formula, "P(X" LE "4)=0.9687"));
     r.home();
-    ctx.beginStrip(AppId::EActivity, AppId::Distribution, static_cast<std::uint8_t>(eact::StripKind::Distribution));
-    r.fw.apps().open(AppId::Distribution); r.settle();
-    CHECK(screen(r) == "graph" && same(P(r).formula, "P(X" LE "2)=0.5"));       // riaperta sul grafico
-    ctx.endStrip();
+    CHECK(r.active<EActivityApp>() != nullptr && r.ws().distribution == menu);
+    r.key(pk::F1); r.key(pk::F1); r.settle();                                 // FILE > SAVE
+    CHECK(!r.error() && [&] { std::vector<std::uint8_t> d; return files::readAll(ram, "PICOCALC/EACT/DISTR.pceact", d, 200000) == files::Status::Ok && d.size() > 400; }());
+    r.key(EXIT); r.settle();                                                  // elenco dei file
+    CHECK(r.active<EActivityApp>() != nullptr && !r.active<EActivityApp>()->documentOpen());
+    dmode::reset(r.ws().distribution);
+    r.key(EXE); r.settle();                                                   // dal file sulla microSD
+    CHECK(r.active<EActivityApp>() && r.active<EActivityApp>()->documentOpen());
+    for (int k = 0; k < 4 && !r.active<DistributionApp>(); ++k) { r.key(EXE); r.settle(); if (!r.active<DistributionApp>()) r.key(pk::Down); }
+    CHECK(ctx.inStrip(AppId::Distribution) && screen(r) == "graph" && same(P(r).formula, "P(X" LE "4)=0.9687") && set(r, Family::Binomial).par[0] == 5);
     r.home();
+    CHECK(r.ws().distribution == dmode::State{});
+    r.key(EXIT); r.settle(); r.closeError(); r.home();
 }
 // EX-01: le 24 funzioni, con L.List, WARNING e z:Low/z:Up (ST-04, ST-05, ST-06).
 void functions(Rig& r) {

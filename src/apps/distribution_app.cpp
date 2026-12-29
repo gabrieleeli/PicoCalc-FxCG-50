@@ -588,13 +588,20 @@ bool DistributionApp::tick(Context& ctx) {
     View& v = *v_;
     if (v.pictures.tick(ctx)) return true;
     if (!v.task) return false;
-    try {
-        if (v.runner.running()) v.runner.tick([&ctx] { return ctx.now(); });
-    } catch (const std::exception&) {
-        const bool quiet = v.preview;                      // anteprima: il valore non e' ancora finito
+    // Errore: si torna alla schermata di prima con i valori di prima.
+    const auto stop = [&] {
         const bool wait = v.page == Page::Running;
         cancel(v);
         if (wait) toPage(ctx, v, v.before);
+    };
+    try {
+        if (v.runner.running()) v.runner.tick([&ctx] { return ctx.now(); });
+    } catch (const std::bad_alloc&) {
+        stop();
+        throw;
+    } catch (const std::exception&) {
+        const bool quiet = v.preview;                      // anteprima: il valore non e' ancora finito
+        stop();
         if (quiet) return true;
         throw;
     }
