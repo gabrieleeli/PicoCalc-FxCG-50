@@ -1,6 +1,7 @@
 # PicoCalc Studio — documento di progetto
 
-**Stato: bozza per l'approvazione. Nessun codice dell'app esiste ancora.**
+**Stato: progetto con le decisioni D1–D4 confermate dal proprietario
+([§14](#14-domande-aperte)). Nessun codice dell'app esiste ancora.**
 Riferimento: firmware v1.30.0 (`main`, commit `b4b5bdf`), dicembre 2026.
 
 PicoCalc Studio è un'app per computer (macOS, Windows, Linux) che accompagna
@@ -1097,7 +1098,9 @@ mostra e spiega come installarla, senza chiedere la password dentro Studio.
 | Linux | `SHA256SUMS` firmato con minisign | 0 | repository apt e dnf firmati solo se ci sarà richiesta |
 | Aggiornamenti | chiave propria di Tauri | 0 | chiave privata nei segreti della CI e una copia non in rete: **se si perde, gli utenti devono reinstallare a mano** |
 
-Finché la firma manca le versioni restano marcate «anteprima», con istruzioni
+La firma parte **dalla 1.0** (decisione D4); la domanda a SignPath e l'iscrizione al
+programma Apple si fanno durante la 0.8, perché richiedono tempo. Fino ad allora le
+versioni restano marcate «anteprima», con istruzioni
 oneste per aprirle. Non si consiglia mai di disattivare le protezioni del sistema.
 
 ### 12.3 Aggiornamento automatico
@@ -1114,7 +1117,7 @@ oneste per aprirle. Non si consiglia mai di disattivare le protezioni del sistem
 |---|---|---|
 | `studio-check` | ogni push su `studio/**` o percorsi condivisi | formato, lint, test Rust e TypeScript, vettori comuni con il C++, licenze |
 | `studio-host` | come sopra | compila `picocalc-host` su Linux, Windows e macOS e confronta alcune schermate con `docs/screenshots` |
-| `studio-package` | tag `studio-v*`, avvio manuale | pacchetti dei tre sistemi, firma, notarizzazione, `SHA256SUMS`, release in bozza |
+| `studio-package` | tag `studio-v*`, avvio manuale | pacchetti dei tre sistemi, `SHA256SUMS`, dalla 1.0 firma e notarizzazione, release in bozza |
 | `studio-smoke` | dopo i pacchetti | installa su Ubuntu, Debian, Fedora, Arch, Windows e macOS puliti; avvia, converte una foto, avvia il simulatore |
 
 La pubblicazione della release in bozza la fa il proprietario, come per il
@@ -1144,15 +1147,20 @@ firmware. L'AppImage si compila su Ubuntu 22.04, per la glibc più vecchia.
 
 ## 14. Domande aperte
 
-Le decisioni **D1–D4** cambiano il progetto e si chiedono al proprietario in
-un'unica richiesta. Per le altre vale la proposta, salvo parere contrario.
+**Decise dal proprietario** (dicembre 2026):
+
+| # | Domanda | Decisione |
+|---|---|---|
+| **D1** | Tecnologia dell'app? | **Tauri 2 + Rust**; ripiego su Electron se la prova alla fine della 0.1 non riesce |
+| **D2** | Che cos'è «un'app per la PicoCalc»? | **pacchetto `.pcapp`** interpretato, preceduto dai progetti in `CODE` |
+| **D3** | Stesso repository o separato? | **stesso**, cartella `studio/` |
+| **D4** | Quando si firmano le app? | **dalla 1.0**: quota Apple con notarizzazione e SignPath per Windows; prima, versioni «anteprima» non firmate |
+
+**Ancora aperte**: vale la proposta finché il proprietario non decide altro. Vanno
+confermate prima della versione che ne dipende.
 
 | # | Domanda | Proposta |
 |---|---|---|
-| **D1** | Tecnologia dell'app? | Tauri 2 + Rust, con ripiego su Electron |
-| **D2** | Che cosa distribuisce «un'app per la PicoCalc»? | pacchetto `.pcapp` interpretato, preceduto dai progetti in `CODE` |
-| **D3** | Stesso repository o separato? | stesso, cartella `studio/` |
-| **D4** | Si paga la firma per macOS (99 USD l'anno)? | sì dalla prima versione stabile; prima, «anteprima» non firmata |
 | D5 | Link v2 entra nella v1.31.0 del firmware? | sì: HELLO, elenco, GET, PUT, schermata, ripresa; la finestra solo dopo le misure |
 | D6 | Personalizzazione anche per il Pico 2 W? | no, solo l'UF2 ufficiale |
 | D7 | Audio nei video? | traccia riservata; lettore dopo la verifica dei pin |
