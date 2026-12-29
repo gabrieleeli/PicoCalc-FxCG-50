@@ -33,8 +33,16 @@ const char* const kGraphSrc[] = {"src/apps/graph_app.cpp", "src/apps/graph_plot.
 #endif
 const char* const kTableSrc[] = {"src/apps/table_app.cpp", "src/apps/graph_view.cpp", nullptr};
 const char* const kEquationSrc[] = {"src/apps/equation_app.cpp", "src/apps/math_field.cpp", "src/equation.cpp", nullptr};
+#if FXAI_SERVICE_MEMSYS
+// v1.31.0: sulla Plus i controller alla parita' (memory_app.cpp tiene la v1.16.0 nell'#if). I nuclei che
+// lavorano su tutto il workspace (main_memory, system_manager, link_session, usb_disk, exam_mode) sono
+// del servizio MEMSYS, non di una modalita'.
+const char* const kMemorySrc[] = {"src/apps/memory_app.cpp", "src/apps/memory_plus_app.cpp", "src/apps/memory_browser.cpp", "src/storage_browser.cpp", nullptr};
+const char* const kSystemSrc[] = {"src/apps/system_app.cpp", "src/apps/system_plus_app.cpp", "src/system_state.cpp", "src/power_policy.cpp", nullptr};
+#else
 const char* const kMemorySrc[] = {"src/apps/memory_app.cpp", nullptr};
 const char* const kSystemSrc[] = {"src/apps/system_app.cpp", nullptr};
+#endif
 #if FXAI_SERVICE_UNITS
 // v1.22.1: sulla Plus il controller completo e l'unica tabella delle unita' (conversion_app.cpp tiene la v1.16.0 nell'#else).
 const char* const kConversionSrc[] = {"src/apps/conversion_app.cpp", "src/apps/conversion_plus_app.cpp", "src/units.cpp", "src/unit_formats.cpp", nullptr};
@@ -243,9 +251,11 @@ constexpr AppInfo kApps[AppCount] = {
      "Richiede un data logger esterno e il suo protocollo: non supportato dalla PicoCalc.",
      s::Widgets | s::Storage, d::Settings | d::Lists, 0, nullptr},
 #if FXAI_BOARD_PICO_PLUS_2W
-    {AppId::Link, "Link", "E", rgb888To565(70, 140, 140), BaseStatus,
-     "Invio e ricezione del workspace o di singoli file sulla USB seriale (pacchetti propri con CRC-32), avanzamento e AC; pacchetti .pclink; strumento tools/picocalc_link.py",
-     "Base v1.17.0: il protocollo Link Casio tra calcolatrici non e' supportato; mancano la selezione di piu' file e il trasferimento di immagini dello schermo.",
+    // v1.31.0: parita' con il capitolo 13 (docs/reports/ANALISI_FONTI_v1.31.0.md, LNK-01...LNK-68).
+    {AppId::Link, "Link", "E", rgb888To565(70, 140, 140), AppStatus::Available,
+     "TRANSMIT e RECV di voci della memoria principale, file e cartelle con un PC o un'altra PicoCalc (cavo USB-C - USB-C), ripresa dei trasferimenti, disco USB con @MainMem, "
+     "schermo dal vivo, WAKEUP, formato di CAPTURE, Examination; strumento tools/picocalc_link.py",
+     nullptr,
      s::Widgets | s::Storage | s::Files | Shell | s::StepTask | Core, AllData, 0, FXAI_SRC(Link), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::Link, "Link", "E", rgb888To565(70, 140, 140), AppStatus::Planned,
@@ -253,12 +263,24 @@ constexpr AppInfo kApps[AppCount] = {
      "Trasferimento dati via USB/seriale non ancora implementato; il protocollo Link Casio non e' supportato.",
      s::Widgets | s::Storage | Shell | s::StepTask, AllData, 0, nullptr, Plus},
 #endif
+#if FXAI_SERVICE_MEMSYS
+    // v1.31.0: parita' con i capitoli 11 (MEM-01...MEM-77) e 12 (SYS-01...SYS-35).
+    {AppId::Memory, "Memory", "F", rgb888To565(70, 110, 170), AppStatus::Available,
+     "MAIN con le voci della memoria principale e STRGMEM con i file della microSD: SELECT, COPY nelle due direzioni (file .pcmem), SEARCH, DELETE, cartelle, DETAIL con anteprima, "
+     "BACKUP e ripristino, OPT",
+     nullptr, s::Widgets | s::Storage | s::Files | Shell | s::StepTask | Core, AllData, linkTo(AppId::Link), kMemorySrc},
+    {AppId::System, "System", "G", rgb888To565(60, 130, 150), AppStatus::Available,
+     "Luminosita', risparmio energetico e riposo, lingue dei messaggi e dei menu, versioni, RESET selettivo, batteria, nome utente, aggiornamento; SET UP, Wi-Fi, relay AI, "
+     "informazioni e diagnostica",
+     nullptr, Ui | s::Network | s::Storage | s::Files | s::ModeShell | s::StepTask | s::Diag | s::Hardware | Core, AllData, 0, kSystemSrc},
+#else
     {AppId::Memory, "Memory", "F", rgb888To565(70, 110, 170), AppStatus::Available,
      "Gestione della memoria: uso, cancellazione selettiva, salvataggio del workspace",
      nullptr, s::Widgets | s::Storage | s::Files | s::TypedFiles, AllData, 0, kMemorySrc},
     {AppId::System, "System", "G", rgb888To565(60, 130, 150), AppStatus::Available,
      "Impostazioni (SET UP), retroilluminazione, Wi-Fi, relay AI, informazioni su memoria e PSRAM, diagnostica e reset",
      nullptr, Ui | s::Network | s::Storage | s::Diag | s::Hardware, AllData /* RESET clears the whole workspace */, 0, kSystemSrc},
+#endif
 #if FXAI_BOARD_PICO_PLUS_2W
     // v1.19.0: parita' completa con il capitolo 14 (docs/reports/ANALISI_FONTI_v1.19.0.md).
     {AppId::Geometry, "Geometry", "H", rgb888To565(50, 110, 210), AppStatus::Available,
@@ -390,7 +412,10 @@ const char* const kHEActivity[] = {"eactivity.hpp", "limits.hpp", nullptr};
 // v1.17.0: tutti i nuclei delle modalita' Base (l'architecture_test permette a
 // ogni modalita' solo il proprio, modeCoreHeaders).
 const char* const kHModeCore[] = {"spreadsheet.hpp", "dyna.hpp", "recursion.hpp", "conic.hpp", "program_mode.hpp", "financial.hpp",
-                                  "link_protocol.hpp", "geometry.hpp", "picture_plot.hpp", "python_port.hpp", "python_files.hpp", "distribution.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
+                                  "link_protocol.hpp", "geometry.hpp", "picture_plot.hpp", "python_port.hpp", "python_files.hpp", "distribution.hpp", "mode_codec.hpp", "limits.hpp",
+                                  // v1.31.0: Memory, System e Link
+                                  "main_memory.hpp", "storage_browser.hpp", "system_state.hpp", "system_manager.hpp", "power_policy.hpp", "link_session.hpp",
+                                  "usb_disk.hpp", "exam_mode.hpp", "memory_browser.hpp", "plus_services.hpp", "ui_language.hpp", nullptr};
 #endif
 const char* const kHHardware[] = {"board_config.hpp", "mem_pools.hpp", "psram.hpp", "limits.hpp", "system_info.hpp", "system_runtime.hpp", nullptr};
 const ServiceInfo kServices[service::Count] = {
@@ -429,6 +454,7 @@ const MemberSection kMembers[] = {
     {"storeSystemVariable", d::View | d::Table | d::Graph | d::Strings},
     {"statisticVariable", d::Settings | d::Lists}, {"pixelProbe", d::Graph},
 #if FXAI_SERVICE_UNITS
+    {"system", d::Settings},       // v1.31.0: SYSTEM (sezione 0x0003)
     {"conversion", d::Settings},   // v1.22.1: preferenze di CONVERSION (sezione 0x0113)
 #endif
 #if FXAI_MODE_RECURSION
@@ -524,7 +550,12 @@ const char* const* modeCoreHeaders(AppId id) noexcept {
     static const char* const conic[] = {"conic.hpp", "conic_math.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
     static const char* const prog[] = {"program_mode.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
     static const char* const fin[] = {"financial.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
-    static const char* const link[] = {"link_protocol.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
+    static const char* const link[] = {"link_protocol.hpp", "link_session.hpp", "usb_disk.hpp", "exam_mode.hpp", "main_memory.hpp", "storage_browser.hpp", "memory_browser.hpp",
+                                       "plus_services.hpp", "ui_language.hpp", "code_store.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
+    static const char* const mem[] = {"main_memory.hpp", "storage_browser.hpp", "memory_browser.hpp", "plus_services.hpp", "ui_language.hpp", "pict.hpp", "picture_plot.hpp",
+                                      "system_state.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
+    static const char* const system[] = {"system_state.hpp", "system_manager.hpp", "power_policy.hpp", "storage_browser.hpp", "main_memory.hpp", "memory_browser.hpp",
+                                         "plus_services.hpp", "ui_language.hpp", "exam_mode.hpp", "lib_manager.hpp", "sha256.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
     static const char* const geo[] = {"geometry.hpp", "geometry_internal.hpp", "geometry_analytic.hpp", "conic_math.hpp", "geometry_ui.hpp",
                                       "exact.hpp", "mode_codec.hpp", "limits.hpp",
                                       // v1.29.0: STORE > S-SHT (14-64) scrive un file .pcsheet con il codificatore del
@@ -543,6 +574,8 @@ const char* const* modeCoreHeaders(AppId id) noexcept {
     case AppId::Program: return prog;
     case AppId::Financial: return fin;
     case AppId::Link: return link;
+    case AppId::Memory: return mem;
+    case AppId::System: return system;
     case AppId::Geometry: return geo;
     case AppId::PicturePlot: return pp;
     case AppId::Python: return py;

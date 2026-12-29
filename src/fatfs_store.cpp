@@ -184,6 +184,20 @@ Status FatFsFileSystem::openWrite(const std::string& path, std::unique_ptr<Write
         return Status::Ok;
     });
 }
+#if FXAI_SERVICE_MEMSYS
+Status FatFsFileSystem::openAppend(const std::string& path, std::unique_ptr<Writer>& out) {
+    return withVolume([&]() -> Status {
+        auto w = std::make_unique<FatWriter>();
+        const FRESULT res = f_open(&w->fil, fatPath(path).c_str(), FA_WRITE | FA_OPEN_EXISTING);
+        if (res != FR_OK) return map(res);
+        w->open = true;
+        const FRESULT end = f_lseek(&w->fil, f_size(&w->fil));
+        if (end != FR_OK) return map(end);
+        out = std::move(w);
+        return Status::Ok;
+    });
+}
+#endif
 Status FatFsFileSystem::remove(const std::string& path) {
     return withVolume([&]() -> Status {
         const FRESULT r = f_unlink(fatPath(path).c_str());

@@ -4,6 +4,11 @@
 #if FXAI_SERVICE_OLDFLASH
 #include "rooted_fs.hpp"
 #endif
+#if FXAI_SERVICE_MEMSYS
+#include "exam_mode.hpp"
+#include "plus_services.hpp"
+#include "ui_language.hpp"
+#endif
 #include <cstdio>
 #include <exception>
 #include <new>
@@ -35,6 +40,10 @@ files::FileSystem* Context::rootedFiles(files::FileSystem& sd) {
     return &sd;
 #endif
 }
+#endif
+#if FXAI_SERVICE_MEMSYS
+PlusServices& Context::services() noexcept { return manager_.services(); }
+AppManager::~AppManager() = default;
 #endif
 const gfx::Canvas* Context::screen() const noexcept { return manager_.canvas_; }
 void Context::home() {
@@ -71,6 +80,9 @@ constexpr std::size_t ToastCapacity = 160, TitleCapacity = 48, DetailCapacity = 
 void Context::toast(const std::string& message, std::uint32_t durationMs) { toast(message.c_str(), durationMs); }
 void Context::toast(const char* message, std::uint32_t durationMs) {
     if (toast_.capacity() < ToastCapacity) toast_.reserve(ToastCapacity);   // first use (normal conditions)
+#if FXAI_SERVICE_MEMSYS
+    message = lang::tr(message);
+#endif
     assignReserved(toast_, message ? message : "", message ? std::strlen(message) : 0);
     toastUntil_ = platform.millis() + durationMs;
 }
@@ -87,6 +99,9 @@ ui::StatusInfo Context::status(const char* title) const {
     s.shift = shift_;
     // barra azzurra (manuale 10-20) anche nelle schermate aperte dalla modalita' della striscia
     s.strip = strip_.active && manager_.activeId_ != strip_.owner;
+#if FXAI_SERVICE_MEMSYS
+    s.exam = exam::active();
+#endif
     return s;
 }
 void Context::drawStatus(gfx::Canvas& c, const char* title) const { ui::statusBar(c, status(title)); }
@@ -96,6 +111,9 @@ AppManager::AppManager(Workspace& ws, Platform& platform) : ctx_(ws, platform, *
     errorTitle_.reserve(TitleCapacity);
     errorDetail_.reserve(DetailCapacity);
     ctx_.toast_.reserve(ToastCapacity);
+#if FXAI_SERVICE_MEMSYS
+    services_ = std::make_unique<PlusServices>(ctx_, *this);
+#endif
     // PxlTest( (v1.12.0): GRAPH disegna la sua schermata nel framebuffer, come
     // la VRAM della fx-CG50, e il pixel si legge da li'; la modalita' attiva
     // ridisegna subito dopo.
@@ -127,10 +145,20 @@ void AppManager::switchTo(App* next, AppId id) {
         try { active_->enter(ctx_); } catch (const std::exception& e) { showError(e.what()); }
     }
 }
-void AppManager::start() { ctx_.ws.apply(); switchTo(launcher_, AppId::MainMenu); }
+void AppManager::start() {
+    ctx_.ws.apply();
+    switchTo(launcher_, AppId::MainMenu);
+#if FXAI_SERVICE_MEMSYS
+    services_->start();
+#endif
+}
 void AppManager::home() { switchTo(launcher_, AppId::MainMenu); }
 void AppManager::open(AppId id) {
     if (id == AppId::MainMenu) { home(); return; }
+#if FXAI_SERVICE_MEMSYS
+    // Examination: un solo punto decide che cosa si apre (Q22).
+    if (exam::active() && !exam::allowed(id)) { showError(exam::blockedReason(id)); return; }
+#endif
     if (App* a = find(id)) { switchTo(a, id); return; }
     requested_ = id;
     switchTo(unavailable_, id);
@@ -150,6 +178,10 @@ void AppManager::showError(const char* what) {
 #if FXAI_MODE_SPREADSHEET
                                           "Invalid Data Size",      // v1.29.0 (CSV › LOAD di Spreadsheet, 9-4)
 #endif
+#if FXAI_SERVICE_MEMSYS
+                                          // v1.31.0 (Memory, System e Link: 11-9, 11-10, Appendice α-7…α-9)
+                                          "Memory Full", "Storage Memory Full", "Too Much Data", "Invalid Type", "No Data", "Invalid Data Number", "Examination", "Low Battery",
+#endif
                                           "Not Found", "No MEMO", "Invalid Name", "Break"};
     bool known = false;
     if (colon) for (const char* t : kTitles) known = known || (std::strncmp(what, t, std::strlen(t)) == 0 && what + std::strlen(t) == colon);
@@ -157,6 +189,9 @@ void AppManager::showError(const char* what) {
         assignReserved(errorTitle_, what, static_cast<std::size_t>(colon - what));
         const char* d = colon + 1;
         while (*d == ' ') ++d;
+#if FXAI_SERVICE_MEMSYS
+        d = lang::tr(d);
+#endif
         assignReserved(errorDetail_, d, std::strlen(d));
     } else {
         assignReserved(errorTitle_, "ERROR", 5);
@@ -165,10 +200,16 @@ void AppManager::showError(const char* what) {
 }
 void AppManager::key(const KeyEvent& ev) {
     if (ev.none()) return;
+#if FXAI_SERVICE_MEMSYS
+    if (services_->wakeKey()) return;                                    // il tasto che risveglia non fa altro
+#endif
     if (!errorTitle_.empty()) {   // any key closes the error box (EXIT on the CG50)
         errorTitle_.clear(); errorDetail_.clear();
         return;
     }
+#if FXAI_SERVICE_MEMSYS
+    if (services_->key(ev)) return;                                      // finestre sopra la modalita'
+#endif
     // v1.16.0: dalla modalita' di una striscia MENU, SHIFT ' e SHIFT , tornano all'eActivity.
     // (anche da una modalita' aperta da quella della striscia, es. Graph da Table)
     const bool inStripApp = ctx_.strip_.active && activeId_ != ctx_.strip_.owner;
@@ -184,9 +225,22 @@ void AppManager::key(const KeyEvent& ev) {
         return;
     }
     if (ev.is(Key::Shift)) { ctx_.shift_ = !ctx_.shift_; return; }
+#if FXAI_SERVICE_MEMSYS
+    if (ctx_.shift_ && ev.isChar('7') && !ev.ctrl && !ev.alt && !(active_ && active_->ownsCapture(ctx_))) {
+        ctx_.shift_ = false;
+        services_->capture();
+        return;
+    }
+#endif
     if (ev.is(Key::Setup) && activeId_ != AppId::System && !(active_ && active_->ownsSetup())) {
         const AppId from = activeId_;
+#if FXAI_SERVICE_MEMSYS
+        ctx_.setupEntry_ = true;
+#endif
         open(AppId::System);
+#if FXAI_SERVICE_MEMSYS
+        ctx_.setupEntry_ = false;
+#endif
         setupReturn_ = from;
         return;
     }
@@ -212,6 +266,9 @@ bool AppManager::tick() {
             showError(e.what()); redraw = true;
         }
     }
+#if FXAI_SERVICE_MEMSYS
+    redraw = services_->tick(redraw) || redraw;
+#endif
     if (!ctx_.toast_.empty() && static_cast<std::int32_t>(ctx_.platform.millis() - ctx_.toastUntil_) >= 0) {
         ctx_.toast_.clear(); redraw = true;
     }
@@ -226,6 +283,9 @@ void AppManager::draw(gfx::Canvas& c) {
         catch (const std::exception& e) { ui::clear(c); ui::errorBox(c, "ERROR", e.what()); }
     }
     c.resetClip();
+#if FXAI_SERVICE_MEMSYS
+    services_->draw(c);
+#endif
     if (!ctx_.toast_.empty()) ui::toast(c, ctx_.toast_.c_str());
     if (!errorTitle_.empty()) ui::errorBox(c, errorTitle_.c_str(), errorDetail_.c_str());   // allocation-free
 }

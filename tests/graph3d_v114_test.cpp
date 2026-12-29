@@ -947,6 +947,12 @@ int main() {
         ws.graph3d.vmemUsed = 3;
         r.home();
         CHECK(g->retainedBytes() == 0);                                    // nothing kept after leaving the mode
+#if FXAI_SERVICE_MEMSYS
+        // v1.31.0: gruppo @3DGRAPH di MEMORY > MAIN (le voci una per una in memory_manager_test).
+        CHECK(testrig::deleteMemoryItem(r, "@3DGRAPH"));
+        CHECK(std::all_of(ws.graph3d.gmem.begin(), ws.graph3d.gmem.end(), [](const std::string& m) { return m.empty(); }));
+        CHECK(ws.graph3d.vmemUsed == 0 && set.fns[0].kind == g3d::Kind::None && set.window == g3d::Window{});
+#else
         r.type("f");
         CHECK(r.fw.apps().activeId() == app::AppId::Memory);
         for (int k = 0; k < 8; ++k) r.key(pckey::Down);                    // "3D G-Mem 1-20"
@@ -958,6 +964,7 @@ int main() {
         r.key(pckey::Up); r.key(pckey::Up); r.key(pckey::Up);              // "3D Graph (funzioni)"
         r.key(pckey::F1); r.key(pckey::Enter);
         CHECK(set.fns[0].kind == g3d::Kind::None && set.window == g3d::Window{});
+#endif
         set.fns[0] = zf("x");
         r.home();
         // E7: DRAW with nothing to draw shows the empty box

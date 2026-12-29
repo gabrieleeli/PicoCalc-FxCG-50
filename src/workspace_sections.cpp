@@ -196,12 +196,22 @@ bool listColorsDecode(Workspace& ws, std::uint16_t, const std::uint8_t* d, std::
 }
 void listColorsReset(Workspace& ws) { ws.listDataColors.clear(); }
 #endif
+#if FXAI_SERVICE_MEMSYS
+constexpr std::uint16_t SystemStateId = 0x0003;
+#endif
 const SectionCodec kCodecs[] = {
     // v1.18.0: Statistics (0x0101: StatGraph, SET, SET UP, colori e formule delle liste, risultati).
 #if FXAI_MODE_SPREADSHEET
     // v1.29.0: colori dei singoli dati delle liste (0x0002), in una sezione comune cosi' la
     // sezione 0x0101 di Statistics resta quella della v1.18.0 e i firmware vecchi la leggono.
     {ListColorsId, 1, listColorsPresent, listColorsEncode, listColorsDecode, listColorsReset},
+#endif
+#if FXAI_SERVICE_MEMSYS
+    // v1.31.0: SYSTEM (0x0003): risparmio energetico, lingue, batteria, nome utente, Examination.
+    {SystemStateId, 1, [](const Workspace& ws) { return !(ws.system == sys::State{}); },
+     [](const Workspace& ws, std::vector<std::uint8_t>& out) { sys::encode(ws.system, out); },
+     [](Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) { return sys::decode(ws.system, d, n); },
+     [](Workspace& ws) { ws.system = sys::State{}; }},
 #endif
     FXAI_MODE_CODEC(stats, statistics, Statistics),
 #if FXAI_MODE_EACTIVITY
@@ -252,7 +262,11 @@ const SectionCodec kCodecs[] = {
      [](Workspace& ws) { fin::reset(ws.financial); }},
 #endif
 #if FXAI_MODE_LINK
-    FXAI_MODE_CODEC(link, link, Link),
+    // v1.31.0: sezione 0x010D v2 (cavo, Wakeup, formato di CAPTURE; la v1 della v1.17.0 si legge).
+    {modeId(app::AppId::Link), link::SectionVersion, [](const Workspace& ws) { link::State d; link::reset(d); return !(ws.link == d); },
+     [](const Workspace& ws, std::vector<std::uint8_t>& out) { link::encode(ws.link, out); },
+     [](Workspace& ws, std::uint16_t v, const std::uint8_t* d, std::size_t n) { return link::decode(ws.link, v, d, n); },
+     [](Workspace& ws) { link::reset(ws.link); }},
 #endif
 #if FXAI_MODE_GEOMETRY
     FXAI_MODE_CODEC(geo, geometry, Geometry),
@@ -302,6 +316,9 @@ const char* sectionModeName(std::uint16_t id) noexcept {
     if (id == 0x0001) return "Archivio (migrazione della flash)";   // v1.23.0: la v1.24.0 la conserva intatta
 #if FXAI_MODE_SPREADSHEET
     if (id == 0x0002) return "Liste (colori dei dati)";             // v1.29.0
+#endif
+#if FXAI_SERVICE_MEMSYS
+    if (id == 0x0003) return "System";                              // v1.31.0
 #endif
     if (id < section::ModeBase || id >= section::ModeBase + app::AppCount) return "?";
     return app::appInfo(static_cast<app::AppId>(id - section::ModeBase)).name;

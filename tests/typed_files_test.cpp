@@ -81,10 +81,11 @@ int main() {
         CHECK(files::fileTypeAvailable(FileType::EActivity));
         CHECK(e.maxBytes == limits::kEActivityDocumentBytes);
         const char* folders[] = {"PICOCALC/EACT", "PICOCALC/PROG", "PICOCALC/SHEET", "PICOCALC/PY", "PICOCALC/GEOM", "PICOCALC/PPLOT",
-                                 "PICOCALC/DYNA", "PICOCALC/RECUR", "PICOCALC/CONIC", "PICOCALC/FIN", "PICOCALC/LINK"};   // v1.17.0: gli ultimi solo sulla Plus
+                                 "PICOCALC/DYNA", "PICOCALC/RECUR", "PICOCALC/CONIC", "PICOCALC/FIN", "PICOCALC/LINK",
+                                 "PICOCALC/MEM"};   // v1.17.0: gli ultimi solo sulla Plus
         // v1.17.0: un tipo esiste solo dove c'e' la sua modalita'.
         const bool modeOf[] = {features::kEActivity, features::kProgram, features::kSpreadsheet, features::kPython, features::kGeometry, features::kPicturePlot,
-                               features::kDynaGraph, features::kRecursion, features::kConicGraphs, features::kFinancial, features::kLink};
+                               features::kDynaGraph, features::kRecursion, features::kConicGraphs, features::kFinancial, features::kLink, features::kMemSys};
         for (std::size_t i = 0; i < files::FileTypeCount; ++i) {
             const auto t = static_cast<FileType>(i);
             const files::FileTypeInfo& info = files::fileType(t);
@@ -275,6 +276,7 @@ int main() {
         d.openList("OPEN", {"A", "B"});
         CHECK(d.key(k(Key::Down)) == 0 && d.key(k(Key::Exe)) == 1 && d.name() == "B");
     }
+#if !FXAI_SERVICE_MEMSYS   // v1.31.0: sulla Plus MEMORY > STRGMEM (memory_flow_test)
     // ---------------------------------------------------------------- F3.6 MEMORY: file per tipo
     {
         board::init();
@@ -301,5 +303,6 @@ int main() {
         r.key(pckey::Esc);
         CHECK(m->page() == app::MemoryApp::Page::Data);
     }
+#endif
     return testutil::finish("typed_files_test");
 }

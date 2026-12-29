@@ -5,7 +5,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 B="$(cd "${1:?cartella di build}" && pwd)"; T="${2:-300}"
-C="$B/corpus"; mkdir -p "$C"/{expr,ws,csv,pcg,eq,ui,g3d,tf,te,prog,ea,sheet,link,modes,py,stats,geo,sheetui,c,cpp,cs,java,libjson,http,cstore,conv,dual,oldf,rec,dyna,conic,fin,pp}
+C="$B/corpus"; mkdir -p "$C"/{expr,ws,csv,pcg,eq,ui,g3d,tf,te,prog,ea,sheet,link,modes,py,stats,geo,sheetui,c,cpp,cs,java,libjson,http,cstore,conv,dual,oldf,rec,dyna,conic,fin,pp,mm,ms}
 "$B/gen_seeds" "$C"
 # Espressioni dalle stringhe dei test (primo byte: modo 0 = Comp).
 grep -ohE '"[^"\\]{2,80}"' "$ROOT"/tests/*_test.cpp | sort -u | head -3000 | sed 's/^"//; s/"$//' |
@@ -70,6 +70,9 @@ for f in "$ROOT"/tests/fixtures/fuzz/fuzz_python_*; do if [ -f "$f" ]; then cp "
 [ -x "$B/fuzz_sheetui" ] && run fuzz_sheetui sheetui 400
 [ -x "$B/fuzz_pictplot" ] && run fuzz_pictplot pp 4000     # v1.30.0: formati (primo byte < 0x40) e tasti di Picture Plot
 [ -x "$B/fuzz_link" ] && run fuzz_link link 8000
+[ -x "$B/fuzz_mainmem" ] && run fuzz_mainmem mm 8000        # v1.31.0: .pcmem e voci (semi da gen_seeds)
+printf '\000\012\012\013\045\012\051\051\051' > "$C/ms/a"; printf '\001\016\013\012\012\012\015\012' > "$C/ms/b"; printf '\002\012\012\013\017\012\012' > "$C/ms/c"
+[ -x "$B/fuzz_memsys" ] && run fuzz_memsys ms 300           # v1.31.0: tasti di MEMORY, SYSTEM, LINK
 [ -x "$B/fuzz_modes" ] && run fuzz_modes modes 6000
 [ -x "$B/fuzz_python" ] && run fuzz_python py 2000
 # v1.18.0 (solo Pico Plus 2 W): nucleo di Statistics, distribuzioni, sezioni 0x0101 e 0x0117

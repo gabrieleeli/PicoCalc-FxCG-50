@@ -92,7 +92,7 @@ key EXIT
 shot 50_error_cursor.png
 key AC
 key MENU
-type g
+key SETUP
 key RIGHT
 key EXIT
 type 1
@@ -105,6 +105,6 @@ type sqrt(16)+2^3
 key EXE
 shot 51_line_mode.png
 key MENU
-type g
+key SETUP
 key LEFT
 key EXIT

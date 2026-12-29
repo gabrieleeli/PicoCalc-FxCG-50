@@ -35,4 +35,19 @@ struct Rig {
     void home() { key(fx::pckey::Tab); }
     template <class A> A* active() { return dynamic_cast<A*>(fw.apps().active()); }
 };
+#if FXAI_SERVICE_MEMSYS
+// v1.31.0: MEMORY > MAIN, la voce (o il gruppo) con questo nome, DELETE, F1 Yes. Falso se non c'e'.
+inline bool deleteMemoryItem(Rig& r, const std::string& name) {
+    r.home();
+    r.fw.apps().open(fx::app::AppId::Memory);
+    auto* m = r.active<fx::app::MemoryApp>();
+    if (!m) return false;
+    r.key(fx::pckey::F1);
+    const auto lines = m->probe(r.fw.apps().context()).lines;
+    bool found = false;
+    for (std::size_t i = 0; i < lines.size() && !found; ++i) { found = lines[i] == name; if (!found) r.key(fx::pckey::Down); }
+    if (found) { r.key(fx::pckey::F6); r.key(fx::pckey::F1); }
+    return found && !r.error();
+}
+#endif
 } // namespace testrig

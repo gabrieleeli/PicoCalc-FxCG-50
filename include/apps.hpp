@@ -147,6 +147,10 @@ public:
     AnswerView& answerView() noexcept { return answers_; }
     int resultScroll() const noexcept { return resultScroll_; }
     bool menuOpen() const noexcept { return menu_.open; }     // OPTN, VARS, CATALOG... aperto (v1.12.0)
+#if FXAI_SERVICE_MEMSYS
+    // v1.31.0: SHIFT 7 nella riga di input e' il CAPTURE della v1.12.0; negli editor e nei menu quello comune.
+    bool ownsCapture(const Context&) const override { return !matrices_.isOpen() && !answers_.isOpen() && !menu_.open; }
+#endif
     enum class Menu : std::uint8_t { None, Math, MatVct, Action, MatRows, MatCols };
 private:
     void syncInputMode(Context& ctx);                    // Setup Input/Output -> modalita' dell'editor
@@ -1105,7 +1109,28 @@ public:
     // v1.24.0: avviso a schermo intero della flash delle versioni <= v1.22.1 ("" = nessuno).
     const std::string& oldFlashNotice() const noexcept { return notice_; }
 #endif
+#if FXAI_SERVICE_MEMSYS
+    // v1.31.0: le schermate del capitolo 12 (system_plus_app.cpp); il modulo di sempre resta
+    // con SHIFT MENU e da SYSTEM › SETUP.
+    SystemApp();
+    ~SystemApp() override;
+    std::string screenName() const;                            // "form", "home", "display", "power"... (test)
+    struct Probe { std::vector<std::string> lines; int selected{0}; std::string confirm, notice; std::size_t page{0}; };
+    Probe probe(Context& ctx) const;
+    bool tick(Context& ctx) override;
+    struct View;
+#endif
 private:
+#if FXAI_SERVICE_MEMSYS
+    void enterForm(Context& ctx);
+    void enterPages(Context& ctx);
+    void pagesKey(Context& ctx, const KeyEvent& ev);
+    void drawPages(Context& ctx, gfx::Canvas& c);
+    void leavePages();
+    std::unique_ptr<View> v_;                                  // nullptr: il modulo SET UP
+    int updatePending_{0};                                     // OS Update: giri prima del riavvio
+    bool formFromPages_{false};                                // SETUP, INFO e DIAG aperti dalle schermate nuove
+#endif
     void apply(Context& ctx);
     void runDiagnostics(Context& ctx);
     Form form_;
@@ -1120,6 +1145,33 @@ private:
     std::vector<std::pair<bool, std::string>> diagLines_;
 };
 
+#if FXAI_SERVICE_MEMSYS
+// v1.31.0 (solo Pimoroni Pico Plus 2 W): MEMORY alla parita' del capitolo 11
+// (memory_plus_app.cpp): MAIN, STRGMEM, BACKUP e OPT.
+class MemoryApp final : public App {
+public:
+    MemoryApp();
+    ~MemoryApp() override;
+    AppId id() const override { return AppId::Memory; }
+    void enter(Context& ctx) override;
+    void leave(Context& ctx) override;
+    void key(Context& ctx, const KeyEvent& ev) override;
+    void draw(Context& ctx, gfx::Canvas& c) override;
+    bool tick(Context& ctx) override;
+    std::string screenName() const;                            // "home", "main", "storage", "detail"... (test)
+    struct Probe {                                             // cio' che si vede, per i test
+        std::vector<std::string> lines;                        // righe: nome
+        std::vector<std::string> marks;                        // "", "part", "full"
+        int selected{0};
+        std::string header, free, notice, overwrite, confirm;
+        std::vector<std::pair<std::string, std::string>> detail;
+    };
+    Probe probe(Context& ctx) const;
+    struct View;
+private:
+    std::unique_ptr<View> v_;
+};
+#else
 class MemoryApp final : public App {
 public:
     AppId id() const override { return AppId::Memory; }
@@ -1146,6 +1198,7 @@ private:
     std::vector<files::TypedEntry> entries_;
     FileDialog dialog_;
 };
+#endif
 
 #if FXAI_SERVICE_UNITS
 // v1.22.1 (solo Pimoroni Pico Plus 2 W; dal branch della v1.14.0): CONVERSION
@@ -1278,6 +1331,9 @@ public:
     // Function-key submenus (the fx-CG50 replaces the function menu).
     enum class Sub : std::uint8_t { None, Rotate, GMem, VMem, Zoom, Sketch, GSolve, CrossAxis, Optn, Picture, AutoRotate };
     Screen screen() const noexcept { return screen_; }
+#if FXAI_SERVICE_MEMSYS
+    bool ownsCapture(const Context&) const override { return screen_ == Screen::Plot || screen_ == Screen::List; }   // v1.31.0
+#endif
     Mode mode() const noexcept { return mode_; }
     Sub sub() const noexcept { return sub_; }
     bool sampling() const noexcept { return sampling_; }
@@ -1672,7 +1728,30 @@ private:
 };
 #endif
 #if FXAI_MODE_LINK
-FXAI_BASE_APP(LinkApp, Link)
+// v1.31.0: Link alla parita' del capitolo 13 e menu Examination (β-1…β-4).
+class LinkApp final : public App {
+public:
+    LinkApp();
+    ~LinkApp() override;
+    AppId id() const override { return AppId::Link; }
+    void enter(Context& ctx) override;
+    void leave(Context& ctx) override;
+    void key(Context& ctx, const KeyEvent& ev) override;
+    void draw(Context& ctx, gfx::Canvas& c) override;
+    bool tick(Context& ctx) override;
+    bool ownsSetup() const override { return true; }
+    std::string screenName() const;                            // "main", "list", "transfer", "disk"... (test)
+    bool open() const noexcept { return v_ != nullptr; }
+    struct Probe {
+        std::vector<std::string> lines, marks;
+        std::string header, notice, confirm, overwrite, current;
+        int selected{0};
+    };
+    Probe probe(Context& ctx) const;
+    struct View;
+private:
+    std::unique_ptr<View> v_;
+};
 #endif
 #if FXAI_MODE_GEOMETRY
 // v1.19.0: Geometry alla parita' del capitolo 14 (Available). Stessa forma delle

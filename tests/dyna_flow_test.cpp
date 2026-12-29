@@ -441,11 +441,7 @@ void stripOpensDraw(Rig& r) {
 void memoryManagerItem(Rig& r) {
     fresh(r);
     r.ws().dyna.memory.expr = "AX"; r.ws().dyna.memoryUsed = true;
-    r.home();
-    r.type("F");
-    CHECK(r.fw.apps().activeId() == AppId::Memory);
-    for (int i = 0; i < 10; ++i) r.key(pk::Down);
-    r.key(pk::F1); r.key(pk::Enter);
+    CHECK(testrig::deleteMemoryItem(r, "DYNA MEM"));
     CHECK(!r.ws().dyna.memoryUsed);
     r.home();
 }

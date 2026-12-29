@@ -1,6 +1,7 @@
 // MEMORY: overview of stored data with selective deletion and manual save;
 // v1.15.0 (F3): the user files by type (eActivity on both boards; Program,
 // Spreadsheet, Python, Geometry, Picture Plot on the Pico Plus 2 W).
+#if !FXAI_SERVICE_MEMSYS   // v1.31.0: sulla Plus memory_plus_app.cpp; qui il Pico 2 W congelato
 #include "apps.hpp"
 #include "typed_files.hpp"
 #include <algorithm>
@@ -304,3 +305,4 @@ void MemoryApp::draw(Context& ctx, gfx::Canvas& c) {
     if (confirm_ >= 0) ui::errorBox(c, "ELIMINARE?", (std::string(kItems[confirm_]) + "  EXE = conferma").c_str());
 }
 } // namespace fx::app
+#endif

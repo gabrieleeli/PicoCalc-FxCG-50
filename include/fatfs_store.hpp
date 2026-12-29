@@ -26,6 +26,12 @@ public:
     Status makeDirs(const std::string& path) override;
     Status freeSpace(std::uint64_t& bytes) override;
     std::string describe() override;
+#if FXAI_SERVICE_MEMSYS
+    Status openAppend(const std::string& path, std::unique_ptr<Writer>& out) override;
+    // v1.31.0 (disco USB): lascia la scheda al PC; la prossima operazione la rimonta da capo.
+    void release() { unmount(); }
+    sd::BlockDevice& device() noexcept { return device_; }
+#endif
     // Creates a new FAT/exFAT volume (host builds with FXAI_FATFS_MKFS only).
     Status format();
     bool mounted() const noexcept { return mounted_; }

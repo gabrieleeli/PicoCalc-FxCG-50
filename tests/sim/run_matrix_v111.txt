@@ -141,7 +141,7 @@ key EXIT
 key EXIT
 # --- Modalita' Line: frazioni con il simbolo di Line, INS (sovrascrittura)
 key MENU
-type g
+key SETUP
 key RIGHT
 key EXIT
 type 1
@@ -177,7 +177,7 @@ shot 57_long_result.png
 key EXIT
 # --- Display Eng con i simboli ingegneristici (OPTN > ESYM, voce 11 dalla v1.13.0)
 key MENU
-type g
+key SETUP
 key LEFT
 key DOWN
 key DOWN
@@ -264,7 +264,7 @@ key EXE
 shot 58_eng_symbols.png
 # --- Simp: con e senza fattore (OPTN > CALC, ultima voce, dalla v1.13.0)
 key MENU
-type g
+key SETUP
 key DOWN
 key DOWN
 key RIGHT
@@ -295,7 +295,7 @@ shot 59_simp.png
 # (v1.23.0: Mode e' il sesto campo dal fondo su entrambe le schede; sulla Plus SYSTEM
 # non ha piu' "Archivio file": dall'inizio si sale di 6 campi, il modulo e' circolare)
 key MENU
-type g
+key SETUP
 key UP
 key UP
 key UP
@@ -361,7 +361,7 @@ key DOWN
 key EXE
 shot 60_base_n.png
 key MENU
-type g
+key SETUP
 key DOWN
 key DOWN
 key DOWN

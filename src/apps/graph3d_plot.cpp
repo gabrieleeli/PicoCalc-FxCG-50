@@ -652,6 +652,13 @@ void Graph3DApp::takeCapture(Context& ctx) {
 }
 void Graph3DApp::writeCapture(Context& ctx, int n) {
     if (capture_.empty()) return;
+#if FXAI_SERVICE_MEMSYS
+    // v1.31.0: nel formato scelto con Link > CAPTURE (.pcpict o .bmp).
+    const pict::Image shot = std::move(capture_);
+    capture_ = pict::Image{};
+    writeCaptureFile(ctx, shot, n);
+    ctx.toast(lang::trf("Capture %s salvata", std::to_string(n)));
+#else
     files::FileSystem* fs = userFiles(ctx);
     if (!fs) { capture_ = pict::Image{}; throw MathError("Storage ERROR: archivio non disponibile"); }
     char name[32];
@@ -664,6 +671,7 @@ void Graph3DApp::writeCapture(Context& ctx, int n) {
     capture_ = pict::Image{};
     if (st != files::Status::Ok) throw MathError(std::string("Storage ERROR: ") + files::statusMessage(st));
     ctx.toast("Capture " + std::to_string(n) + " salvata");
+#endif
 }
 
 // ---------------------------------------------------------------- drawing

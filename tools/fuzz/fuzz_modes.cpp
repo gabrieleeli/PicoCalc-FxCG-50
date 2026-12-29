@@ -118,7 +118,14 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
             break;
         }
         case 7: { py::State s; roundtrip(p, m, py::decode, py::encode, s, ok); break; }
-        case 8: { link::State s; roundtrip(p, m, link::decode, link::encode, s, ok); break; }
+        case 8: {
+            // v1.31.0: sezione v2; la v1 si legge e si riscrive v2
+            const auto v2 = [](link::State& t, const std::uint8_t* q, std::size_t k) { return link::decode(t, 2, q, k); };
+            link::State s; roundtrip(p, m, v2, link::encode, s, ok);
+            link::State one;
+            if (link::decode(one, 1, p, m)) { std::vector<std::uint8_t> b; link::encode(one, b); link::State t; if (!v2(t, b.data(), b.size()) || !(t == one)) std::abort(); }
+            break;
+        }
         case 9: {
             // v1.29.0: sezione v2 (e v1); un foglio oltre RecordBytes torna solo per nome
             sheet::State s;

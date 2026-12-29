@@ -460,6 +460,10 @@ key EXIT
 # ---- MEMORY: la voce PICTPLOT (11-3)
 key MENU
 type f
-key UP
+key F1
+key F3
+type @PICT
+key EXE
+key EXE
 shot 466_picture_plot_memory.png
 key MENU

@@ -1,4 +1,12 @@
-# Feature matrix — v1.30.0
+# Feature matrix — v1.31.0
+
+La v1.31.0, **solo sulla Pimoroni Pico Plus 2 W**, porta **Memory, System e
+Link** alla parità con i capitoli 11–13 della fx-CG50; Link passa da Base ad
+**Available** ([reports/ANALISI_FONTI_v1.31.0.md](reports/ANALISI_FONTI_v1.31.0.md),
+[reports/SVILUPPO_v1.31.0.md](reports/SVILUPPO_v1.31.0.md), [MEMORY.md](MEMORY.md),
+[SYSTEM.md](SYSTEM.md), [LINK.md](LINK.md)). Il **Raspberry Pi Pico 2 W resta
+congelato**: immagine della v1.30.0 salvo la versione e la data. Nessuna voce è
+provata su hardware.
 
 La v1.30.0, **solo sulla Pimoroni Pico Plus 2 W**, porta **Picture Plot** alla
 parità con il capitolo 15 della fx-CG50 ed è **Available**: immagini `.pcpict`
@@ -501,7 +509,12 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Librerie (v1.20.0, solo Plus): LIB con INFO, INST, UPD (downgrade con conferma), DEL (avviso sulle dipendenti), VERIF, LOCAL, INDEX; manifest e indice con SHA-256, semver e firmware minimo; piano con dipendenze, conflitti e cicli; installazione atomica con giornale e recupero; AC | TESTED ON SIMULATOR | `lib_manager_test`, `libraries_test`, `program_flow_test`, `fuzz_libjson`; screenshot 217–222; [LIBRARIES.md](LIBRARIES.md) |
 | Librerie: scaricamento HTTPS (mbedTLS) con streaming verso la SD, impronta e dimensione controllate mentre arrivano | TESTED ON HOST (server HTTPS locale, `https_lib_test`, `fuzz_http`); NOT TESTED ON HARDWARE (Wi-Fi reale: HW-305) |
 | Librerie: invio dal PC (`picocalc_link.py send-library`) e cartella `LIB/IMPORT` | TESTED ON HOST (`link_tool_test`, `libraries_test`) |
-| Link (v1.17.0, Base, solo Plus): invio e ricezione su USB seriale di workspace e file tipizzati in pacchetti `.pclink` (trame con CRC, conferme, ritrasmissione, AC, Time Out), APPLY con conferma; strumento `tools/picocalc_link.py` per il PC | TESTED ON SIMULATOR | `base_modes_test` (porta in memoria), `link_tool_test` (andata e ritorno con il PC), `fuzz_link`; screenshot 143; USB reale da collaudare (HW-235…HW-238); [LINK.md](LINK.md) |
+| Memory (v1.31.0, **Available**, solo Plus): voci della memoria principale con i byte, `.pcmem`, STRGMEM, SELECT, COPY con conferma e controllo dello spazio, SEARCH, cartelle, DETAIL e anteprima, DELETE, BACKUP senza segreti, OPT | TESTED ON SIMULATOR | `memory_manager_test`, `memory_flow_test`, `fuzz_mainmem`, `fuzz_memsys`; screenshot 105–107, 467–481; [MEMORY.md](MEMORY.md) |
+| System (v1.31.0, **Available**, solo Plus): DISPLAY, PWRProp, LANGUAGE, VERSION, RESET, BattSet, UserName, OS Update | TESTED ON SIMULATOR | `system_manager_test`, `system_flow_test`, `fuzz_memsys`; screenshot 482–492; riposo, spegnimento e BOOTSEL da collaudare (HW-564…HW-568); [SYSTEM.md](SYSTEM.md) |
+| Link v2 (v1.31.0, **Available**, solo Plus): TRANSMIT e RECV voce per voce, file e cartelle con ripresa, CABLE, WAKEUP, CAPTURE ovunque, schermo dal vivo, comandi del PC | TESTED ON SIMULATOR | `link_v2_test`, `link_flow_test`, `link_tool_test`, `fuzz_link`; screenshot 143, 493–500, 504; [LINK.md](LINK.md) |
+| Due PicoCalc con un cavo USB-C – USB-C (ruolo di host) e microSD come disco USB (MSC) con `@MainMem` | nucleo TESTED ON HOST; USB **NOT TESTED ON HARDWARE** | `hostSession`, `mscBlocks`, `mainMem*`; HW-571…HW-576 |
+| Examination (v1.31.0, solo Plus): blocchi, cornice, tempo, uscita | TESTED ON SIMULATOR | `link_v2_test` (`exam*`), `link_flow_test`; screenshot 505–508; HW-579…HW-581 |
+| Link v1 (v1.17.0, solo Plus; ancora accettato dalla v1.31.0): invio e ricezione su USB seriale di workspace e file tipizzati in pacchetti `.pclink` (trame con CRC, conferme, ritrasmissione, AC, Time Out), APPLY con conferma; strumento `tools/picocalc_link.py` per il PC | TESTED ON SIMULATOR | `base_modes_test` (porta in memoria), `link_tool_test` (andata e ritorno con il PC), `fuzz_link`; screenshot 143; USB reale da collaudare (HW-235…HW-238); [LINK.md](LINK.md) |
 | Geometry (v1.19.0, **Available**, solo Plus): menu F1 File/View, F2 Edit/Option/Properties, F3 Draw/Draw Spec, F4 Construct, F5 Transform, F6 Animate con le schede ◀ ▶; puntatore con passo rotondo, SHIFT ×4, salti 1–9; tasti diretti + − . x * v, DEL, AC, OPTN, SHIFT F3, SHIFT MENU, SHIFT 5 | TESTED ON SIMULATOR | v1.19.0, `geometry_flow_test` K01–K03; screenshot 175–184; [GEOMETRY.md](GEOMETRY.md) |
 | Geometry: File (New, Open con DELETE, Save as, Key Help, Option), `.pcgeo` versione 2 e lettura dei file della v1.17.0; View (Zoom Box, Pan, Scroll, Zoom In/Out, Zoom to Fit, Axes On/Scale/Off, Grid On/Line/Off, V-Window) | TESTED ON SIMULATOR | F01–F05, V01–V10, P01–P02; screenshot 190–192 |
 | Geometry: Draw (Point anche legato a una curva, Line Segment, Infinite Line, Ray, Vector, Circle, Arc, SemiCirc, 3-Point Arc) e Draw Spec (Triangle, Isosc Triangle, Rectangle, Square, Polygon chiuso o aperto, Regular n-gon, Function f(x)); figure vincolate che restano tali | TESTED ON SIMULATOR | D01–D17 (`geometry_test`, `geometry_flow_test`); screenshot 144, 200–202 |
@@ -557,7 +570,7 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Conversazioni AI (cancellabili da AI Chat e Memory) | TESTED ON HOST |
 | Record v11 (v1.15.0): coda di sezioni TLV, sezioni sconosciute o più nuove conservate e riscritte intatte, sezioni corrotte/troncate/duplicate rifiutate; lettura v1…v10 con le fixture v1.6.0…v1.14.0 | TESTED ON HOST |
 | File tipizzati (v1.15.0): cartelle per tipo, intestazione con versione e CRC, testo UTF-8, elenco/apri/salva/salva come/rinomina/elimina atomici su microSD e LittleFS, anche con interruzione di alimentazione | TESTED ON HOST |
-| MEMORY › FILES (v1.15.0): file per tipo con numero e spazio, eliminazione con conferma | TESTED ON SIMULATOR (screenshot 105–107) |
+| MEMORY › FILES (v1.15.0; sul Pico 2 W, sulla Plus sostituito da STRGMEM nella v1.31.0): file per tipo con numero e spazio, eliminazione con conferma | TESTED ON SIMULATOR |
 | Documenti eActivity `.pceact` (v1.16.0): righe, attributi, memo, risultati, strisce con le parti del workspace, memorie del file; tipi sconosciuti conservati; scrittura atomica | TESTED ON HOST (`eactivity_test`, `fuzz_eactivity`) |
 | Sezione `0x0102` del record (v1.16.0): cartella, ultimo file, dati del menu principale durante un documento o una striscia, rimessi a posto dopo un'interruzione | TESTED ON HOST (`eactivity_test`, `fuzz_workspace`) |
 | Programmi `.pcprog` e script `.py` (v1.17.0, solo Plus): testo UTF-8 nel file tipizzato, dialetto nella prima riga (v1.20.0: si leggono solo per la migrazione) | TESTED ON HOST (`base_modes_test`, `base_flow_test`) |

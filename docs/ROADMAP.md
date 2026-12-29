@@ -1,4 +1,4 @@
-# Roadmap — dopo la v1.29.0
+# Roadmap — dopo la v1.31.0
 
 **Piano dalla v1.17.0** ([reports/ANALISI_FONTI_v1.17.0.md](reports/ANALISI_FONTI_v1.17.0.md)):
 la v1.17.0 è la **base di tutte le modalità** (ogni modalità del registro si
@@ -27,10 +27,10 @@ budget, relay, documentazione) e un solo commit su `main`.
 | v1.26.0 | **Dyna Graph** (5-42…5-44, fatta, PR #10 dal branch `claude/charming-lamport-o8enbn`, tag `v1.26.0`) | lista condivisa con Graph (Y=, r=, Param) con la selezione propria, BUILT-IN, VAR/SEL/SET/SPEED, Stop&Go, Cont/Stop, AC con il menu della velocità, Locus, Y=Draw Speed, Fade I/O, Dynamic Graph Memory e DYNA MEM, D SelOn/D Var/…/DrawDyna anche nel CATALOG, `.pcdyna` e sezione `0x0105` v2; Dyna Graph **Available**, [reports/ANALISI_FONTI_v1.26.0.md](reports/ANALISI_FONTI_v1.26.0.md) | Plus |
 | v1.27.0 | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38; fatta, PR #11 dal branch `claude/eloquent-meitner-ykb4h4` unita in `800b325`, tag con la conferma del proprietario) | RECT (9 modelli), POL e PARAM con tutti i modelli delle liste, coefficienti con le condizioni, MODIFY, FORMAT, G-SOLVE per tipo (anche sulle forme POL e PARAM), TRACE, ZOOM, SKETCH, PAN, V-Window e Setup condivisi, strisce di eActivity, voce CONICS in MEMORY, `.pcconic` e sezione `0x0108` v2 (sul modulo comune `fx::conicmath` della v1.25.0) → Available, [reports/ANALISI_FONTI_v1.27.0.md](reports/ANALISI_FONTI_v1.27.0.md) | Plus |
 | v1.28.0 | **Financial** (cap. 7; fatta, PR #12 unita in `8ea7717`, tag `v1.28.0`) | menu a due schermate, SET UP (Payment, Date Mode 365/360, Periods/YR., Graph Color), Simple, Compound, Cash Flow su List n, Amortization, Conversion, Cost/Sel/Margin, Days con 360 giorni, Depreciation SL/FP/SYD/DB con TABLE, Bond PRC/YLD con MEMO, GRAPH con TRACE e FORMAT, OPTN › FINANCE e VARS › FINANCE, Bond_PRC/Bond_YLD e comandi di SET UP in Run-Matrix e Program, `.pcfin` e sezione `0x010B` v2 → Available, [reports/ANALISI_FONTI_v1.28.0.md](reports/ANALISI_FONTI_v1.28.0.md) | Plus |
-| v1.29.0 | **Spreadsheet** (cap. 9; fatta, PR #13 dal branch `claude/inspiring-dirac-tenqdj` unita in `0f980cf`, tag `v1.29.0` ancora da pubblicare) | costanti, testi e formule come nel manuale, GRAB, CLIP, JUMP, SEQ, FILL, SORT, INSERT, DELETE, CLEAR, CellIf…CellProd, FORMAT, CONDIT, GRAPH e CALC con le schermate di Statistics e Color Link, STORE e RECALL, CSV, Auto Save sulla microSD, striscia, S-SHEET in MEMORY, STORE › S-SHT in Geometry, `.pcsheet` e sezione `0x0103` v2 → Available, [reports/ANALISI_FONTI_v1.29.0.md](reports/ANALISI_FONTI_v1.29.0.md) | Plus |
-| v1.30.0 | **Picture Plot** (cap. 15; fatta sul branch `claude/wizardly-johnson-yinzzg`, base `main` = `990d88f`, PR verso `main`) | immagini e flipbook `.pcbook` con la lista dei file e MAKE, Plot con un punto per fotogramma, UNDO, EDIT, PLAY, Plot List con il tempo T, STORE e RECALL, AXTRANS T-Y/T-X, regressioni e Y=f(x) sopra l'immagine con le schermate di Graph (`GraphHost`) e Statistics, Fade I/O, SET UP, file compagno `.pcplot` v2, sezione `0x0111` v2, PICTPLOT in MEMORY, `tools/pict_tool.py` → Available, [reports/ANALISI_FONTI_v1.30.0.md](reports/ANALISI_FONTI_v1.30.0.md) | Plus |
-| **v1.31.0** | **Memory, System e Link** (cap. 11–13; **prossima**, da confermare) | Link: più file, immagini dello schermo; schermate dalla 467, prove dalla HW-551 | Plus |
-| v1.32.0 | Distribution (cap. 18) | dalla Base della v1.18.0: schermo diviso dal vivo, limiti sul grafico, tabella, strisce | Plus |
+| v1.29.0 | **Spreadsheet** (cap. 9; fatta, PR #13 dal branch `claude/inspiring-dirac-tenqdj` unita in `0f980cf`, tag `v1.29.0`) | costanti, testi e formule come nel manuale, GRAB, CLIP, JUMP, SEQ, FILL, SORT, INSERT, DELETE, CLEAR, CellIf…CellProd, FORMAT, CONDIT, GRAPH e CALC con le schermate di Statistics e Color Link, STORE e RECALL, CSV, Auto Save sulla microSD, striscia, S-SHEET in MEMORY, STORE › S-SHT in Geometry, `.pcsheet` e sezione `0x0103` v2 → Available, [reports/ANALISI_FONTI_v1.29.0.md](reports/ANALISI_FONTI_v1.29.0.md) | Plus |
+| v1.30.0 | **Picture Plot** (cap. 15; fatta, PR #15 dal branch `claude/wizardly-johnson-yinzzg` unita in `b4b5bdf`, tag `v1.30.0`) | immagini e flipbook `.pcbook` con la lista dei file e MAKE, Plot con un punto per fotogramma, UNDO, EDIT, PLAY, Plot List con il tempo T, STORE e RECALL, AXTRANS T-Y/T-X, regressioni e Y=f(x) sopra l'immagine con le schermate di Graph (`GraphHost`) e Statistics, Fade I/O, SET UP, file compagno `.pcplot` v2, sezione `0x0111` v2, PICTPLOT in MEMORY, `tools/pict_tool.py` → Available, [reports/ANALISI_FONTI_v1.30.0.md](reports/ANALISI_FONTI_v1.30.0.md) | Plus |
+| v1.31.0 | **Memory, System e Link** (cap. 11–13; fatta, branch `claude/dreamy-volta-qo3jgl`) | memoria principale voce per voce e file `.pcmem`, STRGMEM, BACKUP, OPT; risparmio energetico, lingua, RESET, nome utente; Link v2, due PicoCalc con un cavo USB-C – USB-C, disco USB con `@MainMem`, schermo dal vivo, CAPTURE ovunque, Examination → Available, [reports/ANALISI_FONTI_v1.31.0.md](reports/ANALISI_FONTI_v1.31.0.md) | Plus |
+| **v1.32.0** | Distribution (cap. 18) | dalla Base della v1.18.0: schermo diviso dal vivo, limiti sul grafico, tabella, strisce | Plus |
 | v1.33.0 | chiusura: revisione completa e recap | | entrambe |
 
 La v1.18.0 (Statistics), la v1.19.0 (Geometry), la v1.20.0 (Program in C,
@@ -65,11 +65,16 @@ PR #11 (`800b325`), tag `v1.27.0`. La **v1.28.0** porta Financial alla parità e
 **v1.29.0** porta Spreadsheet alla parità ed è Available
 ([reports/SVILUPPO_v1.29.0.md](reports/SVILUPPO_v1.29.0.md)), sul branch
 `claude/inspiring-dirac-tenqdj` (base `main` = `8ea7717`), unita con la PR #13
-(`0f980cf`) e con i documenti della PR #14 (`990d88f`); il tag `v1.29.0` è
-ancora da pubblicare. La **v1.30.0** porta Picture Plot alla parità ed è
+(`0f980cf`) e con i documenti della PR #14 (`990d88f`), tag `v1.29.0`.
+La **v1.30.0** porta Picture Plot alla parità ed è
 Available ([reports/SVILUPPO_v1.30.0.md](reports/SVILUPPO_v1.30.0.md)), sul
-branch `claude/wizardly-johnson-yinzzg` (base `main` = `990d88f`), PR verso
-`main` da unire.
+branch `claude/wizardly-johnson-yinzzg` (base `main` = `990d88f`), unita
+con la PR #15 (`b4b5bdf`), tag `v1.30.0`. La **v1.31.0** porta Memory, System e Link alla
+parità ([reports/SVILUPPO_v1.31.0.md](reports/SVILUPPO_v1.31.0.md)), sul branch
+`claude/dreamy-volta-qo3jgl` (base `main` = `b4b5bdf`).
+
+**Budget della Plus nella v1.31.0**: immagine di **4 572 080 B** (+266 120 B sulla
+v1.30.0), restano **9 568 950 B** nel budget del 90 %.
 
 **Budget della Plus nella v1.30.0**: immagine di **4 305 960 B** (+66 240 B sulla
 v1.29.0), restano **9 835 070 B** nel budget del 90 %.
@@ -143,7 +148,7 @@ tale: le tabelle sotto elencano ciò che manca. Fanno eccezione **Run-Matrix**
 **3D Graph** (dalla v1.14.0, [reports/SVILUPPO_v1.14.0.md](reports/SVILUPPO_v1.14.0.md))
 ed **eActivity** (dalla v1.16.0, [reports/SVILUPPO_v1.16.0.md](reports/SVILUPPO_v1.16.0.md)),
 con ogni voce della tabella di parità presente o documentata come differenza
-inevitabile; dopo sono arrivate alla parità, sulla Plus, anche Program, Python, Graph e Table, Recursion, Dyna Graph, Conic Graphs, Financial e **Spreadsheet** (v1.29.0). Picture Plot, Link e Distribution sono ancora **Base**: si usano, ma la
+inevitabile; dopo sono arrivate alla parità, sulla Plus, anche Program, Python, Graph e Table, Recursion, Dyna Graph, Conic Graphs, Financial, Spreadsheet, Picture Plot (v1.30.0), **Memory, System e Link** (v1.31.0). Distribution è ancora **Base**: si usa, ma la
 parità non c'è ancora ([reports/SVILUPPO_v1.17.0.md](reports/SVILUPPO_v1.17.0.md)). Il documento storico
 `archive/CG50_PARITY_ROADMAP.md` descrive gli obiettivi delle versioni precedenti.
 La v1.9.0 ha unito la v1.8.0 al supporto del Pimoroni Pico Plus 2 W
@@ -265,9 +270,9 @@ Stato e progetto di ogni modalità in [APPLICATIONS_ARCHITECTURE.md](APPLICATION
 | Spreadsheet | **parità completata nella v1.29.0** sulla Plus ([SPREADSHEET.md](SPREADSHEET.md), SS-01…SS-138); differenze inevitabili D1–D9 di [reports/ANALISI_FONTI_v1.29.0.md](reports/ANALISI_FONTI_v1.29.0.md) |
 | Program | **Available dalla v1.21.0** (C, C++, C#, Java; capitolo 8 completo). eActivity: parità dalla v1.16.0 |
 | Geometry | **parità completata nella v1.19.0** sulla Plus ([GEOMETRY.md](GEOMETRY.md)); differenze inevitabili D1–D9 di [reports/ANALISI_FONTI_v1.19.0.md](reports/ANALISI_FONTI_v1.19.0.md) (grafica propria, tasti, casella anche con OPTN, Clr Constraint non tocca le costruzioni, sfondi `.pcpict`); STORE › S-SHT (D8) c'è dalla v1.29.0 |
-| Picture Plot | **Base dalla v1.17.0**: mancano fotogrammi, AXTRANS, Plot List, Fade I/O |
+| Picture Plot | **parità completata nella v1.30.0** sulla Plus ([PICTURE_PLOT.md](PICTURE_PLOT.md), PP-01…PP-112); differenze D1–D9 di [reports/ANALISI_FONTI_v1.30.0.md](reports/ANALISI_FONTI_v1.30.0.md) |
 | 3D Graph | **parità completata nella v1.14.0** ([GRAPH3D.md](GRAPH3D.md)); differenze inevitabili: griglia ≤ 25 e pittore senza PSRAM, tasti della PicoCalc; collaudo su hardware (HW-170…HW-189) |
-| Link | **Base dalla v1.17.0** (workspace e file in pacchetti `.pclink` su USB seriale, `tools/picocalc_link.py`): mancano la selezione di più file e le immagini dello schermo; il protocollo Casio tra calcolatrici non è supportato |
+| Memory, System, Link | **parità completata nella v1.31.0** sulla Plus ([MEMORY.md](MEMORY.md), [SYSTEM.md](SYSTEM.md), [LINK.md](LINK.md), 180 voci); differenze D1–D13 di [reports/ANALISI_FONTI_v1.31.0.md](reports/ANALISI_FONTI_v1.31.0.md); il protocollo Casio non è supportato. Rimandati: finestra a più trame di Link (velocità), traduzione completa in inglese |
 | Python | **parità completata nella v1.22.0** sulla Plus ([PYTHON.md](PYTHON.md)); differenze inevitabili DP1–DP14 di [reports/SVILUPPO_v1.22.0.md](reports/SVILUPPO_v1.22.0.md) (MicroPython 1.24.1 invece di 1.9.4 e i suoi limiti rispetto a CPython, disegno ridotto sullo schermo da 320 punti, sequenze di `random`) |
 | E-CON4 | non realizzabile (data logger esterno); al più import CSV nelle liste |
 
@@ -280,7 +285,7 @@ Stato e progetto di ogni modalità in [APPLICATIONS_ARCHITECTURE.md](APPLICATION
 - PSRAM: collaudo del timing (oggi valori SparkFun per l'APS6404L) e, se stabile,
   frequenza più alta; `PSRAM_PICOCALC` (PSRAM della mainboard) è solo
   un'interfaccia.
-- Gestione energetica: spegnimento del display, sospensione, risveglio da tastiera.
+- Gestione energetica: riposo e spegnimento dalla v1.31.0, da collaudare (HW-564…HW-567).
 - DMA e clock SPI più alto per il display, se il collaudo lo consente.
 - Animazioni di transizione tra le schermate (primitiva già presente).
 

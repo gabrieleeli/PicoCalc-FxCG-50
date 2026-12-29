@@ -42,7 +42,7 @@ shot 294_storage_eact_main_doc.png
 key EXIT
 key MENU
 # SYSTEM > INFO: i file sono sulla microSD, la flash tiene solo il workspace
-type g
+key SETUP
 key F1
 shot 295_storage_system_info.png
 key EXIT

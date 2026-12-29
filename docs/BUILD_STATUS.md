@@ -1,7 +1,43 @@
-# Build status — v1.30.0 (Picture Plot alla parità sulla Plus; Raspberry Pi Pico 2 W congelato)
+# Build status — v1.31.0 (Memory, System e Link alla parità sulla Plus; Raspberry Pi Pico 2 W congelato)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.30.0" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.31.0" descrivono le build delle versioni precedenti.
+
+## v1.31.0 — branch `claude/dreamy-volta-qo3jgl`
+
+Build con `scripts/build.sh --board <scheda>` (Release, `-O2` con gli elenchi
+`-Os` della v1.30.0), Pico SDK 2.2.0, `gcc-arm-none-eabi` 13.2.1. Novità solo
+sulla Plus ([reports/SVILUPPO_v1.31.0.md](reports/SVILUPPO_v1.31.0.md)): Memory,
+System e Link alla parità, disco USB, ruolo di host per due PicoCalc,
+Examination. **Nessuna prova su hardware.**
+
+> **Raspberry Pi Pico 2 W congelato**: 1 957 784 byte, **identico alla v1.30.0**
+> salvo la versione: **4 byte** diversi, la cifra «0» → «1» nelle quattro stringhe
+> della versione (build di riferimento da `b4b5bdf`); i **6 119 simboli di
+> `arm-none-eabi-nm` agli stessi indirizzi**; 449 schermate di tutti gli script
+> confrontate tra i due simulatori, diversa solo la 295 (la cifra della versione).
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (9 144 832 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 916 288 byte) |
+| Partizione | invariata (0x000000–0xEFBFFF, record 0xEFF000) | 2 MB, invariata |
+| Immagine flash | **4 572 080 byte** (`__flash_binary_end` = `0x1045C3B0`) = 29 % della partizione; budget 90 % = 14 141 030 B: restano **9 568 950 B**; **+266 120 byte** sulla v1.30.0 | **1 957 784 byte**, come la v1.30.0 |
+| RAM statica | `__end__` = `0x2004E9FC`, **+5 724 B** (buffer del disco e dell'host USB, servizi) | invariata |
+| Frame di stack | massimo invariato `conicmath::recognize` **4 576 B**; il più grande nuovo `encodeMemoryItem` 1 728 B | invariati |
+| Warning | **nessuno** del compilatore | nessuno |
+| SHA-256 dell'UF2 locale | `2898842b6ec7a77a941a15cb2a20997835045a55273895db9719bb851264e81e` | `86f07edc11a6fd0f7852700481dd6d687e3a18dcad95e0a8b98abe1a786887d4` |
+
+### Test
+
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | **115/115** (nuovi: `memory_manager_test`, `system_manager_test`, `link_v2_test`, `memory_flow_test`, `system_flow_test`, `link_flow_test`) | **55/55** |
+| AddressSanitizer + UBSan (`--sanitize`) | **115/115**, nessun rapporto | **55/55** |
+| ThreadSanitizer (`--tsan`) | superato (`mem_pools_tsan`) | superato |
+| Relay AI (Python, `unittest`) | 15/15 | — |
+| Fuzzing (≥ 300 s per harness nuovo o toccato) | `fuzz_mainmem` nuovo 40 896 esecuzioni (311 s), `fuzz_memsys` nuovo 6 951 (302 s; ogni ingresso è una sequenza di tasti con il disegno della schermata), `fuzz_link` 1 227 369 (304 s), `fuzz_workspace` 1 608 282 (303 s), `fuzz_typedfile` 76 778 897 (304 s), `fuzz_modes` 3 858 236 (306 s), `fuzz_ui` 15 702 (301 s) e 13 245 (330 s), `fuzz_eactivity` 3 685 (300 s) e 5 425 421 sui soli documenti (302 s). **Nessun crash, timeout o artefatto** | — |
+| Compatibilità | sezione `0x010D` v1 letta; un record della v1.31.0 letto e riscritto dal codice di `b4b5bdf` (che conserva le sezioni `0x0003` e `0x010D` v2 senza leggerle) e riletto dalla v1.31.0: 38 voci su 38 uguali, con System e Link | record della v1.30.0 come prima |
+| Simulatore (`tools/sim_compare.py`) | **492 identiche** a `docs/screenshots`: 440 identiche alla v1.30.0, **42 nuove** (467–508), 10 rifatte per un cambiamento voluto: 105–107, 351, 432 e 466 (MEMORY), 143 (LINK), 128 e 172 (menu senza il triangolo di Link), 295 (la versione) | 449 schermate: 448 identiche alla v1.30.0, la 295 diversa solo nella cifra della versione |
 
 ## v1.30.0 — branch `claude/wizardly-johnson-yinzzg`
 

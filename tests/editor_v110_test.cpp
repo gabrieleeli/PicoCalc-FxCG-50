@@ -327,7 +327,7 @@ int main() {
         CHECK_EQ_STR(rm->editor().toExpression(), "12+34");
         r.key(pckey::Break);
         // Modalita' Line da SET UP: il primo campo e' Input/Output
-        r.home(); r.type("g");
+        r.home(); r.key(pckey::F10);
         r.key(pckey::Right);
         CHECK(ws.settings.inputMode == Settings::InputMode::Line);
         r.home(); r.type("1");
@@ -350,7 +350,7 @@ int main() {
         again.type("1");
         auto* rm = again.active<app::RunMatrixApp>();
         CHECK(rm->editor().linear());
-        again.home(); again.type("g"); again.key(pckey::Left);                     // di nuovo Math
+        again.home(); again.key(pckey::F10); again.key(pckey::Left);                     // di nuovo Math
         CHECK(ws.settings.inputMode == Settings::InputMode::Math);
         again.home(); again.settle();
     }

@@ -28,6 +28,21 @@ storage::RamFlash& legacyFileFlashModel();
 // v1.24.0: la finestra di sola lettura del superblocco vista dal controllo di
 // old_flash.hpp (nullptr: regione assente, come con l'immagine sopra 0x401000);
 // resetOldFlashSuperblock() torna ai primi 8 KiB di legacyFileFlashModel().
+// v1.31.0 (Pimoroni Pico Plus 2 W): what the USB-C port, the panel and the backlight are doing.
+struct PlusHardware {
+    bool usbConfigured{false};
+    int diskState{0};                 // app::Platform::DiskState seen by the firmware while a disk session is on
+    bool diskAvailable{true};         // diskStart() succeeds
+    bool diskOn{false};
+    int diskStarts{0};
+    bool panelOn{true};
+    std::uint8_t lcd{0}, keyboard{0};
+    bool canPowerOff{false};
+    int powerOffs{0}, updates{0};
+    fx::link::Port* hostPort{nullptr};   // the other PicoCalc on the USB-C cable (nullptr: port unavailable)
+    bool hostOn{false};
+};
+PlusHardware& hardware();
 void setOldFlashSuperblock(storage::FlashDevice* device);
 void resetOldFlashSuperblock();
 } // namespace board::host

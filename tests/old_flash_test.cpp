@@ -53,7 +53,7 @@ std::vector<std::uint8_t> migratedRecord() {
     return serializeWorkspace(ws);
 }
 std::string intLine(testrig::Rig& r) {
-    r.home(); r.type("g");
+    r.home(); r.key(pckey::F10);
     auto* sys = r.active<app::SystemApp>();
     CHECK(sys != nullptr);
     if (!sys) return {};
@@ -312,7 +312,7 @@ int main() {
         testrig::Rig r;
         r.closeError();
         r.key(pckey::Esc);                                                    // chiude l'avviso
-        r.home(); r.type("g");
+        r.home(); r.key(pckey::F10);
         auto* sys = r.active<app::SystemApp>();
         CHECK(sys != nullptr);
         r.key(pckey::F2);

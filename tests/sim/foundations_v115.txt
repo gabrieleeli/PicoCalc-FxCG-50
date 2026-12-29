@@ -3,10 +3,12 @@
 #   build/host-pico_plus_2w/picocalc_sim /tmp/shots tests/sim/foundations_v115.txt
 # (PNG non compressi: comprimerli senza perdita con tools/sim_compare.py --compress)
 #
-# ---- MEMORY: la vista dei file per tipo (F3 FILES)
+# ---- MEMORY (v1.31.0: capitolo 11): MAIN, STRGMEM, una cartella
 type f
+key F1
 shot 105_memory_data.png
-key F3
+key EXIT
+key F2
 shot 106_memory_file_types.png
 key EXE
 shot 107_memory_eact_files.png

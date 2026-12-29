@@ -2,20 +2,21 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
+> **v1.31.0 FATTA — Memory, System e Link alla parità (capitoli 11–13),
+> Available, solo sulla Pimoroni Pico Plus 2 W.** Branch
+> `claude/dreamy-volta-qo3jgl`, PR verso `main` da unire; tag e release
+> `v1.31.0` li crea il proprietario. Prossima: **v1.32.0 Distribution** (§2.0).
+>
 > **v1.30.0 FATTA — Picture Plot alla parità (capitolo 15), Available, solo
 > sulla Pimoroni Pico Plus 2 W.** Branch `claude/wizardly-johnson-yinzzg`,
-> base `main` = `990d88f` (v1.29.0 con i documenti della PR #14); **PR verso
-> `main` aperta**, da unire. Tag e release `v1.30.0` (e `v1.29.0`) li crea il
-> proprietario con `release.yml`. Fasi nella §2.0a; **ripresa dalla v1.31.0**
-> nella §2.0.
+> **unita in `main` con la PR #15** (`b4b5bdf`, 29 dicembre 2026); tag e
+> release `v1.30.0` pubblicati (29 dicembre 2026).
 >
 > **v1.29.0 FATTA — Spreadsheet alla parità (capitolo 9), Available, solo
 > sulla Pimoroni Pico Plus 2 W.** Branch `claude/inspiring-dirac-tenqdj`,
 > **unita in `main` con la PR #13** (`0f980cf`) e con i documenti della
-> **PR #14** (`990d88f`, 28 dicembre 2026). **Tag e release `v1.29.0` non
-> ancora pubblicati** (controllato il 28 dicembre 2026: l'ultima release è
-> `v1.28.0`): li crea il proprietario con `release.yml`, azione «publish», da
-> `main`.
+> **PR #14** (`990d88f`, 28 dicembre 2026); tag e release `v1.29.0`
+> pubblicati (28 dicembre 2026).
 >
 > **v1.28.0 FATTA — Financial alla parità (capitolo 7), Available, solo
 > sulla Pimoroni Pico Plus 2 W.** Branch `claude/bold-planck-gk3piw`,
@@ -137,19 +138,20 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.26.0 | **Dyna Graph** (5-42…5-44): BUILT-IN, Locus, Dynamic Graph Memory → Available | **fatta** (PR #10 unita, `9f24db2`, tag `v1.26.0`) |
 | v1.27.0 | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38) sul modulo comune `fx::conicmath`: RECT, POL, PARAM, MODIFY, FORMAT, G-SOLVE per tipo → Available | **fatta** (PR #11 unita, `800b325`, tag `v1.27.0`) |
 | v1.28.0 | **Financial** (cap. 7): nove pagine, SET UP (Payment, Date Mode, Periods/YR., Graph Color), GRAPH e TRACE, Cost/Sell/Margin, Depreciation, Bond, anno di 360 giorni, funzioni di Run-Matrix e Program → Available | **fatta** (PR #12 unita, `8ea7717`, tag `v1.28.0`) |
-| v1.29.0 | **Spreadsheet** (cap. 9): celle, GRAB, CLIP, SEQ, FILL, SORT, INSERT, DELETE, CellIf…CellProd, FORMAT, CONDIT, GRAPH e CALC, STORE e RECALL, CSV, Auto Save → Available | **fatta** (PR #13 unita, `0f980cf`, documenti con la PR #14 `990d88f`; tag `v1.29.0` ancora da pubblicare) |
-| v1.30.0 | **Picture Plot** (cap. 15) alla parità → Available | **fatta** (branch `claude/wizardly-johnson-yinzzg`, PR verso `main`) |
-| v1.31.0… | Memory/System/Link, Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
+| v1.29.0 | **Spreadsheet** (cap. 9): celle, GRAB, CLIP, SEQ, FILL, SORT, INSERT, DELETE, CellIf…CellProd, FORMAT, CONDIT, GRAPH e CALC, STORE e RECALL, CSV, Auto Save → Available | **fatta** (PR #13 unita, `0f980cf`, documenti con la PR #14 `990d88f`; tag `v1.29.0`) |
+| v1.30.0 | **Picture Plot** (cap. 15) alla parità → Available | **fatta** (PR #15 unita, `b4b5bdf`, tag `v1.30.0`) |
+| v1.31.0 | **Memory, System e Link** (cap. 11–13) alla parità → Available | **fatta** (branch `claude/dreamy-volta-qo3jgl`, §2.0a) |
+| v1.32.0… | Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
 (niente codice, grafica o testi copiati da Casio); `ANALISI_FONTI_v<ver>.md`
 con la tabella di parità **prima** del codice; un test per voce; una modalità è
 Available solo con la tabella completa; nessun «TESTED ON HARDWARE» senza prova
-fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-528**).
+fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-582**).
 Plus: immagine < 90 % della partizione (fino a 0xEFC000; controllo bloccante);
 dalla v1.24.0 nessun soffitto (le righe informative di
 `check_firmware_size.cmake` dicono fin dove arriva il controllo in sola
-lettura della flash vecchia). Schermate nuove dalla **467** (v1.31.0); prove su hardware dalla **HW-551**.
+lettura della flash vecchia). Schermate nuove dalla **509** (v1.32.0); prove su hardware dalla **HW-583**.
 
 ### Decisioni prese
 
@@ -452,19 +454,34 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.0 Ripresa: v1.31.0 — Memory, System e Link (capitoli 11–13)
+### 2.0 Ripresa: v1.32.0 — Distribution (capitolo 18)
 
-Prossima versione della proposta in `docs/ROADMAP.md` (da confermare con il
-proprietario a inizio sessione): **Memory, System e Link** (capitoli 11–13
-della fx-CG50; Link è ancora **Base** dalla v1.17.0: più file, immagini dello
-schermo), solo sulla Pimoroni Pico Plus 2 W, con lo stesso metodo: fase 0
-(stato di `main`, PR della v1.30.0 unita, CI, tag `v1.29.0` e `v1.30.0`,
-build di riferimento della v1.30.0 in un worktree separato con il Pico SDK
-2.2.0), fase 1 `docs/reports/ANALISI_FONTI_v1.31.0.md` con la tabella di
-parità prima del codice e le domande al proprietario tutte insieme, fasi 2–5
-come nella v1.30.0 (§2.0a). Schermate nuove dalla **467**, prove su hardware
-dalla **HW-551**. Il Pico 2 W resta congelato (immagine della v1.30.0 salvo
-la versione e la data).
+Prossima versione, da confermare con il proprietario: **Distribution**
+(capitolo 18 della fx-CG50; **Base** dalla v1.18.0) alla parità → Available, solo
+sulla Pimoroni Pico Plus 2 W: schermo diviso dal vivo, limiti sul grafico,
+tabella, strisce. Stesso metodo: fase 0 (stato di `main`, PR della v1.31.0
+unita, CI, tag `v1.31.0`, build di riferimento della v1.31.0 in un worktree
+separato con il Pico SDK 2.2.0), fase 1 `docs/reports/ANALISI_FONTI_v1.32.0.md`
+con la tabella di parità prima del codice e le domande al proprietario tutte
+insieme, fasi 2–5 come nella v1.31.0 (§2.0a). Schermate nuove dalla **509**,
+prove su hardware dalla **HW-583**. Il Pico 2 W resta congelato (immagine della
+v1.31.0 salvo la versione e la data).
+
+Note dalla v1.31.0 utili dopo:
+- Un dato nuovo del workspace va aggiunto a `mainmem::kinds()`
+  (`src/main_memory.cpp`): da lì arrivano MEMORY, Link e `@MainMem`.
+- Un segreto nuovo va tolto in `mainmem::publicRecord` e tenuto in `loadRecord`.
+- Una modalità nuova in Examination nasce bloccata: si ammette in
+  `exam::allowed()`.
+- Un testo nuovo di Memory, System, Link o delle finestre comuni passa da `tr()`
+  e va in `src/ui_language_table.inc`: `translationsComplete` fallisce se manca.
+- Il codice nuovo sta dietro `FXAI_SERVICE_MEMSYS`; nel ramo `#else` anche
+  l'ordine delle funzioni deve restare quello di prima, o cambia l'immagine del
+  Pico 2 W.
+- `architecture_test` legge la tabella di parità dell'analisi e controlla che
+  ogni caso nominato esista nei test.
+- Una modifica a `ui_kit.hpp`, `app.hpp` o `VERSION` ricompila tutto (circa 300
+  file per profilo).
 
 Note dalla v1.30.0 utili dopo:
 - `GraphHost` (`include/apps.hpp`) ospita la GraphApp vera in un'altra
@@ -479,7 +496,45 @@ Note dalla v1.30.0 utili dopo:
   compilato contro la libreria host della versione di riferimento.
 - Per i fuzzer serve `libclang-rt-18-dev` (runtime di libFuzzer).
 
-### 2.0a Stato del branch `claude/wizardly-johnson-yinzzg` (v1.30.0 fatta, PR verso `main`)
+### 2.0a Stato del branch `claude/dreamy-volta-qo3jgl` (v1.31.0 fatta)
+
+Obiettivo: **Memory, System e Link alla parità completa** con i capitoli
+11–13 della fx-CG50, solo sulla Pimoroni Pico Plus 2 W: Link da Base ad
+Available, Memory e System con la tabella di parità completa. Pico 2 W
+congelato (immagine identica alla v1.30.0 salvo i byte della versione e della
+data, `architecture_test` con le 23 modalità). Base `main` = `b4b5bdf` (merge
+della PR #15). Schermate nuove dalla **467**, prove su hardware dalla
+**HW-551**.
+
+Stato controllato nella fase 0 (29 dicembre 2026): PR #15 unita in `main`
+(`b4b5bdf`), CI di `main` verde su quel commit (push e avvio manuale); tag e
+release `v1.29.0` (28 dicembre, su `990d88f`) e `v1.30.0` (29 dicembre, su
+`b4b5bdf`) **pubblicati**. Aperta la PR #16 (solo documenti: progetto di
+PicoCalc Studio), con la decisione D5 (Link v2 nella v1.31.0) ancora da
+prendere: è tra le domande della fase 1.
+
+Build di riferimento della v1.30.0 (fase 0) nel worktree separato
+`/home/user/ref130` (`b4b5bdf`, Pico SDK 2.2.0), senza warning del
+compilatore:
+
+| Scheda | Immagine | SHA-256 dell'UF2 |
+|---|---|---|
+| Pimoroni Pico Plus 2 W | **4 305 960 B** (`__flash_binary_end` = `0x1041B428`; margine al 90 %: 9 835 070 B) | `73427a6c6025b04a06ec6e86457659c9a59e8ebe3b1fce68556444f8b7146844` |
+| Raspberry Pi Pico 2 W | **1 957 784 B** (`0x101DDF98`, 6 119 simboli) | `0736b6536651bd4d4f52e094e94db1befb2d72d82f7fc512cea01050bc61102b` |
+
+Le dimensioni sono quelle di BUILD_STATUS della v1.30.0; gli SHA-256 cambiano
+perché l'immagine contiene la data di compilazione.
+
+| Fase | Che cosa | Stato |
+|---|---|---|
+| 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero (PR #15 unita, tag `v1.29.0` e `v1.30.0` pubblicati), build di riferimento | fatta |
+| 1 | `docs/reports/ANALISI_FONTI_v1.31.0.md`: tabella MEM-01…MEM-77, SYS-01…SYS-35, LNK-01…LNK-68, esempi X1–X10, decisioni Q1–Q23, differenze D1–D13, formati, voci da confermare V1–V10, domande D-1…D-9 con le risposte del proprietario (disco USB, Link v2, **Examination da fare**, due PicoCalc con un **cavo USB-C – USB-C** tra i moduli, italiano e inglese, riposo dopo 10 minuti, segreti mai fuori, tutti i livelli, RESET dei file con due conferme) | fatta |
+| 2 | nucleo: `main_memory`, `storage_browser`, `power_policy`, `system_state`, `system_manager`, `exam_mode`, `link_session`, `usb_disk`, `ui_language`; `memory_manager_test`, `system_manager_test`, `link_v2_test`, un caso per ogni voce; `tools/picocalc_link.py` v2; E0-1…E0-3 corretti | fatta |
+| 3 | controller `memory_plus_app`, `system_plus_app`, `link_app`, `memory_browser`, `plus_services`; `usb_pico.cpp` (seriale, disco, host); `memory_flow_test`, `system_flow_test`, `link_flow_test`; schermate 467–508 | fatta |
+| 4 | cancello: Plus 115/115, Pico 2 W 55/55, anche ASan/UBSan e TSan; fuzzing ≥ 300 s senza artefatti (`fuzz_mainmem` e `fuzz_memsys` nuovi); simulatore Plus 492 identiche (42 nuove, 10 rifatte), Pico 2 W 448 su 449 (la 295 per la versione); ritorno alla v1.30.0 provato; firmware senza warning: Plus **4 572 080 B**, Pico 2 W 4 byte diversi (la versione), 6 119 simboli uguali; relay 15/15 | fatta |
+| 5 | chiusura: `VERSION` 1.31.0, `MEMORY.md`, `SYSTEM.md`, `LINK.md`, HARDWARE_TEST (HW-551…HW-582), SVILUPPO, note di rilascio, CHANGELOG, BUILD_STATUS, FEATURE_MATRIX, ROADMAP, FILE_FORMATS, STORAGE, TESTING, README; PR verso `main` | fatta |
+
+### 2.0quater Stato del branch `claude/wizardly-johnson-yinzzg` (v1.30.0 fatta, unita con la PR #15)
 
 Obiettivo: **Picture Plot alla parità completa** con il capitolo 15 della
 fx-CG50 → Available, solo sulla Pimoroni Pico Plus 2 W; Pico 2 W congelato
@@ -722,15 +777,10 @@ nuove 318–339.
 3. **v1.28.0 — Financial**: fatta (§2.0ter), unita in `main` con la PR
    #12 (`8ea7717`); tag e release `v1.28.0` pubblicati.
 4. **v1.29.0 — Spreadsheet** (cap. 9): fatta (§2.0a), unita in `main` con la
-   **PR #13** (`0f980cf`). **Da fare dal proprietario**: Actions › «Build, test
-   e release» › Run workflow da `main` con **publish** (crea il tag `v1.29.0` e
-   la release con `docs/releases/v1.29.0.md` e gli UF2 della stessa run): da
-   questo ambiente il push dei tag e la creazione delle release non sono
-   permessi.
-5. **v1.30.0 — Picture Plot** (cap. 15): fatta (§2.0a), PR verso `main`.
-   **Da fare dal proprietario**: unire la PR, poi `release.yml` con
-   **publish** da `main` per `v1.29.0` (se non ancora fatto) e `v1.30.0`
-   (note in `docs/releases/v1.30.0.md`). Poi la **v1.31.0** (§2.0).
+   **PR #13** (`0f980cf`), tag e release `v1.29.0` pubblicati.
+5. **v1.30.0 — Picture Plot** (cap. 15): fatta (§2.0quater), unita con la PR #15
+   (`b4b5bdf`), tag e release `v1.30.0` pubblicati. In corso la **v1.31.0**
+   (§2.0a).
 6. **Collaudo fisico** appena c'è la PicoCalc: HW-529…HW-550 (v1.30.0, con
    i confronti V1–V8 sulla fx-CG50 e i tempi dei flipbook), HW-507…HW-528 (v1.29.0, con i
    confronti V1–V11 sulla fx-CG50), HW-485…HW-506 (v1.28.0, con

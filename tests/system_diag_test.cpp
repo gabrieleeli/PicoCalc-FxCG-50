@@ -22,7 +22,7 @@ namespace {
 struct Summary { int fails{}; bool mem{}, psr{}, alc{}, fls{}, lcd{}, sd{}, intl{}, gph{}, intPending{}; std::string failText; };
 Summary diagnose(testrig::Rig& r) {
     Summary s;
-    r.home(); r.type("g");
+    r.home(); r.key(pckey::F10);
     auto* sys = r.active<SA>();
     CHECK(sys != nullptr);
     if (!sys) return s;
@@ -119,7 +119,7 @@ int main() {
     }
 
     // ---- INFO page with the pools
-    r.home(); r.type("g");
+    r.home(); r.key(pckey::F10);
     r.key(pckey::F1);
     CHECK(!r.error());
     r.key(pckey::Esc);

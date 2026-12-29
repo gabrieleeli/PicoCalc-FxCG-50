@@ -1,0 +1,81 @@
+# v1.31.0 (Link alla parita' del capitolo 13, Examination): screenshot nuovi
+# docs/screenshots/493-508, profilo Pimoroni Pico Plus 2 W:
+#   build/host-pico_plus_2w/picocalc_sim /tmp/shots tests/sim/link_v131.txt
+type 1
+type [[1,2][3,4]]->Mat A
+key EXE
+type {4,5}->List 2
+key EXE
+wait 3000
+key MENU
+# ---- schermata iniziale con il cavo USB C-C
+type e
+key F4
+key F2
+shot 493_link_home.png
+# ---- TRANSMIT: la lista, la scelta, la conferma, il risultato (13-11, 13-12)
+key F1
+shot 494_link_source.png
+key F1
+key F1
+key F3
+key F2
+shot 495_link_select.png
+key F6
+shot 496_link_confirm.png
+peer recv
+slow 4
+key F1
+shot 497_link_transmitting.png
+wait 1
+shot 498_link_complete.png
+key EXIT
+# ---- RECV: attesa, poi [MAT A] Already Exists
+peer off
+peer recv
+peer off
+usb off
+key F4
+key F1
+peer send
+slow 2
+key F2
+shot 499_link_receiving.png
+wait 1
+shot 500_link_already_exists.png
+key F1
+wait 1
+key EXIT
+peer off
+key MENU
+# ---- il PC si collega: Select Connection Mode, disco USB (13-2...13-4)
+wait 6000
+usb on
+shot 501_link_connection_mode.png
+key F1
+shot 502_link_usb_flash.png
+usb disk-eject
+shot 503_link_usb_complete.png
+key EXIT
+usb off
+# ---- CAPTURE in ogni schermata (1-38)
+key SHIFT
+type 7
+type 5
+shot 504_link_capture.png
+key EXIT
+# ---- Examination (beta-1...beta-4)
+key F3
+key F2
+shot 505_exam_guide.png
+key F1
+key F1
+shot 506_exam_message.png
+type 2
+key EXIT
+shot 507_exam_menu.png
+type 1
+type 5*5
+key EXE
+shot 508_exam_run_matrix.png
+key MENU

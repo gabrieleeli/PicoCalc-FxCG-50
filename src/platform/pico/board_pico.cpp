@@ -29,6 +29,11 @@
 #include "hardware/flash.h"
 #include "pico/flash.h"
 #include "pico/stdlib.h"
+#if FXAI_SERVICE_MEMSYS
+#include "power_policy.hpp"
+#include "pico/bootrom.h"
+#include "pico/rand.h"
+#endif
 #include <algorithm>
 #include <cstring>
 #include <initializer_list>
@@ -181,7 +186,17 @@ std::uint16_t keyQueue[KeyQueueSize];
 std::size_t keyHead = 0, keyCount = 0;
 int battery = -1; bool isCharging = false;
 struct PendingWrite { std::uint8_t reg, value; bool used; };
+#if FXAI_SERVICE_MEMSYS
+// v1.31.0: anche il registro di spegnimento (0x0E, dal BIOS 1.4) e la versione del BIOS (0x01).
+constexpr std::uint8_t REG_VER = 0x01, REG_OFF = 0x0E, OffSeconds = 6;
+constexpr std::uint32_t VERSION_POLL_MS = 2000;
+std::uint8_t keyboardVersion = 0;
+bool versionAsked = false;
+std::uint32_t idleMs = 2;                    // 20 a riposo: il ciclo principale rallenta
+PendingWrite writes[3] = {};
+#else
 PendingWrite writes[2] = {};
+#endif
 std::uint32_t i2cErrors = 0;
 
 void pushKey(std::uint16_t raw) {
@@ -214,6 +229,12 @@ void serviceKeyboard() {
             const int pct = reply[1] & 0x7F;
             battery = pct == 0 ? -1 : std::min(pct, 100); isCharging = (reply[1] & 0x80) != 0;
             lastBattery = now;
+#if FXAI_SERVICE_MEMSYS
+        } else if (pendingReg == REG_VER) {
+            // [registro, versione] come le altre letture, oppure la sola versione.
+            keyboardVersion = reply[0] == REG_VER ? reply[1] : reply[0];
+            std::printf("[kbd] BIOS %02X\n", keyboardVersion);
+#endif
         }
         return;
     }
@@ -226,6 +247,9 @@ void serviceKeyboard() {
         } else ++i2cErrors;
         return;
     }
+#if FXAI_SERVICE_MEMSYS
+    if (!versionAsked && now >= VERSION_POLL_MS) { versionAsked = true; if (startRead(REG_VER, now)) return; }
+#endif
     const std::uint32_t batteryInterval = battery < 0 ? 1000 : BAT_POLL_MS;
     if (now - lastBattery >= batteryInterval) { lastBattery = now; if (startRead(REG_BAT, now)) return; }
     if (now - lastPoll >= KBD_POLL_MS) { lastPoll = now; (void)startRead(REG_FIF, now); }
@@ -415,8 +439,25 @@ bool pollKey(std::uint16_t& raw) {
     raw = keyQueue[keyHead]; keyHead = (keyHead + 1) % KeyQueueSize; --keyCount;
     return true;
 }
+#if FXAI_SERVICE_MEMSYS
+void usbService();                               // usb_pico.cpp: disco USB o host, nel ciclo principale
+void service() { serviceKeyboard(); picoNetService(); usbService(); }
+void idle() { sleep_ms(idleMs); }
+// v1.31.0: riposo (12-2). Il pannello va in «sleep in» e il ciclo principale rallenta; la
+// tastiera si legge ancora, quindi un tasto riaccende sulla stessa schermata.
+void setPanel(bool on) {
+    if (on) { lcdCommand(0x11); sleep_ms(120); lcdCommand(0x29); }
+    else { lcdCommand(0x28); lcdCommand(0x10); sleep_ms(5); }
+    idleMs = on ? 2 : 20;
+}
+bool canPowerOff() { return fx::power::keyboardCanPowerOff(keyboardVersion); }
+void powerOff() { writes[2] = {REG_OFF, OffSeconds, true}; }   // il controllore toglie corrente dopo il ritardo
+void rebootToUpdate() { stdio_flush(); reset_usb_boot(0, 0); }
+void randomBytes(std::uint8_t* out, std::size_t n) { for (std::size_t i = 0; i < n; ++i) out[i] = static_cast<std::uint8_t>(get_rand_32()); }
+#else
 void service() { serviceKeyboard(); picoNetService(); }
 void idle() { sleep_ms(2); }
+#endif
 std::uint32_t millis() { return to_ms_since_boot(get_absolute_time()); }
 int batteryPercent() { return battery; }
 bool charging() { return isCharging; }

@@ -52,6 +52,10 @@ public:
     virtual Status rename(const std::string& from, const std::string& to) = 0;           // Exists if `to` exists
     virtual Status makeDirs(const std::string& path) = 0;                                 // Ok if it exists
     virtual Status freeSpace(std::uint64_t& bytes) = 0;
+#if FXAI_SERVICE_MEMSYS
+    // v1.31.0 (Plus, Link v2): continua un file che c'e' gia' (ripresa di un trasferimento).
+    virtual Status openAppend(const std::string& path, std::unique_ptr<Writer>& out) { (void)path; (void)out; return Status::NotSupported; }
+#endif
 };
 
 Status readAll(FileSystem& fs, const std::string& path, std::vector<std::uint8_t>& out, std::size_t maxBytes);
@@ -64,6 +68,15 @@ Status readAll(FileSystem& fs, const std::string& path, std::vector<std::uint8_t
 Status writeAtomic(FileSystem& fs, const std::string& path, const std::uint8_t* data, std::size_t size);
 Status writeAtomic(FileSystem& fs, const std::string& path, const std::function<Status(Writer&)>& producer);
 Status recover(FileSystem& fs, const std::string& dir);
+#if FXAI_SERVICE_MEMSYS
+// v1.31.0 (Plus, OPT di MEMORY): completa o annulla il salvataggio interrotto di un solo file.
+Status recoverSave(FileSystem& fs, const std::string& path);
+// Mette al posto di `path` un file gia' scritto e verificato (Link v2, @MainMem), con lo stesso
+// scambio di writeAtomic: dopo un'interruzione c'e' il file vecchio o il nuovo.
+Status adoptFile(FileSystem& fs, const std::string& from, const std::string& path);
+// CRC-32 e lunghezza di un file.
+Status fileCrc(FileSystem& fs, const std::string& path, std::uint32_t& crc, std::size_t& size);
+#endif
 #if FXAI_MODE_SPREADSHEET
 // v1.29.0 (Plus): writeAtomic a passi, per l'Auto Save di Spreadsheet a riposo (la
 // tastiera risponde anche con un foglio grande). Un'unita' = un blocco di 4 KB
@@ -122,6 +135,9 @@ public:
     Status makeDirs(const std::string& path) override;
     Status freeSpace(std::uint64_t& bytes) override;
 
+#if FXAI_SERVICE_MEMSYS
+    Status openAppend(const std::string& path, std::unique_ptr<Writer>& out) override;
+#endif
     // Fault injection.
     void setPresent(bool present) noexcept { present_ = present; }
     void setCapacity(std::size_t bytes) noexcept { capacity_ = bytes; }

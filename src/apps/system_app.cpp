@@ -57,7 +57,17 @@ enum Field { FInput, FAngle, FDisplay, FComplex, FFrac, FMixed, FLcd, FKbd,
              FListFile, FSubName };
 } // namespace
 
+#if FXAI_SERVICE_MEMSYS
+// v1.31.0: SHIFT MENU (e l'avviso della flash vecchia) aprono il modulo di sempre; dal menu
+// principale le schermate del capitolo 12 (system_plus_app.cpp).
 void SystemApp::enter(Context& ctx) {
+    leavePages();
+    if (ctx.setupEntry() || !ctx.oldFlashNotice.empty()) enterForm(ctx); else enterPages(ctx);
+}
+void SystemApp::enterForm(Context& ctx) {
+#else
+void SystemApp::enter(Context& ctx) {
+#endif
     const Settings& s = ctx.ws.settings;
     form_.fields = {
         choice("Input/Output", {"Math", "Line"}, s.inputMode == Settings::InputMode::Line ? 1 : 0),
@@ -131,14 +141,44 @@ void SystemApp::apply(Context& ctx) {
     ctx.platform.setBacklight(s.lcdBacklight, s.kbdBacklight);
     ctx.markDirty();
 }
+#if FXAI_SERVICE_MEMSYS
+void SystemApp::leave(Context& ctx) {
+    // Il modulo si applica uscendo; dalle schermate nuove ogni scelta e' gia' applicata.
+    if (!v_) { try { apply(ctx); } catch (...) {} }
+    leavePages();
+}
+#else
 void SystemApp::leave(Context& ctx) { try { apply(ctx); } catch (...) {} }
+#endif
 
 void SystemApp::key(Context& ctx, const KeyEvent& ev) {
+#if FXAI_SERVICE_MEMSYS
+    if (v_) { pagesKey(ctx, ev); return; }
+#endif
     if (confirmReset_) {
-        if (ev.is(Key::Exe) || ev.isChar('y') || ev.isChar('s')) { ctx.ws.resetAll(); ctx.markDirty(); enter(ctx); ctx.toast("Memoria azzerata"); }
+        if (ev.is(Key::Exe) || ev.isChar('y') || ev.isChar('s')) {
+#if FXAI_SERVICE_MEMSYS
+            // v1.31.0: come RESET › MAIN (12-5); durante Examination l'esame riparte da capo (β-2).
+            if (exam::active()) { ctx.examRequest = Context::ExamRequest::Restart; confirmReset_ = false; return; }
+            const sys::State system = ctx.ws.system;
+            ctx.ws.resetAll();
+            ctx.ws.system = system;
+            ctx.markDirty(); enterForm(ctx); ctx.toast("Memoria azzerata");
+#else
+            ctx.ws.resetAll(); ctx.markDirty(); enter(ctx); ctx.toast("Memoria azzerata");
+#endif
+        }
         confirmReset_ = false; return;
     }
-    if (info_) { if (ev.is(Key::Exit) || ev.is(Key::F1)) info_ = false; return; }
+    if (info_) {
+        if (ev.is(Key::Exit) || ev.is(Key::F1)) {
+            info_ = false;
+#if FXAI_SERVICE_MEMSYS
+            if (formFromPages_) enterPages(ctx);
+#endif
+        }
+        return;
+    }
 #if FXAI_SERVICE_OLDFLASH
     if (!notice_.empty()) {
         if (ev.is(Key::Exit) || ev.is(Key::Exe) || ev.is(Key::AC)) { notice_.clear(); ctx.home(); }
@@ -146,7 +186,12 @@ void SystemApp::key(Context& ctx, const KeyEvent& ev) {
     }
 #endif
     if (diag_) {
-        if (ev.is(Key::Exit) || ev.is(Key::F1)) diag_ = false;
+        if (ev.is(Key::Exit) || ev.is(Key::F1)) {
+            diag_ = false;
+#if FXAI_SERVICE_MEMSYS
+            if (formFromPages_) enterPages(ctx);
+#endif
+        }
         else if (ev.is(Key::F2)) runDiagnostics(ctx);
         else if (ev.is(Key::Up)) diagTop_ = std::max(0, diagTop_ - 1);
         else if (ev.is(Key::Down)) diagTop_ = std::min(std::max(0, static_cast<int>(diagLines_.size()) - 1), diagTop_ + 1);
@@ -158,7 +203,13 @@ void SystemApp::key(Context& ctx, const KeyEvent& ev) {
     case Key::F2: apply(ctx); runDiagnostics(ctx); return;
     case Key::F5: confirmReset_ = true; return;
     case Key::F6: apply(ctx); ctx.toast("Impostazioni salvate"); return;
-    case Key::Exit: apply(ctx); ctx.leaveSetup(); return;
+    case Key::Exit:
+        apply(ctx);
+#if FXAI_SERVICE_MEMSYS
+        if (formFromPages_) { enterPages(ctx); return; }
+#endif
+        ctx.leaveSetup();
+        return;
     default: break;
     }
     const bool consumed = form_.key(ctx, ev);
@@ -200,6 +251,9 @@ void SystemApp::runDiagnostics(Context& ctx) {
 }
 
 void SystemApp::draw(Context& ctx, gfx::Canvas& c) {
+#if FXAI_SERVICE_MEMSYS
+    if (v_) { drawPages(ctx, c); return; }
+#endif
 #if FXAI_SERVICE_OLDFLASH
     if (!notice_.empty()) {
         // v1.24.0: avviso della flash vecchia, a schermo intero.

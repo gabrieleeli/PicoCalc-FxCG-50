@@ -1,31 +1,95 @@
-# Link — guida breve (v1.17.0, modalità Base)
+# Link — guida (v1.31.0, alla parità con il capitolo 13)
 
-Solo **Pimoroni Pico Plus 2 W**. MENU › **E**. Trasferimenti con un **PC**
-sulla **USB seriale** con un **formato proprio** (il protocollo Link Casio tra
-calcolatrici non è supportato). Stato **Base**.
+Solo **Pimoroni Pico Plus 2 W**. MENU › **E**. Stato **Available**. Tabella di
+parità: [reports/ANALISI_FONTI_v1.31.0.md](reports/ANALISI_FONTI_v1.31.0.md)
+(LNK-01…LNK-68). Formati e protocolli sono propri del progetto: con le
+calcolatrici Casio non si scambia niente.
 
-## Sul dispositivo
-- F1 **SEND** › ALL (il workspace) o FILE (un file dei tipi della calcolatrice:
-  `.pceact`, `.pcsheet`, `.pcprog`, `.py`, `.pcgeo`, …).
-- F2 **RECEIVE**: aspetta un pacchetto dal PC; arrivato, lo conserva in
-  `PICOCALC/LINK/<NOME>.pclink` e ne mostra il contenuto; F1 **APPLY** scrive i
-  file (scrittura atomica) e, per un workspace, chiede conferma prima di
-  sostituire tutti i dati.
-- F3 **PACKETS**: pacchetti ricevuti, APPLY o DELETE.
-- Barra di avanzamento; **AC** annulla (il PC riceve ABORT).
+> **Non provato su hardware.** Il disco USB, il cavo tra due PicoCalc e il
+> risveglio sono verificati solo sul PC con porte simulate: seguire
+> [HARDWARE_TEST_v1.31.0.md](HARDWARE_TEST_v1.31.0.md), e **prima** di collegare
+> due PicoCalc fare la prova HW-571 con il tester.
 
-## Sul PC: `tools/picocalc_link.py`
+Si usa sempre la porta **USB-C del modulo Pimoroni**, quella raggiungibile da
+fuori; la USB-C di ricarica della PicoCalc non trasferisce dati di Link.
+
+## Schermata iniziale
+
+| Tasto | Che cosa fa |
+|---|---|
+| F1 **TRANSMIT** | MAIN o STRGMEM, poi SELECT (scelta nuova) o CURRENT (quella di prima); nella lista F1 SELECT, F2 ALL, F6 TRANSMIT |
+| F2 **RECV** | attende; ogni voce si applica quando arriva |
+| F3 **EXAM** | Examination: UNLOCK, ENTER, APP, EXIT |
+| F4 **CABLE** | USB (computer), **USB C-C** (un'altra PicoCalc), CONNECT (apre la finestra di collegamento) |
+| F5 **WAKEUP** | con On il collegamento di un cavo risveglia la calcolatrice e apre la finestra, o la mette in ricezione |
+| F6 **CAPTURE** | formato delle catture: Memory (`.pcpict`) o BMP |
+
+**SHIFT 7** cattura la schermata in ogni modalità (Capt 1–20, cartella `CAPT`).
+
+## Due PicoCalc
+
+1. Un cavo **USB-C – USB-C** tra le porte dei due moduli.
+2. Su tutte e due LINK › CABLE › **USB C-C**.
+3. Su quella che riceve F2 **RECV**.
+4. Sull'altra F1 **TRANSMIT**: voci della memoria principale oppure file e
+   cartelle della microSD, anche molti e senza limite di 8 MB.
+
+Per le voci che esistono già chi riceve sceglie F1 Yes, F6 No (salta) o AC
+(ferma). Se il cavo si stacca, ciò che è arrivato resta; un file grande riprende
+da dov'era. Durante l'invio la porta di chi trasmette fa da host, poi torna
+normale.
+
+## Computer: disco USB
+
+Collegando il cavo compare «Select Connection Mode»:
+
+- F1 **USB Flash**: la microSD diventa un disco del computer, senza programmi.
+  La cartella `PICOCALC/@MainMem` contiene la memoria principale, un file per
+  voce: cancellare un file cancella la voce, aggiungere un `.pcmem` la copia.
+  Per finire **espellere** il disco: la calcolatrice aggiorna la memoria
+  principale. Staccando il cavo senza espellere la memoria principale non
+  cambia. Ciò che non si riconosce finisce in `SAVE-F`; un programma messo in
+  `@MainMem/PROGRAM` va in `CODE`.
+- F2 **ScreenRecv**: lo schermo dal vivo sul computer.
+
+## Computer: `tools/picocalc_link.py`
+
+Con la PicoCalc in RECV:
+
 ```bash
-python3 tools/picocalc_link.py receive --port /dev/ttyACM0 -o workspace.pclink --extract ricevuti
-python3 tools/picocalc_link.py send --port /dev/ttyACM0 conti.pcsheet hi.py:PICOCALC/CODE/PY/hi.py   # v1.22.0: gli script Python stanno in CODE/PY
-python3 tools/picocalc_link.py list workspace.pclink
+python3 tools/picocalc_link.py info --port /dev/ttyACM0
+python3 tools/picocalc_link.py ls PICOCALC/CODE --port /dev/ttyACM0
+python3 tools/picocalc_link.py get PICOCALC/PICT --port /dev/ttyACM0
+python3 tools/picocalc_link.py put prova.py:PICOCALC/CODE/PY/prova.py --port /dev/ttyACM0
+python3 tools/picocalc_link.py screen --port /dev/ttyACM0
 ```
-Senza dipendenze (porta seriale POSIX in modalità raw; usa pyserial se c'è).
+
+`mkdir`, `rm` (con conferma sulla PicoCalc) e `memory` (voci di un `.pcmem`)
+completano i comandi v2; `send`, `receive`, `list` e `send-library` restano.
+Senza dipendenze (usa pyserial se c'è). I pacchetti `.pclink` della v1.17.0 si
+ricevono e si applicano ancora.
+
+## Examination
+
+EXAM › **ENTER** › F1, il messaggio, tasto **2**, EXIT. Durante l'esame:
+
+- cornice verde su tutta la schermata e icona EXAM lampeggiante, più lenta dopo
+  15 minuti; ALPHA (Alt) e `-` mostrano il tempo trascorso;
+- la memoria principale parte vuota; la tua resta nella flash e torna all'uscita;
+- spente eActivity, Memory, Program, Python, AI Chat, Conversion e Symbols; i
+  comandi dei vettori, `:` e `◢`; la microSD, la rete, i trasferimenti, il nome
+  utente e OS Update;
+- un riavvio o un RESET restano in esame e fanno ripartire il tempo.
+
+Si esce collegando un computer (USB Flash e fine del collegamento), con UNLOCK o
+un invio da un'altra PicoCalc, oppure al risveglio dopo 12 ore.
+
+> **Non è una garanzia per una commissione**: il firmware si può sostituire
+> dalla porta USB. Prima di un esame chiedere se la PicoCalc è ammessa.
 
 ## Protocollo
-Trame `0x7E 'P' | tipo | seq u16 | lunghezza u16 (≤ 1024) | dati | CRC-32`,
-confermate una per una (BEGIN, DATA…, END con il CRC-32 del pacchetto; ACK,
-NAK, ABORT), ritrasmissione dopo 1 s fino a 5 volte, «Time Out» dopo 15 s di
-silenzio. Le righe di log del firmware sulla stessa porta sono scartate dal
-decodificatore. Formato del pacchetto e del file `.pclink`:
-[FILE_FORMATS.md](FILE_FORMATS.md).
+
+Trame `0x7E 'P' | tipo | seq u16 | lunghezza u16 (≤ 1024) | dati | CRC-32`. Link
+v2 aggiunge richieste con una risposta ciascuna (HELLO, ITEM, LIST, GET, PUT,
+MKDIR, DELETE, SCREEN, UNLOCK); la v1 (BEGIN, DATA, END, ACK, NAK, ABORT) è
+sempre accettata. Dettagli in [FILE_FORMATS.md](FILE_FORMATS.md).

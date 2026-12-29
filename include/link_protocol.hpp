@@ -31,7 +31,9 @@ constexpr int MaxRetries = 5;
 constexpr std::uint32_t IdleMs = 15000;                   // ricezione ferma a meta': Time Out
 constexpr std::size_t MaxPackageBytes = 8u * 1024u * 1024u;
 
-enum class Type : std::uint8_t { Begin = 2, Data = 3, End = 4, Ack = 5, Nak = 6, Abort = 7 };
+// v1.31.0: 8…17 sono di Link v2 (link_session.hpp); un firmware vecchio li scarta.
+enum class Type : std::uint8_t { Begin = 2, Data = 3, End = 4, Ack = 5, Nak = 6, Abort = 7,
+                                 Hello = 8, Item = 9, List = 10, Get = 11, Put = 12, MkDir = 13, Delete = 14, Screen = 15, Result = 16, Unlock = 17 };
 struct Frame {
     Type type{Type::Ack};
     std::uint16_t seq{0};
@@ -56,6 +58,7 @@ public:
     virtual ~Port() = default;
     virtual std::size_t read(std::uint8_t* buf, std::size_t max) = 0;   // byte disponibili ora (0 = nessuno)
     virtual void write(const std::uint8_t* data, std::size_t size) = 0;
+    virtual bool connected() { return true; }                          // v1.31.0: l'altro lato c'e' (cavo collegato)
 };
 
 // ---- pacchetto .pclink
@@ -129,17 +132,24 @@ private:
     std::string error_;
 };
 
-// Stato della modalita' nel workspace (sezione 0x010D): ultimo trasferimento.
+// Stato della modalita' nel workspace (sezione 0x010D): ultimo trasferimento; dalla v1.31.0
+// (versione 2 della sezione) anche le scelte di CABLE, WAKEUP e CAPTURE.
+enum class Cable : std::uint8_t { Usb = 0, CC = 1 };                  // PC / un'altra PicoCalc con un cavo USB-C – USB-C
+enum class Capture : std::uint8_t { Memory = 0, Bmp = 1 };            // .pcpict / .bmp
+constexpr std::uint16_t SectionVersion = 2;
 struct State {
+    Cable cable{Cable::Usb};
+    bool wakeup{true};
+    Capture capture{Capture::Memory};
     std::uint32_t sent{0}, received{0};                   // pacchetti inviati e ricevuti
     std::uint32_t lastBytes{0};
     std::string lastName;
     std::string lastError;
-    bool operator==(const State& o) const noexcept { return sent == o.sent && received == o.received && lastBytes == o.lastBytes && lastName == o.lastName && lastError == o.lastError; }
+    bool operator==(const State& o) const noexcept { return cable == o.cable && wakeup == o.wakeup && capture == o.capture && sent == o.sent && received == o.received && lastBytes == o.lastBytes && lastName == o.lastName && lastError == o.lastError; }
 };
 void reset(State& s);
 void encode(const State& s, std::vector<std::uint8_t>& out);
-bool decode(State& s, const std::uint8_t* data, std::size_t size);
+bool decode(State& s, std::uint16_t version, const std::uint8_t* data, std::size_t size);
 
 // Coppia di porte collegate in memoria (simulatore, test): cio' che si scrive
 // su una si legge dall'altra.
@@ -149,6 +159,7 @@ public:
     std::vector<std::uint8_t> inbox;
     std::size_t read(std::uint8_t* buf, std::size_t max) override;
     void write(const std::uint8_t* data, std::size_t size) override;
+    bool connected() override { return peer != nullptr; }
     std::function<void(std::vector<std::uint8_t>&)> corrupt;   // test: altera i byte in transito
 };
 void connect(LoopPort& a, LoopPort& b) noexcept;

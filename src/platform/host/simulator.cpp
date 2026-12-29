@@ -17,6 +17,11 @@
 //                    v1.24.0 for whoever skips v1.23.0 (old_flash.hpp)
 //   flashdir <path>  v1.23.0: an (empty) folder in that old LittleFS
 //   reboot           v1.23.0: power cycle: a new Firmware boots from the same flash and card
+//   battery <n>      v1.31.0: battery level (0-100)
+//   usb <on|off|disk-eject|disk-unplug>  v1.31.0 (Pico Plus 2 W): a computer configures the
+//                    USB-C port or goes away; end of a USB Flash session
+//   peer <recv|send|off>  v1.31.0 (Pico Plus 2 W): another PicoCalc on the USB-C cable, in
+//                    RECV or transmitting MAT A, LIST 1 and STRING 1
 //   slow <n>         v1.23.0: the next command runs only n main-loop steps (a long job half done)
 // The microSD card is a 16 MB RAM card; with PICOCALC_SD_IMAGE=<file> it is a
 // FAT/exFAT disk image instead (for example a copy of a real card), used
@@ -31,6 +36,9 @@
 #include "flash_fs.hpp"
 #include "storage.hpp"
 #include "keyboard_input.hpp"
+#if FXAI_SERVICE_MEMSYS
+#include "link_session.hpp"
+#endif
 #include "mem_pools.hpp"
 #include <cstdio>
 #include <algorithm>
@@ -101,11 +109,27 @@ int main(int argc, char** argv) {
     // Like the firmware main loop: keys, then frames while the active mode
     // still has work (e.g. GRAPH draws its curves incrementally).
     int pumpLimit = 2000;
+#if FXAI_SERVICE_MEMSYS
+    // The other PicoCalc: the same Link v2 core on a port in memory.
+    fx::link::LoopPort here, there;
+    fx::link::connect(here, there);
+    fx::Workspace peerWs;
+    fx::files::RamFileSystem peerCard;
+    std::unique_ptr<fx::link::Responder> peerRx;
+    std::unique_ptr<fx::link::Transmit> peerTx;
+    auto peerStep = [&]() {
+        fx::step::Budget a(8, 0, nullptr), b(8, 0, nullptr);
+        if (peerRx) { (void)peerRx->step(a); if (peerRx->question() != fx::link::Responder::Question::None) peerRx->answer(fx::mainmem::CopyPlan::Answer::Yes); }
+        if (peerTx) (void)peerTx->step(b);
+    };
+#else
+    auto peerStep = []() {};
+#endif
     auto pump = [&]() {
         std::uint16_t raw;
         while (board::pollKey(raw)) fwp->rawKey(raw);
         board::host::advance(20);
-        for (int i = 0; i < pumpLimit && fwp->step(); ++i) { fwp->draw(board::graphics()); board::present(); board::host::advance(2); }
+        for (int i = 0; i < pumpLimit && fwp->step(); ++i) { fwp->draw(board::graphics()); board::present(); board::host::advance(2); peerStep(); }
     };
     pump();
     std::string line;
@@ -181,6 +205,32 @@ int main(int argc, char** argv) {
                     if (e.is_regular_file()) copyFile(e.path(), dst + "/" + fsys::relative(e.path(), from).generic_string());
             } else if (fsys::is_regular_file(from)) copyFile(from, dst);
             else { std::fprintf(stderr, "line %d: %s not found\n", lineNo, from.string().c_str()); return 1; }
+        }
+#endif
+        else if (cmd == "battery") { board::host::setBattery(std::atoi(arg.c_str()), false); pump(); }
+#if FXAI_SERVICE_MEMSYS
+        else if (cmd == "usb") {
+            auto& hw = board::host::hardware();
+            if (arg == "on" || arg == "off") hw.usbConfigured = arg == "on";
+            else hw.diskState = arg == "disk-eject" ? 3 : 4;
+            pump();
+        } else if (cmd == "peer") {
+            peerRx.reset(); peerTx.reset(); here.inbox.clear(); there.inbox.clear();
+            board::host::setSerialPort(arg == "off" ? nullptr : &here);
+            board::host::hardware().hostPort = arg == "off" ? nullptr : &here;
+            const fx::link::Clock clock = [] { return board::millis(); };
+            if (arg == "recv") {
+                fx::link::Environment env;
+                env.ws = &peerWs; env.fs = &peerCard; env.self.board = "PicoCalc 2";
+                peerRx = std::make_unique<fx::link::Responder>(there, clock, env);
+            } else if (arg == "send") {
+                fx::Workspace w;
+                w.matrices.mat[0].type = fx::ValueType::Matrix; w.matrices.mat[0].rows = w.matrices.mat[0].cols = 2; w.matrices.mat[0].re = {9, 8, 7, 6};
+                w.setList(0, {10, 20, 30}); w.strings[0] = "DALL'ALTRA";
+                std::vector<fx::link::Outgoing> items;
+                for (const fx::mainmem::Item& i : {fx::mainmem::Item{fx::mainmem::Kind::String, 0}, {fx::mainmem::Kind::List, 0}, {fx::mainmem::Kind::Matrix, 0}}) items.push_back(fx::link::outgoing(fx::mainmem::pack(w, i)));
+                peerTx = std::make_unique<fx::link::Transmit>(there, clock, &peerCard, std::move(items), fx::link::Hello{});
+            }
         }
 #endif
         else if (cmd == "slow") { pumpLimit = std::max(1, std::atoi(arg.c_str())); continue; }

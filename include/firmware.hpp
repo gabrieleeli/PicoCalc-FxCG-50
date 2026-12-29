@@ -39,6 +39,12 @@ public:
     app::AppManager& apps() noexcept { return manager_; }
     std::uint32_t saves() const noexcept { return saves_; }
 private:
+#if FXAI_SERVICE_MEMSYS
+    void startExam();                                         // v1.31.0: Examination (exam_mode.hpp)
+    void serviceExam();
+    void renewApps();
+    void registerApps();
+#endif
     struct Apps;
     app::Platform& platform_;
     Workspace ws_;

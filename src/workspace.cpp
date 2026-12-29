@@ -6,6 +6,10 @@
 #include "solvers.hpp"
 #include "statistics.hpp"
 #include "table_model.hpp"
+#if FXAI_SERVICE_MEMSYS
+#include "app_registry.hpp"
+#include "main_memory.hpp"
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -89,6 +93,9 @@ void Workspace::resetAll() {
 #endif
 #if FXAI_MODE_SPREADSHEET
     listDataColors.clear();
+#endif
+#if FXAI_SERVICE_MEMSYS
+    system = sys::State{};
 #endif
 #if FXAI_BOARD_PICO_PLUS_2W
     damagedSections.clear();
@@ -1431,6 +1438,9 @@ bool deserializeWorkspace(const std::uint8_t* data, std::size_t size, Workspace&
     if (!validateView(v).empty()) return false;
 #if FXAI_BOARD_PICO_PLUS_2W
     ws.recordOrigin = std::move(origin);
+    // v1.31.0 (E0-3): il servizio di PxlTest( e' di chi usa il workspace, non del record; prima
+    // la lettura lo cancellava e dopo ogni avvio con un record PxlTest( dava sempre 0.
+    ws.pixelProbe = std::move(out.pixelProbe);
 #endif
     out = std::move(ws);
     return true;
@@ -1973,3 +1983,485 @@ bool decodeParts(Workspace& ws, const std::uint8_t* data, std::size_t size) {
     return true;
 }
 } // namespace fx
+
+#if FXAI_SERVICE_MEMSYS
+// ---------------------------------------------------------------- v1.31.0: voci di MEMORY › MAIN (main_memory.hpp)
+namespace fx {
+namespace {
+using mainmem::Kind;
+using mainmem::Result;
+constexpr std::size_t AnsNumber = 26;                         // LIST Ans, MAT Ans, VCT Ans
+void writeList(Writer& w, const std::vector<double>& l) { w.u16(static_cast<std::uint16_t>(l.size())); for (double d : l) w.f64(d); }
+Result readList(Reader& r, std::vector<double>& l) {
+    const auto n = r.u16();
+    if (!r.ok) return Result::Invalid;
+    if (n > Workspace::MaxListLength) return Result::TooMuchData;
+    if (!r.need(static_cast<std::size_t>(n) * 8)) return Result::Invalid;
+    l.resize(n);
+    for (double& d : l) { d = r.f64(); if (!std::isfinite(d)) return Result::Invalid; }
+    return Result::Ok;
+}
+bool readListName(Reader& r, std::string& n) {
+    n = r.str();
+    if (!r.ok || n.size() > limits::kListNameLength) return false;
+    for (char ch : n) if (static_cast<unsigned char>(ch) < 0x20 || static_cast<unsigned char>(ch) > 0x7E || ch == '"') return false;
+    return true;
+}
+void writeListColors(Writer& w, const Workspace& ws, std::size_t file, std::size_t list) {
+    const auto it = ws.listDataColors.find(static_cast<std::uint16_t>(file * limits::kListCount + list));
+    const bool has = it != ws.listDataColors.end();
+    w.u16(static_cast<std::uint16_t>(has ? it->second.size() : 0));
+    if (has) w.out.insert(w.out.end(), it->second.begin(), it->second.end());
+}
+bool readListColors(Reader& r, std::vector<std::uint8_t>& colors, std::size_t length) {
+    const auto n = r.u16();
+    if (!r.ok || (n != 0 && n != length) || !r.need(n)) return false;
+    colors.assign(r.p + r.i, r.p + r.i + n);
+    r.i += n;
+    return std::all_of(colors.begin(), colors.end(), [](std::uint8_t c) { return c < stats::kPaletteColors; });
+}
+void setListColors(Workspace& ws, std::size_t file, std::size_t list, std::vector<std::uint8_t> colors) {
+    const auto key = static_cast<std::uint16_t>(file * limits::kListCount + list);
+    if (colors.empty()) ws.listDataColors.erase(key); else ws.listDataColors[key] = std::move(colors);
+}
+const SectionCodec* sectionCodec(app::AppId app) noexcept {
+    std::size_t count = 0;
+    const SectionCodec* codecs = workspaceSectionCodecs(count);
+    const auto id = static_cast<std::uint16_t>(section::ModeBase + static_cast<std::uint16_t>(app));
+    for (std::size_t i = 0; i < count; ++i) if (codecs[i].id == id) return &codecs[i];
+    return nullptr;
+}
+// La sezione della modalita' dentro una voce: u16 versione, u32 lunghezza, dati.
+void writeSection(Writer& w, const Workspace& ws, app::AppId app) {
+    const SectionCodec* c = sectionCodec(app);
+    std::vector<std::uint8_t> bytes;
+    c->encode(ws, bytes);
+    w.u16(c->version); w.u32(static_cast<std::uint32_t>(bytes.size()));
+    w.out.insert(w.out.end(), bytes.begin(), bytes.end());
+}
+struct SectionBytes { std::uint16_t version{0}; const std::uint8_t* p{}; std::size_t n{0}; };
+Result readSection(Reader& r, app::AppId app, SectionBytes& s) {
+    s.version = r.u16();
+    s.n = r.u32();
+    if (!r.ok || !r.need(s.n)) return Result::Invalid;
+    if (s.version > sectionCodec(app)->version) return Result::Newer;
+    s.p = r.p + r.i;
+    r.i += s.n;
+    return Result::Ok;
+}
+// Applica la sezione da sola (le decodifiche delle modalita' lasciano lo stato intatto se i dati non sono validi).
+Result applySection(Workspace& ws, app::AppId app, const SectionBytes& s) {
+    return sectionCodec(app)->decode(ws, s.version, s.p, s.n) ? Result::Ok : Result::Invalid;
+}
+bool finiteAll(std::initializer_list<double> v) { return std::all_of(v.begin(), v.end(), [](double d) { return std::isfinite(d); }); }
+void writeSetup(Writer& w, const Workspace& ws) {
+    const Settings& s = ws.settings;
+    w.u8(static_cast<std::uint8_t>(s.angle)); w.u8(static_cast<std::uint8_t>(s.display.mode)); w.u8(s.display.digits);
+    w.u8(static_cast<std::uint8_t>(s.complex)); w.u8(s.fractionResults ? 1 : 0); w.u8(s.mixedFractions ? 1 : 0);
+    w.u8(static_cast<std::uint8_t>(s.inputMode)); w.u8(static_cast<std::uint8_t>(s.baseMode)); w.u8(s.simplifyManual ? 1 : 0);
+    w.u8(static_cast<std::uint8_t>(s.csvSeparator)); w.u8(static_cast<std::uint8_t>(s.csvDecimal)); w.u8(s.subName ? 1 : 0);
+    const GraphSettings& gs = ws.graph.settings;
+    w.u8(static_cast<std::uint8_t>(gs.funcType));
+    w.u8(static_cast<std::uint8_t>((gs.plotDraw ? 1 : 0) | (gs.derivative ? 2 : 0) | (gs.coord ? 4 : 0) | (gs.label ? 8 : 0) |
+                                   (gs.graphFunc ? 16 : 0) | (gs.simulGraph ? 32 : 0) | (gs.ineqUnion ? 64 : 0)));
+    w.u8(static_cast<std::uint8_t>(gs.grid)); w.u8(static_cast<std::uint8_t>(gs.axes));
+    w.u8(static_cast<std::uint8_t>(gs.sketchLine)); w.u8(gs.plotColor);
+    w.f64(gs.xFactor); w.f64(gs.yFactor);
+    w.u8(gs.background); w.str(gs.backgroundFile); w.u8(gs.fade);
+}
+Result readSetup(Reader& r, Workspace& ws) {
+    Settings s = ws.settings;                                  // Wi-Fi, relay, luci e liste scelte restano quelli di qui
+    const auto angle = r.u8(), mode = r.u8(), digits = r.u8(), complex = r.u8(), frac = r.u8(), mixed = r.u8(), input = r.u8(), base = r.u8(),
+               simp = r.u8(), sep = r.u8(), dec = r.u8(), sub = r.u8();
+    if (!r.ok || angle > 2 || mode > 4 || digits > 10 || complex > 2 || frac > 1 || mixed > 1 || input > 1 || base > 4 || simp > 1 || sub > 1) return Result::Invalid;
+    s.csvSeparator = static_cast<char>(sep); s.csvDecimal = static_cast<char>(dec);
+    if ((s.csvSeparator != ',' && s.csvSeparator != ';') || (s.csvDecimal != '.' && s.csvDecimal != ',') || s.csvSeparator == s.csvDecimal) return Result::Invalid;
+    s.angle = static_cast<AngleMode>(angle); s.display.mode = static_cast<DisplayMode>(mode); s.display.digits = digits;
+    s.complex = static_cast<ComplexMode>(complex); s.fractionResults = frac != 0; s.mixedFractions = mixed != 0;
+    s.inputMode = static_cast<Settings::InputMode>(input); s.baseMode = static_cast<Settings::BaseMode>(base);
+    s.simplifyManual = simp != 0; s.subName = sub != 0;
+    GraphSettings gs;
+    const auto ft = r.u8(), flags = r.u8(), grid = r.u8(), axes = r.u8(), sk = r.u8();
+    gs.plotColor = r.u8();
+    gs.xFactor = r.f64(); gs.yFactor = r.f64();
+    gs.background = r.u8(); gs.backgroundFile = r.str(); gs.fade = r.u8();
+    if (!r.ok || r.i != r.n || ft >= GraphTypeCount || flags > 127 || grid > 2 || axes > 2 || sk >= LineStyleCount || gs.plotColor >= GraphColorCount ||
+        !(gs.xFactor > 0) || !(gs.yFactor > 0) || !finiteAll({gs.xFactor, gs.yFactor}) || gs.background > BackgroundFile || gs.fade > 100) return Result::Invalid;
+    gs.funcType = static_cast<GraphType>(ft);
+    gs.plotDraw = flags & 1; gs.derivative = flags & 2; gs.coord = flags & 4; gs.label = flags & 8;
+    gs.graphFunc = flags & 16; gs.simulGraph = flags & 32; gs.ineqUnion = flags & 64;
+    gs.grid = static_cast<GridMode>(grid); gs.axes = static_cast<AxesMode>(axes); gs.sketchLine = static_cast<LineStyle>(sk);
+    ws.settings = std::move(s);
+    ws.graph.settings = std::move(gs);
+    return Result::Ok;
+}
+void writeAlpha(Writer& w, const CalculatorMemory& m) {
+    auto one = [&](char v) { w.u8(m.used(v) ? 1 : 0); w.f64(m.recall(v)); w.slot(m.exactSlot(v)); };
+    for (char v = 'A'; v <= 'Z'; ++v) one(v);
+    one(CalculatorMemory::RSlot); one(CalculatorMemory::ThetaSlot);
+    w.f64(m.answer()); w.f64(m.answerImag()); w.slot(m.exactAnswerSlot());
+    w.f64(m.previousAnswer()); w.f64(m.previousAnswerImag()); w.slot(m.exactPreviousAnswerSlot());
+}
+Result readAlpha(Reader& r, Workspace& ws) {
+    auto m = std::make_unique<CalculatorMemory>();
+    m->clearAll();
+    auto one = [&](char v) {
+        const auto used = r.u8(); const double d = r.f64(); const ExactSlot e = r.slot();
+        if (!r.ok || used > 1 || !std::isfinite(d)) return false;
+        if (used) { if (e.valid) m->storeExact(v, d, e.value, e.decimal); else m->store(v, d); }
+        return true;
+    };
+    for (char v = 'A'; v <= 'Z'; ++v) if (!one(v)) return Result::Invalid;
+    if (!one(CalculatorMemory::RSlot) || !one(CalculatorMemory::ThetaSlot)) return Result::Invalid;
+    const double ans = r.f64(), ansIm = r.f64(); const ExactSlot ansE = r.slot();
+    const double pre = r.f64(), preIm = r.f64(); const ExactSlot preE = r.slot();
+    if (!r.ok || r.i != r.n || !finiteAll({ans, ansIm, pre, preIm})) return Result::Invalid;
+    m->restoreAnswers(ans, ansIm, ansE, pre, preIm, preE);
+    m->setIndependentMemory(ws.memory.independentMemory());
+    ws.memory = *m;
+    return Result::Ok;
+}
+Result readCell(Reader& r, CalcValue& v, ValueType type) {
+    if (!r.value(v) || !readExactForms(r, v) || r.i != r.n) return Result::Invalid;
+    if (!v.empty() && (v.type != type || (type == ValueType::Vector && !v.vectorShaped()))) return Result::Invalid;
+    return Result::Ok;
+}
+std::size_t exactElements(const CollectionMemory& m) {
+    std::size_t n = m.matAns.exact.size() + m.vctAns.exact.size() + m.listAns.exact.size();
+    for (const CalcValue& v : m.mat) n += v.exact.size();
+    for (const CalcValue& v : m.vct) n += v.exact.size();
+    return n;
+}
+} // namespace
+
+void encodeMemoryItem(const Workspace& ws, Kind kind, std::size_t n, std::vector<std::uint8_t>& out) {
+    Writer w;
+    const ModeVariables& mv = ws.modeVars;
+    switch (kind) {
+    case Kind::Graph3D: w.blob(g3d::encode(ws.graph3d.set)); w.f32(ws.graph3d.zoom); break;
+    case Kind::G3dMemory: w.blob(ws.graph3d.gmem.at(n)); break;
+    case Kind::G3dWindow: {
+        const bool used = (ws.graph3d.vmemUsed >> n) & 1u;
+        w.u8(used ? 1 : 0); w.blob(g3d::encodeWindow(used ? ws.graph3d.vmem.at(n) : g3d::Window{}));
+        break;
+    }
+    case Kind::Alpha: writeAlpha(w, ws.memory); break;
+    case Kind::Conics: writeSection(w, ws, app::AppId::ConicGraphs); break;
+    case Kind::Dyna: writeSection(w, ws, app::AppId::DynaGraph); w.f64(mv.dynaStart); w.f64(mv.dynaEnd); w.f64(mv.dynaPitch); break;
+    case Kind::Equation: writeEquationPart(w, ws.equation); break;
+    case Kind::FMemory: w.str(ws.functionMemories.at(n)); break;
+    case Kind::GMemory: w.blob(ws.graph.gmem.at(n)); break;
+    case Kind::Geometry: writeSection(w, ws, app::AppId::Geometry); break;
+    case Kind::List:
+        if (n == AnsNumber) { w.value(ws.matrices.listAns); writeExactForms(w, ws.matrices.listAns); break; }
+        writeList(w, ws.lists.at(n)); w.str(ws.listNames.at(n)); writeListColors(w, ws, ws.settings.listFile, n);
+        w.u8(ws.statistics.listColor.at(n)); w.str(ws.statistics.listFormula.at(n));
+        break;
+    case Kind::ListFile: {
+        const bool active = n == ws.settings.listFile;
+        for (std::size_t k = 0; k < limits::kListCount; ++k) {
+            writeList(w, active ? ws.lists[k] : ws.listFiles.at(n).lists[k]);
+            w.str(active ? ws.listNames[k] : ws.listFiles.at(n).names[k]);
+            writeListColors(w, ws, n, k);
+        }
+        break;
+    }
+    case Kind::Matrix: case Kind::Vector: {
+        const CollectionMemory& m = ws.matrices;
+        const CalcValue& v = kind == Kind::Matrix ? (n == AnsNumber ? m.matAns : m.mat.at(n)) : (n == AnsNumber ? m.vctAns : m.vct.at(n));
+        w.value(v); writeExactForms(w, v);
+        break;
+    }
+    case Kind::PictPlot: writeSection(w, ws, app::AppId::PicturePlot); break;
+    case Kind::Program: writeSection(w, ws, app::AppId::Program); break;
+    case Kind::Recursion:
+        writeSection(w, ws, app::AppId::Recursion);
+        w.f64(mv.recStart); w.f64(mv.recEnd); for (double d : mv.recInitial) w.f64(d); for (double d : mv.recNStart) w.f64(d); w.str(mv.recFormula);
+        break;
+    case Kind::SheetSetting: w.u8(ws.sheet.autoCalc ? 1 : 0); w.u8(ws.sheet.showFormula ? 1 : 0); w.u8(ws.sheet.moveRight ? 1 : 0); break;
+    case Kind::Sheet: {
+        // Il foglio aperto senza le tre impostazioni di SET UP, che sono la voce _SETTING.
+        auto tmp = std::make_unique<Workspace>();
+        tmp->sheet = ws.sheet;
+        tmp->sheet.autoCalc = true; tmp->sheet.showFormula = false; tmp->sheet.moveRight = false;
+        writeSection(w, *tmp, app::AppId::Spreadsheet);
+        break;
+    }
+    case Kind::Setup: writeSetup(w, ws); break;
+    case Kind::Stat: {
+        // Colori e formule delle liste viaggiano con le liste.
+        auto tmp = std::make_unique<Workspace>();
+        const stats::PlusState initial;
+        tmp->statistics = ws.statistics;
+        tmp->statistics.listColor = initial.listColor; tmp->statistics.listFormula = initial.listFormula;
+        writeSection(w, *tmp, app::AppId::Statistics);
+        w.u8(ws.settings.statXList); w.u8(ws.settings.statYList); w.u8(ws.settings.statRegType);
+        break;
+    }
+    case Kind::String: w.str(ws.strings.at(n)); break;
+    case Kind::System: writeHistoryPart(w, ws.history); break;
+    case Kind::Table: { const auto p = encodePart(ws, part::Table); w.out.insert(w.out.end(), p.begin(), p.end()); w.u8(ws.table.dual ? 1 : 0); break; }
+    case Kind::Finance:
+        writeSection(w, ws, app::AppId::Financial);
+        for (double d : {mv.tvmN, mv.tvmI, mv.tvmPV, mv.tvmPMT, mv.tvmFV, mv.tvmPY, mv.tvmCY}) w.f64(d);
+        break;
+    case Kind::VWindow: {
+        const bool used = (ws.graph.vmemUsed >> n) & 1u;
+        w.u8(used ? 1 : 0); writeView(w, used ? ws.graph.vmem.at(n) : ViewWindow{});
+        break;
+    }
+    case Kind::YData: {
+        // La parte Graph con le impostazioni iniziali (quelle vere sono in SETUP), il Dual Screen, lo sfondo e il progetto.
+        auto tmp = std::make_unique<Workspace>();
+        tmp->functions = ws.functions; tmp->view = ws.view;
+        tmp->graph.sketch = ws.graph.sketch; tmp->graph.commandGraphs = ws.graph.commandGraphs;
+        writeGraphPart(w, *tmp);
+        std::vector<std::uint8_t> dual;
+        encodeGraphDual(ws.graph.dual, dual);
+        w.blob(std::string(dual.begin(), dual.end()));
+        w.str(ws.graph.overlay); w.str(ws.graph.project); w.u8(ws.graph.projectModified ? 1 : 0);
+        break;
+    }
+    case Kind::EActivity: w.str(ws.eactivity.folder); w.str(ws.eactivity.lastFile); break;
+    case Kind::Distribution: writeSection(w, ws, app::AppId::Distribution); break;
+    case Kind::Conversion: writeSection(w, ws, app::AppId::Conversion); break;
+    case Kind::Python: writeSection(w, ws, app::AppId::Python); break;
+    case Kind::AiChat:
+        w.u16(static_cast<std::uint16_t>(ws.chat.size()));
+        for (const auto& m : ws.chat) { w.u8(m.fromUser ? 1 : 0); w.str(m.text); }
+        break;
+    case Kind::Count_: break;
+    }
+    out.insert(out.end(), w.out.begin(), w.out.end());
+}
+
+Result decodeMemoryItem(Workspace& ws, Kind kind, std::size_t n, const std::uint8_t* data, std::size_t size) {
+    static const std::uint8_t none = 0;
+    Reader r{data ? data : &none, size};
+    auto end = [&] { return r.ok && r.i == r.n; };
+    auto onlySection = [&](app::AppId app) {
+        SectionBytes s;
+        const Result e = readSection(r, app, s);
+        if (e != Result::Ok) return e;
+        return end() ? applySection(ws, app, s) : Result::Invalid;
+    };
+    switch (kind) {
+    case Kind::Graph3D: {
+        auto set = std::make_unique<g3d::GraphSet>();
+        if (!g3d::decode(r.blob(MaxGraph3DSet), *set)) return Result::Invalid;
+        const float zoom = r.f32();
+        if (!end() || !(zoom >= 0.05F && zoom <= 20.0F)) return Result::Invalid;
+        ws.graph3d.set = *set; ws.graph3d.zoom = zoom;
+        return Result::Ok;
+    }
+    case Kind::G3dMemory: {
+        std::string m = r.blob(MaxGraph3DSet);
+        auto probe = std::make_unique<g3d::GraphSet>();
+        if (!end() || (!m.empty() && !g3d::decode(m, *probe))) return Result::Invalid;
+        if (ws.graph3d.memoryBytes() - ws.graph3d.gmem.at(n).size() + m.size() > limits::kGraph3DMemoryBytes) return Result::MemoryFull;
+        ws.graph3d.gmem[n] = std::move(m);
+        return Result::Ok;
+    }
+    case Kind::G3dWindow: {
+        const auto used = r.u8(); g3d::Window v;
+        if (used > 1 || !g3d::decodeWindow(r.blob(256), v) || !end()) return Result::Invalid;
+        ws.graph3d.vmem.at(n) = v;
+        ws.graph3d.vmemUsed = static_cast<std::uint8_t>((ws.graph3d.vmemUsed & ~(1u << n)) | (static_cast<unsigned>(used) << n));
+        return Result::Ok;
+    }
+    case Kind::Alpha: return readAlpha(r, ws);
+    case Kind::Conics: return onlySection(app::AppId::ConicGraphs);
+    case Kind::Dyna: {
+        SectionBytes s;
+        if (const Result e = readSection(r, app::AppId::DynaGraph, s); e != Result::Ok) return e;
+        const double a = r.f64(), b = r.f64(), c = r.f64();
+        if (!end() || !finiteAll({a, b, c})) return Result::Invalid;
+        if (const Result e = applySection(ws, app::AppId::DynaGraph, s); e != Result::Ok) return e;
+        ws.modeVars.dynaStart = a; ws.modeVars.dynaEnd = b; ws.modeVars.dynaPitch = c;
+        return Result::Ok;
+    }
+    case Kind::Equation: {
+        auto e = std::make_unique<EquationState>();
+        if (!readEquationPart(r, *e) || !end()) return Result::Invalid;
+        ws.equation = std::move(*e);
+        return Result::Ok;
+    }
+    case Kind::FMemory: {
+        std::string t = r.str();
+        if (!end() || t.size() > limits::kFunctionMemoryLength) return Result::Invalid;
+        ws.functionMemories.at(n) = std::move(t);
+        return Result::Ok;
+    }
+    case Kind::GMemory: {
+        std::string m = r.blob(MaxGraphMemoryBytes);
+        if (!end()) return Result::Invalid;
+        if (graphMemoryBytes(ws.graph) - ws.graph.gmem.at(n).size() + m.size() > MaxGraphMemoryBytes) return Result::MemoryFull;
+        ws.graph.gmem[n] = std::move(m);
+        return Result::Ok;
+    }
+    case Kind::Geometry: return onlySection(app::AppId::Geometry);
+    case Kind::List: {
+        if (n == AnsNumber) {
+            CalcValue v;
+            if (const Result e = readCell(r, v, ValueType::List); e != Result::Ok) return e;
+            if (exactElements(ws.matrices) - ws.matrices.listAns.exact.size() + v.exact.size() > limits::kExactStoreElements) v.clearExact();
+            ws.matrices.listAns = std::move(v);
+            return Result::Ok;
+        }
+        std::vector<double> l; std::string name; std::vector<std::uint8_t> colors;
+        if (const Result e = readList(r, l); e != Result::Ok) return e;
+        if (!readListName(r, name) || !readListColors(r, colors, l.size())) return Result::Invalid;
+        const auto color = r.u8(); std::string formula = r.str();
+        if (!end() || color >= stats::kPaletteColors || formula.size() > stats::kFormulaMax) return Result::Invalid;
+        if (!ws.listFits(n, l.size())) return Result::TooMuchData;
+        ws.lists[n].swap(l); ws.listNames[n].swap(name);
+        setListColors(ws, ws.settings.listFile, n, std::move(colors));
+        ws.statistics.listColor[n] = color; ws.statistics.listFormula[n].swap(formula);
+        return Result::Ok;
+    }
+    case Kind::ListFile: {
+        auto f = std::make_unique<ListFileData>();
+        std::array<std::vector<std::uint8_t>, limits::kListCount> colors{};
+        for (std::size_t k = 0; k < limits::kListCount; ++k) {
+            if (const Result e = readList(r, f->lists[k]); e != Result::Ok) return e;
+            if (!readListName(r, f->names[k]) || !readListColors(r, colors[k], f->lists[k].size())) return Result::Invalid;
+        }
+        if (!end()) return Result::Invalid;
+        const bool active = n == ws.settings.listFile;
+        std::size_t old = 0;
+        if (active) for (const auto& l : ws.lists) old += l.size(); else old = ws.listFiles.at(n).elements();
+        if (ws.listElements() - old + f->elements() > Workspace::MaxListElements) return Result::TooMuchData;
+        for (std::size_t k = 0; k < limits::kListCount; ++k) {
+            (active ? ws.lists[k] : ws.listFiles[n].lists[k]).swap(f->lists[k]);
+            (active ? ws.listNames[k] : ws.listFiles[n].names[k]).swap(f->names[k]);
+            setListColors(ws, n, k, std::move(colors[k]));
+        }
+        return Result::Ok;
+    }
+    case Kind::Matrix: case Kind::Vector: {
+        CalcValue v;
+        if (const Result e = readCell(r, v, kind == Kind::Matrix ? ValueType::Matrix : ValueType::Vector); e != Result::Ok) return e;
+        CollectionMemory& m = ws.matrices;
+        CalcValue& target = kind == Kind::Matrix ? (n == AnsNumber ? m.matAns : m.mat.at(n)) : (n == AnsNumber ? m.vctAns : m.vct.at(n));
+        if (m.elements() - target.size() + v.size() > limits::kMatrixStoreElements) return Result::MemoryFull;
+        if (exactElements(m) - target.exact.size() + v.exact.size() > limits::kExactStoreElements) v.clearExact();
+        target = std::move(v);
+        return Result::Ok;
+    }
+    case Kind::PictPlot: return onlySection(app::AppId::PicturePlot);
+    case Kind::Program: return onlySection(app::AppId::Program);
+    case Kind::Recursion: {
+        SectionBytes s;
+        if (const Result e = readSection(r, app::AppId::Recursion, s); e != Result::Ok) return e;
+        ModeVariables mv = ws.modeVars;
+        mv.recStart = r.f64(); mv.recEnd = r.f64();
+        bool finite = finiteAll({mv.recStart, mv.recEnd});
+        for (double& d : mv.recInitial) { d = r.f64(); finite = finite && std::isfinite(d); }
+        for (double& d : mv.recNStart) { d = r.f64(); finite = finite && std::isfinite(d); }
+        mv.recFormula = r.str();
+        if (!end() || !finite || mv.recFormula.size() > limits::kFunctionMemoryLength) return Result::Invalid;
+        if (const Result e = applySection(ws, app::AppId::Recursion, s); e != Result::Ok) return e;
+        ws.modeVars = std::move(mv);
+        return Result::Ok;
+    }
+    case Kind::SheetSetting: {
+        const auto a = r.u8(), b = r.u8(), c = r.u8();
+        if (!end() || a > 1 || b > 1 || c > 1) return Result::Invalid;
+        ws.sheet.autoCalc = a != 0; ws.sheet.showFormula = b != 0; ws.sheet.moveRight = c != 0;
+        return Result::Ok;
+    }
+    case Kind::Sheet: {
+        SectionBytes s;
+        if (const Result e = readSection(r, app::AppId::Spreadsheet, s); e != Result::Ok) return e;
+        if (!end()) return Result::Invalid;
+        const bool a = ws.sheet.autoCalc, b = ws.sheet.showFormula, c = ws.sheet.moveRight;
+        if (const Result e = applySection(ws, app::AppId::Spreadsheet, s); e != Result::Ok) return e;
+        ws.sheet.autoCalc = a; ws.sheet.showFormula = b; ws.sheet.moveRight = c;
+        return Result::Ok;
+    }
+    case Kind::Setup: return readSetup(r, ws);
+    case Kind::Stat: {
+        SectionBytes s;
+        if (const Result e = readSection(r, app::AppId::Statistics, s); e != Result::Ok) return e;
+        const auto x = r.u8(), y = r.u8(), reg = r.u8();
+        if (!end() || x >= limits::kListCount || y >= limits::kListCount || (reg != 0xFF && reg >= static_cast<std::uint8_t>(stats::RegType::Count))) return Result::Invalid;
+        const auto color = ws.statistics.listColor; const auto formula = ws.statistics.listFormula;
+        if (const Result e = applySection(ws, app::AppId::Statistics, s); e != Result::Ok) return e;
+        ws.statistics.listColor = color; ws.statistics.listFormula = formula;
+        ws.settings.statXList = x; ws.settings.statYList = y; ws.settings.statRegType = reg;
+        return Result::Ok;
+    }
+    case Kind::String: {
+        std::string t = r.str();
+        if (!end() || t.size() > limits::kStringLength) return Result::Invalid;
+        ws.strings.at(n) = std::move(t);
+        return Result::Ok;
+    }
+    case Kind::System: {
+        std::vector<HistoryEntry> h;
+        if (!readHistoryPart(r, h) || !end()) return Result::Invalid;
+        ws.history.swap(h);
+        return Result::Ok;
+    }
+    case Kind::Table: {
+        if (size < 2 || r.p[size - 1] > 1) return Result::Invalid;
+        if (!decodePart(ws, part::Table, data, size - 1)) return Result::Invalid;
+        ws.table.dual = r.p[size - 1] != 0;
+        return Result::Ok;
+    }
+    case Kind::Finance: {
+        SectionBytes s;
+        if (const Result e = readSection(r, app::AppId::Financial, s); e != Result::Ok) return e;
+        double v[7]; bool finite = true;
+        for (double& d : v) { d = r.f64(); finite = finite && std::isfinite(d); }
+        if (!end() || !finite || v[5] <= 0 || v[6] <= 0) return Result::Invalid;
+        if (const Result e = applySection(ws, app::AppId::Financial, s); e != Result::Ok) return e;
+        ModeVariables& mv = ws.modeVars;
+        mv.tvmN = v[0]; mv.tvmI = v[1]; mv.tvmPV = v[2]; mv.tvmPMT = v[3]; mv.tvmFV = v[4]; mv.tvmPY = v[5]; mv.tvmCY = v[6];
+        return Result::Ok;
+    }
+    case Kind::VWindow: {
+        const auto used = r.u8(); ViewWindow v; readView(r, v);
+        if (!end() || used > 1 || !validateView(v).empty()) return Result::Invalid;
+        ws.graph.vmem.at(n) = v;
+        ws.graph.vmemUsed = static_cast<std::uint8_t>((ws.graph.vmemUsed & ~(1u << n)) | (static_cast<unsigned>(used) << n));
+        return Result::Ok;
+    }
+    case Kind::YData: {
+        auto g = std::make_unique<GraphPart>();
+        if (!readGraphPart(r, *g)) return Result::Invalid;
+        const std::string dualBytes = r.blob(64 * 1024);
+        GraphDual dual;
+        if (!r.ok || !decodeGraphDual(reinterpret_cast<const std::uint8_t*>(dualBytes.data()), dualBytes.size(), dual)) return Result::Invalid;
+        std::string overlay = r.str(), project = r.str(); const auto modified = r.u8();
+        if (!end() || modified > 1) return Result::Invalid;
+        ws.functions = std::move(g->functions); ws.view = g->view;
+        ws.graph.sketch.swap(g->sketch); ws.graph.commandGraphs.swap(g->commandGraphs);
+        ws.graph.dual = std::move(dual);
+        ws.graph.overlay = std::move(overlay); ws.graph.project = std::move(project); ws.graph.projectModified = modified != 0;
+        return Result::Ok;
+    }
+    case Kind::EActivity: {
+        std::string folder = r.str(), last = r.str();
+        if (!end() || folder.size() > 64 || last.size() > 64) return Result::Invalid;
+        ws.eactivity.folder = std::move(folder); ws.eactivity.lastFile = std::move(last);
+        return Result::Ok;
+    }
+    case Kind::Distribution: return onlySection(app::AppId::Distribution);
+    case Kind::Conversion: return onlySection(app::AppId::Conversion);
+    case Kind::Python: return onlySection(app::AppId::Python);
+    case Kind::AiChat: {
+        const auto count = r.u16();
+        if (!r.ok || count > Workspace::MaxChatMessages) return Result::Invalid;
+        std::vector<ChatMessage> chat;
+        for (std::uint16_t k = 0; k < count && r.ok; ++k) { ChatMessage m; m.fromUser = r.u8() != 0; m.text = r.str(); chat.push_back(std::move(m)); }
+        if (!end()) return Result::Invalid;
+        ws.chat.swap(chat);
+        return Result::Ok;
+    }
+    case Kind::Count_: break;
+    }
+    return Result::Invalid;
+}
+} // namespace fx
+#endif

@@ -135,7 +135,12 @@ void drawAppIcon(gfx::Canvas& c, AppId id, int x, int y, int w, int h, bool avai
     }
 }
 
+#if FXAI_SERVICE_MEMSYS
+// v1.31.0: durante Examination le icone delle modalita' bloccate sono spente (β-1).
+bool LauncherApp::available(std::size_t i) const noexcept { return i < AppCount && available_[i] && (!exam::active() || exam::allowed(static_cast<AppId>(i))); }
+#else
 bool LauncherApp::available(std::size_t i) const noexcept { return i < AppCount && available_[i]; }
+#endif
 
 void LauncherApp::enter(Context&) {}
 
