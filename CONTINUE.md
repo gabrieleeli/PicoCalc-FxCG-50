@@ -509,7 +509,7 @@ perché l'immagine contiene la data di compilazione.
 | Fase | Che cosa | Stato |
 |---|---|---|
 | 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero (PR #15 unita, tag `v1.29.0` e `v1.30.0` pubblicati), build di riferimento | fatta |
-| 1 | `docs/reports/ANALISI_FONTI_v1.31.0.md`: tabella MEM-01…MEM-77, SYS-01…SYS-35, LNK-01…LNK-50, esempi X1–X10, decisioni Q1–Q20, differenze D1–D12, formati, voci da confermare V1–V10, domande D-1…D-9 | scritta; **in attesa delle risposte del proprietario** (§10), la fase 2 non comincia prima |
+| 1 | `docs/reports/ANALISI_FONTI_v1.31.0.md`: tabella MEM-01…MEM-77, SYS-01…SYS-35, LNK-01…LNK-68, esempi X1–X10, decisioni Q1–Q23, differenze D1–D13, formati, voci da confermare V1–V10, domande D-1…D-9 con le risposte del proprietario (disco USB, Link v2, **Examination da fare**, due PicoCalc con un **cavo USB-C – USB-C** tra i moduli, italiano e inglese, riposo dopo 10 minuti, segreti mai fuori, tutti i livelli, RESET dei file con due conferme) | fatta |
 | 2 | nucleo e un test per ogni voce | da fare |
 | 3 | controller d'interfaccia alla parità | da fare |
 | 4 | cancello: test, sanitizer, fuzzing, simulatore, firmware, relay, ritorno alla v1.30.0 | da fare |

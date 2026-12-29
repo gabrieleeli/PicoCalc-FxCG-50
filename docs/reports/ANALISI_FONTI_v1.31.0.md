@@ -21,9 +21,9 @@ comandi, dei menu e dei messaggi); un test per voce; Available solo con la
 tabella completa; nessun «TESTED ON HARDWARE» senza prova fisica; schermate
 nuove dalla **467**; prove su hardware dalla **HW-551**.
 
-**Stato: la fase 2 comincia dopo le risposte del proprietario alle domande
-della [§10](#10-domande-per-il-proprietario-una-sola-richiesta-prima-della-fase-2).**
-Le voci che dipendono da una risposta hanno il segno (D-n).
+Le risposte del proprietario sono nella
+[§10](#10-domande-per-il-proprietario-una-sola-richiesta-prima-della-fase-2); le
+voci che dipendono da una risposta hanno il segno (D-n).
 
 ## 1. Fonti e punto di partenza
 
@@ -34,7 +34,7 @@ Le voci che dipendono da una risposta hanno il segno (D-n).
 | 3 | `memory_app.cpp`, `system_app.cpp`, `link_app.cpp`, `link_protocol.hpp/.cpp`, `workspace.hpp/.cpp`, `workspace_sections.cpp`, `file_store.hpp`, `typed_files.hpp`, `board_pico.cpp`, `main_pico.cpp`, `firmware.cpp`, `tools/picocalc_link.py` | stato nella v1.30.0 (§3) |
 | 4 | **Guida dell'utilizzatore fx-CG50, software 3.00, italiano**, letta dalla storia di git (`git show b527364:fx-CG50_Soft_IT.pdf`) nello scratchpad, **mai ricommittata**; testo con `pdftotext -layout` e pagine guardate come immagini | **capitoli 11** (11-1…11-13 = PDF 420–432), **12** (12-1…12-8 = PDF 433–440), **13** (13-1…13-16 = PDF 441–456) per intero; rimandi 1-38/1-39 (CAPTURE, PDF 45–46), α-7…α-9 (messaggi, PDF 559–561), β-1…β-4 (Examination, PDF 568–571) |
 | 5 | Pico SDK 2.2.0 e TinyUSB inclusi (`pico_stdio_usb`, classe MSC) | fattibilità di USB Flash (Q14), letta nel codice, **mai provata** |
-| 6 | Forum ClockworkPi: [nuovo BIOS della tastiera 1.4](https://forum.clockworkpi.com/t/new-keyboard-bios-1-4/19258), [firmware della tastiera](https://forum.clockworkpi.com/t/custom-picocalc-bios-keyboard-firmware/17292), [prese laterali](https://forum.clockworkpi.com/t/side-sockets-on-picocalc/18034), [mappa dei GPIO](https://forum.clockworkpi.com/t/gpio-for-pico-calc-how-to-make-firmware-for-pico-calc/20905) | spegnimento, UART, USB-C: messaggi di utenti, **non** documentazione del produttore; ogni fatto preso da qui ha una prova su hardware |
+| 6 | Forum ClockworkPi: [alimentazione e ricarica](https://forum.clockworkpi.com/t/new-picocalc-battery-charging/22330), [nuovo BIOS della tastiera 1.4](https://forum.clockworkpi.com/t/new-keyboard-bios-1-4/19258), [firmware della tastiera](https://forum.clockworkpi.com/t/custom-picocalc-bios-keyboard-firmware/17292), [prese laterali](https://forum.clockworkpi.com/t/side-sockets-on-picocalc/18034), [mappa dei GPIO](https://forum.clockworkpi.com/t/gpio-for-pico-calc-how-to-make-firmware-for-pico-calc/20905) | spegnimento, UART, USB-C: messaggi di utenti, **non** documentazione del produttore; ogni fatto preso da qui ha una prova su hardware |
 | 7 | [PR #16](https://github.com/gabrieleeli/PicoCalc-FxCG-50/pull/16) (`docs/studio/PROGETTO_STUDIO.md`, aperta) §9 e §16 | richieste di PicoCalc Studio a Link: Link v2 (FW-2, decisione D5), cartelle di `picocalc_link.py` (FW-3) |
 
 ### 1.1 Esempi verificabili dei tre capitoli
@@ -273,10 +273,10 @@ non applicabile (motivo in §6). Test: **N** nucleo (`memory_manager_test`,
 |---|---|---|---|---|
 | LNK-01 | 13-1 | Schermata iniziale con Cable Type, Wakeup, Capture e la barra **TRANSMIT, RECV, EXAM, CABLE, WAKEUP, CAPTURE** | P (SEND, RECEIVE, PACKETS) | I `home` |
 | LNK-02 | — | I pacchetti `.pclink` della Base restano: si aprono da STRGMEM o da RECV, APPLY come oggi | C | I `packets` |
-| LNK-03 | 13-1, 13-10 | F4 **CABLE** › F1 **USB** / F2 **3PIN** (D-4) | M | I `cable` |
-| LNK-04 | 13-1 | 3PIN: 115 200 bit/s, nessuna parità, 8 bit, 1 stop; USB: velocità dell'USB | M | N `uartSettings` |
+| LNK-03 | 13-1, 13-10 | F4 **CABLE** › F1 **USB** (PC) / F2 **USB C-C** (un'altra PicoCalc, al posto di 3PIN, D-4) | M | I `cable` |
+| LNK-04 | 13-1 | Parametri: la velocità è quella dell'USB (12 Mbit/s) in tutti e due i casi; i parametri della seriale a tre poli non servono (D13) | M | N `cableRoles` |
 | LNK-05 | 13-1 | F5 **WAKEUP** › On / Off, poi si torna alla schermata iniziale | M | I `wakeup` |
-| LNK-06 | 13-1, 13-2 | Con Wakeup On l'arrivo di dati (3PIN) o il collegamento USB **risveglia** la PicoCalc a riposo; con 3PIN entra da sola in ricezione | M | N `wakeupMachine`; I `wakeupReceive` |
+| LNK-06 | 13-1, 13-2 | Con Wakeup On il collegamento a un PC o a un'altra PicoCalc **risveglia** quella a riposo; con USB C-C entra da sola in ricezione | M | N `wakeupMachine`; I `wakeupReceive` |
 | LNK-07 | 13-2 | F6 **CAPTURE** › F1 **Memory** (`.pcpict`) / F2 **BMP** (`.bmp`) | M | I `captureFormat` |
 | LNK-08 | 1-38 | **SHIFT 7 CAPTURE in ogni schermata**: immagine `Capt n`, n = 1–20, in `CAPT`; EXIT annulla | P (Run-Matrix, 3D Graph) | N `captureNames`; I `captureEverywhere` |
 | LNK-09 | 1-39 | Richiamo da Run-Matrix (OPTN CAPTURE, RclCapt) anche delle catture fatte altrove | P | I `captureRecall` |
@@ -337,19 +337,47 @@ non applicabile (motivo in §6). Test: **N** nucleo (`memory_manager_test`,
 
 | Voce | Pag. | Comportamento atteso | v1.30.0 | Test |
 |---|---|---|---|---|
-| LNK-47 | 13-10 | Due PicoCalc con un cavo a tre fili: 3PIN su tutte e due, RECV su una, TRANSMIT sull'altra (D-4) | M | I `twoDevices` |
+| LNK-47 | 13-10 | Due PicoCalc con un **cavo USB-C – USB-C** tra le porte dei moduli Pimoroni: USB C-C su tutte e due, RECV su una, TRANSMIT sull'altra; voci della memoria principale **e file e cartelle** della microSD (D-4) | M | N `hostSession`; I `twoDevices` |
 | LNK-48 | 13-13…13-15 | Scambio con modelli Casio precedenti e tabelle di conversione: non applicabile (protocollo e formati Casio) | — | — |
-| LNK-49 | β-1…β-4 | F3 **EXAM** (UNLOCK, ENTER, APP, EXIT) (D-3) | — | I `examNotice` |
-| LNK-50 | — | Registro: Link **Available**, `missing` vuoto; Memory e System con la descrizione nuova; Pico 2 W invariato (23 modalità) | M | A; `apps_init_test` |
 
-### 4.16 Conteggio
+### 4.16 Examination (menu EXAM di Link)
+
+| Voce | Pag. | Comportamento atteso | v1.30.0 | Test |
+|---|---|---|---|---|
+| LNK-49 | β-4 | F3 **EXAM** › F1 **UNLOCK**, F2 **ENTER**, F3 **APP**, F4 **EXIT**: le ultime tre mostrano una guida a schermo | M | I `examMenu` |
+| LNK-50 | β-1 | Ingresso: conferma F1 Yes, un messaggio da leggere, tasto **2**, una seconda finestra, EXIT | M | N `examEnterSteps`; I `examEnter` |
+| LNK-51 | β-1 | Si entra da EXAM › ENTER (F1 sulla guida) e non con tre tasti all'accensione: l'interruttore della PicoCalc è del controllore della tastiera (D10) | — | I `examEnter` |
+| LNK-52 | β-1 | Entrando restano solo Input/Output, Frac Result, Angle, Complex Mode, Display, Q1Q3 Type, le due lingue e il tipo di batteria; il resto parte dai valori iniziali | M | N `examKeptSettings` |
+| LNK-53 | β-1 | La memoria principale dell'utente è **al sicuro nella flash** e torna com'era all'uscita; i dati creati durante l'esame si perdono | M | N `examBackup`; I `examRestores` |
+| LNK-54 | β-1 | Modalità disattivate: eActivity, Memory, Program; l'icona è spenta e aprirla dà un messaggio | M | N `examBlockedModes`; I `examBlocked` |
+| LNK-55 | β-1 | Disattivate anche le modalità che la fx-CG50 non ha (come le applicazioni aggiuntive): Python, AI Chat, Conversion, Symbols | M | N `examBlockedModes` |
+| LNK-56 | β-1 | Disattivati i **comandi vettoriali** e `:` `◢` e l'a capo in Run-Matrix | M | N `examCommands`; I `examVectors` |
+| LNK-57 | β-1 | Disattivati trasferimento dati, accesso alla microSD (tutte le modalità la vedono assente), librerie, nome utente, OS Update, rete | M | N `examNoStorage`; I `examNoFiles` |
+| LNK-58 | β-2 | **Cornice verde** attorno a tutta la schermata e **icona lampeggiante** nella barra di stato, più lenta dopo circa 15 minuti | M | N `examBlink`; I `examFrame` |
+| LNK-59 | β-2 | Spegnimento automatico dopo circa 60 minuti, qualunque sia la scelta di PWRProp | M | N `examPower` |
+| LNK-60 | β-2 | ALPHA (−): finestra con il **tempo trascorso** | M | N `examElapsed`; I `examTime` |
+| LNK-61 | β-2 | Riposo e risveglio: resta in Examination e i dati restano | M | I `examSleep` |
+| LNK-62 | β-2 | Riavvio, batterie tolte, spegnimento dall'interruttore: resta in Examination, i dati dell'esame si perdono, il tempo riparte | M | N `examReboot`; I `examReboot` |
+| LNK-63 | β-2 | RESET della memoria principale o nuovo ingresso: resta in Examination, dati persi, il tempo riparte | M | I `examReset` |
+| LNK-64 | β-3 | Uscita collegando un **PC**: USB Flash, poi la fine del collegamento | M | I `examExitUsb` |
+| LNK-65 | β-3 | Uscita dopo **12 ore**: al primo risveglio; un riavvio fa ripartire il conto | M | N `examTwelveHours`; I `examTwelveHours` |
+| LNK-66 | β-3, β-4 | Uscita da **un'altra PicoCalc**: qui RECV, sull'altra EXAM › UNLOCK › Yes; anche un invio di dati la sblocca | M | N `examUnlock`; I `examUnlock` |
+| LNK-67 | β-3 | Finestra all'uscita; cornice e icona scompaiono | M | I `examExitUsb` |
+
+### 4.17 Registro
+
+| Voce | Pag. | Comportamento atteso | v1.30.0 | Test |
+|---|---|---|---|---|
+| LNK-68 | — | Registro: Link **Available**, `missing` vuoto; Memory e System con la descrizione nuova; Pico 2 W invariato (23 modalità) | M | A; `apps_init_test` |
+
+### 4.18 Conteggio
 
 | Capitolo | Voci | Ci sono già | Parziali | Mancano | Non applicabili |
 |---|---|---|---|---|---|
 | 11 Memory | MEM-01…MEM-77 (77) | 6 | 18 | 51 | 2 |
 | 12 System | SYS-01…SYS-35 (35) | 2 | 5 | 28 | 0 |
-| 13 Link | LNK-01…LNK-50 (50) | 4 | 11 | 30 | 5 |
-| **Totale** | **162** | 12 | 34 | 109 | 7 |
+| 13 Link | LNK-01…LNK-68 (68) | 4 | 11 | 48 | 5 |
+| **Totale** | **180** | 12 | 34 | 127 | 7 |
 
 ## 5. Decisioni tecniche
 
@@ -437,11 +465,31 @@ e non scrive niente fuori dalla sessione aperta sulla calcolatrice.
 controllo: solo sotto `PICOCALC`, niente `..`, niente nomi riservati, niente
 file interni.
 
-**Q18 — 3PIN (D-4).** UART1 su GP4 (TX) e GP5 (RX), 3,3 V, con GND in comune e i
-fili incrociati. Quei pin sono anche due linee dati della PSRAM della scheda
-madre, che questo firmware non usa: si tiene alto il suo CS (GP20) e i pin si
-usano solo con CABLE = 3PIN. La UART0 (GP0/GP1) è già impegnata dal convertitore
-USB-C.
+**Q18 — Due PicoCalc con un cavo USB-C – USB-C (D-4).** La porta USB-C del
+modulo Pimoroni è di norma un *dispositivo* (la vede il PC). Il controllore
+dell'RP2350 può fare anche da *host*: con CABLE = USB C-C la calcolatrice che
+invia diventa host per la durata del trasferimento e vede l'altra come vede il
+PC, una seriale CDC; quella che riceve resta com'è. Sopra c'è lo stesso Link v2.
+Alla fine la porta torna dispositivo, anche dopo un errore. La USB-C **della
+PicoCalc** (quella di ricarica, con il convertitore CH340) non c'entra. Le due
+PicoCalc hanno ognuna la sua batteria: il cavo porta solo massa e dati. Secondo
+il forum il modulo è alimentato da VSYS e un diodo impedisce di ridare tensione
+alla porta; si conferma con il tester **prima** della prima prova (HW-571).
+
+**Q21 — Examination senza una seconda copia.** Entrando si salva il record con
+il segno «esame in corso» e **da quel momento la flash non si scrive più**: la
+memoria principale dell'utente è lì. In RAM si lavora su un workspace vuoto. A un
+riavvio il segno fa ripartire l'esame con un workspace vuoto; all'uscita si
+rilegge il record e si toglie il segno. Non serve la microSD e non c'è un
+momento in cui i dati dell'utente esistono solo in RAM.
+
+**Q22 — Un solo punto che decide.** `fx::exam::allowed(AppId)` e un interruttore
+unico sulla piattaforma (microSD, rete, trasferimenti «assenti») invece di un
+controllo in ogni modalità: ciò che si aggiunge dopo nasce bloccato.
+
+**Q23 — Che cosa non garantisce.** L'esame mostra e blocca come la fx-CG50, ma il
+firmware si può sostituire dalla porta USB: **non** è una garanzia per una
+commissione. La guida ENTER e la documentazione lo dicono.
 
 **Q19 — Record e ritorno alla v1.30.0.** Impostazioni nuove di System nella
 sezione comune **`0x0003`** v1; Link nella sezione `0x010D` **v2** (la v1 si
@@ -465,7 +513,8 @@ differenza si elenca in SVILUPPO.
 | D7 | ADD-IN = librerie di Program; le lingue sono nel firmware | non ci sono applicazioni g3a né file g3l |
 | D8 | `@MainMem` cancellata dal PC: prima di azzerare si chiede conferma | errore facile sul PC, perdita totale |
 | D9 | Projector, ScreenR(XP), modelli Casio precedenti: non ci sono | protocolli proprietari di Casio |
-| D10 | EXAM non attiva niente (D-3) | un apparecchio fatto in casa non è riconosciuto da nessuna commissione |
+| D10 | Examination si avvia da Link › EXAM › ENTER; il tempo conta solo ad apparecchio acceso o a riposo | l'accensione è del controllore della tastiera; non c'è un orologio |
+| D13 | Al posto del cavo a tre poli, un cavo USB-C – USB-C tra i moduli | la PicoCalc non ha la presa a tre poli; la USB-C del modulo è raggiungibile da fuori (scelta del proprietario) |
 | D11 | E-CON4 non c'è | richiede il data logger esterno |
 | D12 | RESET sui file chiede due conferme e non esce mai da `PICOCALC` | la scheda può contenere altri dati dell'utente |
 
@@ -490,7 +539,7 @@ CRC di ogni file scritto.
 
 **Sezione `0x0003` v1 (System)**: `u8` spegnimento, `u8` durata della luce, `u8`
 lingua dei messaggi, `u8` lingua dei menu, `u8` tipo di batteria, `u8` prima
-configurazione da fare, `str` User Name (≤ 19), `str` Organization (≤ 19), `u8`
+configurazione da fare, `u8` Examination in corso, `str` User Name (≤ 19), `str` Organization (≤ 19), `u8`
 password presente, 16 byte di sale, 32 byte di impronta.
 
 **Sezione `0x010D` v2 (Link)**: `u8` cavo, `u8` Wakeup, `u8` formato di CAPTURE,
@@ -506,6 +555,7 @@ dati, CRC-32):
 | 10–14 | LIST, GET, PUT, MKDIR, DELETE | percorso relativo, posizione, dimensione, CRC |
 | 15 | SCREEN | 320 × 320 RGB565 compresso a righe uguali |
 | 16 | RESULT | codice dell'errore e testo |
+| 17 | UNLOCK | fine di Examination sulla calcolatrice che riceve |
 
 Ripresa: `PICOCALC/LINK/<crc>.part` con la posizione resa sicura ogni 64 KB. La
 PicoCalc non ha un orologio: i `.part` si tolgono con OPT o dopo il
@@ -516,9 +566,9 @@ PROGETTO_STUDIO §9.3.
 
 - **Nucleo**: `main_memory`, `storage_browser` (elenco, livelli, alberi, OPT),
   `power_policy`, `system_manager` (RESET, utente, versioni, lingua),
-  `link_session` (v2, sopra `link_protocol`), `usb_disk` (blocchi, `@MainMem`).
-- **Piattaforma Pico Plus**: pannello e luci, registro di spegnimento, UART1,
-  descrittori e classe disco, BOOTSEL.
+  `link_session` (v2, sopra `link_protocol`), `usb_disk` (blocchi, `@MainMem`), `exam_mode`.
+- **Piattaforma Pico Plus**: pannello e luci, registro di spegnimento,
+  descrittori e classe disco, ruolo di host con la classe CDC, BOOTSEL.
 - **Interfaccia**: `memory_plus_app`, `system_plus_app`, `link_plus_app`; i
   sorgenti di oggi restano al Pico 2 W.
 - **Tolleranze**: andata e ritorno di ogni voce **byte per byte**; schermo
@@ -534,7 +584,7 @@ PROGETTO_STUDIO §9.3.
 | 4 | cancello: due profili anche `--sanitize --tsan`; fuzzing ≥ 300 s: nuovi `fuzz_mainmem` (`.pcmem`, `@MainMem`) e `fuzz_memsys` (tasti nelle tre modalità), toccati `fuzz_link`, `fuzz_workspace`, `fuzz_typedfile`, `fuzz_modes`, `fuzz_ui`, `fuzz_eactivity`; simulatore; firmware delle due schede; Pico 2 W con `arm-none-eabi-nm`; relay 15/15; ritorno alla v1.30.0 |
 | 5 | VERSION 1.31.0, guide `MEMORY.md`, `SYSTEM.md`, `LINK.md`, HARDWARE_TEST_v1.31.0, SVILUPPO, CHANGELOG, BUILD_STATUS, TESTING, ROADMAP, ripresa dalla v1.32.0 Distribution; PR verso `main` |
 
-**Che cosa non si può verificare qui.** Disco USB, UART, risveglio, spegnimento
+**Che cosa non si può verificare qui.** Disco USB, cavo tra due PicoCalc, risveglio, spegnimento
 e consumi dipendono dall'hardware: nel cancello si provano il nucleo e la
 compilazione, non il funzionamento sulla scheda. Finché le prove HW-551… non
 sono fatte resta scritto «non provato su hardware».
@@ -550,7 +600,7 @@ sono fatte resta scritto «non provato su hardware».
 | V5 | EXIT dalla finestra di collegamento USB | si chiude, nessun collegamento | HW-573 (fx-CG50) |
 | V6 | Registro `0x0E` del BIOS della tastiera e riaccensione | usato solo se dichiarato | HW-567 (PicoCalc) |
 | V7 | Consumo a riposo | da misurare | HW-566 (PicoCalc) |
-| V8 | GP4/GP5 disponibili e puliti sul connettore laterale con GP20 alto | sì, secondo il forum (fonti discordi) | HW-571 (PicoCalc) |
+| V8 | Cavo USB-C – USB-C tra due moduli: nessuna tensione su VBUS dalla PicoCalc (tester, a cavo staccato), riconoscimento, ritorno alla porta verso il PC | funziona, secondo il codice dell'SDK e il forum | HW-571 (due PicoCalc) |
 | V9 | Disco USB con Windows, macOS e Linux, velocità, ritorno alla seriale e a picotool | funziona | HW-574 (PicoCalc) |
 | V10 | Schermo dal vivo: immagini al secondo | da misurare | HW-577 (PicoCalc) |
 
@@ -559,14 +609,16 @@ fase 5.
 
 ## 10. Domande per il proprietario (una sola richiesta, prima della fase 2)
 
+Risposte del proprietario (29 dicembre 2026), prima della fase 2:
+
 | # | Domanda | Proposta | Risposta |
 |---|---|---|---|
-| D-1 | **USB Flash**: la microSD come disco USB del PC, con `@MainMem`? | **sì**, come il manuale; è la parte con più rischio, perché si prova solo sulla scheda | in attesa |
-| D-2 | **Link v2** (decisione D5 di PicoCalc Studio): quanto ne entra ora? | **tutto tranne la finestra a più trame**: capacità, voci, elenco, lettura e scrittura, ripresa, schermo dal vivo | in attesa |
-| D-3 | **Modalità Examination** | **non farla**: EXAM spiega perché; un blocco non riconosciuto potrebbe far credere che la PicoCalc sia ammessa a un esame | in attesa |
-| D-4 | **Due PicoCalc** (3PIN) | **UART a tre fili** su GP4/GP5 del connettore laterale, da confermare sulla scheda | in attesa |
-| D-5 | **Lingue** | **Italiano e English**: in inglese le tre modalità, conferme, errori e finestre comuni; il resto resta in italiano. Tradurre tutto (circa 2 100 testi) sarebbe una versione a parte | in attesa |
-| D-6 | **Risparmio energetico** | valori del manuale (**30 secondi** e **10 minuti**) più la scelta **Off**; allo scadere **riposo** con ritorno alla stessa schermata, spegnimento vero solo con Wakeup Off e un BIOS che lo permette | in attesa |
-| D-7 | **Password del Wi-Fi e token** in backup, file e trasferimenti | **mai**: restano sulla calcolatrice; dopo un LOAD su un'altra PicoCalc vanno riscritti | in attesa |
-| D-8 | **Limiti di STRGMEM** | più della fx-CG50: **tutti i livelli** di cartelle si aprono (i progetti Java ne hanno più di tre), **1 000 voci** per cartella, nomi interi | in attesa |
-| D-9 | **RESET STRGMEM, A&S, M&S e ALL** cancellano i file della microSD | **sì, solo dentro `PICOCALC`**, con due conferme | in attesa |
+| D-1 | **USB Flash**: la microSD come disco USB del PC, con `@MainMem`? | **sì**, come il manuale; è la parte con più rischio, perché si prova solo sulla scheda | **sì, come proposto** |
+| D-2 | **Link v2** (decisione D5 di PicoCalc Studio): quanto ne entra ora? | **tutto tranne la finestra a più trame**: capacità, voci, elenco, lettura e scrittura, ripresa, schermo dal vivo | **sì, come proposto** |
+| D-3 | **Modalità Examination** | **non farla**: EXAM spiega perché; un blocco non riconosciuto potrebbe far credere che la PicoCalc sia ammessa a un esame | **farla** |
+| D-4 | **Due PicoCalc** (3PIN) | **UART a tre fili** su GP4/GP5 del connettore laterale, da confermare sulla scheda | **cavo USB-C – USB-C** tra le porte dei moduli Pimoroni, raggiungibili da fuori, anche per condividere file |
+| D-5 | **Lingue** | **Italiano e English**: in inglese le tre modalità, conferme, errori e finestre comuni; il resto resta in italiano. Tradurre tutto (circa 2 100 testi) sarebbe una versione a parte | **sì, come proposto** |
+| D-6 | **Risparmio energetico** | valori del manuale (**30 secondi** e **10 minuti**) più la scelta **Off**; allo scadere **riposo** con ritorno alla stessa schermata, spegnimento vero solo con Wakeup Off e un BIOS che lo permette | **sì, come proposto** |
+| D-7 | **Password del Wi-Fi e token** in backup, file e trasferimenti | **mai**: restano sulla calcolatrice; dopo un LOAD su un'altra PicoCalc vanno riscritti | **sì, come proposto** |
+| D-8 | **Limiti di STRGMEM** | più della fx-CG50: **tutti i livelli** di cartelle si aprono (i progetti Java ne hanno più di tre), **1 000 voci** per cartella, nomi interi | **sì, come proposto** |
+| D-9 | **RESET STRGMEM, A&S, M&S e ALL** cancellano i file della microSD | **sì, solo dentro `PICOCALC`**, con due conferme | **sì, come proposto** |
