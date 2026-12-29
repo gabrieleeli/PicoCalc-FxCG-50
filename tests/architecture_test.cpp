@@ -89,6 +89,11 @@ int buildFlag(const std::string& name) {
         {"FXAI_SERVICE_UNITS", FXAI_SERVICE_UNITS}, {"FXAI_SERVICE_PHYSCONST", FXAI_SERVICE_PHYSCONST},
         {"FXAI_SERVICE_GRAPHPARITY", FXAI_SERVICE_GRAPHPARITY},
         {"FXAI_SERVICE_OLDFLASH", FXAI_SERVICE_OLDFLASH},   // v1.24.0
+#if FXAI_SERVICE_MEMSYS
+        {"FXAI_SERVICE_MEMSYS", 1},                         // v1.31.0: Memory, System e Link (solo Plus) nei file comuni
+#else
+        {"FXAI_SERVICE_MEMSYS", 0},
+#endif
 #if FXAI_MODE_RECURSION
         {"FXAI_MODE_RECURSION", 1},                         // v1.24.0: Recursion (solo Plus) nei file comuni
 #else
