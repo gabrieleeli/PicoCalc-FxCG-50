@@ -25,6 +25,7 @@ Ogni modifica è segnata `FXAI` nel sorgente ed è in `fxai.patch`.
 | `gen.cc` | lo stesso stampando un intero troppo lungo | dava il testo `Integer_too_large…` |
 | `input_lexer.ll` | il testo da leggere è una `std::string` e non un vettore di 4 096 caratteri sulla pila | oltre il limite calcolava un'altra espressione |
 | `global.cc` | la tabella dei nomi si legge allo stesso modo a 32 e a 64 bit | sul PC le funzioni erano puntatori nulli |
+| `global.cc`, `input_lexer.ll` | due conversioni da puntatore a intero scritte per esteso, in funzioni che il CAS non chiama | clang a 64 bit (il fuzzer) non le accettava; sulla scheda il codice è lo stesso |
 | `vecteur.cc` | `multmatvecteur` non prova i campi finiti | usa `dynamic_cast`, il firmware è senza RTTI |
 | `help.cc` | niente testi di aiuto né file di aiuto | 826 KB inutili qui |
 | `kdisplay.h` | `printf(...)` vuota | non c'è una console |

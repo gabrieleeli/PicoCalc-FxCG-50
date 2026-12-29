@@ -20,7 +20,7 @@ constexpr Name kNames[] = {
     {"sqrt", 1, 1}, {"cbrt", 1, 1}, {"root", 2, 2}, {"abs", 1, 1}, {"ln", 1, 1}, {"log", 1, 2}, {"log2", 1, 1}, {"log10", 1, 1},
     {"exp", 1, 1}, {"sign", 1, 1}, {"floor", 1, 1}, {"ceil", 1, 1}, {"factorial", 1, 1}, {"ncr", 2, 2}, {"npr", 2, 2},
     {"re", 1, 1}, {"im", 1, 1}, {"arg", 1, 1}, {"conj", 1, 1}, {"piecewise", 2, 20}, {"recip", 1, 1}, {"pow", 2, 2},
-    {"pi", 0, 0}, {"inf", 0, 0}, {"ans", 0, 0}, {"theta", 0, 0},
+    {"pi", 0, 0}, {"inf", 0, 0}, {"ans", 0, 0}, {"Ans", 0, 0}, {"theta", 0, 0},
     // modelli dell'editor
     {"integral", 1, 5}, {"derivative", 1, 3}, {"derivative2", 1, 2}};
 // I comandi (PROGETTO_CAS.md §3): primo = espressione o equazione, poi variabile e opzioni,
@@ -148,6 +148,11 @@ E mul(std::vector<E> args) {
 E power(E base, E exponent) { return std::make_shared<Expr>(Op::Pow, std::string(), std::vector<E>{std::move(base), std::move(exponent)}); }
 E neg(E a) {
     if (a->op == Op::Num) return number(a->text[0] == '-' ? a->text.substr(1) : a->text == "0" ? a->text : "-" + a->text);
+    if (a->op == Op::Mul) {                               // -(5x) e' -5x: un prodotto solo
+        std::vector<E> v{num(-1)};
+        v.insert(v.end(), a->args.begin(), a->args.end());
+        return mul(std::move(v));
+    }
     return mul({num(-1), std::move(a)});
 }
 E inv(E a) { return power(std::move(a), num(-1)); }
@@ -219,6 +224,7 @@ void release(ast::NodePtr node) {
 struct Reader {
     bool engine{false};
     bool* decimal{nullptr};
+    bool shown{false};                    // per il disegno: i decimali restano come sono scritti
     [[noreturn]] static void fail(const ast::Node& n, const char* what) { throw SyntaxError(std::string("Syntax ERROR: ") + what, n.pos, n.len); }
     E at(const ast::Node& n, E e) const {
         if (engine) return e;
@@ -233,7 +239,7 @@ struct Reader {
             const std::size_t k = std::min(t.find_first_not_of('0'), t.size() - 1);
             return cas::number(t.substr(k));
         }
-        if (engine) return std::make_shared<Expr>(Op::Dec, t);
+        if (engine || shown) return std::make_shared<Expr>(Op::Dec, t);
         if (decimal) *decimal = true;
         exact::Rational r;
         if (exact::parseDecimal(t, r)) return ratE(Rat{r.num, r.den});
@@ -267,6 +273,7 @@ struct Reader {
             if (t == "undef") return constant("undef");
         }
         if (!std::isalpha(static_cast<unsigned char>(t[0]))) fail(n, "simbolo non disponibile nel CAS");
+        if (t == "Ans") return var("ans");
         return var(t);
     }
     E call(const ast::Node& n) const {
@@ -359,7 +366,7 @@ struct Reader {
 E fromAst(const ast::Node& node, bool* decimal) { return Reader{false, decimal}.read(node); }
 
 namespace {
-E parseText(const std::string& input, const Names& names, bool* decimal, std::size_t tokens) {
+E parseText(const std::string& input, const Names& names, bool* decimal, std::size_t tokens, bool shown = false) {
     SymbolicNames table;
     table.names = kTable.all;
     table.count = kNameCount + kCommandCount;
@@ -369,12 +376,14 @@ E parseText(const std::string& input, const Names& names, bool* decimal, std::si
     options.symbolic = &table;
     ast::NodePtr node = parseExpression(input, options);
     struct Guard { ast::NodePtr& n; ~Guard() { release(std::move(n)); } } guard{node};
-    return Reader{false, decimal}.read(*node);
+    return Reader{false, decimal, shown}.read(*node);
 }
 } // namespace
 
 E parse(const std::string& input, const Names& names, bool* decimal) { return parseText(input, names, decimal, InputTokens); }
 E parseStored(const std::string& input) { return parseText(input, {}, nullptr, ReplyTokens); }
+
+E parseShown(const std::string& input, const Names& names) { return parseText(input, names, nullptr, ReplyTokens, true); }
 
 E fromGiac(const std::string& reply) {
     if (reply.empty() || reply.find('"') != std::string::npos || reply.find("rror") != std::string::npos) return nullptr;
@@ -576,8 +585,20 @@ std::string human(const E& e) {
     swap("sqrt(", "\xE2\x88\x9A(");
     swap("pi", "\xCF\x80");
     swap("theta", "\xCE\xB8");
-    swap("*", "");
-    return s;
+    // Il segno di prodotto si toglie dove la lettura non cambia: 2x, xy, x^2 y, x sin(x), 2·3.
+    const auto alnum = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || (static_cast<unsigned char>(c) & 0x80) || c == '_'; };
+    std::string out;
+    for (std::size_t i = 0; i < s.size(); ++i) {
+        if (s[i] != '*') { out += s[i]; continue; }
+        const char after = i + 1 < s.size() ? s[i + 1] : ' ';
+        if (std::isdigit(static_cast<unsigned char>(after))) { out += "\xC2\xB7"; continue; }
+        std::size_t k = i;
+        while (k > 0 && std::isdigit(static_cast<unsigned char>(s[k - 1]))) --k;
+        const bool number = k < i && (k == 0 || (!alnum(s[k - 1]) && s[k - 1] != '^'));
+        const bool word = std::isalpha(static_cast<unsigned char>(after)) && i + 2 < s.size() && std::isalpha(static_cast<unsigned char>(s[i + 2]));
+        if (!number && i > 0 && alnum(s[i - 1]) && (word || (k < i && alnum(after)))) out += ' ';
+    }
+    return out;
 }
 // La stessa espressione con i termini in un ordine fisso: per confrontare due scritture.
 std::string sortedKey(const E& e) {
@@ -595,7 +616,15 @@ namespace {
 using ast::Kind;
 using ast::NodePtr;
 
+E integrationVariable(const E& f) {
+    std::vector<std::string> names;
+    collectVars(f, names);
+    const bool x = names.empty() || std::find(names.begin(), names.end(), "x") != names.end();
+    return var(x ? "x" : *std::min_element(names.begin(), names.end()));
+}
 struct Drawer {
+    std::string variable;                 // quella scelta in «Variabile?», per ∫ f e d/dx f
+    E chosen(const E& f) const { return variable.empty() ? integrationVariable(f) : var(variable); }
     static NodePtr row(std::vector<NodePtr> v = {}) { auto r = ast::make(Kind::Row); r->children = std::move(v); return r; }
     static NodePtr token(std::string t) { return ast::make(Kind::Token, std::move(t)); }
     static NodePtr rowOf(NodePtr n) { return n->kind == Kind::Row ? n : row({std::move(n)}); }
@@ -607,20 +636,22 @@ struct Drawer {
     NodePtr wrap(const E& e, int min) const { NodePtr n = draw(e); return level(e) < min ? group(n) : n; }
     // Tra due fattori il segno serve solo quando il secondo comincia con una cifra o ne
     // cambierebbe la lettura.
-    static bool needsDot(const E& a, const E& b) {
+    static bool needsDot(const E& b) {
         const auto first = [](E e) { while (e->op == Op::Pow) e = e->args[0]; return e; };
         const E y = first(b);
         const bool digit = y->op == Op::Num || y->op == Op::Dec;
-        if (digit) return true;
-        const bool plainFn = a->op == Op::Fn && a->text != "sqrt" && a->text != "abs" && a->text != "root";
-        (void)plainFn;
-        return false;
+        return digit;
+    }
+    static bool startsWithWord(const E& e) {
+        const E& f = e->op == Op::Pow ? e->args[0] : e;
+        return f->op == Op::Fn && f->text != "sqrt" && f->text != "abs" && f->text != "root" && f->text != "factorial" && e->op != Op::Pow;
     }
     NodePtr product(const std::vector<E>& v) const {
         NodePtr out = row();
         if (v.empty()) { append(*out, token("1")); return out; }
         for (std::size_t i = 0; i < v.size(); ++i) {
-            if (i && needsDot(v[i - 1], v[i])) append(*out, token("*"));
+            if (i && needsDot(v[i])) append(*out, token("*"));
+            else if (i && startsWithWord(v[i]) && v[i - 1]->op != Op::Num && level(v[i - 1]) >= 5) append(*out, token(" "));   // x cos(x)
             append(*out, wrap(v[i], v.size() == 1 ? 4 : 5));
         }
         return out;
@@ -642,13 +673,35 @@ struct Drawer {
         append(*out, fraction(p.top.size() == 1 ? draw(p.top[0]) : product(p.top), p.bottom.size() == 1 ? draw(p.bottom[0]) : product(p.bottom)));
         return out;
     }
+    // Il modello 2D di un comando, quando i suoi argomenti sono quelli giusti.
+    static std::string modelOf(const E& e) {
+        const std::string& f = e->text;
+        const std::size_t n = e->args.size();
+        const bool variable = n > 1 && e->args[1]->op == Op::Var;
+        if (f == "int" && (n == 1 || (variable && (n == 2 || n == 4)))) return "cas_int";
+        if (f == "diff" && (n == 1 || (variable && n <= 3))) return "cas_diff";
+        if (f == "limit" && variable && (n == 3 || n == 4)) return "cas_lim";
+        if ((f == "sum" || f == "prod") && variable && n == 4) return "cas_" + f;
+        return {};
+    }
     NodePtr call(const E& e) const {
         const auto& a = e->args;
         const std::string& f = e->text;
+        if (f == "integral" && a.size() >= 3) return call(fn("int", {a[0], chosen(a[0]), a[1], a[2]}));
         if (f == "sqrt") { auto r = ast::make(Kind::Radical); r->children = {rowOf(draw(a[0]))}; return r; }
         if (f == "factorial") { NodePtr out = row(); append(*out, wrap(a[0], 6)); append(*out, token("!")); return out; }
-        auto c = ast::make(Kind::Call, f == "int" ? "cas_int" : f == "diff" ? "cas_diff" : f == "limit" ? "cas_lim" : f == "sum" ? "cas_sum" : f == "prod" ? "cas_prod" : f);
-        for (const E& x : a) c->children.push_back(rowOf(draw(x)));
+        const std::string shape = modelOf(e);
+        auto c = ast::make(Kind::Call, shape.empty() ? f == "factorial" ? "fact" : f : shape);
+        std::vector<E> v = a;
+        if (!shape.empty()) {
+            // ∫ f, d/dx f senza variabile: quella che il calcolo sceglie
+            if (v.size() == 1) v.push_back(chosen(v[0]));
+            const bool sum = v[0]->op == Op::Add && shape != "cas_diff";
+            c->children.push_back(rowOf(sum ? group(draw(v[0])) : draw(v[0])));
+            for (std::size_t i = 1; i < v.size(); ++i) c->children.push_back(rowOf(draw(v[i])));
+            return c;
+        }
+        for (const E& x : v) c->children.push_back(rowOf(draw(x)));
         return c;
     }
     NodePtr joined(const E& e, const char* word) const {
@@ -727,7 +780,7 @@ struct Drawer {
 };
 } // namespace
 
-ast::NodePtr tree(const E& e) { return Drawer::rowOf(Drawer{}.draw(e)); }
+ast::NodePtr tree(const E& e, const std::string& variable) { return Drawer::rowOf(Drawer{variable}.draw(e)); }
 
 // ---------------------------------------------------------------- forma canonica
 namespace {

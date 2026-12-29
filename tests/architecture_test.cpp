@@ -46,6 +46,7 @@ const char* const kIdNames[AppCount] = {"RunMatrix", "Statistics", "EActivity", 
     "PicturePlot", "Graph3D", "Conversion", "Python", "AiChat", "Symbols",
 #if FXAI_BOARD_PICO_PLUS_2W
     "Distribution",                                           // v1.18.0, solo Plus
+    "Cas",                                                    // v1.33.0, solo Plus
 #endif
 };
 
@@ -372,14 +373,28 @@ int main() {
         }
 #if FXAI_BOARD_PICO_PLUS_2W
         // v1.18.0: Statistics alla parita' (Available, guscio comune e lavori a passi),
-        // Distribution Base in coda al registro; un solo motore delle distribuzioni
+        // Distribution dopo Symbols nel registro; un solo motore delle distribuzioni
         // (dist_core su calc_library) usato dal DIST di Statistics e da Distribution.
         {
             const AppInfo& st = appInfo(AppId::Statistics);
             CHECK(st.status == AppStatus::Available && (st.services & service::ModeShell) && (st.services & service::StepTask) && (st.data & data::StatData));
-            CHECK(static_cast<std::size_t>(AppId::Distribution) == AppCount - 1 && std::string(appInfo(AppId::Distribution).key) == "O");
+            CHECK(static_cast<std::size_t>(AppId::Distribution) == AppCount - 2 && static_cast<std::size_t>(AppId::Cas) == AppCount - 1 && std::string(appInfo(AppId::Distribution).key) == "O");
             ::testutil::report((appInfo(AppId::Distribution).status == AppStatus::Available && appInfo(AppId::Distribution).missing == nullptr) || !modeCompiled(AppId::Distribution),
                                "v1.32.0 Distribution e' Available", "Distribution", 0, "Plus");
+            // v1.33.0: solo cas_port.cpp include Giac; la porta la conoscono solo cas.hpp (cas.cpp), la sua
+            // memoria e la voce CAS di DIAG. exact e Run-Matrix non sanno nulla del CAS.
+            CHECK(appInfo(AppId::Cas).status == AppStatus::Base || !modeCompiled(AppId::Cas));
+            CHECK(std::string(appInfo(AppId::Cas).key) == "P");
+            for (const char* dir : {"src", "include", "src/apps"})
+                for (const auto& f : std::filesystem::directory_iterator(kRoot + "/" + dir)) {
+                    if (!f.is_regular_file()) continue;
+                    const std::string rel = std::string(dir) + "/" + f.path().filename().string(), name = f.path().filename().string();
+                    for (const auto& inc : includesOf(codeOnly(readFile(rel)))) {
+                        const bool giac = inc == "giacPCH.h" || inc == "gen.h" || inc == "giac.h" || inc == "global.h" || inc == "prog.h" || inc == "usual.h" || inc.rfind("giac/", 0) == 0;
+                        if (giac) ::testutil::report(name == "cas_port.cpp", "solo cas_port.cpp include Giac", rel.c_str(), 0, inc);
+                        if (inc == "cas_port.hpp") ::testutil::report(name == "cas_port.cpp" || name == "cas_memory.cpp" || name == "cas.hpp" || name == "cas_bench.cpp" || name == "cas_internal.hpp" || name == "cas.cpp", "cas_port.hpp solo sotto cas.hpp", rel.c_str(), 0, inc);
+                    }
+                }
             const std::string distCore = codeOnly(readFile("src/dist_core.cpp"));
             CHECK(distCore.find("calclib::normCD(") != std::string::npos && distCore.find("calclib::invHypergeoCD(") != std::string::npos);
             CHECK(codeOnly(readFile("src/apps/statistics_plus_app.cpp")).find("dist::compute(") != std::string::npos);

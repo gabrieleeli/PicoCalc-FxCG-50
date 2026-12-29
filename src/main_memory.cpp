@@ -53,6 +53,9 @@ const std::vector<KindInfo>& kinds() {
         {Kind::Conversion, "", "CONVERT", 0, true, 1, "ROOT", "CONVERT"},
         {Kind::Python, "", "PYTHON", 0, true, 1, "ROOT", "PYTHON"},
         {Kind::AiChat, "", "AI CHAT", 0, true, 1, "ROOT", "AICHAT"},
+#if FXAI_MODE_CAS
+        {Kind::Cas, "", "CAS", 0, true, 1, "ROOT", "CAS"},   // v1.33.0: cronologia, variabili e funzioni del CAS
+#endif
     };
     return k;
 }

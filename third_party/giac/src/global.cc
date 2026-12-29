@@ -7459,7 +7459,7 @@ unsigned int ConvertUTF8toUTF162 (
 	    if (p.first!=p.second && p.first!=builtin_lexer_functions_end()){
 	      res = p.first->second;
 	      res.subtype=1;
-	      res=gen(int(builtin_lexer_functions_[p.first-builtin_lexer_functions_begin()]+p.first->second.val));
+	      res=gen(int((longlong) builtin_lexer_functions_[p.first-builtin_lexer_functions_begin()]+p.first->second.val)); // FXAI: conversione esplicita, clang a 64 bit la pretende (archive_restore non si usa)
 	      res=gen(*res._FUNCptr);
 	    }
 #endif

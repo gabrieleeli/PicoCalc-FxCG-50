@@ -41,6 +41,9 @@ struct Ctx {
 int textWidth(const std::string& s, const Face& f) { return static_cast<int>(font::glyphCount(s.c_str())) * f.adv; }
 Box faceBox(const Face& f, int w) { return {w, f.asc(), f.desc()}; }
 Box measureNode(const NaturalNode& n, int level, bool isRoot, unsigned depth);
+#if FXAI_MODE_CAS
+Box casBox(const NaturalNode& n, int level, unsigned depth);
+#endif
 
 Box measureRow(const NaturalNode& n, int level, bool isRoot, unsigned depth) {
     const Face& f = faceFor(level);
@@ -86,6 +89,38 @@ MatrixGrid matrixGrid(const NaturalNode& n, int level, unsigned depth) {
     return g;
 }
 
+#if FXAI_MODE_CAS
+// v1.33.0 (Plus): i modelli del CAS, con la variabile scritta (∫ f dt, d²/dy², lim, Σ).
+//   cas_int  f, v [, a, b]    cas_diff  f, v [, ordine]    cas_lim  f, v, punto [, lato]
+//   cas_sum, cas_prod  f, k, a, b
+Box casBox(const NaturalNode& n, int level, unsigned depth) {
+    const Face &f = faceFor(level), &s = smallFace();
+    const auto box = [&](std::size_t i, int l) { return measureNode(*child(n, i), l, false, depth + 1); };
+    const std::size_t count = n.children.size();
+    const Box core = box(0, level);
+    const int asc = std::max(core.asc, f.asc()), desc = std::max(core.desc, f.desc());
+    if (n.text == "cas_int") {
+        const int tail = f.adv + box(1, level).w + 2;                                          // "d" + v
+        if (count < 4) return {f.adv + 1 + core.w + tail, asc + 1, desc + 1};
+        const Box lo = box(2, level + 1), hi = box(3, level + 1);
+        return {f.adv + std::max(lo.w, hi.w) + 2 + core.w + tail, asc + std::max(0, hi.asc + hi.desc - 6), desc + std::max(0, lo.asc + lo.desc - 4)};
+    }
+    if (n.text == "cas_diff") {
+        const Box v = box(1, level + 1), o = count > 2 ? box(2, level + 1) : Box{0, 0, 0};
+        const int raise = count > 2 ? 3 : 0;
+        return {s.adv + v.w + o.w + 4 + 2 * f.adv + core.w, std::max(asc, s.axis() + s.height + v.asc + raise), std::max(desc, v.asc + v.desc + 3)};
+    }
+    if (n.text == "cas_lim") {
+        const int under = box(1, level + 1).w + 2 * s.adv + box(2, level + 1).w + (count > 3 ? s.adv : 0);
+        const Box p = box(2, level + 1);
+        return {std::max(3 * f.adv, under) + 3 + core.w, asc, desc + p.asc + p.desc + 1};
+    }
+    const Box lo = box(2, level + 1), hi = box(3, level + 1);                                   // Σ Π
+    const int col = std::max({f.adv + 2, hi.w, box(1, level + 1).w + s.adv + lo.w});
+    return {col + 2 + core.w, asc + hi.asc + hi.desc, desc + lo.asc + lo.desc};
+}
+#endif
+
 Box measureNode(const NaturalNode& n, int level, bool isRoot, unsigned depth) {
     const Face& f = faceFor(level);
     if (depth > MaxDepth) return faceBox(f, 0);
@@ -121,6 +156,9 @@ Box measureNode(const NaturalNode& n, int level, bool isRoot, unsigned depth) {
         return {c.w + 2 * f.adv, std::max(c.asc, f.asc()), std::max(c.desc, f.desc())};
     }
     case Kind::Call: {
+#if FXAI_MODE_CAS
+        if (n.text.compare(0, 4, "cas_") == 0) return casBox(n, level, depth);
+#endif
         if (n.text == "abs" && n.children.size() == 1) {
             const Box c = measureNode(*child(n, 0), level, false, depth + 1);
             return {c.w + 6, std::max(c.asc, f.asc()) + 1, std::max(c.desc, f.desc()) + 1};
@@ -254,6 +292,69 @@ void drawRow(Ctx& c, const NaturalNode& n, int x, int base, int level, bool isRo
     if (!isRoot) c.parenDepth = parenDepth;
 }
 
+#if FXAI_MODE_CAS
+void casDraw(Ctx& c, const NaturalNode& n, int x, int base, int level, unsigned depth) {
+    const Face &f = faceFor(level), &s = smallFace();
+    const auto box = [&](std::size_t i, int l) { return measureNode(*child(n, i), l, false, depth + 1); };
+    const auto put = [&](std::size_t i, int px, int py, int l) { drawNode(c, *child(n, i), px, py, l, false, depth + 1); };
+    const std::size_t count = n.children.size();
+    const Box core = box(0, level), all = casBox(n, level, depth);
+    if (n.text == "cas_int") {
+        addText(c, x, base, "\xE2\x88\xAB", f);
+        int px = x + f.adv + 1;
+        if (count >= 4) {
+            const Box lo = box(2, level + 1), hi = box(3, level + 1);
+            put(3, x + f.adv, base - all.asc + hi.asc, level + 1);
+            put(2, x + f.adv, base + all.desc - lo.desc, level + 1);
+            px = x + f.adv + std::max(lo.w, hi.w) + 2;
+        }
+        put(0, px, base, level);
+        addText(c, px + core.w + 2, base, "d", f);
+        put(1, px + core.w + 2 + f.adv, base, level);
+        return;
+    }
+    if (n.text == "cas_diff") {
+        const Box v = box(1, level + 1), o = count > 2 ? box(2, level + 1) : Box{0, 0, 0};
+        const int w = s.adv + v.w + o.w, bar = base - f.axis();
+        addText(c, x + (w - s.adv - o.w) / 2, bar - 2 - s.desc(), "d", s);
+        if (count > 2) put(2, x + (w - s.adv - o.w) / 2 + s.adv, bar - 5 - s.desc(), level + 1);
+        addLine(c, x, bar, x + w, bar);
+        addText(c, x, bar + 2 + v.asc, "d", s);
+        put(1, x + s.adv, bar + 2 + v.asc, level + 1);
+        if (count > 2) put(2, x + s.adv + v.w, bar + 2 + v.asc - 3, level + 1);
+        const int px = x + w + 3;
+        parens(c, px, base, core.w + 2 * f.adv, std::max(core.asc, f.asc()), std::max(core.desc, f.desc()), f);
+        put(0, px + f.adv, base, level);
+        return;
+    }
+    if (n.text == "cas_lim") {
+        const Box v = box(1, level + 1), p = box(2, level + 1);
+        const int under = v.w + 2 * s.adv + p.w + (count > 3 ? s.adv : 0), col = std::max(3 * f.adv, under);
+        addText(c, x + (col - 3 * f.adv) / 2, base, "lim", f);
+        const int lx = x + (col - under) / 2, lb = base + f.desc() + p.asc;
+        put(1, lx, lb, level + 1);
+        addText(c, lx + v.w + s.adv / 2, lb, "\xE2\x86\x92", s);
+        put(2, lx + v.w + 2 * s.adv, lb, level + 1);
+        if (count > 3) {
+            const NaturalNode& side = *child(n, 3);
+            const bool left = !side.children.empty() && side.children[0] && side.children[0]->text == "-";
+            addText(c, lx + v.w + 2 * s.adv + p.w, lb - 3, left ? "-" : "+", s);
+        }
+        put(0, x + col + 3, base, level);
+        return;
+    }
+    const Box k = box(1, level + 1), lo = box(2, level + 1), hi = box(3, level + 1);
+    const int low = k.w + s.adv + lo.w, col = std::max({f.adv + 2, hi.w, low});
+    addText(c, x + (col - f.adv) / 2, base, n.text == "cas_prod" ? "\xCE\xA0" : "\xCE\xA3", f);
+    put(3, x + (col - hi.w) / 2, base - f.asc() - hi.desc, level + 1);
+    const int lx = x + (col - low) / 2, lb = base + f.desc() + lo.asc;
+    put(1, lx, lb, level + 1);
+    addText(c, lx + k.w, lb, "=", s);
+    put(2, lx + k.w + s.adv, lb, level + 1);
+    put(0, x + col + 2, base, level);
+}
+#endif
+
 void drawNode(Ctx& c, const NaturalNode& n, int x, int base, int level, bool isRoot, unsigned depth) {
     const Face& f = faceFor(level);
     if (depth > MaxDepth) return;
@@ -312,6 +413,9 @@ void drawNode(Ctx& c, const NaturalNode& n, int x, int base, int level, bool isR
         return;
     }
     case Kind::Call: {
+#if FXAI_MODE_CAS
+        if (n.text.compare(0, 4, "cas_") == 0) { casDraw(c, n, x, base, level, depth); return; }
+#endif
         if (n.text == "abs" && n.children.size() == 1) {
             const Box gb = measureNode(n, level, false, depth);
             addLine(c, x + 1, base - gb.asc + 1, x + 1, base + gb.desc - 2);

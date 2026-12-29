@@ -88,6 +88,9 @@ void Workspace::resetAll() {
 #if FXAI_MODE_DISTRIBUTION
     dmode::reset(distribution);
 #endif
+#if FXAI_MODE_CAS
+    cas = cas::State{};
+#endif
 #if FXAI_SERVICE_UNITS
     conversion = ConversionState{};
 #endif
@@ -2224,6 +2227,7 @@ void encodeMemoryItem(const Workspace& ws, Kind kind, std::size_t n, std::vector
     }
     case Kind::EActivity: w.str(ws.eactivity.folder); w.str(ws.eactivity.lastFile); break;
     case Kind::Distribution: writeSection(w, ws, app::AppId::Distribution); break;
+    case Kind::Cas: writeSection(w, ws, app::AppId::Cas); break;
     case Kind::Conversion: writeSection(w, ws, app::AppId::Conversion); break;
     case Kind::Python: writeSection(w, ws, app::AppId::Python); break;
     case Kind::AiChat:
@@ -2448,6 +2452,7 @@ Result decodeMemoryItem(Workspace& ws, Kind kind, std::size_t n, const std::uint
         return Result::Ok;
     }
     case Kind::Distribution: return onlySection(app::AppId::Distribution);
+    case Kind::Cas: return onlySection(app::AppId::Cas);
     case Kind::Conversion: return onlySection(app::AppId::Conversion);
     case Kind::Python: return onlySection(app::AppId::Python);
     case Kind::AiChat: {

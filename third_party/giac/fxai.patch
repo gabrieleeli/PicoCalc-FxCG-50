@@ -1,6 +1,6 @@
 diff -ru a/src/gen.cc b/src/gen.cc
---- a/src/gen.cc	2026-12-29 21:29:32.193322496 +0000
-+++ b/src/gen.cc	2026-12-29 21:29:32.215419772 +0000
+--- a/src/gen.cc	2026-12-29 22:44:48.364254659 +0000
++++ b/src/gen.cc	2026-12-29 22:44:48.390930064 +0000
 @@ -895,6 +895,7 @@
  
    gen::gen(const mpz_t & m) { 
@@ -94,8 +94,17 @@ diff -ru a/src/gen.cc b/src/gen.cc
      ALLOCA(char, s, l);//char * s = ( char * )alloca( l );
  #else
 diff -ru a/src/global.cc b/src/global.cc
---- a/src/global.cc	2026-12-29 21:29:32.193197254 +0000
-+++ b/src/global.cc	2026-12-29 21:29:32.219865189 +0000
+--- a/src/global.cc	2026-12-29 22:44:48.364401362 +0000
++++ b/src/global.cc	2026-12-29 22:44:48.395737822 +0000
+@@ -7459,7 +7459,7 @@
+ 	    if (p.first!=p.second && p.first!=builtin_lexer_functions_end()){
+ 	      res = p.first->second;
+ 	      res.subtype=1;
+-	      res=gen(int(builtin_lexer_functions_[p.first-builtin_lexer_functions_begin()]+p.first->second.val));
++	      res=gen(int((longlong) builtin_lexer_functions_[p.first-builtin_lexer_functions_begin()]+p.first->second.val)); // FXAI: conversione esplicita, clang a 64 bit la pretende (archive_restore non si usa)
+ 	      res=gen(*res._FUNCptr);
+ 	    }
+ #endif
 @@ -8171,7 +8171,7 @@
  #if !defined NSPIRE_NEWLIB || defined KHICAS
  	  res=0;
@@ -106,8 +115,8 @@ diff -ru a/src/global.cc b/src/global.cc
  #else
  	  size_t val=builtin_lexer_functions_[pos];
 diff -ru a/src/help.cc b/src/help.cc
---- a/src/help.cc	2026-12-29 21:29:32.193138132 +0000
-+++ b/src/help.cc	2026-12-29 21:29:32.223158511 +0000
+--- a/src/help.cc	2026-12-29 22:44:48.364495970 +0000
++++ b/src/help.cc	2026-12-29 22:44:48.399259469 +0000
 @@ -81,7 +81,7 @@
    };
  
@@ -127,8 +136,8 @@ diff -ru a/src/help.cc b/src/help.cc
  
  #ifdef TICE
 diff -ru a/src/input_lexer.ll b/src/input_lexer.ll
---- a/src/input_lexer.ll	2026-12-29 21:29:32.192945432 +0000
-+++ b/src/input_lexer.ll	2026-12-29 21:29:32.232855751 +0000
+--- a/src/input_lexer.ll	2026-12-29 22:44:48.364716363 +0000
++++ b/src/input_lexer.ll	2026-12-29 22:44:48.409842621 +0000
 @@ -1021,14 +1021,14 @@
  	}
        }
@@ -164,9 +173,18 @@ diff -ru a/src/input_lexer.ll b/src/input_lexer.ll
        currently_scanned(contextptr)=lexer_string;
        YY_BUFFER_STATE state=yy_scan_string(lexer_string,scanner);
  #else
+@@ -1352,7 +1352,7 @@
+ #if defined NSPIRE 
+       g= gen(int((*builtin_lexer_functions_())[i]+builtin_lexer_functions[i]._FUNC_));
+ #else
+-      g= gen(int(builtin_lexer_functions_[i]+builtin_lexer_functions[i]._FUNC_));
++      g= gen(int((longlong) builtin_lexer_functions_[i]+builtin_lexer_functions[i]._FUNC_)); // FXAI: conversione esplicita, clang a 64 bit la pretende (non si usa)
+ #endif
+       g= gen(*g._FUNCptr);
+       return true;
 diff -ru a/src/input_parser.yy b/src/input_parser.yy
---- a/src/input_parser.yy	2026-12-29 21:29:32.192921975 +0000
-+++ b/src/input_parser.yy	2026-12-29 21:29:32.233953313 +0000
+--- a/src/input_parser.yy	2026-12-29 22:44:48.364746439 +0000
++++ b/src/input_parser.yy	2026-12-29 22:44:48.410984058 +0000
 @@ -30,6 +30,7 @@
   */
  %pure-parser
@@ -176,8 +194,8 @@ diff -ru a/src/input_parser.yy b/src/input_parser.yy
  #include "giacPCH.h"
  #ifdef HAVE_CONFIG_H
 diff -ru a/src/kdisplay.h b/src/kdisplay.h
---- a/src/kdisplay.h	2026-12-29 21:29:32.192689614 +0000
-+++ b/src/kdisplay.h	2026-12-29 21:29:32.243648775 +0000
+--- a/src/kdisplay.h	2026-12-29 22:44:48.364909275 +0000
++++ b/src/kdisplay.h	2026-12-29 22:44:48.421164143 +0000
 @@ -584,7 +584,7 @@
    
  #define is_wchar(c) ((c == 0x7F) || (c == 0xF7) || (c == 0xF9) || (c == 0xE5) || (c == 0xE6) || (c == 0xE7))
@@ -188,8 +206,8 @@ diff -ru a/src/kdisplay.h b/src/kdisplay.h
  
    int Console_DelStr(char *str, int end_pos, int n);
 diff -ru a/src/vecteur.cc b/src/vecteur.cc
---- a/src/vecteur.cc	2026-12-29 21:29:32.190402753 +0000
-+++ b/src/vecteur.cc	2026-12-29 21:29:32.310403704 +0000
+--- a/src/vecteur.cc	2026-12-29 22:44:48.366819488 +0000
++++ b/src/vecteur.cc	2026-12-29 22:44:48.494732788 +0000
 @@ -3189,7 +3189,7 @@
    }
  

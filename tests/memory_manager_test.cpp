@@ -223,7 +223,7 @@ void oldDistrib() {
 }
 void overwriteTable() {
     // La colonna del manuale, voce per voce, in un solo posto.
-    const std::vector<std::string> yes = {"3DGMEM", "DYNA MEM", "G-MEM", "@IMAGE", "LIST", "LISTFILE", "MAT", "VCT", "PICTPLOT", "PROGRAM", "S-SHEET", "EACT", "CONVERT", "PYTHON", "AI CHAT"};
+    const std::vector<std::string> yes = {"3DGMEM", "DYNA MEM", "G-MEM", "@IMAGE", "LIST", "LISTFILE", "MAT", "VCT", "PICTPLOT", "PROGRAM", "S-SHEET", "EACT", "CONVERT", "PYTHON", "AI CHAT", "CAS"};   // CAS: v1.33.0
     std::vector<std::string> found;
     for (const auto& k : mainmem::kinds()) if (k.overwrite) found.push_back(k.label);
     CHECK(found == yes);

@@ -22,6 +22,8 @@ inline constexpr bool kPicturePlot = FXAI_MODE_PICTUREPLOT != 0;
 inline constexpr bool kPython = FXAI_MODE_PYTHON != 0;
 // v1.18.0 (solo Plus): Distribution (Base) e Statistics alla parita' del capitolo 6.
 inline constexpr bool kDistribution = FXAI_MODE_DISTRIBUTION != 0;
+// v1.33.0 (solo Plus): CAS con il motore Giac (Base).
+inline constexpr bool kCas = FXAI_MODE_CAS != 0;
 inline constexpr bool kStatFull = FXAI_SERVICE_STATFULL != 0;
 // v1.22.1 (solo Plus): CONVERSION completo con l'unica tabella delle unita' (units.hpp).
 inline constexpr bool kUnits = FXAI_SERVICE_UNITS != 0;

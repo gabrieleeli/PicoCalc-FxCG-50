@@ -1352,7 +1352,7 @@ AN	[0-9a-zA-Z_~ ?\200-\355\357-\376]
 #if defined NSPIRE 
       g= gen(int((*builtin_lexer_functions_())[i]+builtin_lexer_functions[i]._FUNC_));
 #else
-      g= gen(int(builtin_lexer_functions_[i]+builtin_lexer_functions[i]._FUNC_));
+      g= gen(int((longlong) builtin_lexer_functions_[i]+builtin_lexer_functions[i]._FUNC_)); // FXAI: conversione esplicita, clang a 64 bit la pretende (non si usa)
 #endif
       g= gen(*g._FUNCptr);
       return true;

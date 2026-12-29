@@ -21,6 +21,7 @@ enum class Kind : std::uint16_t {
     Graph3D = 1, G3dMemory, G3dWindow, Alpha, Conics, Dyna, Equation, FMemory, GMemory, Geometry,
     List, ListFile, Matrix, Vector, PictPlot, Program, Recursion, SheetSetting, Sheet, Setup, Stat,
     String, System, Table, Finance, VWindow, YData, EActivity, Distribution, Conversion, Python, AiChat,
+    Cas,                               // v1.33.0
     Count_
 };
 struct KindInfo {

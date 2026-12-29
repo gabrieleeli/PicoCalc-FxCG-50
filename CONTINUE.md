@@ -506,7 +506,7 @@ BUILD_STATUS anche negli SHA-256 (Plus 4 650 516 B, Pico 2 W 1 965 784 B).
 | A2 | memoria con il tetto (1 MB) in un'arena, coroutine, AC, motore creato e distrutto: `cas_port_test` | fatta |
 | A3 | conversione (`cas_convert`), comandi, correzioni (`cas_solve`, `cas_calculus`): `cas_test`, un caso per voce CA-01…CA-45 e X1…X30 | fatta |
 | A4 | controllo automatico (`cas_verify`), riferimento `tools/cas_reference.py` (SymPy, mpmath): 423 esercizi, 423 giusti | fatta |
-| A5 | interfaccia, record, file, MEMORY (CA-46…CA-50) | da fare |
+| A5 | interfaccia (`src/apps/cas_app.cpp`, `cas_view.cpp`), record `0x0118`, `.pccas`, voce CAS di MEMORY, Examination: `cas_flow_test`, un caso per voce CA-44…CA-50; schermate 540–570; guida `docs/CAS.md` | fatta |
 | A6 | fuzzing, cancello, documenti, PR | da fare |
 
 Come funziona (dettagli in `docs/reports/ANALISI_FONTI_v1.33.0.md` §3): Giac è **un solo

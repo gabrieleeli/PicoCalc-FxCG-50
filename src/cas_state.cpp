@@ -36,7 +36,7 @@ const Definition* Memory::find(const std::string& name) const noexcept {
     return nullptr;
 }
 void Memory::store(const Definition& d) {
-    for (Definition& o : definitions) if (o.name == d.name) { o = d; return; }
+    for (Definition& o : definitions) if (o.name == d.name) { Definition copy = d; o = std::move(copy); return; }
     definitions.push_back(d);
 }
 bool Memory::erase(const std::string& name) {

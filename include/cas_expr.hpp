@@ -81,6 +81,8 @@ struct Names {                          // cio' che il parser riconosce in un te
 E parse(const std::string& text, const Names& names = {}, bool* decimal = nullptr);
 // Un testo canonico salvato (Ans, definizioni, cronologia): puo' essere piu' lungo di un input.
 E parseStored(const std::string& text);
+// Per il disegno e COPY: come parse/parseStored, ma 0.1 resta 0.1 (non per calcolare).
+E parseShown(const std::string& text, const Names& names = {});
 E fromAst(const ast::Node& node, bool* decimal = nullptr);
 // Una risposta di Giac; nullptr se non si puo' leggere (errori, testi, forme sconosciute).
 E fromGiac(const std::string& reply);
@@ -91,7 +93,7 @@ std::string text(const E& e);                    // testo canonico, si rilegge c
 std::string giac(const E& e);                    // testo per Giac
 std::string human(const E& e);                   // testo per le note: x≠π/2+kπ
 std::string sortedKey(const E& e);               // uguale per due scritture con i termini in ordine diverso
-ast::NodePtr tree(const E& e);                   // albero dell'editor 2D per il disegno
+ast::NodePtr tree(const E& e, const std::string& variable = {});   // albero dell'editor 2D; variable: quella di ∫ f e d/dx f
 
 // ---- forma canonica (CA-02, CA-03): solo passaggi sicuri, sempre lo stesso valore dove
 // l'espressione di partenza esiste. Il chiamante la controlla comunque con i numeri.

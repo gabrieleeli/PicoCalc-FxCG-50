@@ -27,7 +27,12 @@ function(fxai_giac_object out)
     endif()
   endif()
   set(_cxx -std=gnu++17 -fno-rtti -fexceptions -fno-math-errno -fno-threadsafe-statics -fdata-sections -ffunction-sections
-      -fno-strict-aliasing -fpermissive -fno-common -fno-gnu-unique "SHELL:-include ${FXAI_GIAC_DIR}/compat/fxai_giac.h")
+      -fno-strict-aliasing -fpermissive -fno-common "SHELL:-include ${FXAI_GIAC_DIR}/compat/fxai_giac.h")
+  if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    list(APPEND _cxx -fno-gnu-unique)
+  else()
+    list(APPEND _cxx -Wno-c++11-narrowing)               # solo i fuzzer si compilano con clang
+  endif()
   add_library(fxai_giac OBJECT ${_giac})
   target_compile_options(fxai_giac PRIVATE ${_opt} ${_cxx} -w)
   # la porta e' codice nostro: con gli avvisi
@@ -64,9 +69,18 @@ function(fxai_giac_object out)
   set(_list ${_dir}/objects.rsp)
   file(GENERATE OUTPUT ${_list} CONTENT
     "$<JOIN:$<TARGET_OBJECTS:fxai_giac_port>,\n>\n$<JOIN:$<TARGET_OBJECTS:fxai_giac>,\n>\n$<JOIN:$<TARGET_OBJECTS:fxai_tommath>,\n>\n")
+  # Con clang (i fuzzer) CMake sceglie lld e llvm-objcopy, che non hanno queste opzioni.
+  set(_ld ${CMAKE_LINKER})
+  set(_objcopy ${CMAKE_OBJCOPY})
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    find_program(FXAI_GNU_LD NAMES ld.bfd ld REQUIRED)
+    find_program(FXAI_GNU_OBJCOPY NAMES objcopy REQUIRED)
+    set(_ld ${FXAI_GNU_LD})
+    set(_objcopy ${FXAI_GNU_OBJCOPY})
+  endif()
   add_custom_command(OUTPUT ${_final}
-    COMMAND ${CMAKE_LINKER} -r --force-group-allocation -T ${FXAI_ROOT}/cmake/fxai_giac.ld -o ${_all} @${_list}
-    COMMAND ${CMAKE_OBJCOPY} --redefine-syms=${_dir}/fxai_giac.syms
+    COMMAND ${_ld} -r --force-group-allocation -T ${FXAI_ROOT}/cmake/fxai_giac.ld -o ${_all} @${_list}
+    COMMAND ${_objcopy} --redefine-syms=${_dir}/fxai_giac.syms
             --wildcard --keep-global-symbol=_ZN2fx3cas4port6detail10engineOpenEv --keep-global-symbol=_ZN2fx3cas4port6detail11engineCloseEv
             --keep-global-symbol=_ZN2fx3cas4port6detail10engineEval* ${_all} ${_final}
     COMMAND ${CMAKE_COMMAND} -E rm -f ${_all}

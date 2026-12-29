@@ -210,7 +210,9 @@ E Machine::ask(G g, const std::vector<E>& args, std::string* raw) {
     const port::Reply r = Job::run(commandText(c, args), s);
     if (raw) *raw = r.text;
     if (!r.ok) return nullptr;
-    return fromGiac(r.text);
+    E e = fromGiac(r.text);
+    if (!e && r.text.size() > 6000) throw Refusal{"Risultato troppo lungo da mostrare"};
+    return e;
 }
 
 // ---------------------------------------------------------------- confronti

@@ -43,6 +43,9 @@ endif()
 if("FXAI_MODE_DISTRIBUTION=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_FUZZERS fuzz_dist)                   # v1.32.0, solo Pico Plus 2 W: motore, nucleo e tasti di Distribution
 endif()
+if("FXAI_MODE_CAS=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
+  list(APPEND FXAI_FUZZERS fuzz_cas)                    # v1.33.0, solo Pico Plus 2 W: calcoli, sezione 0x0118 e tasti del CAS
+endif()
 if("FXAI_MODE_GEOMETRY=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_FUZZERS fuzz_geometry)               # v1.19.0, solo Pico Plus 2 W
 endif()

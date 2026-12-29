@@ -71,6 +71,9 @@ const char* const kSrcGeometry[] = {"src/apps/geometry_app.cpp", "src/apps/geome
 const char* const kSrcPicturePlot[] = {"src/apps/picture_plot_app.cpp", "src/apps/picture_plot_list.cpp", "src/apps/picture_plot_axtrans.cpp", "src/picture_plot.cpp", "src/picture_plot_file.cpp", nullptr};
 const char* const kSrcPython[] = {"src/apps/python_app.cpp", "src/python_port.cpp", "src/python_modules.cpp", "src/python_files.cpp", nullptr};
 const char* const kSrcDistribution[] = {"src/apps/distribution_app.cpp", "src/apps/distribution_view.cpp", "src/apps/distribution_functions.cpp", "src/apps/graph_pictures.cpp", "src/distribution.cpp", nullptr};
+// v1.33.0: CAS (calcolo simbolico): Giac, cas_port.cpp e cas_memory.cpp stanno sotto cas.cpp (cmake/fxai_giac.cmake).
+const char* const kSrcCas[] = {"src/apps/cas_app.cpp", "src/apps/cas_view.cpp", "src/cas.cpp", "src/cas_state.cpp", "src/cas_convert.cpp",
+                               "src/cas_solve.cpp", "src/cas_calculus.cpp", "src/cas_verify.cpp", nullptr};
 constexpr AppStatus BaseStatus = AppStatus::Base;
 #else
 #define FXAI_SRC(name) nullptr
@@ -351,6 +354,11 @@ constexpr AppInfo kApps[AppCount] = {
      "colori, SET UP, sfondo, PICTURE; estensioni: anteprima mentre si scrive, limiti con il cursore, tabella dei valori, striscia di eActivity e le 24 funzioni P.D, C.D e inverse con Data List",
      nullptr,
      s::Expression | Ui | s::Stats | s::Storage | s::GraphCore | s::Files | Shell | s::StepTask | Core, d::Settings | d::Memory | d::Lists | d::Graph | d::Distribution, 0, FXAI_SRC(Distribution), Plus},
+    // v1.33.0: estensione (la fx-CG50 non ha un CAS), fase A di docs/reports/PROGETTO_CAS.md.
+    {AppId::Cas, "CAS", "P", rgb888To565(120, 40, 60), BaseStatus,
+     "Calcolo simbolico esatto con il motore Giac: semplificare, scomporre, derivate, limiti, integrali, sviluppi, equazioni, disequazioni e sistemi, con il controllo automatico dei risultati",
+     "Fase B (v1.34.0): passaggi, studio di funzione, sistemi non lineari, matrici simboliche, equazioni differenziali, striscia di eActivity e modulo Python.",
+     s::Expression | Ui | s::Storage | s::Files | Shell | s::StepTask | Core, d::Settings | d::Memory | d::Functions | d::Cas, linkTo(AppId::Graph), FXAI_SRC(Cas), Plus},
 #endif
 };
 
@@ -444,7 +452,7 @@ const ServiceInfo kServices[service::Count] = {
 const char* const kDataNames[data::Count] = {"settings", "memory", "history", "functions", "view", "table", "lists", "equation", "chat", "graph", "graph3d", "matrices", "strings", "eactivity",
 #if FXAI_BOARD_PICO_PLUS_2W
                                              "sheet", "dyna", "recursion", "conic", "financial", "program", "link", "geometry", "pictplot", "python",
-                                             "statistics", "distribution",
+                                             "statistics", "distribution", "cas",
 #endif
 };
 // Membri e metodi del workspace che non hanno il nome di una sezione (v1.11.0).
@@ -488,6 +496,7 @@ constexpr bool compiledFlag(AppId id) noexcept {
     case AppId::Python: return features::kPython;
 #if FXAI_BOARD_PICO_PLUS_2W
     case AppId::Distribution: return features::kDistribution;
+    case AppId::Cas: return features::kCas;
 #endif
     default: return true;                  // modalita' della v1.14.0 ed estensioni: sempre compilate
     }
@@ -570,6 +579,7 @@ const char* const* modeCoreHeaders(AppId id) noexcept {
     static const char* const pp[] = {"picture_plot.hpp", "picture_plot_ui.hpp", "pict.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
     static const char* const py[] = {"python_port.hpp", "python_files.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
     static const char* const dm[] = {"distribution.hpp", "distribution_ui.hpp", "graph_pictures.hpp", "exam_mode.hpp", "ui_language.hpp", "mode_codec.hpp", "limits.hpp", nullptr};   // v1.32.0
+    static const char* const cs[] = {"cas.hpp", "cas_expr.hpp", "cas_state.hpp", "cas_verify.hpp", "cas_ui.hpp", "cas_internal.hpp", "cas_port.hpp", "exact.hpp", "solvers.hpp", "mode_codec.hpp", "limits.hpp", nullptr};   // v1.33.0
     static const char* const none[] = {nullptr};
     switch (id) {
     case AppId::Spreadsheet: return sheet;
@@ -585,6 +595,7 @@ const char* const* modeCoreHeaders(AppId id) noexcept {
     case AppId::PicturePlot: return pp;
     case AppId::Python: return py;
     case AppId::Distribution: return dm;
+    case AppId::Cas: return cs;
     default: return none;
     }
 }

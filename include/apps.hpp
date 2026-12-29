@@ -1902,6 +1902,35 @@ private:
     std::unique_ptr<View> v_;
 };
 #endif
+#if FXAI_MODE_CAS
+// v1.33.0: CAS, calcolo simbolico (cas_app.cpp, cas_view.cpp; nucleo cas.hpp). Un foglio di
+// lavoro: ogni riga ha l'espressione scritta e il risultato esatto gia' controllato.
+class CasApp final : public App {
+public:
+    CasApp();
+    ~CasApp() override;
+    AppId id() const override { return AppId::Cas; }
+    void enter(Context& ctx) override;
+    void leave(Context& ctx) override;                  // il motore si chiude: tutta la memoria torna
+    void key(Context& ctx, const KeyEvent& ev) override;
+    void draw(Context& ctx, gfx::Canvas& c) override;
+    bool tick(Context& ctx) override;
+    bool ownsSetup() const override { return true; }
+    struct Probe {                                      // cio' che si vede, per i test
+        std::string screen;                             // sheet, setup, vars, files
+        std::string input;                              // testo della riga di input
+        int selected{-1};                               // riga scelta (-1: l'input)
+        int editing{-1};                                // riga in modifica
+        bool running{false}, menu{false};
+        int scrollX{0}, scrollY{0};
+        std::array<std::string, 6> fkeys;
+    };
+    Probe probe(Context& ctx) const;
+    struct View;
+private:
+    std::unique_ptr<View> v_;
+};
+#endif
 #undef FXAI_BASE_APP
 #endif
 } // namespace fx::app
