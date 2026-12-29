@@ -513,7 +513,7 @@ void distribution() {
     CHECK(deserializeWorkspace(rec.data(), rec.size(), w2) && w2.distribution == s);
     bool isolated = false;
     for (std::size_t i = 0; i + 3 < rec.size(); ++i) {
-        if (rec[i] == 0x17 && rec[i + 1] == 0x01 && rec[i + 2] == 0x01) {    // id 0x0117, versione 1
+        if (rec[i] == 0x17 && rec[i + 1] == 0x01 && rec[i + 2] == 0x02) {    // id 0x0117, versione 2 (v1.32.0)
             std::vector<std::uint8_t> bad2 = rec;
             bad2[i + 14] ^= 0x33;
             Workspace w3;

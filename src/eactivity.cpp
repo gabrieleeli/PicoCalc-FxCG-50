@@ -42,6 +42,9 @@ constexpr StripInfo kStrips[StripKindCount] = {
     {StripKind::Graph3DEditor, "3D Graph Editor", AppId::Graph3D, bit(p::Graph3D)},
     {StripKind::Geometry, "Geometry", AppId::Geometry, FXAI_MODE_GEOMETRY ? ModePart : 0},
     {StripKind::PicturePlot, "Picture Plot", AppId::PicturePlot, FXAI_MODE_PICTUREPLOT ? ModePart : 0},
+#if FXAI_MODE_DISTRIBUTION
+    {StripKind::Distribution, "Distribution", AppId::Distribution, ModePart},
+#endif
 };
 
 struct Out {

@@ -287,7 +287,11 @@ const SectionCodec kCodecs[] = {
     FXAI_MODE_CODEC(py, python, Python),
 #endif
 #if FXAI_MODE_DISTRIBUTION
-    FXAI_MODE_CODEC(dmode, distribution, Distribution),   // v1.18.0: 0x0117
+    // v1.32.0: sezione 0x0117 v2 (otto distribuzioni, colori, SET UP e le 24 funzioni); la v1 della v1.18.0 si legge.
+    {modeId(app::AppId::Distribution), 2, [](const Workspace& ws) { return !(ws.distribution == dmode::State{}); },
+     [](const Workspace& ws, std::vector<std::uint8_t>& out) { dmode::encode(ws.distribution, out); },
+     [](Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) { return dmode::decode(ws.distribution, d, n); },
+     [](Workspace& ws) { dmode::reset(ws.distribution); }},
 #endif
     {0, 0, nullptr, nullptr, nullptr},   // segnaposto (non contato)
 };

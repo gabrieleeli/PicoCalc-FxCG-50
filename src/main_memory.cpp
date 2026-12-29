@@ -26,6 +26,7 @@ const std::vector<KindInfo>& kinds() {
         {Kind::G3dWindow, kG3d, "3DVWIN", 6, false, 1, kG3d, "3DVWIN"},
         {Kind::Alpha, "", "ALPHA MEM", 0, false, 1, "ROOT", "ALPHAMEM"},
         {Kind::Conics, "", "CONICS", 0, false, 1, "ROOT", "CONICS"},
+        {Kind::Distribution, "", "DIST", 0, false, 1, "ROOT", "DIST"},   // v1.32.0: nome e «No» della guida (11-3); prima DISTRIB, «Si'»
         {Kind::Dyna, "", "DYNA MEM", 0, true, 1, "ROOT", "DYNA MEM"},
         {Kind::Equation, "", "EQUATION", 0, false, 1, "ROOT", "EQUATION"},
         {Kind::FMemory, "F-MEM", "F-MEM", 20, false, 1, "FMEM", "FMEM"},
@@ -49,7 +50,6 @@ const std::vector<KindInfo>& kinds() {
         {Kind::VWindow, "V-WIN", "V-WIN", 6, false, 1, "VMEM", "VMEM"},
         {Kind::YData, "", "Y=DATA", 0, false, 1, "ROOT", "Y=DATA"},
         {Kind::EActivity, "", "EACT", 0, true, 1, "ROOT", "EACT"},
-        {Kind::Distribution, "", "DISTRIB", 0, true, 1, "ROOT", "DISTRIB"},
         {Kind::Conversion, "", "CONVERT", 0, true, 1, "ROOT", "CONVERT"},
         {Kind::Python, "", "PYTHON", 0, true, 1, "ROOT", "PYTHON"},
         {Kind::AiChat, "", "AI CHAT", 0, true, 1, "ROOT", "AICHAT"},
@@ -99,6 +99,8 @@ bool itemFromFile(const std::string& folder, const std::string& stem, Item& out)
         for (std::uint16_t n = 0; n < std::max<std::uint16_t>(k.count, 1); ++n)
             if (itemFile({k.kind, n}) == s) { out = {k.kind, n}; return true; }
     }
+    // Nome della v1.31.0 (i dati sono gli stessi: la voce ha il suo numero).
+    if (f == "ROOT" && s == "DISTRIB") { out = {Kind::Distribution, 0}; return true; }
     return false;
 }
 

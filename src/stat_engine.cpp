@@ -3,6 +3,7 @@
 // (nessun codice Casio). I quantili vengono da calc_library (lo stesso motore
 // delle funzioni DIST di Run-Matrix).
 #include "stat_engine.hpp"
+#include "dist_math.hpp"
 #include "calc_library.hpp"
 #include "expression.hpp"
 #include "mode_codec.hpp"
@@ -246,37 +247,21 @@ double normalUpper(double z) { return 0.5 * std::erfc(z / std::sqrt(2.0)); }
 double tUpperTail(double t, double df) {
     need(df > 0, "Argument ERROR: df>0");
     if (std::isinf(t)) return t > 0 ? 0 : 1;
-    const double ib = regularizedBeta(df / (df + t * t), df / 2, 0.5);
-    return t >= 0 ? 0.5 * ib : 1 - 0.5 * ib;
+    return distmath::studentTails(t, df).upper;
 }
 double tLowerTail(double t, double df) { return tUpperTail(-t, df); }
 double gammaQ(double a, double x) {
     need(a > 0, "Argument ERROR: parametro gamma");
-    if (x <= 0) return 1;
-    if (x < a + 1) return 1 - regularizedGammaP(a, x);
-    const double gln = std::lgamma(a);
-    double b = x + 1 - a, c = 1 / 1e-300, d = 1 / b, h = d;
-    for (int i = 1; i < 2000; ++i) {
-        const double an = -i * (i - a); b += 2;
-        d = an * d + b; if (std::abs(d) < 1e-300) d = 1e-300;
-        c = b + an / c; if (std::abs(c) < 1e-300) c = 1e-300;
-        d = 1 / d; const double del = d * c; h *= del;
-        if (std::abs(del - 1) < 1e-16) break;
-    }
-    return std::exp(-x + a * std::log(x) - gln) * h;
+    return distmath::gammaTails(a, x).upper;
 }
 double chiUpperTail(double x, double df) { need(df > 0, "Argument ERROR: df>0"); return x <= 0 ? 1 : gammaQ(df / 2, x / 2); }
 double fLowerTail(double x, double d1, double d2) {
     need(d1 > 0 && d2 > 0, "Argument ERROR: df>0");
-    if (x <= 0) return 0;
-    if (std::isinf(x)) return 1;
-    return regularizedBeta(d1 * x / (d1 * x + d2), d1 / 2, d2 / 2);
+    return distmath::fTails(x, d1, d2).lower;
 }
 double fUpperTail(double x, double d1, double d2) {
     need(d1 > 0 && d2 > 0, "Argument ERROR: df>0");
-    if (x <= 0) return 1;
-    if (std::isinf(x)) return 0;
-    return regularizedBeta(d2 / (d2 + d1 * x), d2 / 2, d1 / 2);
+    return distmath::fTails(x, d1, d2).upper;
 }
 double pValue(double lower, double upper, int tail) {
     if (tail < 0) return lower;

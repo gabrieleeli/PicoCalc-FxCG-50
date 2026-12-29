@@ -120,8 +120,8 @@ std::vector<Mode> modes() {
                  [](Workspace& w) { return str(w.pictplot.points.size()); }, static_cast<int>(eact::StripKind::PicturePlot)});
 #endif
 #if FXAI_MODE_DISTRIBUTION
-    // v1.18.0: Distribution (Base): Normal C.D con i valori iniziali, CALC, risultato in Ans.
-    m.push_back({AppId::Distribution, [](Rig& r) { r.key(pk::Enter); r.key(pk::F1); r.settle(); r.key(pk::Esc); r.key(pk::Esc); },
+    // v1.32.0: Distribution: Normal C.D (24 funzioni) con i valori iniziali, poi Binomial con il grafico.
+    m.push_back({AppId::Distribution, [](Rig& r) { r.key(pk::F6); r.key(pk::Enter); r.key(pk::F1); r.settle(); r.key(pk::Esc); r.key(pk::Esc); r.key(pk::Esc); r.key(pk::Enter); r.key(pk::Enter); r.settle(); r.key(pk::Esc); r.key(pk::Esc); },
                  [](Workspace& w) { return str(w.distribution.kind) + str(w.distribution.hasResult) + str(w.distribution.lastResult); }, -1});
 #endif
 #if FXAI_MODE_PYTHON

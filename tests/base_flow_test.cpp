@@ -396,21 +396,23 @@ void python(std::unique_ptr<testrig::Rig>& r) {
 // List in ListAns e Save Res, DRAW, AC sulle inverse in lista, stato dopo il riavvio.
 void distribution(std::unique_ptr<testrig::Rig>& r) {
     r->type("o");
-    CHECK(r->fw.apps().activeId() == AppId::Distribution && screen<DistributionApp>(*r) == "menu");
+    CHECK(r->fw.apps().activeId() == AppId::Distribution && screen<DistributionApp>(*r) == "select");
+    r->key(pk::F6);                                                         // v1.32.0: le 24 funzioni dietro PD/CD (EX-01)
+    CHECK(screen<DistributionApp>(*r) == "functions");
     r->key(pk::Enter);                                                      // Normal C.D (iniziale)
-    CHECK(screen<DistributionApp>(*r) == "input");
+    CHECK(screen<DistributionApp>(*r) == "form");
     r->key(pk::F1);                                                         // CALC
     r->settle();
     CHECK(screen<DistributionApp>(*r) == "results" && std::abs(r->ws().memory.answer() - 0.682689492137) < 1e-11);
     r->key(pk::F6);                                                         // DRAW
-    CHECK(screen<DistributionApp>(*r) == "graph");
+    CHECK(screen<DistributionApp>(*r) == "curve");
     r->key(pk::Esc); r->key(pk::Esc);
-    CHECK(screen<DistributionApp>(*r) == "input");
+    CHECK(screen<DistributionApp>(*r) == "form");
     r->key(pk::F6);                                                         // DRAW dal modulo: calcola e disegna
     r->settle();
-    CHECK(screen<DistributionApp>(*r) == "graph");
+    CHECK(screen<DistributionApp>(*r) == "curve");
     r->key(pk::Esc); r->key(pk::Esc); r->key(pk::Esc);
-    CHECK(screen<DistributionApp>(*r) == "menu");
+    CHECK(screen<DistributionApp>(*r) == "functions");
     // Binomial P.D con Data List: risultati in ListAns e in List 3 (Save Res)
     r->ws().setList(0, {0, 1, 2, 3});
     for (int i = 0; i < 11; ++i) r->key(pk::Down);                          // Bpd (indice 12)
@@ -439,13 +441,13 @@ void distribution(std::unique_ptr<testrig::Rig>& r) {
     r->key(pk::Break);
     CHECK(r->error() && (r->errorTitle() + r->errorDetail()).find("Break") != std::string::npos);
     r->closeError();
-    CHECK(screen<DistributionApp>(*r) == "input");
+    CHECK(screen<DistributionApp>(*r) == "form");
     // Lo stato resta dopo l'uscita e il riavvio (sezione 0x0117).
     r->home();
     reboot(r);
     CHECK(r->ws().distribution.kind == 5 && r->ws().distribution.listData && r->ws().distribution.hasResult);
     r->type("o");
-    CHECK(screen<DistributionApp>(*r) == "menu");
+    CHECK(screen<DistributionApp>(*r) == "select");
     r->home();
 }
 #endif

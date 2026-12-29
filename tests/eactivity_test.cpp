@@ -152,7 +152,7 @@ int main() {
         // E03: nomi dei documenti (8 caratteri A-Z 0-9 { } ' ~)
         CHECK(eact::validName("FISICA") && eact::validName("A{1}'~") && !eact::validName("fisica") && !eact::validName("TOOLONGNAME") && !eact::validName(""));
         // E37/E46/E47: tabella dei 24 tipi di striscia e disponibilita' per scheda
-        CHECK(eact::StripKindCount == 24);
+        CHECK(eact::StripKindCount == 24 + (FXAI_MODE_DISTRIBUTION ? 1 : 0));        // v1.32.0: Distribution, solo Plus
         CHECK(std::string(eact::stripInfo(StripKind::Run).name) == "RUN" && std::string(eact::stripInfo(StripKind::PicturePlot).name) == "Picture Plot");
         CHECK(eact::stripAvailable(StripKind::Run) && eact::stripAvailable(StripKind::Graph) && eact::stripAvailable(StripKind::Notes) &&
               eact::stripAvailable(StripKind::Graph3D) && eact::stripAvailable(StripKind::SimulEquation));

@@ -581,6 +581,8 @@ public:
     bool ownsSetup() const override { return true; }
     enum class Screen { Lists, Results, Graph, Form, Set, Select, CalcSet, Setup, VWindow, HistAsk, Copy, Running, DistGraph, Interaction };
     Screen screen() const noexcept;
+    bool warningShown() const noexcept;                    // v1.32.0: WARNING! delle inverse discrete aperto (6-60)
+    const dist::GraphModel& distributionGraph() const noexcept;   // v1.32.0: grafico di DIST (colore, P-CAL, finestra)
     std::string screenName() const;                        // test, simulatore
     const ResultList& results() const noexcept;
     int cursorRow() const noexcept;                         // riga dell'editor (-1 SUB, -2 testa della lista)
@@ -649,6 +651,7 @@ void drawInteraction(gfx::Canvas& c, const stats::AnovaTable& t);
 std::uint16_t paletteColor(std::uint8_t index) noexcept;
 } // namespace statplot
 void drawDistributionGraph(gfx::Canvas& c, gfx::Rect area, const dist::GraphModel& g, const std::vector<std::string>& lines);
+void drawInverseWarning(gfx::Canvas& c, const dist::InverseCheck& w, const DisplayFormat& f);   // v1.32.0
 #else   // Pico 2 W congelato: la classe della v1.16.0
 class StatisticsApp final : public App {
 public:
@@ -1856,7 +1859,40 @@ private:
 };
 #endif
 #if FXAI_MODE_DISTRIBUTION
-FXAI_BASE_APP(DistributionApp, Distribution)    // v1.18.0
+// v1.32.0: Distribution alla parita' del capitolo 18 (distribution_app.cpp, _view.cpp,
+// _functions.cpp; nucleo distribution.hpp): scelta fra le otto distribuzioni, parametri
+// con Tail, grafico con la formula modificabile (ricalcolo e inversa), colori, SET UP,
+// sfondo e PICTURE; estensioni: anteprima mentre si scrive, limiti con il cursore,
+// tabella dei valori, le 24 funzioni della v1.18.0.
+class DistributionApp final : public App {
+public:
+    DistributionApp();
+    ~DistributionApp() override;
+    AppId id() const override { return AppId::Distribution; }
+    void enter(Context& ctx) override;
+    void leave(Context& ctx) override;
+    void key(Context& ctx, const KeyEvent& ev) override;
+    void draw(Context& ctx, gfx::Canvas& c) override;
+    bool tick(Context& ctx) override;
+    bool ownsSetup() const override { return true; }
+    // select, input, detail, graph, window, setup, table, tableset; functions, form, results, curve; running
+    std::string screenName() const;
+    bool open() const noexcept { return v_ != nullptr; }
+    struct Probe {
+        std::string screen, formula, parameters, box, boxText, status, picture;   // box: "" chiusa, "edit" o "view"
+        std::vector<std::string> lines;           // righe della schermata
+        std::array<std::string, 6> fkeys;
+        int row{0}, focus{0}, column{0};          // riga evidenziata; valore evidenziato della formula
+        double p{0}, x{0}, lower{0}, upper{0};    // valori disegnati
+        std::size_t bars{0}, filled{0}, columns{0};
+        ViewWindow window;
+        bool limit{false}, preview{false}, computing{false}, warning{false}, background{false};
+    };
+    Probe probe(Context& ctx) const;
+    struct View;
+private:
+    std::unique_ptr<View> v_;
+};
 #endif
 #undef FXAI_BASE_APP
 #endif

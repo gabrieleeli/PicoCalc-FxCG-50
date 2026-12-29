@@ -5,8 +5,9 @@ Pimoroni Pico Plus 2 W**: portare **Distribution** da Base ad **Available**, con
 ogni voce del capitolo 18 della fx-CG50 fatta o documentata come differenza
 inevitabile.
 
-Il **Raspberry Pi Pico 2 W resta congelato** (immagine identica alla v1.31.0
-salvo la versione e la data), a meno della risposta alla domanda **D-4**.
+Il **Raspberry Pi Pico 2 W resta congelato** nelle funzioni; per la risposta alla
+domanda **D-4** riceve la correzione dei difetti N1–N7 del nucleo numerico, e la
+sua immagine cambia solo per questo (e per la versione e la data).
 
 Regole che non cambiano ([CONTINUE.md](../../CONTINUE.md)): documenti, commenti
 e messaggi in italiano; il manuale solo come descrizione del comportamento
@@ -155,23 +156,23 @@ confermare su una fx-CG50 (§9).
 | DS-19 | 18-7 | Dopo EXE l'evidenziazione scende alla riga dopo, dall'ultimo valore a Execute | M | I `exeMovesDown` |
 | DS-20 | 18-2, 18-5 | Su Execute F1 **EXE** calcola e disegna | P | I `execute` |
 | DS-21 | 18-2 | EXE senza un valore in modifica calcola da **qualunque riga** | M | I `exeAnywhere` |
-| DS-22 | 18-2, 18-5 | F6 **DETAIL**: significato dei parametri mostrati, secondo Tail e distribuzione; EXIT chiude | M | N `details`; I `detail` |
-| DS-23 | 18-4 | Valori conservati **per ogni distribuzione** (p di Binomial e di Geometric separati; x, Lower, Upper separati) | P | N `retained`; I `retained` |
-| DS-24 | 18-2 | Valori iniziali di Binomial: X≤, x 0, Numtrial 1, p 0; le altre distribuzioni (V2) | M | N `defaults` |
+| DS-22 | 18-2, 18-5 | F6 **DETAIL**: significato dei parametri mostrati, secondo Tail e distribuzione; EXIT chiude | M | N `detailsLines`; I `detail` |
+| DS-23 | 18-4 | Valori conservati **per ogni distribuzione** (p di Binomial e di Geometric separati; x, Lower, Upper separati) | P | N `retainedDefaults`; I `retained` |
+| DS-24 | 18-2 | Valori iniziali di Binomial: X≤, x 0, Numtrial 1, p 0; le altre distribuzioni (V2) | M | N `retainedDefaults` |
 | DS-25 | α-12, α-13 | Valore fuori dominio: messaggio e nessun cambio di schermata, valori intatti (V3) | P | N `domains`; I `invalidStays` |
 
 ### 4.3 Calcolo
 
 | Voce | Pag. | Comportamento atteso | v1.31.0 | Test |
 |---|---|---|---|---|
-| DS-26 | 18-10 | Discrete X≤: Σ da 0 a x (Geometric da 1) | P | N `discreteLeft` |
-| DS-27 | 18-10 | Discrete ≤X≤: Σ da Lower a Upper | C | N `discreteCentral` |
-| DS-28 | 18-10 | Discrete X≥: Σ da x a ∞, **senza** 1 − cdf | M | N `discreteRight` |
-| DS-29 | 18-4, 6-72 | Discrete X=: P(X = x) | C | N `discretePoint` |
+| DS-26 | 18-10 | Discrete X≤: Σ da 0 a x (Geometric da 1) | P | N `discreteTails` |
+| DS-27 | 18-10 | Discrete ≤X≤: Σ da Lower a Upper | C | N `discreteTails` |
+| DS-28 | 18-10 | Discrete X≥: Σ da x a ∞, **senza** 1 − cdf | M | N `discreteTails` |
+| DS-29 | 18-4, 6-72 | Discrete X=: P(X = x) | C | N `discreteTails` |
 | DS-30 | 18-11 | Continue X≤, ≤X≤, X≥ | P | N `continuousTails` |
 | DS-31 | 18-11 | ∞ = 9.99E99: un limite con valore assoluto da 9.99E99 in su vale infinito | P | N `infinity` |
-| DS-32 | 18-11, 6-71 | Inversa di t, χ², F per X≤ e X≥ | P | N `inverseContinuous` |
-| DS-33 | 18-6, 6-53 | Inversa della Normale per X≤, X≥ e ≤X≤ (intervallo simmetrico rispetto a μ) | C | N `inverseNormal` |
+| DS-32 | 18-11, 6-71 | Inversa di t, χ², F per X≤ e X≥ | P | N `inverseAll` |
+| DS-33 | 18-6, 6-53 | Inversa della Normale per X≤, X≥ e ≤X≤ (intervallo simmetrico rispetto a μ) | C | N `inverseAll` |
 | DS-34 | 18-10 | Inversa delle discrete X≤: il più piccolo x intero con Σ ≥ p | C | N `inverseDiscrete` |
 | DS-35 | 18-10 | Inversa delle discrete X≥: il più grande x intero con Σ da x a ∞ ≥ p | M | N `inverseDiscrete` |
 | DS-36 | 18-11 | Il risultato delle inverse discrete è un intero; precisione ridotta con p di 10 o più cifre | C | N `inverseDiscrete` |
@@ -181,22 +182,22 @@ confermare su una fx-CG50 (§9).
 
 | Voce | Pag. | Comportamento atteso | v1.31.0 | Test |
 |---|---|---|---|---|
-| DS-38 | 18-1, 18-3 | Barra di stato con l'indicazione «[OPTN][F1]:Edit/View Value» | M | I `graphHint` |
+| DS-38 | 18-1, 18-3 | Barra di stato con l'indicazione «[OPTN][F1]:Edit/View» (senza «Value»: non ci sta accanto alle icone) | M | I `graphHint` |
 | DS-39 | 18-6 | Formula nelle quattro forme: P(X≤x)=p, P(Lower≤X≤Upper)=p, P(X≥x)=p, P(X=x)=p | M | I `formula` |
 | DS-40 | 18-9, 18-10 | Sotto la formula i parametri della distribuzione (λ=5, n:df=1 d:df=2…) | M | I `formula` |
-| DS-41 | X2, X4, X7 | Valori della formula in campi di sei caratteri, allineati a destra, **troncati** (D-6; forma esponenziale (V4)) | M | N `fieldText` |
+| DS-41 | X2, X4, X7 | Valori della formula in campi di sei caratteri, allineati a destra, **troncati** (D-6; forma esponenziale (V4)) | M | N `fieldTexts` |
 | DS-42 | 18-2, 18-9 | Discrete: **barre**; dentro l'intervallo piene e nel colore, fuori tratteggiate e nere | M | N `barModel`; I `bars` |
 | DS-43 | 18-7 | Con X= una sola barra piena | M | N `barModel`; I `bars` |
 | DS-44 | 18-7, 18-9 | Continue: curva nel colore e area retinata dell'intervallo | P | N `curveModel`; I `area` |
 | DS-45 | 18-10 | χ² e F: curva da x = 0, tratto sull'asse per x < 0, taglio in alto se la densità va all'infinito | P | N `curveModel` |
-| DS-46 | 18-1…18-10 | Finestra automatica dai parametri, con numeri sugli assi, etichette e griglia (regola nostra (V5)) | P | N `autoWindow` |
+| DS-46 | 18-1…18-10 | Finestra automatica dai parametri, con numeri sugli assi, etichette e griglia (regola nostra (V5)) | P | N `autoWindows` |
 | DS-47 | 18-2 | Entrando nel grafico è evidenziato x (o Lower) | M | I `highlight` |
 | DS-48 | 18-8 | ◀ ▶ spostano l'evidenziazione tra x (o Lower, Upper) e p, in cerchio | M | I `highlight` |
 | DS-49 | 18-3 | Una cifra apre la finestra «Enter Value» con quella cifra già scritta | M | I `enterValue` |
 | DS-50 | 18-3 | EXE nella finestra ricalcola e aggiorna formula e grafico; EXIT annulla | M | I `enterValue` |
 | DS-51 | 18-3, 18-5 | OPTN F1 **EDIT**: stessa finestra con il valore attuale per intero | M | I `optnEdit` |
 | DS-52 | 18-8 | p modificato: calcolo inverso di x (o di Lower e Upper per Normal) | M | I `inverseOnGraph` |
-| DS-53 | 18-7 | Inversa non permessa (X= ; ≤X≤ salvo Normal): su p OPTN F1 è **VIEW** e le cifre non aprono la modifica | M | N `canInverse`; I `optnView` |
+| DS-53 | 18-7 | Inversa non permessa (X= ; ≤X≤ salvo Normal): su p OPTN F1 è **VIEW** e le cifre non aprono la modifica | M | N `inverseAll`; I `optnView` |
 | DS-54 | 18-7 | VIEW mostra il valore intero in una finestra | M | I `optnView` |
 | DS-55 | 18-8 | OPTN F2–F5 cambiano Tail dal grafico e ricalcolano (F5 solo per le discrete) | M | I `tailOnGraph` |
 | DS-56 | 18-3 | EXIT torna ai parametri, con i valori cambiati sul grafico | P | I `exitChain` |
@@ -208,7 +209,7 @@ confermare su una fx-CG50 (§9).
 
 | Voce | Pag. | Comportamento atteso | v1.31.0 | Test |
 |---|---|---|---|---|
-| DS-60 | 18-11 | Nessun grafico: Binomial con Numtrial ≥ 100 000 | M | N `graphLimits`; I `limits` |
+| DS-60 | 18-11 | Nessun grafico: Binomial con Numtrial ≥ 100 000 | M | N `graphLimits`; I `graphLimitsUi` |
 | DS-61 | 18-11 | … Binomial con 0 < p ≤ 0.00001 o 0.99999 ≤ p < 1 | M | N `graphLimits` |
 | DS-62 | 18-11 | … Normal con σ ≥ 1E10, o μ ≥ 1E10 o ≤ −1E10 | M | N `graphLimits` |
 | DS-63 | 18-11 | … Poisson con λ ≥ 1 000 | M | N `graphLimits` |
@@ -289,8 +290,9 @@ guida e nelle note di rilascio. Non contano per la parità.
   rapporto tra termini vicini partendo dal lato più corto.
 - **Q2 — Chi lo usa.** Sulla Plus `calc_library` chiama questo motore: Distribution,
   Statistics, Run-Matrix, Spreadsheet e Program danno lo stesso numero (D-2).
-- **Q3 — Pico 2 W.** Il motore è compilato solo sulla Plus; il ramo `#else` è il
-  codice di oggi, nello stesso ordine (D-4).
+- **Q3 — Pico 2 W.** Risposta a D-4: il motore è **lo stesso sulle due schede**
+  (`dist_math.cpp` nel nucleo comune), chiamato da `statistics.cpp` e
+  `calc_library.cpp`; niente rami `#if`, nessuna funzione nuova sul Pico 2 W.
 - **Q4 — Modalità.** Nucleo puro `fx::dmode` (stato, campi, formula, modello del
   grafico, tabella) e controller diviso in tre sorgenti; `graph_view` per griglia,
   assi e curva.
@@ -349,7 +351,11 @@ guida e nelle note di rilascio. Non contano per la parità.
 
 ## 10. Domande per il proprietario
 
-Una sola richiesta, prima della fase 2.
+Una sola richiesta, prima della fase 2. **Risposte del proprietario (29 dicembre
+2026)**: approvate tutte le proposte tranne **D-4**: gli errori del nucleo si
+correggono **anche sul Raspberry Pi Pico 2 W**. L'immagine del Pico 2 W cambia
+quindi solo per questa correzione approvata (nessuna funzione, schermata o modalità
+nuova).
 
 | # | Domanda | Proposta |
 |---|---|---|

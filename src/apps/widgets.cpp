@@ -368,12 +368,16 @@ void FileDialog::draw(gfx::Canvas& c) const {
 // DRAW dei test, modalita' Distribution): curva, aree evidenziate, punto, testo.
 #include "apps.hpp"
 #include "dist_core.hpp"
+#include "graph_view.hpp"
 namespace fx::app {
 void drawDistributionGraph(gfx::Canvas& c, gfx::Rect a, const dist::GraphModel& g, const std::vector<std::string>& lines) {
     using namespace ui::theme;
-    if (!g.available || !(g.xmax > g.xmin) || !(g.ymax > 0)) return;
+    const double ymin = g.window ? g.ymin : -g.ymax * 0.06;
+    if (!g.available || !(g.xmax > g.xmin) || !(g.ymax > ymin) || (!g.window && !(g.ymax > 0))) return;
     c.setClip(a);
-    const double ymin = -g.ymax * 0.06;
+    // v1.32.0: GphColor (6-51); Blue sono i colori di prima.
+    const std::uint16_t line = g.color ? graphview::lineColor(g.color) : Accent;
+    const std::uint16_t fill = g.color ? gfx::Canvas::blend(0xFFFF, line, 190) : SelectSoft, edge = g.color ? line : Select;
     auto sx = [&](double x) { return a.x + static_cast<int>(std::lround(std::clamp((x - g.xmin) / (g.xmax - g.xmin), -10.0, 10.0) * (a.w - 1))); };
     auto sy = [&](double y) { return a.y + a.h - 1 - static_cast<int>(std::lround(std::clamp((y - ymin) / (g.ymax - ymin), -10.0, 10.0) * (a.h - 1))); };
     const int axisY = sy(0);
@@ -386,7 +390,7 @@ void drawDistributionGraph(gfx::Canvas& c, gfx::Rect a, const dist::GraphModel& 
         for (const auto& r : g.areas) in = in || (xv >= r.first && xv <= r.second);
         if (!in) continue;
         const int y = sy(dist::density(g, xv));
-        if (y < axisY) c.vLine(x, y, axisY - y, SelectSoft);
+        if (y < axisY) c.vLine(x, y, axisY - y, fill);
     }
     int px = 0, py = 0;
     bool prev = false;
@@ -395,14 +399,14 @@ void drawDistributionGraph(gfx::Canvas& c, gfx::Rect a, const dist::GraphModel& 
         const double d = dist::density(g, xv);
         if (!std::isfinite(d)) { prev = false; continue; }
         const int y = sy(d);
-        if (prev) c.line(px, py, x, y, Accent);
+        if (prev) c.line(px, py, x, y, line);
         px = x; py = y; prev = true;
     }
     for (const auto& r : g.areas) {
-        if (std::isfinite(r.first) && r.first >= g.xmin && r.first <= g.xmax) c.vLine(sx(r.first), sy(dist::density(g, r.first)), axisY - sy(dist::density(g, r.first)), Select);
-        if (std::isfinite(r.second) && r.second >= g.xmin && r.second <= g.xmax) c.vLine(sx(r.second), sy(dist::density(g, r.second)), axisY - sy(dist::density(g, r.second)), Select);
+        if (std::isfinite(r.first) && r.first >= g.xmin && r.first <= g.xmax) c.vLine(sx(r.first), sy(dist::density(g, r.first)), axisY - sy(dist::density(g, r.first)), edge);
+        if (std::isfinite(r.second) && r.second >= g.xmin && r.second <= g.xmax) c.vLine(sx(r.second), sy(dist::density(g, r.second)), axisY - sy(dist::density(g, r.second)), edge);
     }
-    if (g.hasMark) {
+    if (g.hasMark || g.pcal) {
         const int X = sx(g.markX), Y = sy(g.markY);
         c.vLine(X, Y, axisY - Y, Error);
         c.circle(X, Y, 2, Error, true);
@@ -410,6 +414,17 @@ void drawDistributionGraph(gfx::Canvas& c, gfx::Rect a, const dist::GraphModel& 
     int y = a.y + 4;
     for (const std::string& l : lines) { ui::textRight(c, a.x + a.w - 6, y, l.c_str(), Ink, font::Face::Small); y += 14; }
     c.resetClip();
+}
+// v1.32.0: avviso delle inverse discrete (6-60): x con l'area e con l'area diminuita.
+void drawInverseWarning(gfx::Canvas& c, const dist::InverseCheck& w, const DisplayFormat& f) {
+    using namespace ui::theme;
+    const gfx::Rect r{40, 84, ui::ScreenW - 80, 132};
+    ui::panel(c, r, Bg, Error);
+    c.rect(r.x + 1, r.y + 1, r.w - 2, 20, Error, true);
+    ui::textCenter(c, ui::ScreenW / 2, r.y + 3, "WARNING!", 0xFFFF);
+    const std::string rows[] = {" Area:" + formatReal(w.area, f), " xInv:" + formatReal(w.xInv, f), " Area-" + formatReal(w.unit, f), "*xInv:" + formatReal(w.xLess, f)};
+    for (int i = 0; i < 4; ++i) ui::text(c, r.x + 16, r.y + 26 + i * 18, rows[i].c_str(), Ink);
+    ui::textCenter(c, ui::ScreenW / 2, r.y + 110, "Press:[EXIT]", Ink);
 }
 } // namespace fx::app
 #endif

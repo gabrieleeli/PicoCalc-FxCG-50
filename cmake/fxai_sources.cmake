@@ -55,6 +55,7 @@ set(FXAI_CORE_SOURCES
   ${FXAI_ROOT}/src/solvers.cpp
   ${FXAI_ROOT}/src/equation.cpp
   ${FXAI_ROOT}/src/statistics.cpp
+  ${FXAI_ROOT}/src/dist_math.cpp
   ${FXAI_ROOT}/src/app_registry.cpp
   ${FXAI_ROOT}/src/app_models.cpp
   ${FXAI_ROOT}/src/app_manager.cpp
@@ -194,7 +195,10 @@ fxai_feature(MODE PICTUREPLOT  BOARDS PICO_PLUS_2W SYMBOLS PicturePlotApp SOURCE
 # sul Pico 2 W congelato Statistics resta il codice della v1.16.0 (statistics_app.cpp).
 fxai_feature(SERVICE STATFULL  BOARDS PICO_PLUS_2W SYMBOLS FitTask AnovaTask StatPlusView
   SOURCES src/stat_engine.cpp src/dist_core.cpp src/apps/statistics_plus_app.cpp src/apps/stat_plot.cpp)
-fxai_feature(MODE DISTRIBUTION BOARDS PICO_PLUS_2W SYMBOLS DistributionApp SOURCES src/distribution.cpp src/apps/distribution_app.cpp)
+# v1.32.0: Distribution alla parita' del capitolo 18 (controller in tre sorgenti) e il componente
+# comune di sfondo, PICTURE, Fade I/O e BGV-WIN (graph_pictures.cpp).
+fxai_feature(MODE DISTRIBUTION BOARDS PICO_PLUS_2W SYMBOLS DistributionApp GraphPictures
+  SOURCES src/distribution.cpp src/apps/distribution_app.cpp src/apps/distribution_functions.cpp src/apps/distribution_view.cpp src/apps/graph_pictures.cpp)
 # v1.22.1: CONVERSION completo (dal branch della v1.14.0 mai unito): l'unica tabella
 # delle unita' (units.cpp, letta anche da OPTN › CONVERT e da valore[da]▶[a] di
 # Run-Matrix), le conversioni di formato e il controller nuovo, solo sulla
@@ -298,6 +302,7 @@ set(FXAI_PLUS_UI_SIZE_SOURCES
   ${FXAI_ROOT}/src/apps/run_matrix_app.cpp ${FXAI_ROOT}/src/apps/graph_app.cpp ${FXAI_ROOT}/src/apps/graph3d_app.cpp
   ${FXAI_ROOT}/src/apps/equation_app.cpp ${FXAI_ROOT}/src/apps/matrix_editor.cpp ${FXAI_ROOT}/src/apps/link_app.cpp
   ${FXAI_ROOT}/src/apps/financial_app.cpp ${FXAI_ROOT}/src/apps/picture_plot_app.cpp ${FXAI_ROOT}/src/apps/distribution_app.cpp
+  ${FXAI_ROOT}/src/apps/distribution_functions.cpp ${FXAI_ROOT}/src/apps/graph_pictures.cpp
   ${FXAI_ROOT}/src/apps/dyna_app.cpp ${FXAI_ROOT}/src/apps/recursion_app.cpp ${FXAI_ROOT}/src/apps/spreadsheet_app.cpp
   ${FXAI_ROOT}/src/apps/spreadsheet_forms.cpp ${FXAI_ROOT}/src/apps/spreadsheet_view.cpp
   # v1.30.0: lista dei file, Plot List e moduli di Picture Plot (AXTRANS, che disegna, resta a -O2)

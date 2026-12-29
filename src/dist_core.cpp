@@ -1,9 +1,12 @@
 // Nucleo delle distribuzioni (v1.18.0, solo Pimoroni Pico Plus 2 W): vedi dist_core.hpp.
 #include "dist_core.hpp"
 #include "calc_library.hpp"
+#include "dist_math.hpp"
 #include "expression.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <limits>
 
 namespace fx::dist {
@@ -66,7 +69,7 @@ std::vector<ParamSpec> paramSpecs(Kind k) {
     case Family::T: case Family::Chi: args.push_back({"df", 1}); break;
     case Family::F: args.push_back({"n:df", 1}); args.push_back({"d:df", 10}); break;
     case Family::Binomial: args.push_back({"Numtrial", 10}); args.push_back({"p", 0.5}); break;
-    case Family::Poisson: args.push_back({"\xCE\xBC", 1}); break;
+    case Family::Poisson: args.push_back({"\xCE\xBB", 1}); break;   // v1.32.0: Î» (6-60), prima Î¼
     case Family::Geometric: args.push_back({"p", 0.5}); break;
     case Family::Hypergeometric: args.push_back({"n", 5}); args.push_back({"M", 10}); args.push_back({"N", 20}); break;
     default: break;
@@ -76,8 +79,25 @@ std::vector<ParamSpec> paramSpecs(Kind k) {
 std::size_t argCount(Kind k) noexcept { return k.func == Func::CD ? 2 : 1; }
 bool hasTail(Kind k) noexcept { return k.family == Family::Normal && k.func == Func::Inv; }
 std::vector<const char*> listLabels(Kind k) {
-    if (k.func == Func::CD) return continuous(k.family) ? std::vector<const char*>{"Lower List", "Upper List"} : std::vector<const char*>{"Upper List"};
+    if (k.func == Func::CD) return {"L.List", "U.List"};
     return {k.func == Func::Inv ? "Area List" : "List"};
+}
+bool lowerListOptional(Kind k) noexcept { return k.func == Func::CD && !continuous(k.family); }
+bool hasInverseCheck(Kind k) noexcept { return k.func == Func::Inv && !continuous(k.family); }
+InverseCheck checkInverse(Kind k, const Input& in, double xInv) {
+    InverseCheck c;
+    if (!hasInverseCheck(k) || in.values.empty()) return c;
+    c.area = in.values[0];
+    c.xInv = c.xLess = xInv;
+    // Cifre decimali scritte (al piu' dieci, come sullo schermo).
+    double unit = 0.1;
+    for (int d = 1; d < 10 && std::abs(c.area / unit - std::round(c.area / unit)) > 1e-10 * std::abs(c.area / unit); ++d) unit /= 10;
+    c.unit = unit;
+    Input less = in;
+    less.values[0] = std::max(0.0, c.area - unit);
+    c.xLess = compute(k, less).main;
+    c.differs = c.xLess != c.xInv;
+    return c;
 }
 
 namespace {
@@ -113,11 +133,10 @@ Result computeImpl(Kind k, const Input& in) {
     const double* p = v.data() + a;                        // parametri della distribuzione
     if (k.func == Func::CD) need(v[0] <= v[1], "Argument ERROR: Lower <= Upper");
     // CD discreta P(Lower <= X <= Upper) = CD(Upper) - CD(Lower - 1).
-    auto discreteRange = [&](auto&& cd) {
-        const double hi = std::floor(std::min(v[1], 1e15)), lo = std::ceil(std::max(v[0], -1e15));
-        if (hi < lo) return 0.0;
-        const double up = cd(hi), down = lo - 1 >= 0 ? cd(lo - 1) : 0.0;
-        return std::clamp(up - down, 0.0, 1.0);
+    // v1.32.0: dalle due code (dist_math), senza perdere cifre nelle code alte.
+    auto discreteRange = [&](auto&& tails) {
+        const double hi = std::floor(v[1]), lo = std::ceil(v[0]);
+        return hi < lo ? 0.0 : distmath::between(tails(lo - 1), tails(hi));
     };
     switch (k.family) {
     case Family::Normal:
@@ -153,22 +172,22 @@ Result computeImpl(Kind k, const Input& in) {
         break;
     case Family::Binomial:
         if (k.func == Func::PD) put("p", calclib::binomialPD(v[0], p[0], p[1]), stats::VDistP);
-        else if (k.func == Func::CD) { (void)calclib::binomialPD(0, p[0], p[1]); put("p", discreteRange([&](double x) { return calclib::binomialCD(x, p[0], p[1]); }), stats::VDistP); }
+        else if (k.func == Func::CD) { (void)calclib::binomialPD(0, p[0], p[1]); put("p", discreteRange([&](double x) { return distmath::binomialTails(x, p[0], p[1]); }), stats::VDistP); }
         else put("xInv", calclib::invBinomialCD(v[0], p[0], p[1]), stats::VXInv);
         break;
     case Family::Poisson:
         if (k.func == Func::PD) put("p", calclib::poissonPD(v[0], p[0]), stats::VDistP);
-        else if (k.func == Func::CD) { (void)calclib::poissonPD(0, p[0]); put("p", discreteRange([&](double x) { return calclib::poissonCD(x, p[0]); }), stats::VDistP); }
+        else if (k.func == Func::CD) { (void)calclib::poissonPD(0, p[0]); put("p", discreteRange([&](double x) { return distmath::poissonTails(x, p[0]); }), stats::VDistP); }
         else put("xInv", calclib::invPoissonCD(v[0], p[0]), stats::VXInv);
         break;
     case Family::Geometric:
         if (k.func == Func::PD) put("p", calclib::geoPD(v[0], p[0]), stats::VDistP);
-        else if (k.func == Func::CD) { (void)calclib::geoPD(1, p[0]); put("p", discreteRange([&](double x) { return calclib::geoCD(x, p[0]); }), stats::VDistP); }
+        else if (k.func == Func::CD) { (void)calclib::geoPD(1, p[0]); put("p", discreteRange([&](double x) { return distmath::geometricTails(x, p[0]); }), stats::VDistP); }
         else put("xInv", calclib::invGeoCD(v[0], p[0]), stats::VXInv);
         break;
     case Family::Hypergeometric:
         if (k.func == Func::PD) put("p", calclib::hypergeoPD(v[0], p[0], p[1], p[2]), stats::VDistP);
-        else if (k.func == Func::CD) { (void)calclib::hypergeoPD(0, p[0], p[1], p[2]); put("p", discreteRange([&](double x) { return calclib::hypergeoCD(x, p[0], p[1], p[2]); }), stats::VDistP); }
+        else if (k.func == Func::CD) { (void)calclib::hypergeoPD(0, p[0], p[1], p[2]); put("p", discreteRange([&](double x) { return distmath::hypergeometricTails(x, p[0], p[1], p[2]); }), stats::VDistP); }
         else put("xInv", calclib::invHypergeoCD(v[0], p[0], p[1], p[2]), stats::VXInv);
         break;
     default: throw MathError("Argument ERROR: distribuzione");
@@ -186,12 +205,12 @@ ListTask::ListTask(Kind k, Input base, std::vector<double> first, std::vector<do
     : k_(k), base_(std::move(base)), first_(std::move(first)), second_(std::move(second)) {
     if (first_.empty()) throw DimensionError("Dimension ERROR: lista vuota");
     need(!(hasTail(k_) && base_.tail == Tail::Central), "Argument ERROR: Tail Central solo con Data: Variable");
-    const bool twoLists = k_.func == Func::CD && continuous(k_.family);
-    if (twoLists && second_.size() != first_.size()) throw DimensionError("Dimension ERROR: Lower List e Upper List di lunghezza diversa");
+    const bool twoLists = k_.func == Func::CD && (continuous(k_.family) || !second_.empty());
+    if (twoLists && second_.size() != first_.size()) throw DimensionError("Dimension ERROR: L.List e U.List di lunghezza diversa");
     out_.reserve(first_.size());
 }
 bool ListTask::step(step::Budget& budget) {
-    const bool twoLists = k_.func == Func::CD && continuous(k_.family);
+    const bool twoLists = k_.func == Func::CD && (continuous(k_.family) || !second_.empty());
     while (next_ < first_.size()) {
         Input in = base_;
         if (k_.func == Func::CD) {
@@ -199,7 +218,12 @@ bool ListTask::step(step::Budget& budget) {
             else { in.values[0] = 0; in.values[1] = first_[next_]; }     // fx-CG50: U.List con Lower 0
         } else in.values[0] = first_[next_];
         try {
-            out_.push_back(compute(k_, in).main);
+            const Result r = compute(k_, in);
+            out_.push_back(r.main);
+            for (std::size_t c = 1; c < r.rows.size(); ++c) {
+                if (extra_.size() < c) extra_.emplace_back(r.rows[c].first, std::vector<double>{});
+                extra_[c - 1].second.push_back(r.rows[c].second);
+            }
         } catch (const MathError& e) {
             // L'elemento fuori dominio e' indicato nel messaggio (fx-CG50: errore con il dato).
             throw MathError(std::string(e.what()) + " (elemento " + std::to_string(next_ + 1) + ")");
@@ -216,6 +240,40 @@ std::vector<double> computeList(Kind k, const Input& base, const std::vector<dou
     return t.results();
 }
 
+std::string fieldText(double v) {
+    constexpr std::size_t Width = 6;
+    if (std::isnan(v)) return "ERROR";
+    if (std::isinf(v)) return v < 0 ? "-9.E99" : "9.9E99";
+    // Dodici cifre significative (la calcolatrice ne tiene quindici), poi il taglio:
+    // 0.96875 -> 0.9687 come nel manuale, ma 0.79999999999999993 -> 0.8.
+    char e[40];
+    std::snprintf(e, sizeof e, "%.11e", v);
+    const double r = std::strtod(e, nullptr);
+    if (r == 0) return "0";
+    const bool neg = r < 0;
+    const int exp10 = std::atoi(std::string(e).substr(std::string(e).find('e') + 1).c_str());
+    std::string digits;
+    for (const char* c = e; *c && *c != 'e'; ++c) if (*c >= '0' && *c <= '9') digits += *c;
+    auto trim = [](std::string t) {
+        if (t.find('.') != std::string::npos) {
+            while (t.back() == '0') t.pop_back();
+            if (t.back() == '.') t.pop_back();
+        }
+        return t;
+    };
+    const std::size_t room = Width - (neg ? 1 : 0);
+    if (exp10 >= -2 && exp10 < static_cast<int>(room)) {
+        std::string t;
+        if (exp10 < 0) t = "0." + std::string(static_cast<std::size_t>(-exp10 - 1), '0') + digits;
+        else t = digits.substr(0, static_cast<std::size_t>(exp10) + 1) + "." + digits.substr(static_cast<std::size_t>(exp10) + 1);
+        t = trim(t.substr(0, room));
+        return (neg ? "-" : "") + t;
+    }
+    const std::string tail = "E" + std::to_string(exp10);
+    std::string m = digits.substr(0, 1) + "." + digits.substr(1);
+    m = trim(m.substr(0, room > tail.size() ? room - tail.size() : 1));
+    return (neg ? "-" : "") + m + tail;
+}
 // ---------------------------------------------------------------- grafico
 double density(const GraphModel& g, double x) noexcept {
     try {
@@ -285,6 +343,9 @@ GraphModel graphModel(Kind k, const Input& in, const Result& r) {
     if (k.func == Func::CD) expand(g, bound(v[0]));
     finishFrame(g);
     return g;
+}
+void useWindow(GraphModel& g, double xmin, double xmax, double ymin, double ymax) noexcept {
+    g.xmin = xmin; g.xmax = xmax; g.ymin = ymin; g.ymax = ymax; g.window = true;
 }
 GraphModel testGraph(const stats::Outcome& o) {
     GraphModel g;

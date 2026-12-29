@@ -373,13 +373,19 @@ int main() {
             const AppInfo& st = appInfo(AppId::Statistics);
             CHECK(st.status == AppStatus::Available && (st.services & service::ModeShell) && (st.services & service::StepTask) && (st.data & data::StatData));
             CHECK(static_cast<std::size_t>(AppId::Distribution) == AppCount - 1 && std::string(appInfo(AppId::Distribution).key) == "O");
-            ::testutil::report(appInfo(AppId::Distribution).status == AppStatus::Base || !modeCompiled(AppId::Distribution), "v1.18.0 Distribution e' Base", "Distribution", 0, "Plus");
+            ::testutil::report((appInfo(AppId::Distribution).status == AppStatus::Available && appInfo(AppId::Distribution).missing == nullptr) || !modeCompiled(AppId::Distribution),
+                               "v1.32.0 Distribution e' Available", "Distribution", 0, "Plus");
             const std::string distCore = codeOnly(readFile("src/dist_core.cpp"));
             CHECK(distCore.find("calclib::normCD(") != std::string::npos && distCore.find("calclib::invHypergeoCD(") != std::string::npos);
             CHECK(codeOnly(readFile("src/apps/statistics_plus_app.cpp")).find("dist::compute(") != std::string::npos);
-            CHECK(codeOnly(readFile("src/apps/distribution_app.cpp")).find("dist::compute(") != std::string::npos);
+            CHECK(codeOnly(readFile("src/apps/distribution_functions.cpp")).find("dist::compute(") != std::string::npos);
+            // v1.32.0: un solo motore numerico (dist_math) sotto statistics, calc_library, dist_core e Distribution.
+            for (const char* src : {"src/statistics.cpp", "src/calc_library.cpp", "src/dist_core.cpp", "src/distribution.cpp", "src/stat_engine.cpp"})
+                ::testutil::report(codeOnly(readFile(src)).find("distmath::") != std::string::npos, "densita' e code da dist_math", src, 0, "distmath");
+            for (const char* src : {"src/apps/distribution_app.cpp", "src/apps/distribution_view.cpp", "src/apps/distribution_functions.cpp"})
+                ::testutil::report(codeOnly(readFile(src)).find("distmath::") == std::string::npos, "Distribution: calcoli solo nel nucleo", src, 0, "distmath");
             // Le funzioni di distribuzione non sono riscritte nei controller.
-            for (const char* src : {"src/apps/statistics_plus_app.cpp", "src/apps/distribution_app.cpp", "src/apps/stat_plot.cpp"})
+            for (const char* src : {"src/apps/statistics_plus_app.cpp", "src/apps/distribution_app.cpp", "src/apps/distribution_view.cpp", "src/apps/distribution_functions.cpp", "src/apps/stat_plot.cpp"})
                 ::testutil::report(codeOnly(readFile(src)).find("calclib::") == std::string::npos, "DIST solo da dist_core", src, 0, "calclib");
             // statistics_app.cpp: sulla Plus il codice della v1.16.0 e' tutto nell'#else.
             const std::string old = readFile("src/apps/statistics_app.cpp");
@@ -783,6 +789,35 @@ int main() {
             }
         }
         CHECK(rows == 180 && cases > 200);
+    }
+    // v1.32.0: lo stesso controllo per la tabella DS di Distribution (N = distribution_test,
+    // I = distribution_flow_test, MM = i due test di Memory).
+    {
+        const std::string report = readFile("docs/reports/ANALISI_FONTI_v1.32.0.md");
+        const std::string core = readFile("tests/distribution_test.cpp"), flow = readFile("tests/distribution_flow_test.cpp"), memory = readFile("tests/memory_manager_test.cpp");
+        std::size_t rows = 0, cases = 0;
+        std::stringstream in(report);
+        for (std::string line; std::getline(in, line);) {
+            if (line.rfind("| DS-", 0) != 0) continue;
+            ++rows;
+            const std::size_t end = line.find_last_not_of(" |\r"), cell = line.rfind(" | ", end);
+            const std::string tests = line.substr(cell + 3, end - cell - 2);
+            const std::string* code = nullptr;
+            for (std::size_t i = 0; i < tests.size(); ++i) {
+                if (tests.compare(i, 3, "N `") == 0) code = &core;
+                else if (tests.compare(i, 3, "I `") == 0) code = &flow;
+                else if (tests.compare(i, 4, "MM `") == 0) code = &memory;
+                if (tests[i] != '`') continue;
+                const std::size_t close = tests.find('`', i + 1);
+                const std::string name = tests.substr(i + 1, close - i - 1);
+                i = close;
+                if (!code || name.find("_test") != std::string::npos) { code = nullptr; continue; }
+                ::testutil::report(code->find("void " + name + "(") != std::string::npos && code->find(name + "(", code->find("int main(")) != std::string::npos,
+                                   "caso della tabella di parita' DS", line.substr(2, 5).c_str(), 0, name);
+                ++cases;
+            }
+        }
+        CHECK(rows == 81 && cases > 90);
     }
 #endif
     // ---------------------------------------------------------------- v1.23.0: che cosa va dove

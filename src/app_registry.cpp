@@ -70,7 +70,7 @@ const char* const kSrcGeometry[] = {"src/apps/geometry_app.cpp", "src/apps/geome
                                     nullptr};   // v1.25.0: nucleo analitico, Formule, coniche
 const char* const kSrcPicturePlot[] = {"src/apps/picture_plot_app.cpp", "src/apps/picture_plot_list.cpp", "src/apps/picture_plot_axtrans.cpp", "src/picture_plot.cpp", "src/picture_plot_file.cpp", nullptr};
 const char* const kSrcPython[] = {"src/apps/python_app.cpp", "src/python_port.cpp", "src/python_modules.cpp", "src/python_files.cpp", nullptr};
-const char* const kSrcDistribution[] = {"src/apps/distribution_app.cpp", "src/distribution.cpp", nullptr};
+const char* const kSrcDistribution[] = {"src/apps/distribution_app.cpp", "src/apps/distribution_view.cpp", "src/apps/distribution_functions.cpp", "src/apps/graph_pictures.cpp", "src/distribution.cpp", nullptr};
 constexpr AppStatus BaseStatus = AppStatus::Base;
 #else
 #define FXAI_SRC(name) nullptr
@@ -345,11 +345,12 @@ constexpr AppInfo kApps[AppCount] = {
     {AppId::Symbols, "Symbols", "N", rgb888To565(130, 60, 170), AppStatus::Available,
      "Guida di simboli e funzioni", nullptr, s::Widgets | s::Help, 0, 0, kSymbolsSrc},
 #if FXAI_BOARD_PICO_PLUS_2W
-    // v1.18.0 (cap. 18): modalita' Base sul nucleo delle distribuzioni condiviso con il DIST di Statistics.
-    {AppId::Distribution, "Distribution", "O", rgb888To565(210, 100, 40), BaseStatus,
-     "Distribuzioni Normale, t, chi^2, F, Binomiale, Poisson, Geometrica, Ipergeometrica: PD, CD e inverse con Data Variable o List, risultato in Ans o ListAns e Save Res, grafico con l'area per le continue; stesso nucleo (dist_core) del DIST di Statistics",
-     "Base v1.18.0: mancano per la parita' (cap. 18) lo schermo diviso grafico/parametri con l'aggiornamento dal vivo, lo spostamento dei limiti con il cursore sul grafico, la tabella dei valori della distribuzione e le strisce di eActivity.",
-     s::Expression | Ui | s::Stats | s::Storage | Shell | s::StepTask | Core, d::Settings | d::Memory | d::Lists | d::Distribution, 0, FXAI_SRC(Distribution), Plus},
+    // v1.18.0 (cap. 18): Base sul nucleo delle distribuzioni condiviso con il DIST di Statistics; v1.32.0: parita' completa (DS-01...DS-81).
+    {AppId::Distribution, "Distribution", "O", rgb888To565(210, 100, 40), AppStatus::Available,
+     "Otto distribuzioni (Binomial, Normal, Poisson, Geometric, Hypergeometric, Student-t, chi^2, F) con quattro Tail, grafico con la formula modificabile (ricalcolo e calcolo inverso), "
+     "colori, SET UP, sfondo, PICTURE; estensioni: anteprima mentre si scrive, limiti con il cursore, tabella dei valori, striscia di eActivity e le 24 funzioni P.D, C.D e inverse con Data List",
+     nullptr,
+     s::Expression | Ui | s::Stats | s::Storage | s::GraphCore | s::Files | Shell | s::StepTask | Core, d::Settings | d::Memory | d::Lists | d::Graph | d::Distribution, 0, FXAI_SRC(Distribution), Plus},
 #endif
 };
 
@@ -364,9 +365,9 @@ const char* const kHRender[] = {"math_renderer.hpp", nullptr};
 const char* const kHFormat[] = {"number_format.hpp", nullptr};
 const char* const kHSolvers[] = {"solvers.hpp", nullptr};
 #if FXAI_BOARD_PICO_PLUS_2W
-const char* const kHStats[] = {"statistics.hpp", "stat_engine.hpp", "dist_core.hpp", nullptr};   // v1.18.0
+const char* const kHStats[] = {"statistics.hpp", "stat_engine.hpp", "dist_core.hpp", "dist_math.hpp", nullptr};   // v1.18.0; dist_math v1.32.0
 #else
-const char* const kHStats[] = {"statistics.hpp", nullptr};
+const char* const kHStats[] = {"statistics.hpp", "dist_math.hpp", nullptr};
 #endif
 const char* const kHMathCore[] = {"math_engine.hpp", "limits.hpp", nullptr};
 const char* const kHWidgets[] = {"ui_kit.hpp", "app_widgets.hpp", "graphics_engine.hpp", "font_renderer.hpp", nullptr};
@@ -412,7 +413,7 @@ const char* const kHEActivity[] = {"eactivity.hpp", "limits.hpp", nullptr};
 // v1.17.0: tutti i nuclei delle modalita' Base (l'architecture_test permette a
 // ogni modalita' solo il proprio, modeCoreHeaders).
 const char* const kHModeCore[] = {"spreadsheet.hpp", "dyna.hpp", "recursion.hpp", "conic.hpp", "program_mode.hpp", "financial.hpp",
-                                  "link_protocol.hpp", "geometry.hpp", "picture_plot.hpp", "python_port.hpp", "python_files.hpp", "distribution.hpp", "mode_codec.hpp", "limits.hpp",
+                                  "link_protocol.hpp", "geometry.hpp", "picture_plot.hpp", "python_port.hpp", "python_files.hpp", "distribution.hpp", "graph_pictures.hpp", "mode_codec.hpp", "limits.hpp",
                                   // v1.31.0: Memory, System e Link
                                   "main_memory.hpp", "storage_browser.hpp", "system_state.hpp", "system_manager.hpp", "power_policy.hpp", "link_session.hpp",
                                   "usb_disk.hpp", "exam_mode.hpp", "memory_browser.hpp", "plus_services.hpp", "ui_language.hpp", nullptr};
@@ -564,7 +565,7 @@ const char* const* modeCoreHeaders(AppId id) noexcept {
     // v1.30.0: lo stato del controller in tre sorgenti (picture_plot_ui.hpp); i flipbook e i fotogrammi (pict.hpp).
     static const char* const pp[] = {"picture_plot.hpp", "picture_plot_ui.hpp", "pict.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
     static const char* const py[] = {"python_port.hpp", "python_files.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
-    static const char* const dm[] = {"distribution.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
+    static const char* const dm[] = {"distribution.hpp", "distribution_ui.hpp", "graph_pictures.hpp", "exam_mode.hpp", "ui_language.hpp", "mode_codec.hpp", "limits.hpp", nullptr};   // v1.32.0
     static const char* const none[] = {nullptr};
     switch (id) {
     case AppId::Spreadsheet: return sheet;

@@ -1,5 +1,6 @@
 // Libreria di funzioni di Run-Matrix (vedi calc_library.hpp).
 #include "calc_library.hpp"
+#include "dist_math.hpp"
 #if FXAI_SERVICE_PHYSCONST
 #include "physical_constants.hpp"
 #endif
@@ -58,49 +59,16 @@ const UnitInfo kUnits[] = {
 #endif
 
 // ---------------------------------------------------------------- distribuzioni
-// Inversa monotona per bisezione: il piu' piccolo x con cdf(x) >= target
-// (cdf crescente) su [lo, hi], allargando hi finche' serve.
-template <typename F> double bisectIncreasing(F cdf, double target, double lo, double hi) {
-    for (int k = 0; k < 200 && cdf(hi) < target; ++k) { lo = hi; hi = hi * 2 + 1; }
-    for (int k = 0; k < 200; ++k) {
-        const double mid = 0.5 * (lo + hi);
-        if (cdf(mid) < target) lo = mid; else hi = mid;
-        if (hi - lo <= 1e-13 * std::max(1.0, std::abs(mid))) break;
-    }
-    return 0.5 * (lo + hi);
-}
-// log C(n, k). v1.13.1 (E16): con n grande la differenza dei tre lgamma (circa
-// n·ln n) perdeva ~1E-5 (HypergeoPD oltre 1); con min(k, n-k) <= 64 il prodotto
-// si calcola direttamente, termine per termine.
-double logChoose(double n, double k) {
-    const double j = std::min(k, n - k);
-    if (j >= 0 && j <= 64) {
-        double s = 0;
-        for (double i = 1; i <= j; ++i) s += std::log((n - j + i) / i);
-        return s;
-    }
-    return std::lgamma(n + 1) - std::lgamma(k + 1) - std::lgamma(n - k + 1);
-}
+// v1.32.0: densita', code e quantili di dist_math.hpp (difetti N1-N7: chi^2 con
+// df grandi, code alte, HypergeoPD con argomenti grandi - A2 della v1.13.1).
 // Termini sommati al massimo da una funzione di ripartizione discreta (come il
 // limite n <= 1E6 di BinomialCD e x <= 1E6 di PoissonCD): il calcolo resta
 // limitato anche senza AC (v1.13.1, E02).
 constexpr double kMaxDiscreteTerms = 1e6;
-// Distribuzione discreta: il piu' piccolo intero x in [lo, hi) con CD(x) >= prob
-// (hi se nessuno). pd e' nulla sotto lo; CD(x) e' la somma di pd(lo..x) limitata
-// a 1, come in stats::binomialCd/poissonCd e hypergeoCD: la si accumula una sola
-// volta (v1.13.1, E03: ricalcolarla per ogni x costava O(x²), minuti sulla
-// PicoCalc), con le stesse somme nello stesso ordine, quindi lo stesso risultato.
-template <typename F> double discreteInverse(F pd, double prob, double lo, double hi) {
+// Il piu' piccolo intero x di [lo, hi] con CD(x) >= prob (0 per prob = 0).
+template <typename F> double discreteInverse(F tails, double prob, double lo, double hi) {
     need(prob >= 0 && prob <= 1, "0<=prob<=1");
-    // Tolleranza della calcolatrice sugli arrotondamenti delle somme.
-    const double target = prob - 1e-10;
-    if (target <= 0) return 0;                               // CD(0) >= 0: come la ricerca da 0
-    double sum = 0;
-    for (double x = lo; x < hi; ++x) {
-        sum += pd(x);
-        if (std::min(1.0, sum) >= target) return x;
-    }
-    return hi;
+    return prob <= 0 ? 0 : distmath::discreteQuantile(tails, prob, lo, hi);
 }
 
 #if !FXAI_MODE_FINANCIAL
@@ -187,70 +155,51 @@ double convertUnit(double value, const UnitInfo& from, const UnitInfo& to) {
 // ---------------------------------------------------------------- distribuzioni
 double normPD(double x, double sigma, double mu) { return stats::normalPd(x, sigma, mu); }
 double normCD(double lower, double upper, double sigma, double mu) { return stats::normalCd(lower, upper, sigma, mu); }
-// Quantile della normale standard raffinato con Newton sulla funzione di
-// ripartizione (precisione di ~1e-15 invece di ~1e-9 dell'approssimazione razionale).
-double standardQuantile(double p) {
-    double z = inverseNormalCdf(p, 0.0, 1.0);
-    for (int k = 0; k < 3; ++k) {
-        const double pdf = std::exp(-0.5 * z * z) / std::sqrt(2 * kPi);
-        if (pdf <= 0) break;
-        z -= (normalCdf(z) - p) / pdf;
-    }
-    return z;
-}
 double invNormCD(int tail, double area, double sigma, double mu) {
     need(area > 0 && area < 1 && sigma > 0, "0<Area<1, sigma>0");
-    return mu + sigma * standardQuantile(tail > 0 ? 1 - area : area);
+    return mu + sigma * distmath::normalQuantile(tail > 0 ? distmath::Tails{1 - area, area} : distmath::Tails{area, 1 - area});
 }
 void invNormCentral(double area, double sigma, double mu, double& lower, double& upper) {
     need(area > 0 && area < 1 && sigma > 0, "0<Area<1, sigma>0");
-    upper = mu + sigma * standardQuantile(0.5 + area / 2);
-    lower = 2 * mu - upper;
+    const double z = distmath::normalQuantile({0.5 + area / 2, (1 - area) / 2});
+    upper = mu + sigma * z;
+    lower = mu - sigma * z;
 }
 double tPD(double x, double df) {
     need(df > 0, "df>0");
-    return std::exp(std::lgamma((df + 1) / 2) - std::lgamma(df / 2)) / std::sqrt(df * kPi) * std::pow(1 + x * x / df, -(df + 1) / 2);
+    return distmath::studentPdf(x, df);
 }
 double tCD(double lower, double upper, double df) { return stats::tCd(lower, upper, df); }
 double invTCD(double area, double df) {
     need(area > 0 && area < 1 && df > 0, "0<Area<1, df>0");
-    // P(X >= x) = area: cdf(x) = 1 - area. v1.13.1 (E08): la distribuzione e'
-    // simmetrica (x(1 - area) = -x(area), x(0.5) = 0); si cerca la coda superiore
-    // da 0, allargando l'intervallo (prima [-1E4, 1E4] tagliava la coda inferiore).
-    if (area == 0.5) return 0;
-    if (area > 0.5) return -invTCD(1 - area, df);
-    auto cdf = [&](double v) { return stats::tCd(-std::numeric_limits<double>::infinity(), v, df); };
-    return bisectIncreasing(cdf, 1 - area, 0, 1e4);
+    return distmath::studentQuantile({1 - area, area}, df);   // P(X >= x) = area
 }
 double chiPD(double x, double df) {
     need(df > 0 && integral(df), "df intero >0");
     if (x <= 0) return 0;
-    return std::exp((df / 2 - 1) * std::log(x) - x / 2 - (df / 2) * std::log(2.0) - std::lgamma(df / 2));
+    return distmath::chiPdf(x, df);
 }
 double chiCD(double lower, double upper, double df) { need(integral(df), "df intero >0"); return stats::chiSquareCd(lower, upper, df); }
 double invChiCD(double area, double df) {
     need(area > 0 && area < 1 && df > 0 && integral(df), "0<Area<1, df intero >0");
-    auto cdf = [&](double v) { return stats::chiSquareCd(0, v, df); };
-    return bisectIncreasing(cdf, 1 - area, 0, df + 10);
+    return distmath::chiQuantile({1 - area, area}, df);
 }
 double fPD(double x, double n, double d) {
     need(n > 0 && d > 0 && integral(n) && integral(d), "gradi di liberta' interi >0");
     if (x <= 0) return 0;
-    const double lg = std::lgamma((n + d) / 2) - std::lgamma(n / 2) - std::lgamma(d / 2);
-    return std::exp(lg + (n / 2) * std::log(n / d) + (n / 2 - 1) * std::log(x) - ((n + d) / 2) * std::log1p(n * x / d));
+    return distmath::fPdf(x, n, d);
 }
 double fCD(double lower, double upper, double n, double d) { need(integral(n) && integral(d), "gradi di liberta' interi >0"); return stats::fCd(lower, upper, n, d); }
 double invFCD(double area, double n, double d) {
     need(area > 0 && area < 1 && n > 0 && d > 0 && integral(n) && integral(d), "0<Area<1, gradi di liberta' interi >0");
-    auto cdf = [&](double v) { return stats::fCd(0, v, n, d); };
-    return bisectIncreasing(cdf, 1 - area, 0, 10);
+    return distmath::fQuantile({1 - area, area}, n, d);
 }
 double binomialPD(double x, double n, double p) { return stats::binomialPd(x, n, p); }
 double binomialCD(double x, double n, double p) { return x < 0 ? 0 : stats::binomialCd(x, n, p); }
 double invBinomialCD(double prob, double n, double p) {
     need(integral(n) && n >= 0 && p >= 0 && p <= 1, "n intero >=0, 0<=p<=1");
     need(n <= 1e6, "n intero 0..1e6");                       // limite di BinomialCD
-    return discreteInverse([&](double x) { return stats::binomialPd(x, n, p); }, prob, 0, n);
+    return discreteInverse([&](double x) { return distmath::binomialTails(x, n, p); }, prob, 0, n);
 }
 double poissonPD(double x, double lambda) { return stats::poissonPd(x, lambda); }
 double poissonCD(double x, double lambda) { return x < 0 ? 0 : stats::poissonCd(x, lambda); }
@@ -258,7 +207,7 @@ double invPoissonCD(double prob, double lambda) {
     need(lambda > 0 && std::isfinite(lambda), "lambda>0");
     // Si cerca in [0, 1E6] (il limite di PoissonCD). v1.13.1 (E15): senza un x
     // valido si restituiva 1000000 (risultato errato per lambda grandi).
-    const double x = discreteInverse([&](double v) { return stats::poissonPd(v, lambda); }, prob, 0, kMaxDiscreteTerms + 1);
+    const double x = discreteInverse([&](double v) { return distmath::poissonTails(v, lambda); }, prob, 0, kMaxDiscreteTerms + 1);
     if (x > kMaxDiscreteTerms) argumentError("InvPoissonCD oltre 1E6 (lambda troppo grande)");
     return x;
 }
@@ -280,20 +229,18 @@ double invGeoCD(double prob, double p) {
     need(p > 0 && p <= 1 && prob >= 0 && prob <= 1, "0<=prob<=1, 0<p<=1");
     if (prob <= 0) return 1;
     if (p == 1 || prob >= 1) return p == 1 ? 1 : std::numeric_limits<double>::infinity();
-    // Il piu' piccolo x >= 1 con GeoCD(x) >= prob - 1E-10, dalla formula chiusa;
-    // pochi passi correggono gli arrotondamenti (oltre 2^53 x non cambia piu').
-    const double target = prob - 1e-10;
-    if (target <= 0) return 1;
-    double x = std::ceil(std::log1p(-target) / std::log1p(-p));
+    // Il piu' piccolo x >= 1 con GeoCD(x) >= prob, dalla formula chiusa; pochi
+    // passi correggono gli arrotondamenti (oltre 2^53 x non cambia piu').
+    double x = std::ceil(std::log1p(-prob * (1 - 1e-10)) / std::log1p(-p));
     if (!(x >= 1)) x = 1;
-    for (int k = 0; k < 64 && x > 1 && geoCD(x - 1, p) >= target; ++k) --x;
-    for (int k = 0; k < 64 && geoCD(x, p) < target; ++k) ++x;
+    for (int k = 0; k < 64 && x > 1 && distmath::lowerReaches(distmath::geometricTails(x - 1, p), prob); ++k) --x;
+    for (int k = 0; k < 64 && !distmath::lowerReaches(distmath::geometricTails(x, p), prob); ++k) ++x;
     return x;
 }
 double hypergeoPD(double x, double n, double m, double N) {
     need(integral(n) && integral(m) && integral(N) && n >= 1 && m >= 0 && N >= 1 && n <= N && m <= N, "n, M, N interi con n<=N, M<=N");
     if (!integral(x) || x < std::max(0.0, n + m - N) || x > std::min(n, m)) return 0;
-    return std::exp(logChoose(m, x) + logChoose(N - m, n - x) - logChoose(N, n));
+    return distmath::hypergeometricTerm(x, n, m, N);
 }
 double hypergeoCD(double x, double n, double m, double N) {
     (void)hypergeoPD(0, n, m, N);                            // Argument ERROR anche quando la somma e' vuota
@@ -302,19 +249,17 @@ double hypergeoCD(double x, double n, double m, double N) {
     // minuti o ore, senza AC).
     const double lo = std::max(0.0, n + m - N), top = std::min(std::floor(x), std::min(n, m));
     need(top - lo < kMaxDiscreteTerms, "HypergeoCD con al piu' 1E6 valori possibili");
-    double s = 0;
-    for (double k = lo; k <= top; ++k) s += hypergeoPD(k, n, m, N);
-    return std::min(1.0, s);
+    return distmath::hypergeometricTails(std::floor(x), n, m, N).lower;
 }
 double invHypergeoCD(double prob, double n, double m, double N) {
     (void)hypergeoPD(0, n, m, N);
     const double lo = std::max(0.0, n + m - N), hi = std::min(n, m);
     need(hi - lo < kMaxDiscreteTerms, "InvHypergeoCD con al piu' 1E6 valori possibili");
-    return discreteInverse([&](double x) { return hypergeoPD(x, n, m, N); }, prob, lo, hi);
+    return discreteInverse([&](double x) { return distmath::hypergeometricTails(x, n, m, N); }, prob, lo, hi);
 }
 double probP(double t) { return normalCdf(t); }
-double probQ(double t) { return normalCdf(std::abs(t)) - 0.5; }
-double probR(double t) { return 1 - normalCdf(t); }
+double probQ(double t) { return 0.5 * std::erf(std::abs(t) / std::sqrt(2.0)); }
+double probR(double t) { return distmath::normalTails(t).upper; }
 
 // ---------------------------------------------------------------- finanza
 #if FXAI_MODE_FINANCIAL

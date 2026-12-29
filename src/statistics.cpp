@@ -1,4 +1,5 @@
 #include "statistics.hpp"
+#include "dist_math.hpp"
 #include "expression.hpp"
 #include "math_engine.hpp"
 #include "number_format.hpp"
@@ -19,82 +20,21 @@ double medianOf(const std::vector<double>& s, std::size_t b, std::size_t e) {
     if (n == 0) return std::numeric_limits<double>::quiet_NaN();
     return n % 2 ? s[b + n / 2] : 0.5 * (s[b + n / 2 - 1] + s[b + n / 2]);
 }
-double betaCF(double a, double b, double x) {
-    const double eps = 3e-16, fpmin = 1e-300;
-    double qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
-    if (std::abs(d) < fpmin) d = fpmin;
-    d = 1 / d; double h = d;
-    for (int m = 1; m <= 300; ++m) {
-        const int m2 = 2 * m;
-        double aa = m * (b - m) * x / ((qam + m2) * (a + m2));
-        d = 1 + aa * d; if (std::abs(d) < fpmin) d = fpmin;
-        c = 1 + aa / c; if (std::abs(c) < fpmin) c = fpmin;
-        d = 1 / d; h *= d * c;
-        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
-        d = 1 + aa * d; if (std::abs(d) < fpmin) d = fpmin;
-        c = 1 + aa / c; if (std::abs(c) < fpmin) c = fpmin;
-        d = 1 / d; const double del = d * c; h *= del;
-        if (std::abs(del - 1) < eps) break;
-    }
-    return h;
-}
-double tLower(double t, double df) {
-    const double x = df / (df + t * t);
-    const double ib = regularizedBeta(x, df / 2, 0.5);
-    return t >= 0 ? 1 - 0.5 * ib : 0.5 * ib;
-}
-double chiLower(double x, double df) { return x <= 0 ? 0 : regularizedGammaP(df / 2, x / 2); }
-double fLower(double x, double d1, double d2) { return x <= 0 ? 0 : regularizedBeta(d1 * x / (d1 * x + d2), d1 / 2, d2 / 2); }
-double lowerOf(double v, double (*cdf)(double, double), double df) {
-    if (v == -std::numeric_limits<double>::infinity()) return 0;
-    if (v == std::numeric_limits<double>::infinity()) return 1;
-    return cdf(v, df);
-}
-double pFromTail(double cdfAtStat, int tail) {
-    if (tail < 0) return cdfAtStat;
-    if (tail > 0) return 1 - cdfAtStat;
-    return 2 * std::min(cdfAtStat, 1 - cdfAtStat);
-}
-// v1.13.1 (E08): la ricerca era limitata a [-1000, 1000] (df = 1 e C-Level oltre
-// 0.9997 davano un intervallo troppo stretto). La distribuzione e' simmetrica:
-// si cerca la coda superiore su [0, hi] allargando hi finche' serve.
-double tQuantile(double p, double df) {
-    if (p == 0.5) return 0;
-    if (p < 0.5) return -tQuantile(1 - p, df);
-    double lo = 0, hi = 1e3;
-    for (int k = 0; k < 1100 && tLower(hi, df) < p; ++k) { lo = hi; hi *= 2; }
-    for (int i = 0; i < 200; ++i) { const double m = 0.5 * (lo + hi); if (tLower(m, df) < p) lo = m; else hi = m; }
-    return 0.5 * (lo + hi);
+double pFromTails(const distmath::Tails& t, int tail) {
+    if (tail < 0) return t.lower;
+    if (tail > 0) return t.upper;
+    return 2 * std::min(t.lower, t.upper);
 }
 void validate(const std::vector<double>& v) { for (double d : v) need(std::isfinite(d), "Math ERROR: dato non finito"); }
 } // namespace
 
 double regularizedBeta(double x, double a, double b) {
     need(a > 0 && b > 0, "Argument ERROR: parametri beta");
-    if (x <= 0) return 0;
-    if (x >= 1) return 1;
-    const double bt = std::exp(std::lgamma(a + b) - std::lgamma(a) - std::lgamma(b) + a * std::log(x) + b * std::log1p(-x));
-    if (x < (a + 1) / (a + b + 2)) return bt * betaCF(a, b, x) / a;
-    return 1 - bt * betaCF(b, a, 1 - x) / b;
+    return distmath::betaTails(x, 1 - x, a, b).lower;
 }
 double regularizedGammaP(double a, double x) {
     need(a > 0, "Argument ERROR: parametro gamma");
-    if (x <= 0) return 0;
-    const double gln = std::lgamma(a);
-    if (x < a + 1) {     // series
-        double ap = a, del = 1 / a, sum = del;
-        for (int n = 0; n < 1000; ++n) { ap += 1; del *= x / ap; sum += del; if (std::abs(del) < std::abs(sum) * 1e-16) break; }
-        return sum * std::exp(-x + a * std::log(x) - gln);
-    }
-    double b = x + 1 - a, c = 1 / 1e-300, d = 1 / b, h = d;   // continued fraction (Lentz)
-    for (int i = 1; i < 1000; ++i) {
-        const double an = -i * (i - a); b += 2;
-        d = an * d + b; if (std::abs(d) < 1e-300) d = 1e-300;
-        c = b + an / c; if (std::abs(c) < 1e-300) c = 1e-300;
-        d = 1 / d; const double del = d * c; h *= del;
-        if (std::abs(del - 1) < 1e-16) break;
-    }
-    return 1 - std::exp(-x + a * std::log(x) - gln) * h;
+    return distmath::gammaTails(a, x).lower;
 }
 
 namespace {
@@ -297,45 +237,38 @@ Regression regress(RegType type, const std::vector<double>& xIn, const std::vect
 double normalPd(double x, double s, double m) { need(s > 0, "Argument ERROR: sigma>0"); return normalPdf(x, m, s); }
 double normalCd(double lo, double hi, double s, double m) {
     need(s > 0, "Argument ERROR: sigma>0"); need(lo <= hi, "Argument ERROR: Lower<=Upper");
-    auto cdf = [&](double v) { return std::isinf(v) ? (v < 0 ? 0.0 : 1.0) : normalCdf(v, m, s); };
-    return cdf(hi) - cdf(lo);
+    return distmath::between(distmath::normalTails((lo - m) / s), distmath::normalTails((hi - m) / s));
 }
-double inverseNormal(double a, double s, double m) { need(a > 0 && a < 1 && s > 0, "Argument ERROR: 0<Area<1, sigma>0"); return inverseNormalCdf(a, m, s); }
+double inverseNormal(double a, double s, double m) { need(a > 0 && a < 1 && s > 0, "Argument ERROR: 0<Area<1, sigma>0"); return m + s * distmath::normalQuantile({a, 1 - a}); }
 double binomialPd(double x, double n, double p) {
     need(n >= 0 && n == std::floor(n) && p >= 0 && p <= 1, "Argument ERROR: n intero >=0, 0<=p<=1");
     if (x < 0 || x > n || x != std::floor(x)) return 0;
-    if (p == 0) return x == 0 ? 1 : 0;
-    if (p == 1) return x == n ? 1 : 0;
-    return std::exp(std::lgamma(n + 1) - std::lgamma(x + 1) - std::lgamma(n - x + 1) + x * std::log(p) + (n - x) * std::log1p(-p));
+    return distmath::binomialTerm(x, n, p, 1 - p);
 }
 double binomialCd(double x, double n, double p) {
-    need(n >= 0 && n == std::floor(n) && n <= 1e6, "Argument ERROR: n intero 0..1e6");
-    double s = 0; const double top = std::min(std::floor(x), n);
-    for (double k = 0; k <= top; ++k) s += binomialPd(k, n, p);
-    return std::min(1.0, s);
+    need(n >= 0 && n == std::floor(n) && n <= 1e6 && p >= 0 && p <= 1, "Argument ERROR: n intero 0..1e6, 0<=p<=1");
+    return distmath::binomialTails(std::floor(x), n, p).lower;
 }
 double poissonPd(double x, double l) {
     need(l > 0 && std::isfinite(l), "Argument ERROR: lambda>0");
     if (x < 0 || x != std::floor(x)) return 0;
-    return std::exp(-l + x * std::log(l) - std::lgamma(x + 1));
+    return distmath::poissonTerm(x, l);
 }
 double poissonCd(double x, double l) {
-    need(l > 0 && x <= 1e6, "Argument ERROR: lambda>0");
-    double s = 0; for (double k = 0; k <= std::floor(x); ++k) s += poissonPd(k, l);
-    return std::min(1.0, s);
+    need(l > 0 && std::isfinite(l), "Argument ERROR: lambda>0");
+    return distmath::poissonTails(std::floor(x), l).lower;
 }
 double tCd(double lo, double hi, double df) {
     need(df > 0 && lo <= hi, "Argument ERROR: df>0, Lower<=Upper");
-    return lowerOf(hi, tLower, df) - lowerOf(lo, tLower, df);
+    return distmath::between(distmath::studentTails(lo, df), distmath::studentTails(hi, df));
 }
 double chiSquareCd(double lo, double hi, double df) {
     need(df > 0 && lo <= hi, "Argument ERROR: df>0, Lower<=Upper");
-    return lowerOf(hi, chiLower, df) - lowerOf(lo, chiLower, df);
+    return distmath::between(distmath::chiTails(lo, df), distmath::chiTails(hi, df));
 }
 double fCd(double lo, double hi, double d1, double d2) {
     need(d1 > 0 && d2 > 0 && lo <= hi, "Argument ERROR: df>0, Lower<=Upper");
-    auto cdf = [&](double v) { if (v == std::numeric_limits<double>::infinity()) return 1.0; if (v <= 0) return 0.0; return fLower(v, d1, d2); };
-    return cdf(hi) - cdf(lo);
+    return distmath::between(distmath::fTails(lo, d1, d2), distmath::fTails(hi, d1, d2));
 }
 
 TestResult zTest1(const std::vector<double>& x, double mu0, double sigma, int tail) {
@@ -343,7 +276,7 @@ TestResult zTest1(const std::vector<double>& x, double mu0, double sigma, int ta
     const auto o = oneVariable(x);
     TestResult t; t.n = o.n; t.mean = o.mean; t.sd = o.sampleSd;
     t.statistic = (o.mean - mu0) / (sigma / std::sqrt(o.n));
-    t.p = pFromTail(normalCdf(t.statistic), tail);
+    t.p = pFromTails(distmath::normalTails(t.statistic), tail);
     return t;
 }
 TestResult tTest1(const std::vector<double>& x, double mu0, int tail) {
@@ -352,19 +285,19 @@ TestResult tTest1(const std::vector<double>& x, double mu0, int tail) {
     need(o.sampleSd > 0, "Math ERROR: deviazione standard nulla");
     TestResult t; t.n = o.n; t.mean = o.mean; t.sd = o.sampleSd; t.df = o.n - 1;
     t.statistic = (o.mean - mu0) / (o.sampleSd / std::sqrt(o.n));
-    t.p = pFromTail(tLower(t.statistic, t.df), tail);
+    t.p = pFromTails(distmath::studentTails(t.statistic, t.df), tail);
     return t;
 }
 Interval zInterval(const std::vector<double>& x, double sigma, double level) {
     need(!x.empty() && sigma > 0 && level > 0 && level < 1, "Argument ERROR: 0<C-Level<1, sigma>0");
     const auto o = oneVariable(x);
-    const double z = inverseNormalCdf(1 - (1 - level) / 2), h = z * sigma / std::sqrt(o.n);
+    const double z = distmath::normalQuantile({1 - (1 - level) / 2, (1 - level) / 2}), h = z * sigma / std::sqrt(o.n);
     return {o.mean - h, o.mean + h, o.mean, o.n};
 }
 Interval tInterval(const std::vector<double>& x, double level) {
     need(x.size() >= 2 && level > 0 && level < 1, "Argument ERROR: almeno 2 dati, 0<C-Level<1");
     const auto o = oneVariable(x);
-    const double t = tQuantile(1 - (1 - level) / 2, o.n - 1), h = t * o.sampleSd / std::sqrt(o.n);
+    const double t = distmath::studentQuantile({1 - (1 - level) / 2, (1 - level) / 2}, o.n - 1), h = t * o.sampleSd / std::sqrt(o.n);
     return {o.mean - h, o.mean + h, o.mean, o.n};
 }
 } // namespace fx::stats

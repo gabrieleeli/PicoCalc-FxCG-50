@@ -33,7 +33,7 @@ using Screen = StatisticsApp::Screen;
 namespace {
 // ---------------------------------------------------------------- azioni dei tasti
 enum Act : int {
-    ActSrtA = 1, ActSrtD, ActDel, ActDelAll, ActIns, ActAdd, ActColor, ActFile, ActJumpTop, ActJumpBottom, ActJumpRow,
+    ActSrtA = 1, ActSrtD, ActDel, ActDelAll, ActIns, ActAdd, ActColor, ActFile, ActJumpTop, ActJumpBottom, ActJumpRow, ActPcal,
     ActCsvLoad, ActCsvSave, ActCsvSet,
     ActGraph1, ActGraph2, ActGraph3, ActSelect, ActGraphSet,
     Act1Var, Act2Var, ActCalcSet,
@@ -128,6 +128,11 @@ const FKeyMenu kDrawMenu{&kDrawPage, 1, nullptr};
 const FKeyPage kEmptyPage{{{}, {}, {}, {}, {}, {}}};
 const FKeyMenu kEmptyMenu{&kEmptyPage, 1, nullptr};
 const FKeyPage kFormPage{{{"CALC", ActCalcRun}, {}, {}, {}, {}, {"DRAW", ActDraw}}};
+// v1.32.0 (6-52): grafico di una P.D, SHIFT F5 G-SOLVE > P-CAL.
+const FKeyPage kPcalPage{{{"P-CAL", ActPcal}, {}, {}, {}, {}, {}}};
+const FKeyMenu kPcalMenu{&kPcalPage, 1, nullptr};
+const FKeyPage kDistShift{{{}, {}, {}, {}, {"G-SOLVE", -1, &kPcalMenu}, {}}};
+const FKeyMenu kDistGraphMenu{&kEmptyPage, 1, &kDistShift};
 const FKeyMenu kFormMenu{&kFormPage, 1, nullptr};
 const FKeyPage kFormCalcPage{{{"CALC", ActCalcRun}, {}, {}, {}, {}, {}}};
 const FKeyMenu kFormCalcMenu{&kFormCalcPage, 1, nullptr};
@@ -222,6 +227,8 @@ struct StatisticsApp::View {
     stats::Outcome outcome;
     stats::AnovaTable anova;
     dist::GraphModel distGraph;
+    bool distPd{false};                                    // v1.32.0: grafico di una P.D (P-CAL)
+    dist::InverseCheck warning;                            // v1.32.0: WARNING delle inverse discrete (6-60)
     std::vector<std::string> graphLines;
     // grafici
     std::vector<statplot::Plot> plots;
@@ -287,6 +294,7 @@ void barFor(View& v) {
     case Screen::Form: v.shell.fkeys.set(&kFormMenu); break;
     case Screen::Set: v.shell.fkeys.set(&kSetMenu); break;
     case Screen::Select: v.shell.fkeys.set(&kSelectMenu); break;
+    case Screen::DistGraph: v.shell.fkeys.set(v.distPd ? &kDistGraphMenu : &kEmptyMenu); break;
     default: v.shell.fkeys.set(&kEmptyMenu); break;
     }
 }
@@ -437,7 +445,7 @@ void sortLists(Context& ctx, const std::vector<int>& lists, bool desc) {
     ctx.markDirty();
     recalcFormulas(ctx, false);
 }
-enum AskTag : int { AskSortCount = 1, AskSortList, AskJumpRow, AskFormula };
+enum AskTag : int { AskSortCount = 1, AskSortList, AskJumpRow, AskFormula, AskPcal };
 void askSortNext(View& v) {
     const std::size_t k = v.sortLists.size();
     const std::string q = v.sortCount == 1 ? "Select List  List No:" : std::string("Select ") + kOrdinals[k] + " List  List No:";
@@ -557,6 +565,11 @@ int rememberedChoice(View& v, const std::string& label, int def) {
     const auto it = v.remembered.find(formKey(v.formKind) + label);
     return it == v.remembered.end() ? def : it->second.second;
 }
+std::vector<std::string> distColors() {
+    std::vector<std::string> c;
+    for (std::uint8_t k = 0; k < GraphColorCount; ++k) c.emplace_back(graphColorName(k));
+    return c;
+}
 void buildForm(View& v) {
     const int k = v.formKind;
     std::vector<FormField> f;
@@ -571,8 +584,14 @@ void buildForm(View& v) {
         if (dist::hasTail(dk)) f.push_back(choiceField("Tail", {"Left", "Right", "Central"}, 0));
         const auto spec = dist::paramSpecs(dk);
         const std::size_t args = dist::argCount(dk);
-        if (list) { int d = 0; for (const char* l : dist::listLabels(dk)) lst(l, d++); }
+        if (list) {
+            const auto labels = dist::listLabels(dk);
+            // C.D discrete (6-59): L.List una lista oppure 0 per tutti.
+            if (dist::lowerListOptional(dk)) { f.push_back(choiceField(labels[0], listNames("0"), 1)); lst(labels[1], 1); }
+            else { int d = 0; for (const char* l : labels) lst(l, d++); }
+        }
         for (std::size_t i = list ? args : 0; i < spec.size(); ++i) num(spec[i].label, formNumber(spec[i].def).c_str());
+        if (!list && dist::continuous(dk.family)) f.push_back(choiceField("GphColor", distColors(), 0));   // 6-51
         save();
     } else {
         switch (k) {
@@ -753,8 +772,10 @@ void runDistForm(Context& ctx, View& v) {
     View* self = &v;
     if (list) {
         const auto labels = dist::listLabels(dk);
-        std::vector<double> first = ctx.ws.lists[static_cast<std::size_t>(choiceOf(f, labels[0]))];
+        const int lower = choiceOf(f, labels[0]) - (dist::lowerListOptional(dk) ? 1 : 0);       // -1: L.List = 0
         std::vector<double> second = labels.size() > 1 ? ctx.ws.lists[static_cast<std::size_t>(choiceOf(f, labels[1]))] : std::vector<double>{};
+        std::vector<double> first = lower >= 0 ? ctx.ws.lists[static_cast<std::size_t>(lower)] : std::move(second);
+        if (lower < 0) second.clear();
         auto* task = new dist::ListTask(dk, in, std::move(first), std::move(second));
         startTask(v, std::unique_ptr<step::Task>(task), [self, task, dk, save](Context& c) {
             View& w = *self;
@@ -765,7 +786,12 @@ void runDistForm(Context& ctx, View& v) {
             saveRes(c, save, out);
             w.results.clear();
             w.results.title = std::string(dist::kindName(dk)) + (dk.func == Func::Inv ? "  xInv" : "  p");
-            for (std::size_t i = 0; i < out.size(); ++i) w.results.add(std::to_string(i + 1), fmt(c, out[i]));
+            for (const auto& column : task->extra()) w.results.title += "  " + column.first;      // z:Low, z:Up (6-53)
+            for (std::size_t i = 0; i < out.size(); ++i) {
+                std::string row = fmt(c, out[i]);
+                for (const auto& column : task->extra()) row += "  " + dist::fieldText(column.second[i]);
+                w.results.add(std::to_string(i + 1), row);
+            }
             w.kind = View::Kind::DistList;
             w.distGraph = {};
             c.markDirty();
@@ -774,8 +800,12 @@ void runDistForm(Context& ctx, View& v) {
         return;
     }
     auto result = std::make_shared<dist::Result>();
-    startTask(v, std::make_unique<FnTask>([result, dk, in] { *result = dist::compute(dk, in); }), [self, result, dk, in, save](Context& c) {
+    auto warning = std::make_shared<dist::InverseCheck>();
+    const int color = choiceOf(f, "GphColor");
+    startTask(v, std::make_unique<FnTask>([result, warning, dk, in] { *result = dist::compute(dk, in); *warning = dist::checkInverse(dk, in, result->main); }),
+              [self, result, warning, dk, in, save, color](Context& c) {
         View& w = *self;
+        w.warning = *warning;
         w.results.clear();
         w.results.title = dist::kindName(dk);
         std::vector<double> values;
@@ -785,6 +815,8 @@ void runDistForm(Context& ctx, View& v) {
         c.ws.memory.setAnswer(result->main);                         // D12 / Q11
         saveRes(c, save, values);
         w.distGraph = dist::graphModel(dk, in, *result);
+        w.distGraph.color = static_cast<std::uint8_t>(color);
+        w.distPd = dk.func == Func::PD;
         w.kind = View::Kind::Dist;
         c.markDirty();
         showResults(w);
@@ -938,10 +970,11 @@ void drawRegression(Context& ctx, View& v) {
     go(v, Screen::Graph);
     barFor(v);
 }
-void drawResult(View& v) {
+void drawResult(Context& ctx, View& v) {
     if (v.kind == View::Kind::Reg) return;
     if (v.kind == View::Kind::Anova && v.anova.twoWay) { go(v, Screen::Interaction); barFor(v); return; }
     if (v.kind == View::Kind::Outcome && v.outcome.curve != stats::Curve::None) {
+        v.distPd = false;
         v.distGraph = dist::testGraph(v.outcome);
         v.graphLines.clear();
         for (std::size_t i = 0; i < v.outcome.rows.size() && i < 2; ++i) {
@@ -951,6 +984,7 @@ void drawResult(View& v) {
         }
     }
     if (!v.distGraph.available) return;
+    if (v.kind == View::Kind::Dist && stat(ctx, v).statWindManual) dist::useWindow(v.distGraph, ctx.ws.view.xmin, ctx.ws.view.xmax, ctx.ws.view.ymin, ctx.ws.view.ymax);   // 6-52
     go(v, Screen::DistGraph);
     barFor(v);
 }
@@ -1491,6 +1525,11 @@ void onAnswer(Context& ctx, View& v, int tag) {
         v.sortLists.push_back(idx);
         if (static_cast<int>(v.sortLists.size()) < v.sortCount) { askSortNext(v); return; }
         sortLists(ctx, v.sortLists, v.sortDesc);
+    } else if (tag == AskPcal) {
+        dist::GraphModel& g = v.distGraph;
+        g.markX = n; g.markY = dist::density(g, n); g.pcal = true;
+        ctx.ws.memory.store('X', n); ctx.ws.memory.store('P', g.markY);                       // variabili X e P (6-52)
+        ctx.markDirty();
     } else if (tag == AskJumpRow) {
         if (n != std::floor(n) || n < 1) throw MathError("Argument ERROR: riga >= 1");
         v.row = std::min(static_cast<int>(n) - 1, static_cast<int>(lengthOf(ctx, v.col)));
@@ -1594,6 +1633,7 @@ void StatisticsApp::key(Context& ctx, const KeyEvent& ev) {
         }
         return;
     }
+    if (v.warning.differs) { if (ev.is(Key::Exit) || ev.is(Key::Exe) || ev.is(Key::AC)) v.warning.differs = false; return; }   // WARNING! (6-60)
     if (v.dialog.active()) { if (v.dialog.key(ev) == 1) csvChosen(ctx, v); return; }
     if (v.shell.modalOpen()) {
         (void)v.shell.modalKey(ev, [&](int tag, bool yes) { onConfirm(ctx, v, tag, yes); }, [&](int tag) { onAnswer(ctx, v, tag); },
@@ -1616,7 +1656,7 @@ void StatisticsApp::key(Context& ctx, const KeyEvent& ev) {
         // Picture Plot (15-11): DRAW disegna la regressione sopra i punti, Statistics torna inattiva.
         if (a == ActDraw && v.kind == View::Kind::Reg && v.source && v.source->drawFit(ctx, v.fit)) { v.back.clear(); v.screen = Screen::Lists; barFor(v); return; }
 #endif
-        if (a == ActDraw) { if (v.kind == View::Kind::Reg) drawRegression(ctx, v); else drawResult(v); return; }
+        if (a == ActDraw) { if (v.kind == View::Kind::Reg) drawRegression(ctx, v); else drawResult(ctx, v); return; }
         if (ev.is(Key::Exit)) { goBack(v); return; }
         (void)v.results.key(ev);
         return;
@@ -1655,12 +1695,12 @@ void StatisticsApp::key(Context& ctx, const KeyEvent& ev) {
             const bool draw = a == ActDraw;
             if (isDistForm(v.formKind)) {
                 runDistForm(ctx, v);
-                if (draw) { View* self = &v; auto prev = std::move(v.onDone); v.onDone = [self, prev](Context& c) { if (prev) prev(c); drawResult(*self); }; }
+                if (draw) { View* self = &v; auto prev = std::move(v.onDone); v.onDone = [self, prev](Context& c) { if (prev) prev(c); drawResult(c, *self); }; }
             } else {
                 runTestForm(ctx, v);
                 if (draw) {
-                    if (v.task) { View* self = &v; auto prev = std::move(v.onDone); v.onDone = [self, prev](Context& c) { if (prev) prev(c); drawResult(*self); }; }
-                    else drawResult(v);
+                    if (v.task) { View* self = &v; auto prev = std::move(v.onDone); v.onDone = [self, prev](Context& c) { if (prev) prev(c); drawResult(c, *self); }; }
+                    else drawResult(ctx, v);
                 }
             }
             return;
@@ -1743,7 +1783,18 @@ void StatisticsApp::key(Context& ctx, const KeyEvent& ev) {
         if (ev.is(Key::Exit)) { goBack(v); return; }
         (void)v.copyList.key(ev);
         return;
-    case Screen::DistGraph: case Screen::Interaction:
+    case Screen::DistGraph:
+        // P-CAL (6-52): SHIFT F5 G-SOLVE > F1; poi X o una cifra ripropongono la richiesta, EXIT toglie i valori.
+        if (v.distPd) {
+            const int a = v.shell.fkeys.key(ev, ctx.shift());
+            const bool digit = ev.key == Key::Char && (std::isdigit(static_cast<unsigned char>(ev.ch)) || ev.ch == '.' || ev.ch == '-');
+            if (a == ActPcal || (v.distGraph.pcal && (digit || ev.isChar('x') || ev.isChar('X')))) { v.shell.fkeys.set(&kDistGraphMenu); v.shell.ask.open("x=", AskPcal, digit ? ev.ch : 0); return; }
+            if (a == FKeyBar::Handled) return;
+            if (ev.is(Key::Exit) && v.distGraph.pcal) { v.distGraph.pcal = false; return; }
+        }
+        if (ev.is(Key::Exit) || ev.is(Key::Exe)) goBack(v);
+        return;
+    case Screen::Interaction:
         if (ev.is(Key::Exit) || ev.is(Key::Exe)) goBack(v);
         return;
     case Screen::Running: return;
@@ -1906,6 +1957,11 @@ void StatisticsApp::draw(Context& ctx, gfx::Canvas& c) {
     }
     case Screen::DistGraph:
         drawDistributionGraph(c, statplot::plotArea(), v.distGraph, v.graphLines);
+        if (v.distGraph.pcal) {
+            c.rect(0, bottom - 17, ui::ScreenW, 17, Bg, true);
+            ui::text(c, 4, bottom - 16, ("x=" + fmt(ctx, v.distGraph.markX)).c_str(), Ink);
+            ui::text(c, 160, bottom - 16, ("p=" + fmt(ctx, v.distGraph.markY)).c_str(), Ink);
+        }
         break;
     case Screen::Interaction:
         statplot::drawInteraction(c, v.anova);
@@ -1914,6 +1970,7 @@ void StatisticsApp::draw(Context& ctx, gfx::Canvas& c) {
     v.shell.fkeys.draw(c, ctx.shift());
     v.shell.drawModals(c);
     v.dialog.draw(c);
+    if (v.warning.differs) drawInverseWarning(c, v.warning, ctx.ws.settings.display);
 }
 
 // ---------------------------------------------------------------- accessori (test e simulatore)
@@ -1923,6 +1980,8 @@ std::string StatisticsApp::screenName() const {
     static const char* const n[] = {"lists", "results", "graph", "form", "set", "select", "calcset", "setup", "vwindow", "histask", "copy", "running", "distgraph", "interaction"};
     return n[static_cast<int>(v_->screen)];
 }
+bool StatisticsApp::warningShown() const noexcept { return v_ && v_->warning.differs; }
+const dist::GraphModel& StatisticsApp::distributionGraph() const noexcept { static const dist::GraphModel empty; return v_ ? v_->distGraph : empty; }
 const ResultList& StatisticsApp::results() const noexcept { static const ResultList empty; return v_ ? v_->results : empty; }
 int StatisticsApp::cursorRow() const noexcept { return v_ ? v_->row : 0; }
 int StatisticsApp::cursorColumn() const noexcept { return v_ ? v_->col : 0; }
