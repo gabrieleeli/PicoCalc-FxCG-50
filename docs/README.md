@@ -4,6 +4,7 @@
 
 | Documento | Contenuto |
 |---|---|
+| [reports/ANALISI_FONTI_v1.31.0.md](reports/ANALISI_FONTI_v1.31.0.md) | v1.31.0 (in corso): Memory, System e Link, voci MEM-01…MEM-77, SYS-01…SYS-35, LNK-01…LNK-50, decisioni Q1–Q20, differenze D1–D12, formati, domande al proprietario D-1…D-9 |
 | [reports/ANALISI_FONTI_v1.30.0.md](reports/ANALISI_FONTI_v1.30.0.md) | v1.30.0: Picture Plot, esempi del capitolo 15 (X1–X10), voci PP-01…PP-112, decisioni Q1–Q25, differenze D1–D11, formati, voci da confermare V1–V8, risposte del proprietario D-1…D-4 |
 | [reports/SVILUPPO_v1.30.0.md](reports/SVILUPPO_v1.30.0.md) | v1.30.0: che cosa cambia e dove, copertura PP-01…PP-112 con i test, errori con i test, tempi, firmware e memoria, cancello |
 | [PICTURE_PLOT.md](PICTURE_PLOT.md) | v1.30.0 (Plus): guida di Picture Plot alla parità: immagini e flipbook, Plot, fotogrammi, Plot List e tempo T, AXTRANS, regressioni, funzioni di Graph, Fade, SET UP, file, `tools/pict_tool.py`, limiti |

@@ -509,7 +509,7 @@ perché l'immagine contiene la data di compilazione.
 | Fase | Che cosa | Stato |
 |---|---|---|
 | 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero (PR #15 unita, tag `v1.29.0` e `v1.30.0` pubblicati), build di riferimento | fatta |
-| 1 | `docs/reports/ANALISI_FONTI_v1.31.0.md`: tabella di parità MEM-, SYS-, LNK-, decisioni, formati, verifiche, domande al proprietario | da fare |
+| 1 | `docs/reports/ANALISI_FONTI_v1.31.0.md`: tabella MEM-01…MEM-77, SYS-01…SYS-35, LNK-01…LNK-50, esempi X1–X10, decisioni Q1–Q20, differenze D1–D12, formati, voci da confermare V1–V10, domande D-1…D-9 | scritta; **in attesa delle risposte del proprietario** (§10), la fase 2 non comincia prima |
 | 2 | nucleo e un test per ogni voce | da fare |
 | 3 | controller d'interfaccia alla parità | da fare |
 | 4 | cancello: test, sanitizer, fuzzing, simulatore, firmware, relay, ritorno alla v1.30.0 | da fare |
