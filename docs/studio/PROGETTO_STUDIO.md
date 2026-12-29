@@ -45,15 +45,15 @@ microSD, display e colori resta [S] fino al collaudo.
 | App per la PicoCalc | **pacchetto `.pcapp`** sulla microSD, eseguito dagli interpreti che esistono già (C, C++, C#, Java, Python) | nessun codice nativo di terzi, stessa app su firmware diversi grazie al livello di API |
 | Prima di `.pcapp` | Studio esporta gli stessi progetti in `PICOCALC/CODE/<LING>` | funziona con il firmware di oggi, senza aspettare |
 | Foto | `.pcpict` versione 1, con anteprima dal file prodotto | si legge su ogni firmware e ogni scheda |
-| Video | formato nuovo **`.pcvid`**, a blocchi e differenze, **senza audio** nella prima versione | il collo di bottiglia è il display, non la scheda; i pin audio sono da chiarire |
+| Video | **flipbook `.pcbook` con il tempo in `.pcplot`** per Picture Plot, già nella MVP | serve ad analizzare traiettorie; formati e firmware esistono già |
 | Firmware su misura | profilo **`.pcfw`**, solo per la Pico Plus 2 W, build **locale** con toolchain scaricata su richiesta | il Pico 2 W è congelato; nessun server da mantenere |
-| Trasferimento | protocollo Link di oggi, senza modifiche, nella prima versione; estensioni negoziate dopo | la MVP non dipende da un firmware nuovo |
+| Trasferimento | nella MVP **microSD** e Link di oggi sulla USB del modulo; poi Link sulla **USB-C della PicoCalc** ed estensioni negoziate | la MVP non dipende da un firmware nuovo |
 | Repository | **stesso repository**, cartella `studio/` | formati, simulatore e vettori di prova devono cambiare insieme al firmware |
 | Licenza | **GPL-3.0**, come il firmware | Studio contiene codice del firmware |
 | Linux | AppImage, `.deb`, `.rpm`, AUR; Flatpak dopo | USB e seriale dentro la sandbox di Flatpak richiedono lavoro in più |
-| MVP (0.1) | trasferimento file, foto, installazione del firmware ufficiale | tutto si può fare **senza toccare il firmware** |
+| MVP (0.1) | trasferimento file, foto e video per Picture Plot, installazione del firmware ufficiale | tutto si può fare **senza toccare il firmware** |
 
-Due osservazioni cambiano le priorità dell'idea iniziale:
+Tre osservazioni cambiano le priorità dell'idea iniziale:
 
 - **Togliere modalità dal firmware serve a poco sulla Pico Plus 2 W, e oggi
   per metà di esse non compila** ([§8.1](#81-come-funziona-oggi)).
@@ -63,9 +63,14 @@ Due osservazioni cambiano le priorità dell'idea iniziale:
   nelle modalità proprie. Per questo è l'ultima delle funzioni grandi. Se lo
   scopo è solo un menu più corto, basterebbe un'opzione «modalità visibili» in
   SYSTEM ([domanda D9](#14-domande-aperte)).
-- **Il video è limitato dal display.** Uno schermo intero richiede circa 98 ms,
-  quindi al massimo 10 fotogrammi al secondo [D/S]. Il formato deve ridurre i
-  pixel **ridisegnati**, non solo i byte letti dalla microSD.
+- **La USB-C della PicoCalc oggi non trasferisce file.** È collegata alla UART0
+  con un convertitore seriale, ma il firmware la lascia spenta: Link usa la USB
+  **del modulo Pico** ([§9.2](#92-le-due-porte-usb)). Per usare il cavo che si usa
+  ogni giorno serve una modifica al firmware (FW-5); fino ad allora la via più
+  comoda è la microSD.
+- **Per «video» si intende l'analisi, non la visione.** Un video diventa al più 30
+  fotogrammi su cui segnare i punti in Picture Plot. Un lettore di filmati non è
+  previsto.
 
 ---
 
@@ -114,7 +119,8 @@ fontana in Picture Plot.
 6. Sulla PicoCalc: Picture Plot › OPEN › `FONTANA`.
 
 **C2 — Mandare un programma via USB (MVP).** Luca ha scritto `primi.cpp`.
-1. Collega la PicoCalc; Studio mostra «PicoCalc su COM5».
+1. Collega la USB del modulo Pico ([§9.2](#92-le-due-porte-usb)); Studio mostra
+   «PicoCalc su COM5».
 2. Trascina `primi.cpp`; Studio propone `PICOCALC/CODE/CPP/primi.cpp`.
 3. Preme «Invia». Studio mostra che cosa fare sulla calcolatrice:
    «MENU › E Link › F2 RECEIVE».
@@ -127,7 +133,8 @@ fontana in Picture Plot.
 2. Marta sceglie la scheda (Pico Plus 2 W); Studio scarica l'UF2 e controlla
    impronta SHA-256, scheda, versione e dimensione
    ([§8.7](#87-verifica-delluf2)).
-3. Studio ricorda di salvare il workspace e spiega come entrare in BOOTSEL.
+3. Studio ricorda di salvare il workspace e spiega come entrare in BOOTSEL, con la
+   USB **del modulo**, non con la USB-C della PicoCalc.
 4. Compare il disco `RP2350`: Studio chiede conferma e copia l'UF2.
 5. Il disco sparisce, la scheda riparte e la porta seriale ricompare: Studio
    scrive «Installato, controlla la versione in SYSTEM». Non dichiara riuscito
@@ -156,12 +163,18 @@ fontana in Picture Plot.
 3. Crea l'icona 56×40 e la vede dentro una riproduzione del menu.
 4. Salva: le risorse entrano nel progetto e il codice le usa per nome.
 
-**C7 — Guardare un'animazione (0.6).** Un professore ha un video di 40 s.
-1. Trascina `pendolo.mp4`, sceglie l'intervallo e il profilo «Fluido 320×180».
-2. Studio mostra «40 s, 12 fps, 4,7 MB, circa 118 KB/s: entro i limiti» e
-   l'anteprima decodificata dal file prodotto.
-3. Copia sulla microSD in `PICOCALC/VIDEO`.
-4. Sulla PicoCalc apre il video: pausa, avanti e indietro per fotogrammi chiave.
+**C7 — Studiare il lancio di una palla (MVP).** Un professore ha filmato un lancio
+con il telefono, a 30 fotogrammi al secondo.
+1. Trascina `lancio.mp4` e sceglie sulla linea del tempo il tratto da 2,0 a 3,5 s.
+2. Studio propone «23 fotogrammi, uno ogni 2, T = 0,0667 s»: sono fotogrammi veri
+   del video, non interpolati.
+3. Ritaglia la zona della traiettoria; il ritaglio vale per tutti i fotogrammi.
+4. Segna i due estremi di un'asta lunga 1 m e l'origine: gli assi saranno in metri.
+5. Preme «Copia su PicoCalc»: `LANCIO.pcbook` e `LANCIO.pcplot` vanno insieme in
+   `PICOCALC/PICT` sulla microSD.
+6. Sulla PicoCalc: Picture Plot › `LANCIO` › OPTN › Plot. Mette un punto per
+   fotogramma; la colonna T è già in secondi.
+7. AXTRNS › T-Y e REG › X²: dal coefficiente ricava l'accelerazione di gravità.
 
 **C8 — Un firmware su misura (0.7).** Paolo non usa Financial e vuole icone sue.
 1. «Firmware» › «Nuovo profilo» dalla v1.40.0, Pico Plus 2 W.
@@ -251,7 +264,7 @@ sidecar restano; si riscrive il collegamento con il sistema.
 └───────────────┬───────────────────────────────────────────────────┘
                 │ comandi ed eventi tipizzati (IPC di Tauri)
 ┌───────────────┴────────────── Nucleo (Rust) ──────────────────────┐
-│ formati    pcpict, pclink, pcapp, pcres, pcvid, pcfw, uf2         │
+│ formati    pcpict, pcbook, pcplot, pclink, pcapp, pcres, pcfw, uf2│
 │ lavori     coda, avanzamento, annullamento, registro              │
 │ progetti   cartelle, manifest, modelli                            │
 └──┬──────────────┬──────────────┬──────────────┬───────────────────┘
@@ -276,7 +289,7 @@ sidecar restano; si riscrive il collegamento con il sistema.
   Ninja e GCC per ARM (solo per il firmware su misura). Sempre processi separati.
 
 **Due implementazioni dei codec?** La MVP scrive in Rust solo `.pcpict`,
-`.pclink`, `.pcbook` e le trame di Link: sono piccoli e così la 0.1 non dipende
+`.pcbook`, `.pcplot`, `.pclink` e le trame di Link: sono piccoli e così la 0.1 non dipende
 dal C++. Per evitare differenze ogni codec Rust si prova contro **vettori
 comuni** (`tests/fixtures/studio/`) che il codice C++ legge e scrive nei test
 del repository. I formati complessi (eActivity, Spreadsheet, Geometry…) non si
@@ -463,84 +476,58 @@ vicino, `0xFFDF`.
 Si scrive sempre la **versione 1**, leggibile da ogni firmware. Studio legge
 anche la 2 (due livelli) e la conserva; non la crea.
 
-### 6.2 Video → `.pcvid`
+### 6.2 Video → flipbook per Picture Plot
 
-**Che cosa esiste.** `pict_tool.py video` crea un flipbook `.pcbook`: al più 30
-fotogrammi e 4 MB, pensato per misurare in Picture Plot. Resta e Studio lo offre
-come «Sequenza per Picture Plot». `.pcvid` serve a **guardare** un video.
+**Che cosa esiste già.** `tools/pict_tool.py video` usa `ffmpeg` per prendere i
+fotogrammi e scrive due file con lo stesso nome ([PICTURE_PLOT.md](../PICTURE_PLOT.md)):
 
-**Il vincolo del display** (25 MHz; a 18 bit partono 3 byte per pixel, a 16 bit
-2) [D/S]:
-
-| Area | 18 bit (predefinito) | 16 bit (`FXAI_LCD_RGB565`) |
+| File | Contenuto | Limiti [D] |
 |---|---|---|
-| 320×320 | 98,3 ms → 10,2 fps | 65,5 ms → 15,3 fps |
-| 320×240 | 73,7 ms → 13,6 fps | 49,2 ms → 20,3 fps |
-| 320×180 | 55,3 ms → 18,1 fps | 36,9 ms → 27,1 fps |
-| 240×136 | 31,3 ms → 31,9 fps | 20,9 ms → 47,9 fps |
+| `NOME.pcbook` | da 1 a 30 fotogrammi, ognuno un `.pcpict` da 320×282 | 30 fotogrammi, 4 MB |
+| `NOME.pcplot` | tempo iniziale, passo in secondi, V-Window, impostazioni e punti | 1 MB |
 
-Sono i soli tempi di invio di un'area cambiata per intero. Oggi l'invio è
-bloccante (niente DMA), quindi lettura e decodifica **si sommano**.
+Il firmware v1.30.0 li apre in Picture Plot: un punto per fotogramma, colonna T,
+grafici T-X e T-Y, regressioni. **Studio non cambia i formati**: dà
+un'interfaccia allo stesso percorso e toglie i calcoli a mano.
 
-**Il vincolo della microSD.** SPI a 12,5 MHz: 1,56 MB/s teorici; con la lettura
-di un blocco per volta (oggi CMD17) la velocità reale è probabilmente 0,5–1 MB/s
-[S]. Il video non compresso a 320×180 e 12 fps richiede 1,38 MB/s: **non passa**.
-
-**Il vincolo della RAM.** Fotogramma di riferimento 320×180 in RGB565: 115 KB;
-con dati compressi e indice bastano 256 KB di PSRAM. Il video si legge dalla
-scheda mentre scorre: la sua durata non dipende dalla RAM.
-
-**Compressione: confronto.**
-
-| Metodo | Byte per fotogramma 320×180 [S] | Decodifica | Giudizio |
-|---|---|---|---|
-| Nessuna | 115 200 | nulla | troppo per la microSD |
-| RLE come `.pcpict` | 60 000–230 000 | minima | inutile sui video ripresi |
-| MJPEG | 8 000–15 000 | pesante (DCT inversa), tutto lo schermo ogni volta | buono per i byte, sbagliato per il display |
-| **Blocchi con differenze** | 3 000–25 000 | leggera: solo copie e riempimenti | **scelto**: salta ciò che non cambia, sulla scheda **e** sul display |
-| H.264, VP8 e simili | 2 000–5 000 | oltre le possibilità del RP2350 | no |
-
-**Il codec proposto** (`blk1`). Il fotogramma è diviso in blocchi 8×8 raggruppati
-nei riquadri 16×16 che il firmware sa già aggiornare. Per ogni blocco:
-
-| Modo | Dati | Byte |
+| Passo | Che cosa fa Studio | Rispetto a `pict_tool.py` |
 |---|---|---|
-| uguale al fotogramma precedente | sequenze di blocchi saltati | circa 0 |
-| tinta unita | 1 colore | 2 |
-| due colori | 2 colori + 1 bit per pixel | 12 |
-| quattro colori | 2 colori estremi, 2 interpolati, 2 bit per pixel | 20 |
-| diviso in quattro 4×4 | quattro sottoblocchi a quattro colori | 32 |
-| completo | pixel RGB565 | 128 |
+| Apertura | MP4, MOV, AVI, MKV, WebM; durata, fps, rotazione del telefono | come oggi |
+| Tratto | inizio e fine sulla linea del tempo, fotogramma per fotogramma | oggi `--start` e `--duration` |
+| Scelta dei fotogrammi | uno ogni K, con K il più piccolo che sta in 30; K e tempo sempre visibili | come `--every` |
+| Ritaglio | un riquadro unico per tutti i fotogrammi, con proporzioni 320×282 | **nuovo** (oggi `--fit`) |
+| Rallentatore | si indica la velocità vera di ripresa (per esempio 240 fps salvati a 30): il passo T si corregge di 8 volte | **nuovo** |
+| **Scala e origine** | due punti a distanza nota e un'origine: Studio scrive la V-Window in metri nel `.pcplot` | **nuovo**, senza modifiche al firmware |
+| Rumore e colori | filtro contro il rumore, 512 o 4 096 colori | come oggi |
+| Dimensione | stima continua; oltre 4 MB propone, nell'ordine, 512 colori, ritaglio, meno fotogrammi | oggi errore e si riprova |
+| Anteprima | i fotogrammi riletti dal `.pcbook` prodotto | oggi `topng` |
 
-320×180 sono 40×23 blocchi (l'ultima riga è coperta a metà). Un fotogramma
-tutto a quattro colori occupa 920 × 20 = 18,4 KB, più l'intestazione
-dei modi. È la famiglia di tecniche dei codec a blocchi dei primi anni Novanta,
-che non richiede moltiplicazioni; la specifica e il codice saranno scritti da
-zero.
+Attenzioni che contano per la misura:
 
-**Profili** (media di byte scelta per stare nel tempo del fotogramma con la
-microSD a 0,5 MB/s):
+- **Fotogrammi a intervalli irregolari.** Molti telefoni registrano a frequenza
+  variabile, mentre `.pcplot` ha un solo passo. Studio legge il tempo di ogni
+  fotogramma, sceglie i più vicini a intervalli uguali e mostra l'errore massimo;
+  oltre il 5 % del passo avvisa.
+- **Scala uguale sui due assi.** Il rapporto della V-Window rispetta i pixel
+  quadrati, altrimenti le distanze oblique sarebbero sbagliate.
+- **Limiti fisici.** Studio ricorda che la telecamera deve stare ferma e
+  perpendicolare al piano del moto e che l'asta deve stare nello stesso piano.
+- Un `.pcbook` senza il suo `.pcplot` perde tempo e scala: i due file si copiano,
+  rinominano ed eliminano insieme. Se sulla scheda esiste già un `.pcplot` con
+  punti, Studio avvisa prima di sostituirlo.
 
-| Profilo | Area | fps | KB per fotogramma | Tempo stimato / disponibile | Un minuto |
-|---|---|---|---|---|---|
-| **Fluido** (predefinito) | 320×180 | 12 | 10 | 55 + 20 + 8 = 83 / 83 ms | 7,2 MB |
-| Dettaglio | 320×240 | 8 | 16 | 74 + 32 + 10 = 116 / 125 ms | 7,7 MB |
-| Piccolo | 240×136 | 15 | 8 | 31 + 16 + 6 = 53 / 67 ms | 7,2 MB |
+**Dopo la MVP (0.6)**: ricerca automatica dell'oggetto sul computer. L'utente lo
+indica nel primo fotogramma, Studio **propone** i punti negli altri e l'utente li
+corregge; poi li salva nel `.pcplot`. Nella stessa versione si rilegge un
+`.pcplot` dalla calcolatrice per esportare la tabella T, X, Y in CSV.
 
-«Fluido» è al limite se **tutto** cambia a ogni fotogramma; con parti ferme il
-margine cresce. Se il lettore resta indietro, salta fotogrammi fino al prossimo
-fotogramma chiave: non rallenta il tempo. I numeri vanno fissati **dopo** aver
-misurato microSD e display su una PicoCalc vera: è la prima attività della 0.6.
+**`ffmpeg`** è un processo separato: quello installato, oppure una copia scaricata
+su richiesta con impronta fissata. Non è nel pacchetto di Studio, per dimensione e
+licenze.
 
-**Audio: non nella prima versione.** Il firmware non usa l'audio e le fonti di
-ClockworkPi non concordano sui pin (GP26/27 in un documento, GP28/27 in un
-altro). Il formato **riserva** una traccia IMA-ADPCM mono a 22 050 Hz, circa
-11 KB/s, che un lettore senza audio salta. Si attiva quando i pin sono
-verificati e il firmware ha un servizio audio con DMA.
-
-**Strumento.** La decodifica dell'originale usa `ffmpeg` come processo separato:
-quello installato, oppure una copia scaricata su richiesta. Non è nel pacchetto
-di Studio, per dimensione, licenze e brevetti.
+**Un lettore di filmati non è previsto.** Era nella prima bozza con un formato
+nuovo (`.pcvid`); il proprietario ha chiarito che i video servono solo a Picture
+Plot. Il formato, il lettore e l'audio escono quindi dal progetto.
 
 ### 6.3 Altri contenuti, in ordine
 
@@ -551,7 +538,7 @@ di Studio, per dimensione, licenze e brevetti.
 | Foglio di calcolo | `.csv`, `.xlsx` con le sole formule riconosciute | `.pcsheet`, tramite `picocalc-host` | 0.8 |
 | eActivity | Markdown semplice (testo, formule, immagini) | `.pceact` più le immagini | 0.8 |
 | Dalla calcolatrice | `.pcpict`, `.pcsheet`, `.pceact`, liste | PNG, CSV, Markdown/HTML | 0.3–0.8 |
-| Audio | WAV, MP3, FLAC | **WAV IMA-ADPCM standard**, non un formato nuovo | quando esiste l'audio |
+| Audio | WAV, MP3, FLAC | **WAV IMA-ADPCM standard**, non un formato nuovo | se il firmware avrà l'audio |
 
 ---
 
@@ -582,8 +569,8 @@ Sono quelle del progetto ([FILE_FORMATS.md](../FILE_FORMATS.md),
 | sorgenti `.c .cpp .cs .java .py` | `CODE/<LING>` | — | sì | sì | 0.1 (copia), 0.2 (editor) |
 | `.bmp` | `PICT` | — | sì | no (si usa PNG) | 0.1 |
 | CSV | `CSV` | — | sì | sì | 0.3 |
-| `.pcbook` v1 | `PICT` | CRC-32 | sì | sì | 0.3 |
-| `.pcplot` v1, v2 | accanto all'immagine | CRC-32 | sì | v2 | 0.3 |
+| `.pcbook` v1 | `PICT` | CRC-32 | sì | sì | 0.1 |
+| `.pcplot` v1, v2 | accanto all'immagine | intestazione 16 byte | sì | v2 | 0.1 |
 | librerie `library.json`, `index.json` | `LIB`, `LIB/IMPORT` | SHA-256 | sì | sì | 0.3 |
 | `.pcgraph` | `GRAPH` | `crc32=` nel testo | sì | no | 0.8 |
 | `.pceact`, `.pcsheet` | `EACT`, `SHEET` | intestazione 16 byte | sì | sì | 0.8 |
@@ -599,7 +586,6 @@ aprirlo.
 |---|---|---|---|
 | `.pcres` | immagini, sprite e font | Studio | firmware (app), build su misura |
 | `.pcapp` | pacchetto di un'app | Studio | firmware, Studio |
-| `.pcvid` | video | Studio | firmware, Studio |
 | `.pcfw` | profilo di un firmware su misura | Studio o a mano | Studio, CMake |
 
 `.pcres` e `.pcapp` usano l'**intestazione di 16 byte** dei file tipizzati:
@@ -652,31 +638,6 @@ Manifest di esempio:
   l'aggiornamento non tocca. `<ID>` rispetta i limiti di `link::validPath`.
 - L'installazione riusa il giornale atomico delle librerie (`lib_manager`): dopo
   un'interruzione c'è la versione vecchia o quella nuova.
-
-#### `.pcvid` versione 1
-
-Non usa l'intestazione da 16 byte: il suo CRC copre l'intero file, e leggere
-decine di MB prima di partire non è accettabile. Come `.pcbook`, ha una magia
-propria; il CRC è **per fotogramma**.
-
-| Offset | Campo |
-|---|---|
-| 0 | `char[8]` `PCVIDEO\n` |
-| 8 | `u16` versione, `u16` lunghezza dell'intestazione (64), `u32` flag = 0 |
-| 16 | `u16` larghezza, `u16` altezza (≤ 320; i blocchi del bordo sono completi e i pixel oltre il bordo si ignorano), `u16` fps numeratore, `u16` fps denominatore |
-| 24 | `u32` fotogrammi, `u32` byte massimi di un fotogramma (≤ 128 KB) |
-| 32 | `u8` codec video (1 = `blk1`), `u8` codec audio (0 nessuno, 1 IMA-ADPCM riservato), `u16` frequenza audio, `u32` durata in ms |
-| 40 | `u32` posizione dell'indice, `u32` voci dell'indice, 12 byte riservati = 0 |
-| 60 | `u32` CRC-32 dei primi 60 byte |
-
-- **Fotogramma**: `u32` lunghezza, `u8` tipo (0 chiave, 1 differenza), `u8`
-  riservato, `u16` byte di audio, video, audio, `u32` CRC-32.
-- **Indice** in coda: per ogni fotogramma chiave `u32` numero e `u32` posizione,
-  poi il CRC-32. Un fotogramma chiave almeno ogni 5 secondi. Se l'indice è
-  danneggiato il video si riproduce lo stesso, senza salti.
-- CRC sbagliato in un fotogramma: resta l'immagine precedente fino al prossimo
-  fotogramma chiave.
-- Posizioni a 32 bit: al più 4 GB, il limite di FAT32.
 
 #### `.pcfw` versione 1 (testo JSON)
 
@@ -856,7 +817,8 @@ scheda e Studio controlla che l'UF2 le corrisponda. Se il firmware è già in
 esecuzione la scheda si legge con `picotool info -d` o, dopo Link v2, dal
 messaggio HELLO.
 
-**Installazione**, in ordine di preferenza:
+**Installazione**, in ordine di preferenza (sempre dalla USB **del modulo**: la USB-C
+della PicoCalc non arriva al bootloader, [§9.2](#92-le-due-porte-usb)):
 
 1. **Disco BOOTSEL**: copia del file. Nessun driver e nessuno strumento. È
    l'unico modo della MVP.
@@ -885,19 +847,57 @@ ritrasmissione dopo 1 s per 5 volte, «Time Out» dopo 15 s
 | SEND invia il workspace **o un file dei tipi tipizzati**: non foto, flipbook, CSV né sorgenti in `CODE` | dalla calcolatrice al PC per questi serve la microSD |
 | Nessun elenco dei file, nessuna schermata, nessuna ripresa | estensioni sotto |
 
-**La MVP usa v1 com'è.** Mandare foto e programmi funziona già, perché RECEIVE
-accetta ogni percorso valido sotto `PICOCALC/`.
+**La MVP usa v1 com'è**, dalla USB del modulo. Mandare foto, flipbook e programmi
+è previsto, perché RECEIVE accetta ogni percorso valido sotto `PICOCALC/`.
 
 *Annotazione per il firmware, non corretta qui:* lo strumento
 `tools/picocalc_link.py` propone ancora le cartelle vecchie `PICOCALC/PY` e
 `PICOCALC/PROG` e, per i CSV, `PICOCALC/LIST` invece di `PICOCALC/CSV`. Studio
 usa quelle attuali.
 
-### 9.2 Porta seriale
+### 9.2 Le due porte USB
 
-- Riconoscimento: VID `0x2E8A`, PID `0x0009` (CDC del Pico SDK). È comune a
-  molti progetti Pico: Studio conferma con uno scambio di trame, non con il nome.
-- **DTR deve essere attivo**, altrimenti il firmware considera la porta chiusa.
+Con la Pico Plus 2 W le porte USB-C sono **due** e non fanno la stessa cosa:
+
+| | **USB-C della PicoCalc** (sul bordo) | **USB del modulo Pico** (dentro; USB-C sulla Plus, micro-USB sul Pico 2 W) |
+|---|---|---|
+| Uso previsto | ricarica e seriale | dati e installazione del firmware |
+| Collegata a | convertitore CH340 → **UART0**, GP0 e GP1 [D, forum ClockworkPi] | USB del RP2350 |
+| Nome sul computer | «USB-SERIAL CH340»: `COMx`, `/dev/ttyUSB0`, `/dev/cu.wchusbserial…` | `COMx`, `/dev/ttyACM0`, `/dev/cu.usbmodem…` |
+| Identificativo | VID `0x1A86`, di solito PID `0x7523` [S] | VID `0x2E8A`, PID `0x0009` |
+| **Link con la v1.30.0** | **no**: `pico_enable_stdio_uart(… 0)`, la UART0 è spenta [D] | sì |
+| BOOTSEL e UF2 | no | sì |
+| Velocità | quella della UART: 11 KB/s a 115 200 baud, 90 KB/s a 921 600 | USB Full Speed; 100–400 KB/s [S] |
+
+**Oggi, con il solo cavo nella USB-C della PicoCalc**, il computer vede una porta
+seriale ma il firmware non risponde. Studio la riconosce e lo spiega: «Questa porta
+non è ancora usata dal firmware: usa la microSD, o la USB del modulo». Non prova
+all'infinito.
+
+**Proposta (FW-5): Link anche sulla UART0.** Il protocollo è già separato dalla porta
+(`fx::link::Port`): serve una seconda porta accanto a `UsbSerialPort`, e Link ascolta
+quella da cui arriva una trama valida. Si parte a 115 200 baud e, se le due parti sono
+d'accordo, si sale a 921 600. Si può fare con Link v1, quindi prima di Link v2.
+
+| File | Dimensione | 115 200 baud | 921 600 baud | microSD |
+|---|---|---|---|---|
+| Programma | 20 KB | 2 s | meno di 1 s | immediato |
+| Foto | 200 KB | 18 s | 2–3 s | immediato |
+| Flipbook al limite | 4 MB | **oltre 6 minuti** | circa 50 s | pochi secondi |
+
+Tempi minimi calcolati, senza le attese delle conferme. Per i flipbook Studio propone
+quindi per prima la **microSD**, anche quando il cavo funzionerà.
+
+Le due porte vanno usate **una per volta**: il forum di ClockworkPi consiglia di
+staccare il cavo del modulo prima di collegare la USB-C. Lo schema della scheda va
+riletto e la prova fatta sulla PicoCalc vera prima di scrivere FW-5.
+
+**Regole comuni**
+
+- Più schede usano gli stessi identificativi: Studio conferma con uno scambio di
+  trame, non con il nome.
+- USB del modulo: **DTR deve essere attivo**, altrimenti il firmware considera la
+  porta chiusa. Per il CH340 Windows e macOS possono richiedere il driver.
 - Le righe di log viaggiano sulla stessa porta: il decodificatore le scarta e
   Studio le mostra in una finestra «Diario».
 - Linux: messaggio preciso se manca il permesso (gruppo `dialout` su
@@ -936,7 +936,8 @@ raggiunta e il CRC di quella parte. Se coincide si continua, altrimenti si
 ricomincia da zero. I `.part` più vecchi di 7 giorni si eliminano entrando in
 Link.
 
-**Velocità** [S]: 100–400 KB/s con v1, da misurare. Studio mostra quella reale.
+**Velocità**: dipende dalla porta ([§9.2](#92-le-due-porte-usb)) e va misurata. Studio
+mostra quella reale. Sulla UART la finestra di trame conta poco: il limite è la linea.
 
 ### 9.4 Se la PicoCalc si scollega
 
@@ -1130,7 +1131,7 @@ firmware. L'AppImage si compila su Ubuntu 22.04, per la glibc più vecchia.
 | # | Rischio | Prob. | Danno | Proposta |
 |---|---|---|---|---|
 | R1 | Il firmware non è mai stato provato su una PicoCalc vera | alta | alto | la 0.1 serve anche al collaudo: installa, trasferisce, salva il diario seriale. I criteri «su dispositivo» sono separati dagli altri |
-| R2 | Display più lento o colori diversi dal previsto | media | medio | misure prima di fissare i profili video; correzione facoltativa dei colori |
+| R2 | Display più lento o colori diversi dal previsto | media | medio | misure prima di promettere tempi; correzione facoltativa dei colori |
 | R3 | WebKitGTK difettoso su alcuni Linux | media | medio | niente WebGL, prove in CI, ripiego su Electron deciso alla fine della 0.1 |
 | R4 | Studio e firmware leggono i file in modo diverso | media | alto | stesso repository, vettori comuni, codec C++ per i formati complessi |
 | R5 | Dipendenza da modifiche del firmware | alta | medio | 0.1 e 0.2 senza firmware nuovo; dopo, capacità negoziate |
@@ -1142,12 +1143,15 @@ firmware. L'AppImage si compila su Ubuntu 22.04, per la glibc più vecchia.
 | R11 | Progetto troppo grande per chi lo mantiene | **alta** | alto | ogni versione è utile da sola e ci si può fermare a ognuna; firmware su misura per ultimo |
 | R12 | Marchi | bassa | alto | nessun materiale Casio, nome senza «Casio» e «fx», diciture «non ufficiale» |
 | R13 | Spegnere modalità rompe la build: 6 su 12 oggi | **certa** | medio | correzioni FW-6 e build di ogni modalità spenta in CI, prima di promettere la 0.7 |
+| R14 | L'utente collega la USB-C della PicoCalc e Link non risponde | **certa** oggi | alto | messaggio chiaro, microSD come via principale, FW-5 al più presto |
+| R15 | Tempo o scala sbagliati in un flipbook: misure sbagliate senza accorgersene | media | alto | fotogrammi veri, passo ed errore sempre visibili, prova con un video sintetico di accelerazione nota |
 
 ---
 
 ## 14. Domande aperte
 
-**Decise dal proprietario** (dicembre 2026):
+**Decise dal proprietario** (dicembre 2026). Ha chiarito inoltre che i video servono
+a Picture Plot (fotogrammi in un flipbook da analizzare), non a essere riprodotti.
 
 | # | Domanda | Decisione |
 |---|---|---|
@@ -1163,13 +1167,14 @@ confermate prima della versione che ne dipende.
 |---|---|---|
 | D5 | Link v2 entra nella v1.31.0 del firmware? | sì: HELLO, elenco, GET, PUT, schermata, ripresa; la finestra solo dopo le misure |
 | D6 | Personalizzazione anche per il Pico 2 W? | no, solo l'UF2 ufficiale |
-| D7 | Audio nei video? | traccia riservata; lettore dopo la verifica dei pin |
+| D7 | Ricerca automatica dell'oggetto nei fotogrammi? | sì nella 0.6, come proposta da correggere a mano; la fx-CG50 non l'ha, quindi resta facoltativa |
 | D8 | Lingue di Studio? | italiano e inglese |
 | D9 | Un'opzione «modalità visibili» in SYSTEM, al posto di ricompilare? | sì, in una versione del firmware: costa poco e copre il caso più comune |
 | D10 | Catalogo di app in rete? | no fino alla 1.0; poi un indice statico come quello delle librerie |
 | D11 | Codice nativo o WebAssembly nelle app? | no; `engine` permette di riparlarne |
 | D12 | Si può scaricare `ffmpeg` da Studio? | sì, su richiesta e con impronta fissata; prima si usa quello installato |
 | D13 | Telemetria? | nessuna; i registri si inviano solo a mano |
+| D14 | Link sulla USB-C della PicoCalc (FW-5) già nella v1.31.0? | **sì**, prima delle altre estensioni di Link: è la porta che si usa ogni giorno |
 
 ---
 
@@ -1181,12 +1186,12 @@ verificati dal proprietario; finché mancano, la nota di rilascio lo dice.
 
 | Versione | Contenuto | Firmware necessario |
 |---|---|---|
-| **0.1 MVP** | file, foto, installazione | v1.30.0 (di oggi) |
+| **0.1 MVP** | file, foto, **video per Picture Plot**, installazione | v1.30.0 (di oggi); Link sulla USB-C della PicoCalc con FW-5 |
 | 0.2 | progetti, editor, simulatore | v1.30.0 + portabilità host |
 | 0.3 | Link v2, schermate, CSV, librerie, picotool | con Link v2 |
 | 0.4 | risorse: immagini, sprite, icone, font | nessuno (uso completo dalla 0.5) |
 | 0.5 | pacchetti `.pcapp` | con la modalità APPS |
-| 0.6 | video | con il lettore `.pcvid` |
+| 0.6 | analisi dei video assistita | nessuno |
 | 0.7 | firmware su misura | con i profili |
 | 0.8 | eActivity, fogli, altri formati | nessuno |
 | 1.0 | stabile e firmata | — |
@@ -1194,10 +1199,12 @@ verificati dal proprietario; finché mancano, la nota di rilascio lo dice.
 ### 0.1 — MVP: trasferire, convertire, installare
 
 **Dentro**: microSD (sfoglia, copia, elimina, copia di sicurezza, espelli); Link
-v1 nei due sensi; foto → `.pcpict` e `.pcpict` → PNG; UF2 ufficiale scaricato o
+v1 nei due sensi, su entrambe le porte dove il firmware lo permette; foto → `.pcpict` e
+`.pcpict` → PNG; **video → `.pcbook` con `.pcplot`** (tratto, fotogrammi, ritaglio, tempo,
+scala); UF2 ufficiale scaricato o
 locale, verifica e copia su BOOTSEL; diario seriale; pacchetti dei tre sistemi;
 comando `picocalc-studio`.
-**Fuori**: simulatore, editor, video, picotool.
+**Fuori**: simulatore, editor, ricerca automatica dell'oggetto, picotool.
 
 | Criterio di accettazione | Test |
 |---|---|
@@ -1207,9 +1214,13 @@ comando `picocalc-studio`.
 | Processo ucciso in qualunque punto della copia sulla microSD: il file con il nome vero è quello vecchio o quello nuovo | guasti simulati, ogni operazione |
 | UF2 dell'altra scheda, troncato, con un bit cambiato o troppo grande: sempre rifiutato | unitari su UF2 costruiti |
 | Percorsi ostili (`..`, assoluti, nomi riservati di Windows) mai scritti fuori dalla cartella | unitari e fuzzing (24 h senza errori) |
+| Un `.pcbook` e un `.pcplot` creati da Studio si aprono con il codice di Picture Plot e con `pict_tool.py`: stessi fotogrammi, tempo e V-Window | vettori comuni Rust ↔ C++ ↔ Python |
+| Video sintetico di una palla con accelerazione nota: con i punti nei centri veri, REG X² su T-Y dà 9,81 m/s² entro il 2 %, anche a 240 fps rallentato e con fotogrammi irregolari | percorso completo fino al simulatore |
+| Nessun flipbook oltre 30 fotogrammi o 4 MB; un video lungo o mosso porta a una proposta, non a un errore finale | casi di prova generati con `ffmpeg` |
+| Con la sola porta CH340 collegata a un firmware che non risponde: messaggio giusto entro 5 s | porta virtuale muta |
 | Una foto da 12 megapixel si converte in meno di 2 s sulla macchina di CI | test di durata |
 | Installazione, avvio e disinstallazione su Ubuntu, Debian, Fedora, Arch, Windows 11 e macOS puliti | `studio-smoke` |
-| *Su dispositivo*: installazione da BOOTSEL, foto via microSD e via USB aperta in Picture Plot, programma eseguito, cavo staccato a metà | scheda di collaudo HW-S01… |
+| *Su dispositivo*: installazione da BOOTSEL, foto e **flipbook** via microSD aperti in Picture Plot, foto dalla USB del modulo, quale porta USB compare con ciascun cavo, programma eseguito, cavo staccato a metà | scheda di collaudo HW-S01… |
 
 ### 0.2 — Progetti e simulatore
 
@@ -1229,7 +1240,7 @@ modelli; editor con errori dal compilatore vero; «Installa» in `CODE/<LING>`.
 ### 0.3 — Link v2 e contenuti
 
 **Dentro**: sfoglia la calcolatrice via USB; cartelle; ripresa; schermate; CSV,
-liste, matrici, `.pcbook`; librerie; picotool.
+liste, matrici; librerie; picotool.
 
 | Criterio | Test |
 |---|---|
@@ -1258,19 +1269,19 @@ liste, matrici, `.pcbook`; librerie; picotool.
 | Un'app non legge file fuori dalla sua cartella né variabili senza permesso | test dedicati |
 | La stessa app gira su due versioni del firmware successive | simulatore |
 
-### 0.6 — Video
+### 0.6 — Analisi dei video assistita
 
-**Prima attività**: misurare su una PicoCalc vera lettura della microSD, tempo di
-invio e decodifica. **Decisione**: se «Fluido» non arriva a 10 fps si ridefiniscono
-i profili prima di pubblicare il formato.
+**Dentro**: l'oggetto indicato nel primo fotogramma viene cercato negli altri; punti
+proposti, da correggere uno per uno; salvataggio nel `.pcplot`; lettura di un `.pcplot`
+dalla calcolatrice ed esportazione di T, X, Y in CSV.
 
 | Criterio | Test |
 |---|---|
-| Decodificatori Rust e C++ uguali pixel per pixel su 20 video | vettori comuni |
-| Nessun fotogramma oltre il massimo dichiarato; media entro il profilo | verifica dell'uscita |
-| CRC errato, file troncato, indice danneggiato: riproduzione che prosegue o errore chiaro | fuzzer `fuzz_pcvid` |
-| Qualità: PSNR medio non inferiore a una soglia fissata sul gruppo di prova, generato o con licenza libera | misura in CI |
-| *Su dispositivo*: 5 minuti a «Fluido» con meno del 2 % di fotogrammi saltati | HW-S40… |
+| Su 20 video sintetici con posizione nota: errore medio entro 2 pixel del fotogramma ridotto | misura in CI |
+| Se l'oggetto esce o si nasconde, il punto resta vuoto e segnalato: mai inventato | casi di prova |
+| I punti salvati compaiono uguali in Plot List | simulatore |
+| `.pcplot` → CSV: stessi valori di Plot List | confronto con il codice del firmware |
+| *Su dispositivo*: lancio reale filmato, analizzato a mano e con i punti proposti, a confronto | HW-S40… |
 
 ### 0.7 — Firmware su misura
 
@@ -1310,7 +1321,7 @@ Questo documento non cambia il firmware. Le richieste, da inserire nella
 | FW-2 | Link v2: HELLO, elenco, GET, PUT, schermata, ripresa, sessione «PC» | sì, solo Plus | 0.3 |
 | FW-3 | Correzione delle cartelle in `tools/picocalc_link.py` | no | subito |
 | FW-4 | Modalità APPS, API livello 2, `.pcres`, `.pcapp`, fuzzer | sì, solo Plus | 0.5 |
-| FW-5 | Lettore `.pcvid`, lettura a più blocchi della microSD (CMD18), misura dei tempi in SYSTEM | sì, solo Plus | 0.6 |
+| **FW-5** | **Link sulla USB-C della PicoCalc**: UART0 (GP0, GP1) come seconda `link::Port`, 115 200 e poi 921 600 baud; il più urgente ([§9.2](#92-le-due-porte-usb)) | sì, solo Plus | 0.1 |
 | FW-6 | Ogni modalità facoltativa si può spegnere, da sola e in gruppo ([§8.1](#81-come-funziona-oggi)); `FXAI_PROFILE`, `profile_test`, esportazione del registro, opzioni per 3D Graph, Conversion, Symbols e AI Chat, icone sostituibili | no nell'immagine ufficiale | 0.7 |
 | FW-7 | «Modalità visibili» in SYSTEM (D9) | sì, solo Plus | — |
 
@@ -1348,6 +1359,7 @@ ogni impegno.
 | Aggiornamenti in Tauri 2 | <https://v2.tauri.app/plugin/updater/> |
 | Problemi grafici di WebKitGTK | <https://v2.tauri.app/develop/debug/linux-graphics/> |
 | CI per i tre sistemi | <https://github.com/tauri-apps/tauri-action> |
+| USB-C della PicoCalc, CH340 e UART0 (forum, da ricontrollare sullo schema) | <https://forum.clockworkpi.com/t/side-sockets-on-picocalc/18034>, <https://forum.clockworkpi.com/t/full-serial-i-o-on-picocalc/17312> |
 | Condizioni di SignPath Foundation | <https://signpath.org/terms> |
 | Homebrew e app non firmate | <https://brew.sh/2025/11/12/homebrew-5.0.0> |
 | Strumenti precompilati per il Pico SDK | <https://github.com/raspberrypi/pico-sdk-tools> |
