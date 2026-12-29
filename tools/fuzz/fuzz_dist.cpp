@@ -87,7 +87,7 @@ void core(Bytes& b) {
         if (dmode::fieldText(pic.p).size() > 6) fail("TESTO", pic.p);
         dmode::TableTask table(f, pic.set, dmode::defaultTable(f, pic.set));
         for (int k = 0; k < 40; ++k) { step::Budget some(units, 0, nullptr); if (table.step(some)) break; }
-        for (const auto& r : table.rows()) if (!(r.lower >= 0 && r.lower <= 1 && r.upper >= 0 && r.upper <= 1)) fail("TABELLA", r.x, r.lower, r.upper);
+        for (const auto& r : table.rows()) if (!(r.lower >= 0 && r.lower <= 1 && r.upper >= 0 && r.upper <= 1)) { std::fprintf(stderr, "famiglia %d: ", static_cast<int>(f)); fail("TABELLA", r.x, r.lower, pic.set.par[0], pic.set.par[1]); }
     });
 }
 const std::uint8_t kKeys[] = {'0', '1', '2', '3', '5', '7', '9', '.', '-', 'x', '*',
@@ -151,7 +151,13 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
     switch (d[0] % 8) {
     case 0: case 1: engine(b); break;
     case 2: case 3: core(b); break;
-    default: if (n <= 300) keys(b); break;
+    default: {
+        // FXAI_FUZZ_DIST_CORE=1: solo motore e nucleo (i tasti disegnano ogni schermata e sono lenti).
+        static const bool coreOnly = std::getenv("FXAI_FUZZ_DIST_CORE") != nullptr;
+        if (coreOnly) { if (d[0] & 1) engine(b); else core(b); }
+        else if (n <= 300) keys(b);
+        break;
+    }
     }
     return 0;
 }

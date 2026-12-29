@@ -174,6 +174,7 @@ double hypergeometricTerm(double x, double n, double M, double N) noexcept {
     return binomialTerm(x, M, p, q) * (binomialTerm(n - x, N - M, p, q) / binomialTerm(n, N, p, q));
 }
 double studentPdf(double t, double df) noexcept {
+    if (df / 2 <= 0) return 0;                            // df che la meta' azzera: densita' limite
     const double r = std::abs(t) / std::sqrt(df), l = r > kFarStudent ? 2 * std::log(r) : std::log1p(r * r);
     // Gamma((df+1)/2) / (Gamma(df/2) sqrt(df/2)): 1 per df grande.
     const double e = stirlingError((df + 1) / 2) - stirlingError(df / 2) - deviance(df / 2, (df + 1) / 2);
@@ -185,7 +186,7 @@ double chiPdf(double x, double df) noexcept {
 }
 double fPdf(double x, double d1, double d2) noexcept {
     const double a = d1 / 2, b = d2 / 2, s = d1 * x + d2;
-    if (std::isinf(s)) return 0;
+    if (std::isinf(s) || a <= 0 || b <= 0) return 0;      // a o b = 0: solo con un df che la meta' azzera
     const double p = d1 * x / s, q = d2 / s;
     return saddleTerm(a, b, p, q) * (a / (a + b)) * b / x;
 }
@@ -233,7 +234,7 @@ Tails studentTails(double t, double df) noexcept {
     } else {
         // x = df/(df+t^2), y = t^2/(df+t^2) senza overflow
         const double r = s / std::sqrt(df), a = df / 2;
-        if (r > kFarStudent) up = 0.5 * std::exp(-df * std::log(r) - (std::lgamma(a) + std::lgamma(0.5) - std::lgamma(a + 0.5)) - std::log(a));
+        if (r > kFarStudent) up = 0.5 * std::exp(-df * std::log(r) - (std::lgamma(a + 1) + std::lgamma(0.5) - std::lgamma(a + 0.5)));   // log(a B(a, 1/2)), anche con a = 0
         else { const double k = 1 + r * r; up = 0.5 * betaTails(1 / k, r * r / k, a, 0.5).lower; }
     }
     return t >= 0 ? Tails{1 - up, up} : Tails{up, 1 - up};

@@ -87,6 +87,7 @@ printf '\000\001\200\005\377\003\100' > "$C/dist/a"; printf '\002\002\001\003\00
 printf '\004\000\043\013\031\002\043\005\043\007\004\043\013\003\043\013\034\021\020\043' > "$C/dist/c"
 for f in "$ROOT"/tests/fixtures/fuzz/fuzz_dist_*; do if [ -f "$f" ]; then cp "$f" "$C/dist/"; fi; done   # casi gia' trovati
 [ -x "$B/fuzz_dist" ] && run fuzz_dist dist 300
+[ -x "$B/fuzz_dist" ] && FXAI_FUZZ_DIST_CORE=1 run fuzz_dist dist 300 fuzz_dist_core   # solo motore e nucleo
 # v1.19.0 (solo Pico Plus 2 W): sezione e file .pcgeo (v1 della v1.17.0 e v2), sequenze di comandi
 python3 - "$ROOT/tests/fixtures/geometry_v1_17_0.inc" "$C/geo" <<'PY'
 import re, sys

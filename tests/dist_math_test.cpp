@@ -134,10 +134,10 @@ void robust() {
         if (!good) std::fprintf(stderr, "  %s(%g, %g, %g): %g %g\n", n, a, b, c, t.lower, t.upper);
         ok = ok && good;
     };
-    const double v[] = {1e-300, 1e-12, 0.5, 1, 7, 999, 1000, 1001, 1e6, 1e15, 1e100, 1e300};
+    const double v[] = {5e-324, 1e-300, 1e-12, 0.5, 1, 7, 999, 1000, 1001, 1e6, 1e15, 1e100, 1e300};
     for (double a : v) for (double x : v) {
         fine("chi", distmath::chiTails(x, a), x, a, 0);
-        fine("t", distmath::studentTails(x, a), x, a, 0);
+        fine("t", distmath::studentTails(x, a), x, a, 0); fine("t", distmath::studentTails(-3.75, a), -3.75, a, 0);
         fine("poisson", distmath::poissonTails(std::floor(x), a), x, a, 0);
         for (double b : v) fine("f", distmath::fTails(x, a, b), x, a, b);
         CHECK(!std::isnan(distmath::studentPdf(x, a)) && !std::isnan(distmath::poissonTerm(x, a)));
