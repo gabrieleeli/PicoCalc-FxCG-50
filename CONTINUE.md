@@ -4,8 +4,8 @@ Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
 > **v1.32.0 FATTA — Distribution alla parità (capitolo 18 della guida 3.60),
 > Available, solo sulla Pimoroni Pico Plus 2 W; motore delle distribuzioni
-> corretto sulle due schede.** Branch `claude/tender-planck-o9p9jt`, PR verso
-> `main` **aperta, da unire dal proprietario**; tag `v1.32.0` **non pubblicato**
+> corretto sulle due schede.** Branch `claude/tender-planck-o9p9jt`, **PR #18**
+> verso `main` **aperta, da unire dal proprietario**; tag `v1.32.0` **non pubblicato**
 > (serve la conferma del proprietario). Prossima: **v1.33.0, chiusura** (§2.0).
 >
 > **v1.31.0 FATTA — Memory, System e Link alla parità (capitoli 11–13),
@@ -147,7 +147,7 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.29.0 | **Spreadsheet** (cap. 9): celle, GRAB, CLIP, SEQ, FILL, SORT, INSERT, DELETE, CellIf…CellProd, FORMAT, CONDIT, GRAPH e CALC, STORE e RECALL, CSV, Auto Save → Available | **fatta** (PR #13 unita, `0f980cf`, documenti con la PR #14 `990d88f`; tag `v1.29.0`) |
 | v1.30.0 | **Picture Plot** (cap. 15) alla parità → Available | **fatta** (PR #15 unita, `b4b5bdf`, tag `v1.30.0`) |
 | v1.31.0 | **Memory, System e Link** (cap. 11–13) alla parità → Available | **fatta** (PR #17 unita, `58a7eeb`, tag `v1.31.0`) |
-| v1.32.0 | **Distribution** (cap. 18 della guida 3.60) alla parità → Available | **fatta** (branch `claude/tender-planck-o9p9jt`, PR da unire, tag da pubblicare) |
+| v1.32.0 | **Distribution** (cap. 18 della guida 3.60) alla parità → Available | **fatta** (branch `claude/tender-planck-o9p9jt`, PR #18 da unire, tag da pubblicare) |
 | v1.33.0 | chiusura: revisione completa e recap | proposta in `docs/ROADMAP.md`, da confermare |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
@@ -486,7 +486,7 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 ### 2.0 Prossima versione: v1.33.0 — chiusura (proposta, da confermare)
 
 Obiettivo proposto: revisione completa e recap, nessuna modalità nuova. Da fare
-prima: il proprietario unisce la PR della v1.32.0 e decide se pubblicare il tag
+prima: il proprietario unisce la PR #18 (v1.32.0) e decide se pubblicare il tag
 `v1.32.0` (note in `docs/releases/v1.32.0.md`, `release.yml` azione «publish»).
 
 | # | Che cosa | Perché |
