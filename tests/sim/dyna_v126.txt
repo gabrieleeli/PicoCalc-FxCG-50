@@ -85,6 +85,10 @@ key EXIT
 key MENU
 # ---- MEMORY: DYNA MEM dopo STORE
 type F
+key F1
+key F3
+type DYNA
+key EXE
 shot 351_memory_dyna_mem.png
 key MENU
 # ---- Run-Matrix: LocusOff mostra Done, DrawDyna apre il disegno, EXIT torna a Run-Matrix

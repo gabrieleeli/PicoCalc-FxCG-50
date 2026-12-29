@@ -51,10 +51,10 @@ constexpr int ConfirmReset = 1, ConfirmFiles = 2, ConfirmBattery = 3, ConfirmUse
 // Che cosa si perde, per la conferma (12-5).
 const char* resetLoss(sys::ResetOp op) {
     static const char* const t[sys::ResetOps] = {
-        "SETUP: le impostazioni tornano ai valori iniziali", "MAIN: si cancella tutta la memoria principale",
+        "SETUP: impostazioni ai valori iniziali", "MAIN: si cancella tutta la memoria principale",
         "ADD-IN: si cancellano le librerie installate", "STRGMEM: si cancellano i file di PICOCALC",
-        "A&S: si cancellano le librerie e i file di PICOCALC", "M&S: si cancellano memoria principale e file",
-        "ALL: si cancella tutto, anche Wi-Fi e nome utente", "LANGUAGE: si torna alla lingua iniziale"};
+        "A&S: si cancellano librerie e file", "M&S: si cancellano memoria principale e file",
+        "ALL: tutto, anche Wi-Fi e nome utente", "LANGUAGE: si torna alla lingua iniziale"};
     return t[static_cast<std::size_t>(op)];
 }
 } // namespace
@@ -358,13 +358,19 @@ std::string SystemApp::screenName() const {
     return n[static_cast<std::size_t>(v_->page)];
 }
 namespace {
+// Testo piccolo a capo: le due lingue hanno lunghezze diverse.
+void smallText(gfx::Canvas& c, int x, int y, const char* text, std::uint16_t color) {
+    std::string lines[3];
+    const std::size_t n = ui::wrapText(text, 48, lines, 3);
+    for (std::size_t i = 0; i < n; ++i) ui::text(c, x, y + static_cast<int>(i) * 13, lines[i].c_str(), color, font::Face::Small);
+}
 std::vector<std::string> pageLines(const Context& ctx, const View& v) {
     const sys::State& s = ctx.ws.system;
     std::vector<std::string> out;
     switch (v.page) {
     case Page::Home:
-        return {"F1: Display Settings", "F2: Power Properties", "F3: Language", "F4: Version", "F5: Reset", "\xE2\x96\xB7 F1: Battery Settings", "\xE2\x96\xB7 F2: User Name",
-                "\xE2\x96\xB7 F3: SET UP, Wi-Fi, AI", "\xE2\x96\xB7 F4: Info", "\xE2\x96\xB7 F5: OS Update", "\xE2\x96\xB7\xE2\x96\xB7 F1: Diagnostics"};
+        return {"F1: Display Settings", "F2: Power Properties", "F3: Language", "F4: Version", "F5: Reset", "\xE2\x96\xB6 F1: Battery Settings", "\xE2\x96\xB6 F2: User Name",
+                "\xE2\x96\xB6 F3: SET UP, Wi-Fi, AI", "\xE2\x96\xB6 F4: Info", "\xE2\x96\xB6 F5: OS Update", "\xE2\x96\xB6\xE2\x96\xB6 F1: Diagnostics"};
     case Page::Power:
         return {std::string("Auto Power Off     :") + power::autoOffName(s.autoOff), std::string("Backlight Duration :") + power::backlightName(s.backlight)};
     case Page::Message: case Page::Menu:
@@ -372,9 +378,9 @@ std::vector<std::string> pageLines(const Context& ctx, const View& v) {
         return out;
     case Page::Version: for (const auto& [n, t] : v.versions) out.push_back(n + "  " + t); return out;
     case Page::Reset:
-        for (int i = 0; i < sys::ResetOps; ++i) out.push_back((i < 5 ? "F" + std::to_string(i + 1) : "\xE2\x96\xB7 F" + std::to_string(i - 4)) + ": " + trm(resetLoss(static_cast<sys::ResetOp>(i))));
+        for (int i = 0; i < sys::ResetOps; ++i) out.push_back((i < 5 ? "F" + std::to_string(i + 1) : "\xE2\x96\xB6 F" + std::to_string(i - 4)) + ": " + trm(resetLoss(static_cast<sys::ResetOp>(i))));
         return out;
-    case Page::Battery: return {trm("18650 agli ioni di litio (ricaricabili)")};
+    case Page::Battery: return {trm("18650 agli ioni di litio")};
     case Page::User:
         return {"User Name    : " + s.userName, "Organization : " + s.organization, std::string("Password     : ") + trm(s.hasPassword ? "registrata" : "nessuna")};
     default: return out;
@@ -444,7 +450,7 @@ void SystemApp::drawPages(Context& ctx, gfx::Canvas& c) {
             edit[i]->draw(c, 18, y + 20, ui::ScreenW - 36, Ink, i == active, i == 2);
         }
         const char* hint = v.wrong ? "Password errata" : v.field == View::Field::OldPassword ? "Password registrata, poi EXE" : "Nome e societa' fino a 19 caratteri, password fino a 8";
-        ui::text(c, 12, top + 180, tr(hint), v.wrong ? Error : Muted, font::Face::Small);
+        smallText(c, 12, top + 180, tr(hint), v.wrong ? Error : Muted);
         break;
     }
     default:
@@ -453,7 +459,7 @@ void SystemApp::drawPages(Context& ctx, gfx::Canvas& c) {
             const int b = ctx.platform.batteryPercent();
             const std::string text = b < 0 ? std::string(trm("Carica: non disponibile (USB)")) : std::string(trm("Carica: ")) + std::to_string(b) + "%" + (ctx.platform.charging() ? trm(", in carica") : "");
             ui::text(c, 14, top + 80, text.c_str(), Ink);
-            ui::text(c, 14, top + 110, tr("Con altre batterie la ricarica della PicoCalc e' pericolosa"), Muted, font::Face::Small);
+            smallText(c, 14, top + 110, tr("Con altre batterie la ricarica della PicoCalc e' pericolosa"), Muted);
         }
         if (v.page == Page::Power) ui::text(c, 14, top + 100, tr("▲▼ riga, F1...F4 valore"), Muted, font::Face::Small);
         break;

@@ -35,6 +35,9 @@ void statusBar(gfx::Canvas& c, const StatusInfo& s) {
     item(s.input); item(s.angle); item(s.display); item(s.complex); item(s.fraction);
     int right = ScreenW - 26;
     batteryIcon(c, right, 4, s.battery, s.charging);
+#if FXAI_SERVICE_MEMSYS
+    if (s.exam) right -= 34;
+#endif
     if (s.wifi) { right -= 18; font::draw(c, font::Face::Small, right, 3, "WiFi", Accent); right -= 8; }
     if (s.busy) { right -= 12; c.circle(right + 4, 8, 3, Warn, true); }
     if (s.title && *s.title) {

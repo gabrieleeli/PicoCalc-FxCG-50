@@ -1,5 +1,7 @@
 // v1.13.1 (v1.14.0: record v9 con dati 3D, record v10 e semi di fuzz_graph3d) — // Corpus iniziale: record del workspace delle fixture (v1.6.0-v1.12.0), un record
 // attuale ricco e un progetto .pcgraph. Uso: gen_seeds <cartella con ws/ e pcg/>.
+#include "memsys_fixture.hpp"
+#include "system_state.hpp"
 #include "workspace.hpp"
 #include "graph_file.hpp"
 #include "graph3d_model.hpp"
@@ -146,5 +148,28 @@ int main(int, char** argv) {
     std::string t = graphfile::encode(p);
     auto pos = t.rfind("crc32="); t = t.substr(0, pos);
     put(out + "/pcg/p1", t.data(), t.size());
+#if FXAI_SERVICE_MEMSYS
+    {   // v1.31.0: ogni voce della memoria principale (modo 1), i file .pcmem (0), System (2), copie (3)
+        const auto full = fixture::filled();
+        std::vector<mainmem::Item> items;
+        int k = 0;
+        for (const auto& e : mainmem::list(*full)) {
+            items.push_back(e.item);
+            const auto it = mainmem::pack(*full, e.item);
+            std::string a{'\1', static_cast<char>(e.item.kind), static_cast<char>(e.item.number), static_cast<char>(it.version)};
+            a.append(it.data.begin(), it.data.end());
+            if (a.size() < 8000) put(out + "/mm/item" + std::to_string(k++), a.data(), a.size());
+        }
+        const auto one = mainmem::encodeFile(mainmem::makeFile(*full, {items[0], items[1]}));
+        std::string f(1, '\0'); f.append(one.begin(), one.end()); put(out + "/mm/file", f.data(), f.size());
+        Workspace empty;
+        mainmem::MemoryFile bk; bk.backup = true; bk.record = mainmem::publicRecord(empty);
+        const auto raw = mainmem::encodeFile(bk);
+        f.assign(1, '\0'); f.append(raw.begin(), raw.end()); put(out + "/mm/backup", f.data(), f.size());
+        std::vector<std::uint8_t> sec; sys::encode(full->system, sec);
+        f.assign(1, '\2'); f.append(sec.begin(), sec.end()); put(out + "/mm/system", f.data(), f.size());
+        put(out + "/mm/name", "\2MAT_VCT/MATA", 13); put(out + "/mm/copy", "\3\200\125\125\1\2\3\4\5\6", 10);
+    }
+#endif
     return 0;
 }

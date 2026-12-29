@@ -34,6 +34,9 @@ endif()
 if("FXAI_MODE_PICTUREPLOT=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_FUZZERS fuzz_pictplot)               # v1.30.0, solo Pico Plus 2 W: formati e tasti di Picture Plot
 endif()
+if("FXAI_SERVICE_MEMSYS=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
+  list(APPEND FXAI_FUZZERS fuzz_mainmem fuzz_memsys)    # v1.31.0, solo Pico Plus 2 W: .pcmem e voci; tasti di MEMORY, SYSTEM, LINK
+endif()
 if("FXAI_SERVICE_STATFULL=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_FUZZERS fuzz_stats)                  # v1.18.0, solo Pico Plus 2 W
 endif()

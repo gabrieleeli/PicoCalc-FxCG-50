@@ -41,14 +41,26 @@ bool wasMounted = false, stopped = false;
 std::uint32_t diskAt = 0, goneAt = 0;
 
 void pump(std::uint32_t ms) { const std::uint32_t t0 = board::millis(); while (board::millis() - t0 < ms) { tud_task(); sleep_ms(1); } }
-// Dalla seriale al disco e ritorno: la stessa porta con un'altra descrizione.
-void represent(Use next) {
+// La porta si scollega e TinyUSB si spegne: chi viene dopo riparte da capo. Senza spegnerlo,
+// tud_mounted() resterebbe vero con la configurazione di prima fino al reset del bus.
+void detach() {
     if (use == Use::Serial) stdio_usb_deinit();                // ferma anche il suo lavoro in sottofondo
     tud_disconnect();
     pump(DetachMs);
-    use = next;
-    tud_connect();
-    if (next == Use::Serial) stdio_usb_init();
+    tud_deinit(0);
+}
+// Un giro del disco: finche' il PC trasferisce si resta qui qualche millisecondo, altrimenti la
+// pausa del ciclo principale fra un blocco e l'altro dimezzerebbe la velocita'.
+constexpr std::uint32_t DiskSliceMs = 12, DiskQuietMs = 3;
+void diskTask() {
+    const std::uint32_t t0 = board::millis();
+    std::uint32_t last = t0;
+    std::uint64_t moved = disk ? disk->bytesRead() + disk->bytesWritten() : 0;
+    do {
+        tud_task();
+        const std::uint64_t m = disk ? disk->bytesRead() + disk->bytesWritten() : 0;
+        if (m != moved) { moved = m; last = board::millis(); }
+    } while (board::millis() - last < DiskQuietMs && board::millis() - t0 < DiskSliceMs);
 }
 
 // ---- host
@@ -73,7 +85,7 @@ public:
 } // namespace
 
 void usbService() {
-    if (use == Use::Disk) tud_task();
+    if (use == Use::Disk) diskTask();
     else if (use == Use::Host) tuh_task();
 }
 bool usbConfigured() { return use == Use::Serial && tud_mounted() && !tud_suspended(); }
@@ -88,7 +100,10 @@ bool diskStart() {
     std::printf("[usb] disco\n");
     wasMounted = stopped = false;
     goneAt = 0;
-    represent(Use::Disk);
+    detach();
+    use = Use::Disk;
+    const tusb_rhport_init_t device = {.role = TUSB_ROLE_DEVICE, .speed = TUSB_SPEED_FULL};
+    if (!tusb_rhport_init(0, &device)) { diskStop(); return false; }
     diskAt = board::millis();
     return true;
 }
@@ -107,7 +122,9 @@ int diskState() {
 void diskStop() {
     if (use != Use::Disk) return;
     if (disk) (void)disk->flush();
-    represent(Use::Serial);
+    detach();
+    use = Use::Serial;
+    stdio_usb_init();                                         // riavvia anche TinyUSB come dispositivo
     delete disk;
     disk = nullptr;
     sdFileSystem().release();                                 // la prossima operazione rilegge il volume da capo
@@ -119,10 +136,7 @@ fx::link::Port* hostStart() {
     if (use == Use::Host) return &port;
     if (use != Use::Serial) return nullptr;
     std::printf("[usb] host\n");
-    stdio_usb_deinit();
-    tud_disconnect();
-    pump(DetachMs);
-    tud_deinit(0);
+    detach();
     use = Use::Host;
     cdcIndex = 0xFF;
     const tusb_rhport_init_t host = {.role = TUSB_ROLE_HOST, .speed = TUSB_SPEED_FULL};

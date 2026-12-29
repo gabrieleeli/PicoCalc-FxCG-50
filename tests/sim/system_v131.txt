@@ -1,0 +1,54 @@
+# v1.31.0 (System alla parita' del capitolo 12): screenshot nuovi docs/screenshots/482-492,
+# profilo Pimoroni Pico Plus 2 W:
+#   build/host-pico_plus_2w/picocalc_sim /tmp/shots tests/sim/system_v131.txt
+type g
+shot 482_system_home.png
+key F1
+key RIGHT
+shot 483_system_display.png
+key EXIT
+key F2
+shot 484_system_power.png
+key EXIT
+key F4
+shot 485_system_version.png
+key EXIT
+key F5
+shot 486_system_reset.png
+key F2
+shot 487_system_reset_confirm.png
+key F6
+key EXIT
+# ---- nome utente (12-7)
+key F6
+key F2
+key F1
+type Mario Rossi
+key DOWN
+type Liceo
+key DOWN
+type abcd
+shot 488_system_user_edit.png
+key EXE
+key F1
+shot 489_system_user.png
+key EXIT
+key F6
+key F1
+shot 490_system_battery.png
+key EXIT
+# ---- lingua: la finestra e' gia' nella lingua scelta (12-3)
+key F3
+key DOWN
+key F1
+shot 491_system_language.png
+key EXIT
+key F6
+key DOWN
+key F1
+key EXIT
+key EXIT
+key F5
+shot 492_system_reset_english.png
+key EXIT
+key MENU

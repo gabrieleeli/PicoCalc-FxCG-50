@@ -67,6 +67,9 @@ struct StatusInfo {
     bool wifi{};
     bool busy{};
     bool strip{};                // v1.16.0: modalita' aperta da una striscia di eActivity (barra azzurra)
+#if FXAI_SERVICE_MEMSYS
+    bool exam{};                 // v1.31.0: posto per l'icona EXAM accanto alla batteria (plus_services.cpp)
+#endif
 };
 
 void clear(gfx::Canvas& c, std::uint16_t color = theme::Bg);

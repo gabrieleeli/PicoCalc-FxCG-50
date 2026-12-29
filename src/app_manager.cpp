@@ -5,6 +5,7 @@
 #include "rooted_fs.hpp"
 #endif
 #if FXAI_SERVICE_MEMSYS
+#include "exam_mode.hpp"
 #include "plus_services.hpp"
 #include "ui_language.hpp"
 #endif
@@ -98,6 +99,9 @@ ui::StatusInfo Context::status(const char* title) const {
     s.shift = shift_;
     // barra azzurra (manuale 10-20) anche nelle schermate aperte dalla modalita' della striscia
     s.strip = strip_.active && manager_.activeId_ != strip_.owner;
+#if FXAI_SERVICE_MEMSYS
+    s.exam = exam::active();
+#endif
     return s;
 }
 void Context::drawStatus(gfx::Canvas& c, const char* title) const { ui::statusBar(c, status(title)); }

@@ -70,11 +70,12 @@ target_include_directories(${FXAI_TARGET} PRIVATE ${FXAI_INCLUDE_DIR}
 # e descrittori nostri al posto di quelli di pico_stdio_usb, e la parte host di TinyUSB compilata
 # qui (la libreria tinyusb_host dell'SDK spegnerebbe la seriale).
 if(FXAI_BOARD STREQUAL "PICO_PLUS_2W")
-  set(_tusb ${PICO_SDK_PATH}/lib/tinyusb/src)
-  set(FXAI_USB_HOST_C ${_tusb}/portable/raspberrypi/rp2040/hcd_rp2040.c ${_tusb}/host/usbh.c ${_tusb}/class/cdc/cdc_host.c)
+  include(${CMAKE_CURRENT_LIST_DIR}/cmake/usb_host_sources.cmake)
+  fxai_usb_host_sources(FXAI_USB_HOST_C)
   target_sources(${FXAI_TARGET} PRIVATE src/platform/pico/usb_pico.cpp ${FXAI_USB_HOST_C})
   set_source_files_properties(${FXAI_USB_HOST_C} PROPERTIES COMPILE_OPTIONS "-w")
   target_include_directories(${FXAI_TARGET} BEFORE PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src/platform/pico/usb)
+  target_include_directories(${FXAI_TARGET} PRIVATE ${PICO_SDK_PATH}/lib/tinyusb/src/portable/raspberrypi/rp2040)
   target_compile_definitions(${FXAI_TARGET} PRIVATE PICO_STDIO_USB_USE_DEFAULT_DESCRIPTORS=0)
 endif()
 fxai_apply_board_definitions(${FXAI_TARGET})

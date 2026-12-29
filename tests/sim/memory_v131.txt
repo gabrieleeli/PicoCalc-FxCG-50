@@ -1,0 +1,88 @@
+# v1.31.0 (Memory alla parita' del capitolo 11): screenshot nuovi docs/screenshots/467-481,
+# profilo Pimoroni Pico Plus 2 W:
+#   build/host-pico_plus_2w/picocalc_sim /tmp/shots tests/sim/memory_v131.txt
+sdcopy tests/sim/picture_plot_v130 PICOCALC/PICT
+sddir PICOCALC/EACT
+sddir PICOCALC/CODE/PY
+# ---- qualche dato nella memoria principale
+type 1
+type [[1,2][3,4]]->Mat A
+key EXE
+type [[5,6][7,8]]->Mat B
+key EXE
+type {1,2,3}->List 1
+key EXE
+type {4,5}->List 2
+key EXE
+type 7->A
+key EXE
+wait 3000
+key MENU
+# ---- schermata iniziale, MAIN, un gruppo, la scelta
+type f
+shot 467_memory_home.png
+key F1
+shot 468_memory_main.png
+key F3
+type MAT
+key EXE
+key EXE
+key F1
+shot 469_memory_group.png
+key EXIT
+key F3
+type LISTF
+key EXE
+key F1
+shot 470_memory_selected.png
+# ---- COPY: la cartella e il nome (11-8)
+key F2
+shot 471_memory_copy_folder.png
+key F1
+key F1
+type DATI
+shot 472_memory_copy_name.png
+key EXE
+shot 473_memory_copy_complete.png
+key EXIT
+key EXIT
+# ---- STRGMEM: file e cartelle, FOLDER, DETAIL e anteprima
+key F2
+shot 474_memory_storage.png
+key F4
+key F1
+type SCUOLA
+shot 475_memory_make_folder.png
+key EXE
+key F3
+type PICT
+key EXE
+key EXE
+key F5
+shot 476_memory_detail.png
+key RIGHT
+shot 477_memory_preview.png
+key EXIT
+key EXIT
+# ---- COPY dall'archivio: la voce c'e' gia' (11-9)
+key F3
+type DATI
+key EXE
+key F2
+shot 478_memory_already_exists.png
+key AC
+# ---- DELETE, BACKUP, OPT
+key F6
+shot 479_memory_delete.png
+key F6
+key EXIT
+key F4
+key F1
+key EXE
+key EXIT
+shot 480_memory_backup.png
+key EXIT
+key F5
+shot 481_memory_optimize.png
+key EXIT
+key MENU

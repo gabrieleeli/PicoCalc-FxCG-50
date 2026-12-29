@@ -427,6 +427,15 @@ void backupFile() {
     CHECK(mainmem::loadRecord(*b, g.record.data(), g.record.size()));
     CHECK(serializeWorkspace(*b) == serializeWorkspace(*a));                    // il ritorno e' esatto
 }
+// E0-3: rileggere un record non stacca PxlTest( dalla schermata di GRAPH (la v1.30.0 lo faceva a ogni avvio).
+void recordKeepsPixelProbe() {
+    const auto a = fixture::filled();
+    const auto record = serializeWorkspace(*a);
+    Workspace w;
+    w.pixelProbe = [](int x, int y) { return x == 3 && y == 4 ? 1 : 0; };
+    CHECK(deserializeWorkspace(record.data(), record.size(), w));
+    CHECK(w.pixelProbe && w.pixelProbe(3, 4) == 1 && w.pixelProbe(1, 1) == 0);
+}
 void backupSecrets() {
     const auto a = fixture::filled();
     sys::setPassword(a->system, "pw", {});
@@ -506,6 +515,6 @@ int main() {
     itemVwin(); itemYData(); itemExtras(); overwriteTable(); eraseEach();
     folderName(); reservedFolders(); previewScale(); selection(); selectionTree(); selectionPartial();
     memoryFile(); copyPlan(); copyDecisions(); batteryGate(); memoryFull(); tooMuchData(); damagedFile(); newerItem();
-    removeTree(); searchPrefix(); backupFile(); backupSecrets(); backupDamaged(); optimizePlan(); autoOptimize(); errorNames();
+    removeTree(); searchPrefix(); backupFile(); backupSecrets(); recordKeepsPixelProbe(); backupDamaged(); optimizePlan(); autoOptimize(); errorNames();
     return testutil::finish("memory_manager_test");
 }
