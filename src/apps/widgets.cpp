@@ -335,22 +335,22 @@ void FileDialog::draw(gfx::Canvas& c) const {
         const gfx::Rect box{20, 100, ui::ScreenW - 40, 76};
         ui::panel(c, box, Bg, Warn);
         ui::text(c, box.x + 8, box.y + 5, title_.c_str(), Accent, font::Face::Small);
-        ui::textFit(c, box.x + 8, box.y + 26, asking_ ? std::string("Sovrascrivere ") + chosen_ + "?" : question_, box.w - 16, Ink);
-        ui::text(c, box.x + 8, box.y + box.h - 20, "F1/EXE: S\xC3\xAC   F6/EXIT: No", Muted, font::Face::Small);
+        ui::textFit(c, box.x + 8, box.y + 26, asking_ ? std::string(FXAI_TR("Sovrascrivere ")) + chosen_ + "?" : question_, box.w - 16, Ink);
+        ui::text(c, box.x + 8, box.y + box.h - 20, FXAI_TR("F1/EXE: S\xC3\xAC   F6/EXIT: No"), Muted, font::Face::Small);
         return;
     }
     const gfx::Rect box{20, 70, ui::ScreenW - 40, mode_ == Mode::Open ? 176 : 70};
     ui::panel(c, box, Bg, Ink);
     ui::text(c, box.x + 8, box.y + 5, title_.c_str(), Accent, font::Face::Small);
     if (mode_ == Mode::SaveAs || mode_ == Mode::Search) {
-        ui::text(c, box.x + 8, box.y + 26, mode_ == Mode::Search ? "Cerca:" : "Nome:", Ink);
+        ui::text(c, box.x + 8, box.y + 26, mode_ == Mode::Search ? FXAI_TR("Cerca:") : FXAI_TR("Nome:"), Ink);
         editor_.draw(c, box.x + 60, box.y + 26, box.w - 70, Ink, true);
-        if (mode_ == Mode::Search) ui::text(c, box.x + 8, box.y + 50, "EXE cerca dall'inizio del nome, EXIT annulla", Muted, font::Face::Small);
-        else if (maxLength_ == 8) ui::text(c, box.x + 8, box.y + 50, "EXE salva, EXIT annulla (max 8 caratteri)", Muted, font::Face::Small);
+        if (mode_ == Mode::Search) ui::text(c, box.x + 8, box.y + 50, FXAI_TR("EXE cerca dall'inizio del nome, EXIT annulla"), Muted, font::Face::Small);
+        else if (maxLength_ == 8) ui::text(c, box.x + 8, box.y + 50, FXAI_TR("EXE salva, EXIT annulla (max 8 caratteri)"), Muted, font::Face::Small);
         else ui::text(c, box.x + 8, box.y + 50, ("EXE salva, EXIT annulla (max " + std::to_string(maxLength_) + " caratteri)").c_str(), Muted, font::Face::Small);
         return;
     }
-    if (names_.empty()) { ui::text(c, box.x + 8, box.y + 30, empty_.c_str(), Muted); return; }
+    if (names_.empty()) { ui::text(c, box.x + 8, box.y + 30, FXAI_TR(empty_.c_str()), Muted); return; }
     const int rowH = 18, top = box.y + 22, visible = (box.h - 26) / rowH;
     if (selected_ < first_) first_ = selected_;
     if (selected_ >= first_ + visible) first_ = selected_ - visible + 1;

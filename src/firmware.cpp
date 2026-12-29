@@ -5,6 +5,10 @@
 #if FXAI_SERVICE_OLDFLASH
 #include "old_flash.hpp"
 #endif
+#if FXAI_SERVICE_MEMSYS
+#include "exam_mode.hpp"
+#include "plus_services.hpp"
+#endif
 #include <cstdio>
 #include <new>
 
@@ -67,6 +71,11 @@ namespace { constexpr std::uint32_t AutosaveDelayMs = 2500; }
 
 Firmware::Firmware(app::Platform& platform, storage::FlashDevice& flash, storage::FlashDevice* legacy)
     : platform_(platform), store_(flash), legacy_(legacy), manager_(ws_, platform), apps_(std::make_unique<Apps>(manager_)) {
+#if FXAI_SERVICE_MEMSYS
+    registerApps();
+}
+void Firmware::registerApps() {
+#endif
     manager_.setLauncher(apps_->launcher);
     manager_.setUnavailable(apps_->unavailable);
     app::App* list[] = {&apps_->runMatrix, &apps_->symbols, &apps_->equation, &apps_->statistics, &apps_->graph,
@@ -152,6 +161,12 @@ void Firmware::boot() {
         loaded_ = migrated_ = false;
         storageLocked_ = true;
     }
+#if FXAI_SERVICE_MEMSYS
+    // v1.31.0: l'accensione durante Examination la fa ripartire con un workspace vuoto (β-2); la
+    // memoria dell'utente resta nel record, che non si scrive piu' fino all'uscita.
+    if (loaded_ && ws_.system.exam) startExam();
+    else exam::setActive(false);
+#endif
     seedRandom(platform_.millis() * 2654435761u + 1u);
     platform_.setBacklight(ws_.settings.lcdBacklight, ws_.settings.kbdBacklight);
     manager_.start();
@@ -202,8 +217,70 @@ void Firmware::key(const KeyEvent& ev) {
     lastInput_ = platform_.millis();
     redraw_ = true;
 }
+#if FXAI_SERVICE_MEMSYS
+void Firmware::startExam() {
+    const auto fresh = std::make_unique<Workspace>();
+    fresh->pixelProbe = ws_.pixelProbe;
+    exam::makeWorkspace(ws_, *fresh);
+    ws_ = std::move(*fresh);
+    exam::setActive(true);
+    manager_.context().examClock.start(platform_.millis());
+    manager_.context().clearDirty();
+}
+// Modalita' nuove, come all'accensione: niente passa da una parte all'altra (riga di input di
+// Run-Matrix, appunti, annulla, posizioni degli elenchi).
+void Firmware::renewApps() {
+    manager_.home();                                          // la modalita' aperta lascia il workspace di prima
+    const auto old = std::move(apps_);                        // vive finche' il gestore non e' passato al menu nuovo
+    apps_ = std::make_unique<Apps>(manager_);
+    registerApps();
+    manager_.home();
+    manager_.context().clipboard.reset();
+    manager_.context().textClipboard.clear();
+}
+// Ingresso, ripartenza e uscita da Examination: solo qui, dove c'e' il record (Q21).
+void Firmware::serviceExam() {
+    app::Context& ctx = manager_.context();
+    const auto request = ctx.examRequest;
+    if (request == app::Context::ExamRequest::None) return;
+    ctx.examRequest = app::Context::ExamRequest::None;
+    redraw_ = true;
+    if (request == app::Context::ExamRequest::Exit) {
+        if (!exam::active()) return;
+        std::vector<std::uint8_t> blob;
+        const auto user = std::make_unique<Workspace>();
+        const bool ok = store_.load(blob) && deserializeWorkspace(blob.data(), blob.size(), *user);
+        exam::setActive(false);
+        renewApps();
+        if (ok) { user->pixelProbe = ws_.pixelProbe; ws_ = std::move(*user); }
+        ws_.system.exam = false;
+        ctx.markDirty();
+        (void)saveNow();
+        manager_.start();
+        manager_.services().notice(ok ? exam::exitText(ctx.examReason) : "Data ERROR: memoria principale non leggibile");
+        return;
+    }
+    if (request == app::Context::ExamRequest::Enter && !exam::active()) {
+        // Prima il record con il segno: senza un salvataggio riuscito non si entra.
+        ws_.system.exam = true;
+        bool saved = false;
+        try { saved = saveNow(); } catch (const std::bad_alloc&) {}
+        if (!saved) {
+            ws_.system.exam = false;
+            manager_.showError("Memory ERROR: la memoria principale non si puo' salvare, Examination non parte");
+            return;
+        }
+    }
+    renewApps();
+    startExam();
+    manager_.start();
+}
+#endif
 bool Firmware::saveNow() {
     if (storageLocked_) return false;
+#if FXAI_SERVICE_MEMSYS
+    if (exam::active()) return false;                         // Examination: la flash non si scrive
+#endif
     const auto blob = serializeWorkspace(ws_);
     if (!store_.save(blob)) return false;
     manager_.context().clearDirty();
@@ -213,6 +290,11 @@ bool Firmware::saveNow() {
 bool Firmware::step() {
     if (manager_.tick()) redraw_ = true;
     auto& ctx = manager_.context();
+#if FXAI_SERVICE_MEMSYS
+    serviceExam();
+    if (exam::active() && ctx.dirty()) ctx.clearDirty();
+    if (ctx.takeSaveRequest() && ctx.dirty()) lastInput_ = platform_.millis() - AutosaveDelayMs - 1;   // subito
+#endif
     // Leaving an app or a quiet period after changes triggers an autosave.
     const bool appChanged = manager_.activeId() != lastApp_;
     lastApp_ = manager_.activeId();

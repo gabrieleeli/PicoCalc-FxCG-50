@@ -280,7 +280,7 @@ int main() {
         testrig::Rig r;
         auto& s = r.ws().settings;
         s.baseMode = Settings::BaseMode::Comp; s.simplifyManual = false; s.csvSeparator = ','; s.csvDecimal = '.';
-        r.home(); r.type("g");
+        r.home(); r.key(pckey::F10);
         // v1.23.0: sulla Plus SYSTEM non ha "Archivio file" (un campo in meno prima di Mode)
         for (int i = 0; i < (board::config::kIsPicoPlus2W ? 17 : 18); ++i) r.key(pckey::Down);
         r.key(pckey::Right);                                            // Mode: Dec

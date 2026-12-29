@@ -555,6 +555,13 @@ void RunMatrixApp::takeCapture(Context& ctx) {
 }
 void RunMatrixApp::writeCapture(Context& ctx, int n) {
     if (capture_.empty()) { ctx.toast("Nessuna schermata catturata (SHIFT 7)"); return; }
+#if FXAI_SERVICE_MEMSYS
+    // v1.31.0: nel formato scelto con Link > CAPTURE (.pcpict o .bmp).
+    const pict::Image shot = std::move(capture_);
+    capture_ = pict::Image{};
+    writeCaptureFile(ctx, shot, n);
+    ctx.toast(lang::trf("Capture %s salvata", std::to_string(n)));
+#else
     files::FileSystem* fs = userFiles(ctx);
     if (!fs) throw MathError("Storage ERROR: archivio non disponibile");
     char name[32];
@@ -566,6 +573,7 @@ void RunMatrixApp::writeCapture(Context& ctx, int n) {
     capture_ = pict::Image{};
     if (st != files::Status::Ok) throw MathError(std::string("Storage ERROR: ") + files::statusMessage(st));
     ctx.toast("Capture " + std::to_string(n) + " salvata");
+#endif
 }
 
 void RunMatrixApp::evaluate(Context& ctx) {
@@ -573,6 +581,10 @@ void RunMatrixApp::evaluate(Context& ctx) {
     // is positioned automatically at the location of the cause of the error") e
     // la causa viene evidenziata; la finestra d'errore la mostra l'AppManager.
     try {
+#if FXAI_SERVICE_MEMSYS
+    // v1.31.0: comandi disattivati durante Examination (vettori, «:», «◢»).
+    if (exam::active()) if (const std::string why = exam::blockedCommand(editor_.toExpression()); !why.empty()) throw MathError(why);
+#endif
     if (editIndex_ >= 0) {
         // fx-CG50 history editing: the edited line and every line after it are recalculated.
         const std::size_t failed = editHistoryEntry(ctx.ws, static_cast<std::size_t>(editIndex_), editor_.toExpression());

@@ -711,11 +711,7 @@ void stripReopensResult(Rig& r) {
 void memoryFinanceItem(Rig& r) {
     fresh(r);
     r.ws().financial.set.begin = true; r.ws().financial.cst = 5;
-    r.home();
-    r.type("F");
-    CHECK(r.fw.apps().activeId() == AppId::Memory);
-    for (int i = 0; i < 12; ++i) r.key(pk::Down);
-    r.key(pk::F1); r.key(pk::Enter);
+    CHECK(testrig::deleteMemoryItem(r, "FINANCE"));
     fin::State d;
     CHECK(r.ws().financial == d);
     r.home();

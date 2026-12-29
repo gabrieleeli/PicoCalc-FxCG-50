@@ -4,6 +4,7 @@
 #include "app_rig.hpp"
 #include "calc_library.hpp"
 #include "link_protocol.hpp"
+#include "main_memory.hpp"
 #include "pict.hpp"
 #include "storage.hpp"
 #include "test_util.hpp"
@@ -278,17 +279,22 @@ void linkMode(std::unique_ptr<testrig::Rig>& r) {
     std::uint32_t now = 0;
     r->type("e");
     CHECK(r->fw.apps().activeId() == AppId::Link && screen<LinkApp>(*r) == "main");
-    // SEND > ALL: il PC riceve il workspace
-    r->key(pk::F1); r->key(pk::F1);
+    // v1.31.0: TRANSMIT > MAIN > SELECT > ALL verso un PC con lo strumento della v1.17.0: nessuna
+    // risposta a HELLO, poi il pacchetto con un file di memoria (Link v2 e' in link_v2_test).
+    r->ws().strings[2] = "prova";
+    r->key(pk::F1); r->key(pk::F1); r->key(pk::F1); r->key(pk::F2); r->key(pk::F6); r->key(pk::F1);
     CHECK(screen<LinkApp>(*r) == "transfer");
     link::Receiver rx(pc, [&now] { return now; });
-    for (int k = 0; k < 400 && rx.status() == link::Status::Running; ++k) { ticks(*r, 1, 20); now += 20; step::Budget b; (void)rx.step(b); }
+    for (int k = 0; k < 4000 && rx.status() == link::Status::Running; ++k) { ticks(*r, 1, 20); now += 20; step::Budget b; (void)rx.step(b); }
     ticks(*r, 3);
     std::vector<link::Entry> got;
     CHECK(rx.status() == link::Status::Done && link::decodePackage(rx.package().data(), rx.package().size(), got) && got.size() == 1);
-    Workspace copy;
-    CHECK(got[0].kind == link::Entry::Kind::Workspace && deserializeWorkspace(got[0].data.data(), got[0].data.size(), copy));
+    std::vector<std::uint8_t> payload;
+    mainmem::MemoryFile file;
+    CHECK(got[0].path == "PICOCALC/MEM/LINK.pcmem" && files::decodeTypedFile(files::FileType::Memory, got[0].data, payload) == files::Status::Ok &&
+          mainmem::decodeFile(payload.data(), payload.size(), file) && file.items.size() > 3);
     CHECK(r->ws().link.sent == 1 && screen<LinkApp>(*r) == "main");
+    r->key(pk::Esc);                                                        // «Complete!»
     // RECEIVE: il PC invia uno script; il pacchetto resta in PICOCALC/LINK, APPLY scrive il file
     r->key(pk::F2);
     std::vector<link::Entry> es(1);
@@ -304,14 +310,12 @@ void linkMode(std::unique_ptr<testrig::Rig>& r) {
     // AC durante l'attesa
     r->key(pk::F2);
     r->key(pk::Break);
-    CHECK(r->error());
-    r->closeError();
-    CHECK(screen<LinkApp>(*r) == "main");
+    CHECK(!r->error() && screen<LinkApp>(*r) == "main");                    // v1.31.0: non era cominciato niente
     r->home();
     board::host::setSerialPort(nullptr);
     r->type("e");
     r->key(pk::F2);
-    CHECK(r->error() && r->errorDetail().find("USB seriale") != std::string::npos);
+    CHECK(r->error() && r->errorTitle() == "USB Connect ERROR");
     r->closeError();
     r->home();
     reboot(r);

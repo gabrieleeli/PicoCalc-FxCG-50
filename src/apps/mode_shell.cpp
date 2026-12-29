@@ -122,8 +122,17 @@ void ConfirmBox::draw(gfx::Canvas& c) const {
     if (!open_) return;
     const gfx::Rect r{16, 110, ui::ScreenW - 32, 80};
     ui::panel(c, r, 0xFFFF, Warn);
+#if FXAI_SERVICE_MEMSYS
+    // v1.31.0: nella lingua dei messaggi, su due righe se non entra in una.
+    const std::string shown = lang::trText(text_);
+    std::string lines[3];
+    std::size_t n = 1;
+    if (font::measure(font::Face::Medium, shown.c_str()).width > r.w - 12) n = ui::wrapText(shown, 33, lines, 3); else lines[0] = shown;
+    for (std::size_t i = 0; i < n; ++i) ui::text(c, r.x + 8, r.y + 8 + static_cast<int>(i) * 17, lines[i].c_str(), Ink);
+#else
     ui::text(c, r.x + 8, r.y + 8, text_.c_str(), Ink);
-    ui::text(c, r.x + 8, r.y + r.h - 20, "F1/EXE: S\xC3\xAC   F6/EXIT: No", Muted, font::Face::Small);
+#endif
+    ui::text(c, r.x + 8, r.y + r.h - 20, FXAI_TR("F1/EXE: S\xC3\xAC   F6/EXIT: No"), Muted, font::Face::Small);
 }
 void AskBox::open(std::string prompt, int tag, char first) {
     prompt_ = std::move(prompt);

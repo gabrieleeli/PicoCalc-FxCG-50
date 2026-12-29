@@ -36,7 +36,7 @@ void warmUp(testrig::Rig& r) {
     r.type("1"); r.enter("1+2"); r.home();
     r.type("5"); r.key(pckey::F6); r.settle(); r.key(pckey::Esc); r.home();
     r.type("j"); r.key(pckey::F6); r.settle(); r.key(pckey::F6); r.home();
-    r.type("g"); r.key(pckey::F1); r.key(pckey::Esc); r.home();
+    r.key(pckey::F10); r.key(pckey::F1); r.key(pckey::Esc); r.home();
 }
 } // namespace
 

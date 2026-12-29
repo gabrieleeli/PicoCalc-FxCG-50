@@ -8,6 +8,9 @@
 #if FXAI_BOARD_PICO_PLUS_2W
 #include "old_flash.hpp"
 #endif
+#if FXAI_SERVICE_MEMSYS
+#include "exam_mode.hpp"
+#endif
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -50,10 +53,29 @@ public:
     // 0x401000) in SOLA LETTURA, per il controllo di old_flash.hpp; nullptr se
     // l'immagine copre la regione o il chip e' piu' piccolo.
     virtual storage::FlashDevice* oldFlashSuperblock() { return nullptr; }
+    // ---- v1.31.0: porta USB, riposo, aggiornamento (capitoli 12 e 13)
+    // Un computer (o un'altra PicoCalc che fa da host) ha configurato la porta USB-C del modulo.
+    virtual bool usbConfigured() { return false; }
+    // Disco USB: la microSD passa al PC. Tra diskStart() e diskStop() il firmware non la tocca.
+    enum class DiskState : std::uint8_t { Off, Preparing, Connected, Ejected, Unplugged };
+    virtual bool diskStart() { return false; }
+    virtual DiskState diskState() { return DiskState::Off; }
+    virtual void diskStop() {}
+    // Cavo USB-C – USB-C: la porta fa da host; connected() e' vero quando l'altra PicoCalc c'e'.
+    virtual link::Port* hostStart() { return nullptr; }
+    virtual void hostStop() {}
+    virtual void setPanel(bool on) { (void)on; }                         // riposo: pannello LCD spento
+    virtual bool canPowerOff() { return false; }                         // BIOS della tastiera con il registro 0x0E
+    virtual void powerOff() {}
+    virtual void rebootToUpdate() {}                                     // BOOTSEL: copia del nuovo UF2
+    virtual void randomBytes(std::uint8_t* out, std::size_t n) { for (std::size_t i = 0; i < n; ++i) out[i] = static_cast<std::uint8_t>(millis() >> (i % 4 * 8)) ^ static_cast<std::uint8_t>(i * 151); }
 #endif
 };
 
 class AppManager;
+#if FXAI_SERVICE_MEMSYS
+class PlusServices;
+#endif
 
 class Context {
 public:
@@ -121,6 +143,25 @@ public:
     oldflash::Report oldFlash;
     std::string oldFlashNotice;
 #endif
+#if FXAI_SERVICE_MEMSYS
+    // ---- v1.31.0
+    // Vero durante enter() di SYSTEM aperto con SHIFT MENU: il modulo SET UP di sempre;
+    // dal menu principale le schermate del capitolo 12.
+    bool setupEntry() const noexcept { return setupEntry_; }
+    // Richiesta a Link da un'altra parte del firmware (finestra USB, risveglio, STRGMEM).
+    enum class LinkRequest : std::uint8_t { None, UsbFlash, Receive, Package };
+    LinkRequest linkRequest{LinkRequest::None};
+    std::string linkPackage;                                             // percorso del .pclink da aprire
+    // Examination (exam_mode.hpp): le richieste le esegue Firmware, che ha il record.
+    enum class ExamRequest : std::uint8_t { None, Enter, Restart, Exit };
+    ExamRequest examRequest{ExamRequest::None};
+    exam::ExitReason examReason{exam::ExitReason::None};
+    exam::Clock examClock;
+    // Il workspace va salvato adesso (prima del riposo o di uno spegnimento).
+    void requestSave() noexcept { saveNow_ = true; }
+    bool takeSaveRequest() noexcept { const bool r = saveNow_; saveNow_ = false; return r; }
+    PlusServices& services() noexcept;                                   // risparmio energetico, CAPTURE, finestra USB
+#endif
 
 private:
     friend class AppManager;
@@ -132,6 +173,9 @@ private:
     std::string toast_;
     std::uint32_t toastUntil_{};
 #if FXAI_BOARD_PICO_PLUS_2W
+#if FXAI_SERVICE_MEMSYS
+    bool setupEntry_{false}, saveNow_{false};
+#endif
     std::string fileRoot_;
     std::shared_ptr<files::FileSystem> rooted_;     // shared_ptr: files::FileSystem is incomplete here
     files::FileSystem* rootedBase_{nullptr};
@@ -163,6 +207,11 @@ public:
     // v1.12.0, PxlTest( di Run-Matrix: la modalita' che possiede la schermata del
     // grafico (GRAPH) la disegna su `canvas` e dice se il pixel e' acceso (-1: no).
     virtual int probePixel(Context&, gfx::Canvas&, int row, int column) { (void)row; (void)column; return -1; }
+#if FXAI_SERVICE_MEMSYS
+    // v1.31.0: vero quando SHIFT 7 e' della modalita' (Run-Matrix e 3D Graph hanno gia' la loro
+    // finestra di CAPTURE); altrimenti la cattura e' quella comune (PlusServices).
+    virtual bool ownsCapture(const Context&) const { return false; }
+#endif
 };
 
 // Routes input to the active application, handles the global keys (MENU,
@@ -170,6 +219,10 @@ public:
 class AppManager {
 public:
     AppManager(Workspace& ws, Platform& platform);
+#if FXAI_SERVICE_MEMSYS
+    ~AppManager();
+    PlusServices& services() noexcept { return *services_; }
+#endif
     void add(App& app);
     void start();
     void key(const KeyEvent& event);
@@ -201,6 +254,9 @@ private:
     App* active_{};
     AppId activeId_{AppId::MainMenu};
     std::string errorTitle_, errorDetail_;
+#if FXAI_SERVICE_MEMSYS
+    std::unique_ptr<PlusServices> services_;
+#endif
     bool fullRedraw_{true};
     gfx::Canvas* canvas_{};          // ultima schermata disegnata (PxlTest( la riusa come VRAM)
     friend class Context;

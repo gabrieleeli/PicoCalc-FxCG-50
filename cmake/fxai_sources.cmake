@@ -174,7 +174,14 @@ fxai_feature(MODE CONICGRAPHS  BOARDS PICO_PLUS_2W SYMBOLS ConicGraphsApp SOURCE
 fxai_feature(SERVICE CONICMATH  BOARDS PICO_PLUS_2W SYMBOLS 2fx9conicmath SOURCES src/conic_math.cpp)
 fxai_feature(MODE PROGRAM      BOARDS PICO_PLUS_2W SYMBOLS ProgramApp SOURCES src/program_mode.cpp src/apps/program_app.cpp)
 fxai_feature(MODE FINANCIAL    BOARDS PICO_PLUS_2W SYMBOLS FinancialApp SOURCES src/financial.cpp src/apps/financial_app.cpp)
-fxai_feature(MODE LINK         BOARDS PICO_PLUS_2W SYMBOLS LinkApp SOURCES src/link_protocol.cpp src/apps/link_app.cpp)
+# v1.31.0: Link v2 e controller alla parita' del capitolo 13 (link_session.cpp, link_app.cpp).
+fxai_feature(MODE LINK         BOARDS PICO_PLUS_2W SYMBOLS LinkApp SOURCES src/link_protocol.cpp src/link_session.cpp src/apps/link_app.cpp)
+# v1.31.0: Memory e System alla parita' dei capitoli 11 e 12, disco USB con @MainMem,
+# Examination e risparmio energetico, solo sulla Pimoroni Pico Plus 2 W; sul Pico 2 W
+# congelato restano memory_app.cpp e system_app.cpp della v1.16.0.
+fxai_feature(SERVICE MEMSYS    BOARDS PICO_PLUS_2W SYMBOLS 2fx7mainmem 2fx4smem 2fx4exam 2fx5power 2fx3sys 2fx7usbdisk
+  SOURCES src/main_memory.cpp src/storage_browser.cpp src/power_policy.cpp src/system_state.cpp src/system_manager.cpp
+          src/usb_disk.cpp src/exam_mode.cpp src/ui_language.cpp src/apps/plus_services.cpp src/apps/memory_browser.cpp src/apps/memory_plus_app.cpp src/apps/system_plus_app.cpp)
 # v1.19.0: Geometry alla parita' del capitolo 14 (nucleo puro in cinque file, controller e disegno).
 # v1.25.0: geometria analitica del piano (nucleo di calcolo puro geometry_analytic.cpp, Formule).
 fxai_feature(MODE GEOMETRY     BOARDS PICO_PLUS_2W SYMBOLS GeometryApp 2fx3geo

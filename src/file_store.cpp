@@ -287,6 +287,22 @@ Status typedPayloadCrc(FileSystem& fs, const std::string& path, std::uint32_t& c
 }
 #endif
 
+#if FXAI_SERVICE_MEMSYS
+Status recoverSave(FileSystem& fs, const std::string& path) { return recoverFile(fs, path); }
+Status fileCrc(FileSystem& fs, const std::string& path, std::uint32_t& crc, std::size_t& size) { return checksum(fs, path, crc, size); }
+Status adoptFile(FileSystem& fs, const std::string& from, const std::string& path) {
+    Entry e;
+    if (fs.stat(path, e) == Status::Ok && e.directory) return Status::Exists;
+    Status st = recoverFile(fs, path);
+    if (st != Status::Ok) return st;
+    const std::string bak = path + ".bak";
+    const bool hadOld = exists(fs, path);
+    if (hadOld && (st = fs.rename(path, bak)) != Status::Ok) return st;
+    if ((st = fs.rename(from, path)) != Status::Ok) { if (hadOld) (void)fs.rename(bak, path); return st; }
+    if (hadOld) (void)fs.remove(bak);
+    return Status::Ok;
+}
+#endif
 Status recover(FileSystem& fs, const std::string& dir) {
     std::vector<Entry> list;
     Status st = fs.list(dir, list);
@@ -418,6 +434,17 @@ Status RamFileSystem::openWrite(const std::string& path, std::unique_ptr<Writer>
     out = std::make_unique<RamWriter>(*this, k);
     return Status::Ok;
 }
+#if FXAI_SERVICE_MEMSYS
+Status RamFileSystem::openAppend(const std::string& path, std::unique_ptr<Writer>& out) {
+    const Status st = gate(true);
+    if (st != Status::Ok) return st;
+    const std::string k = key(path);
+    const auto it = nodes_.find(k);
+    if (it == nodes_.end() || it->second.directory) return Status::NotFound;
+    out = std::make_unique<RamWriter>(*this, k);
+    return Status::Ok;
+}
+#endif
 Status RamFileSystem::remove(const std::string& path) {
     const Status st = gate(true);
     if (st != Status::Ok) return st;

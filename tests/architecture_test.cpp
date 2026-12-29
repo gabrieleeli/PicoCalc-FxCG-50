@@ -323,9 +323,11 @@ int main() {
             // v1.28.0: Financial esce dalle Base (capitolo 7; FN-01...FN-105).
             // v1.29.0: Spreadsheet esce dalle Base (capitolo 9; SS-01...SS-134).
             // v1.30.0: Picture Plot esce dalle Base (capitolo 15; PP-01...PP-112).
-            const std::set<AppId> v117Base = {AppId::Link};
-            for (AppId id : v117Base)
-                ::testutil::report(appInfo(id).status == AppStatus::Base || !modeCompiled(id), "v1.17.0 modes are Base on the Plus", appInfo(id).name, 0, "Plus");
+            // v1.31.0: Link esce dalle Base (capitolo 13 ed Examination; LNK-01...LNK-68); Memory e System
+            // sono alla parita' dei capitoli 11 e 12 (MEM-01...MEM-77, SYS-01...SYS-35).
+            for (AppId id : {AppId::Link, AppId::Memory, AppId::System})
+                ::testutil::report((appInfo(id).status == AppStatus::Available && appInfo(id).missing == nullptr && (appInfo(id).services & service::ModeShell)) || !modeCompiled(id),
+                                   "v1.31.0 Memory, System e Link sono Available", appInfo(id).name, 0, "Plus");
             ::testutil::report(appInfo(AppId::Geometry).status == AppStatus::Available || !modeCompiled(AppId::Geometry), "v1.19.0 Geometry e' Available", "Geometry", 0, "Plus");
             ::testutil::report((appInfo(AppId::Recursion).status == AppStatus::Available && appInfo(AppId::Recursion).missing == nullptr) ||
                                !modeCompiled(AppId::Recursion), "v1.24.0 Recursion e' Available", "Recursion", 0, "Plus");
@@ -743,6 +745,41 @@ int main() {
         GeometryObject bad{GeometryObject::Kind::Circle, {0, 0, -1}};
         CHECK(!validate(bad).empty());
     }
+#if FXAI_SERVICE_MEMSYS
+    // ---------------------------------------------------------------- v1.31.0: un caso per ogni voce
+    {
+        // La colonna «Test» della tabella di parita' nomina un caso dei test N (nucleo) e I (tasti):
+        // ognuno deve esistere davvero nel file e deve essere chiamato.
+        const std::string report = readFile("docs/reports/ANALISI_FONTI_v1.31.0.md");
+        CHECK(!report.empty());
+        std::map<std::string, std::string> files;
+        for (const char* f : {"memory_manager_test", "system_manager_test", "link_v2_test", "memory_flow_test", "system_flow_test", "link_flow_test"}) files[f] = readFile(std::string("tests/") + f + ".cpp");
+        std::size_t rows = 0, cases = 0;
+        std::stringstream in(report);
+        for (std::string line; std::getline(in, line);) {
+            const bool mem = line.rfind("| MEM-", 0) == 0, sys = line.rfind("| SYS-", 0) == 0, lnk = line.rfind("| LNK-", 0) == 0;
+            if (!mem && !sys && !lnk) continue;
+            ++rows;
+            const std::size_t end = line.find_last_not_of(" |\r"), cell = line.rfind(" | ", end);
+            const std::string tests = line.substr(cell + 3, end - cell - 2);
+            char kind = 0;
+            for (std::size_t i = 0; i < tests.size(); ++i) {
+                if ((tests[i] == 'N' || tests[i] == 'I') && i + 2 < tests.size() && tests[i + 1] == ' ' && tests[i + 2] == '`') kind = tests[i];
+                if (tests[i] != '`') continue;
+                const std::size_t close = tests.find('`', i + 1);
+                const std::string name = tests.substr(i + 1, close - i - 1);
+                i = close;
+                if (!kind || name.find("_test") != std::string::npos) continue;
+                const std::string file = std::string(mem ? "memory" : sys ? "system" : "link") + (kind == 'I' ? "_flow_test" : mem || sys ? "_manager_test" : "_v2_test");
+                const std::string& code = files[file];
+                const std::size_t defined = code.find("void " + name + "(");
+                ::testutil::report(defined != std::string::npos && code.find(name + "(", code.find("int main(")) != std::string::npos, "caso della tabella di parita'", file.c_str(), 0, name);
+                ++cases;
+            }
+        }
+        CHECK(rows == 180 && cases > 200);
+    }
+#endif
     // ---------------------------------------------------------------- v1.23.0: che cosa va dove
     {
         std::set<std::string> compiled;

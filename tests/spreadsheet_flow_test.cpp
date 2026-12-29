@@ -1453,10 +1453,8 @@ void strip(Rig& r) {                                                // SS-127 (1
 }
 void memoryItem(Rig& r) {                                           // SS-128 (11-4)
     fresh(r);
-    r.enter("5"); r.home();
-    r.fw.apps().open(AppId::Memory);
-    r.key(pk::Up); r.key(pk::Up);                                   // la penultima voce: S-SHEET (v1.30.0: l'ultima e' PICTPLOT)
-    r.key(pk::F1); r.key(EXE);
+    r.enter("5");
+    CHECK(testrig::deleteMemoryItem(r, "S-SHEET"));                 // v1.31.0: il gruppo di 11-4
     CHECK(S(r).sheet.empty() && onCard("SHEET"));                   // il file resta (FILES)
     r.home();
 }

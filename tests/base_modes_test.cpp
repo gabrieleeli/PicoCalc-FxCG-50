@@ -348,7 +348,7 @@ void linkProtocol() {
     std::vector<std::uint8_t> bb;
     encode(st, bb);
     State sb;
-    CHECK(decode(sb, bb.data(), bb.size()) && sb == st);
+    CHECK(decode(sb, SectionVersion, bb.data(), bb.size()) && sb == st);
 }
 
 // v1.19.0: Geometry e' alla parita' del capitolo 14 (Available): il nucleo e' provato

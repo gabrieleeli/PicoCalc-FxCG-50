@@ -72,6 +72,18 @@ fx::net::Fetcher* fetcher();
 // v1.24.0 (solo Plus): il superblocco del LittleFS vecchio (8 KiB a 0x401000) in
 // sola lettura; nullptr se l'immagine copre la regione o il chip e' piu' piccolo.
 storage::FlashDevice* oldFlashSuperblock();
+// v1.31.0 (solo Plus): porta USB-C del modulo, riposo, aggiornamento (app::Platform).
+bool usbConfigured();
+bool diskStart();                    // la microSD diventa un disco USB del PC
+int diskState();                     // app::Platform::DiskState
+void diskStop();
+fx::link::Port* hostStart();         // la porta fa da host: l'altra PicoCalc sul cavo USB-C - USB-C
+void hostStop();
+void setPanel(bool on);              // pannello LCD spento a riposo
+bool canPowerOff();                  // registro 0x0E del controllore della tastiera (BIOS 1.4)
+void powerOff();
+void rebootToUpdate();               // BOOTSEL
+void randomBytes(std::uint8_t* out, std::size_t n);
 #endif
 // Statistics for the System app (bytes sent to the LCD by the last present()).
 std::size_t lastFlushBytes();

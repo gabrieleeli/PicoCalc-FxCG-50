@@ -197,7 +197,7 @@ void prepare(int c) {
         Rig r;
         r.ws().memory.store('B', 9);
         r.ws().functions[0].expr = "x^3";
-        r.type("g"); r.key(pk::F5); r.key(pk::Enter);             // SYSTEM > RESET > EXE
+        r.key(pk::F10); r.key(pk::F5); r.key(pk::Enter);             // SYSTEM > RESET > EXE
         CHECK(r.ws().memory.recall('B') == 0 && r.ws().functions[0].expr == "sin(x)");
         r.home();
         CHECK(r.fw.saveNow());

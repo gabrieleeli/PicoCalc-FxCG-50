@@ -1,10 +1,17 @@
 #pragma once
 #include "app.hpp"
 #include "line_editor.hpp"
+#if FXAI_SERVICE_MEMSYS
+#include "ui_language.hpp"
+#define FXAI_TR(text) (::fx::lang::tr(text))                  // v1.31.0 (Plus): testi delle finestre comuni nella lingua scelta
+#else
+#define FXAI_TR(text) (text)
+#endif
 #include <functional>
 #include <string>
 #include <vector>
 
+namespace fx::pict { struct Image; }
 namespace fx::app {
 
 // Generic modal popup list used by OPTN / MATH / ZOOM / G-SOLVE menus.
@@ -25,6 +32,10 @@ struct PopupMenu {
 // or LittleFS on the internal flash. nullptr when the build has neither.
 // v1.23.0, Pimoroni Pico Plus 2 W: always the microSD (no choice in SYSTEM).
 files::FileSystem* userFiles(Context& ctx);
+#if FXAI_SERVICE_MEMSYS
+// v1.31.0: una cattura in PICOCALC/CAPT nel formato scelto con Link > CAPTURE (plus_services.cpp).
+void writeCaptureFile(Context& ctx, const pict::Image& image, int n);
+#endif
 
 // Evaluates a numeric entry with the workspace memory (A-Z, Ans) in Real mode.
 double evalNumber(Context& ctx, const std::string& text);

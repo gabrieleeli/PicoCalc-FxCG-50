@@ -170,7 +170,7 @@ int main() {
     CHECK(r.fw.apps().activeId() == AppId::Table);
     r.home();
     // ---------------- SYSTEM, CONVERSION, MEMORY
-    r.type("g"); CHECK(r.fw.apps().activeId() == AppId::System);
+    r.key(pckey::F10); CHECK(r.fw.apps().activeId() == AppId::System);
     r.key(pckey::Down);                                   // Input/Output (first Setup item since v1.10.0) -> Angolo
     r.key(pckey::Right);                                  // Angle: Rad -> Gra
     CHECK(ws.settings.angle == AngleMode::Gradians);
@@ -279,7 +279,18 @@ int main() {
     r.home();
 #endif
     r.type("f"); CHECK(r.fw.apps().activeId() == AppId::Memory);
+#if FXAI_SERVICE_MEMSYS
+    // v1.31.0: MEMORY > MAIN > SYSTEM (la cronologia), DELETE, F1 Yes
+    {
+        r.key(pckey::F1);
+        auto* mem = r.app<app::MemoryApp>();
+        const auto lines = mem->probe(r.fw.apps().context()).lines;
+        for (const auto& l : lines) { if (l == "SYSTEM") break; r.key(pckey::Down); }
+        r.key(pckey::F6); r.key(pckey::F1);
+    }
+#else
     r.key(pckey::F1); r.key(pckey::Enter);                 // delete Run-Matrix history
+#endif
     CHECK(ws.history.empty());
     r.home();
     // Everything above survives a reboot.

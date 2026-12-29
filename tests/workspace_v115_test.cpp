@@ -237,7 +237,9 @@ int main() {
                                  // v1.22.1: Dual Screen di Graph (0x0104) e di Table (0x0106) sulla Plus.
                                  (features::kGraphParity ? 2u : 0u) +
                                  // v1.29.0: colori dei dati delle liste (0x0002) con Spreadsheet.
-                                 features::kSpreadsheet;
+                                 features::kSpreadsheet +
+                                 // v1.31.0: SYSTEM (0x0003) sulla Plus.
+                                 features::kMemSys;
         CHECK(n == (features::kEActivity ? 1u : 0u) + base);
     }
     return testutil::finish("workspace_v115_test");

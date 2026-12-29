@@ -222,8 +222,8 @@ non applicabile (motivo in §6). Test: **N** nucleo (`memory_manager_test`,
 
 | Voce | Pag. | Comportamento atteso | v1.30.0 | Test |
 |---|---|---|---|---|
-| SYS-07 | 12-2 | F2 **PWRProp**, riga Auto Power Off: **10 Min** / **60 Min** (D-6) | M | N `powerOptions`; I `power` |
-| SYS-08 | 12-2 | Riga Backlight Duration: **30 Sec** / **1 Min** / **3 Min** (D-6) | M | N `powerOptions`; I `power` |
+| SYS-07 | 12-2 | F2 **PWRProp**, riga Auto Power Off: **10 Min** / **60 Min** (D-6) | M | N `powerOptions`; I `powerProperties` |
+| SYS-08 | 12-2 | Riga Backlight Duration: **30 Sec** / **1 Min** / **3 Min** (D-6) | M | N `powerOptions`; I `powerProperties` |
 | SYS-09 | 12-2 | La luce si spegne dopo il tempo scelto dall'**ultimo tasto**; il primo tasto la riaccende (V: il tasto agisce anche) | M | N `powerMachine`; I `backlightOff` |
 | SYS-10 | 12-2 | Spegnimento automatico: salva il workspace, spegne LCD e luci; un tasto riaccende sulla **stessa schermata** | M | N `powerMachine`; I `autoPowerOff` |
 | SYS-11 | — | Non si spegne durante un calcolo a passi, un programma in esecuzione, una richiesta di rete o un trasferimento | M | N `powerInhibit`; I `noPowerOffBusy` |

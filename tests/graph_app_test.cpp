@@ -920,7 +920,7 @@ int main() {
         board::host::setFileSystem(&sdfs);
         if (board::config::kHasPsram) mem::testing::simulatePsram(8u << 20);   // the Pico Plus 2 W expects its PSRAM
         const auto functionsBefore = ws.functions;
-        r.home(); r.type("G");                                           // SYSTEM
+        r.home(); r.key(pckey::F10);                                           // SYSTEM
         auto* sys = dynamic_cast<app::SystemApp*>(r.fw.apps().active());
         CHECK(sys != nullptr);
         if (sys) {

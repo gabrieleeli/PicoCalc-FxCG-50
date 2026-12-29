@@ -11,7 +11,7 @@ void put16(std::vector<std::uint8_t>& o, std::uint16_t v) { o.push_back(static_c
 void put32(std::vector<std::uint8_t>& o, std::uint32_t v) { put16(o, static_cast<std::uint16_t>(v)); put16(o, static_cast<std::uint16_t>(v >> 16)); }
 std::uint16_t get16(const std::uint8_t* p) { return static_cast<std::uint16_t>(p[0] | (p[1] << 8)); }
 std::uint32_t get32(const std::uint8_t* p) { return static_cast<std::uint32_t>(get16(p)) | (static_cast<std::uint32_t>(get16(p + 2)) << 16); }
-bool knownType(std::uint8_t t) { return t >= static_cast<std::uint8_t>(Type::Begin) && t <= static_cast<std::uint8_t>(Type::Abort); }
+bool knownType(std::uint8_t t) { return t >= static_cast<std::uint8_t>(Type::Begin) && t <= static_cast<std::uint8_t>(Type::Unlock); }
 } // namespace
 
 std::vector<std::uint8_t> encodeFrame(const Frame& f) {
@@ -255,12 +255,19 @@ void Receiver::cancelled() {
 void reset(State& s) { s = State{}; }
 void encode(const State& s, std::vector<std::uint8_t>& out) {
     codec::Writer w{out};
-    w.u8(1); w.u32(s.sent); w.u32(s.received); w.u32(s.lastBytes); w.str(s.lastName); w.str(s.lastError);
+    w.u8(static_cast<std::uint8_t>(s.cable)); w.u8(s.wakeup ? 1 : 0); w.u8(static_cast<std::uint8_t>(s.capture));
+    w.u32(s.sent); w.u32(s.received); w.u32(s.lastBytes); w.str(s.lastName); w.str(s.lastError);
 }
-bool decode(State& s, const std::uint8_t* data, std::size_t size) {
+bool decode(State& s, std::uint16_t version, const std::uint8_t* data, std::size_t size) {
     codec::Reader r{data, size};
-    if (r.u8() != 1) return false;
     State t;
+    if (version < 2) {
+        if (r.u8() != 1) return false;                        // v1.17.0: i dati cominciavano con la loro versione
+    } else {
+        const auto cable = r.u8(), wakeup = r.u8(), capture = r.u8();
+        if (cable > 1 || wakeup > 1 || capture > 1) return false;
+        t.cable = static_cast<Cable>(cable); t.wakeup = wakeup != 0; t.capture = static_cast<Capture>(capture);
+    }
     t.sent = r.u32(); t.received = r.u32(); t.lastBytes = r.u32(); t.lastName = r.str(64); t.lastError = r.str(160);
     if (!r.end()) return false;
     s = std::move(t);

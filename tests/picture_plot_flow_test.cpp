@@ -1209,10 +1209,7 @@ void stripPicturePlot(Rig& r) {                                     // PP-108
 void memoryPictplot(Rig& r) {                                       // PP-109
     fresh(r);
     startPlot(r); plotAt(r, 1, 1); r.key(EXIT);
-    r.home();
-    r.fw.apps().open(AppId::Memory);
-    r.key(pk::Up);                                                  // l'ultima voce: PICTPLOT
-    r.key(pk::F1); r.key(EXE);
+    CHECK(testrig::deleteMemoryItem(r, "@PICTPLT"));                // v1.31.0: il gruppo di 11-4
     CHECK(S(r) == pplot::State{} && card().exists(Fontana));         // le immagini restano
     r.home();
     r.type("i"); r.settle();

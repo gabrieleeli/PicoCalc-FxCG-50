@@ -540,11 +540,7 @@ void stripEditor(Rig& r) {
 void memoryConicsItem(Rig& r) {
     fresh(r);
     conic::select(r.ws().conic, Model::L9); r.ws().conic.set('E', 0.5);
-    r.home();
-    r.type("F");
-    CHECK(r.fw.apps().activeId() == AppId::Memory);
-    for (int i = 0; i < 11; ++i) r.key(pk::Down);
-    r.key(pk::F1); r.key(pk::Enter);
+    CHECK(testrig::deleteMemoryItem(r, "CONICS"));
     conic::State d;
     CHECK(r.ws().conic == d);
     r.home();

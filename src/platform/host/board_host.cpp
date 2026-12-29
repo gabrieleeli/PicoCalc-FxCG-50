@@ -118,7 +118,23 @@ void idle() { nowMs += 10; }
 std::uint32_t millis() { return nowMs; }
 int batteryPercent() { return battery; }
 bool charging() { return isCharging; }
+#if FXAI_BOARD_PICO_PLUS_2W
+namespace { host::PlusHardware hw; }
+void setBacklight(std::uint8_t lcd, std::uint8_t keyboard) { hw.lcd = lcd; hw.keyboard = keyboard; }
+bool usbConfigured() { return hw.usbConfigured; }
+bool diskStart() { ++hw.diskStarts; hw.diskOn = hw.diskAvailable; if (hw.diskOn) hw.diskState = 2; return hw.diskOn; }
+int diskState() { return hw.diskOn ? hw.diskState : 0; }
+void diskStop() { hw.diskOn = false; }
+fx::link::Port* hostStart() { hw.hostOn = hw.hostPort != nullptr; return hw.hostPort; }
+void hostStop() { hw.hostOn = false; }
+void setPanel(bool on) { hw.panelOn = on; }
+bool canPowerOff() { return hw.canPowerOff; }
+void powerOff() { ++hw.powerOffs; }
+void rebootToUpdate() { ++hw.updates; }
+void randomBytes(std::uint8_t* out, std::size_t n) { for (std::size_t i = 0; i < n; ++i) out[i] = static_cast<std::uint8_t>(nowMs * 31 + i * 151 + 7); }
+#else
 void setBacklight(std::uint8_t, std::uint8_t) {}
+#endif
 std::size_t freeHeap() { return 256 * 1024; }
 storage::FlashDevice& storageFlash() { return flash; }
 storage::FlashDevice* legacyStorageFlash() { return legacyFlash; }
@@ -164,6 +180,7 @@ void setSerialPort(fx::link::Port* port) { serial = port; }
 void setFetcher(fx::net::Fetcher* f) { fetch = f; }
 #if FXAI_BOARD_PICO_PLUS_2W
 storage::RamFlash& legacyFileFlashModel() { return legacyModel(); }
+PlusHardware& hardware() { return hw; }
 void setOldFlashSuperblock(storage::FlashDevice* device) { oldSbOverridden = true; oldSbOverride = device; }
 void resetOldFlashSuperblock() { oldSbOverridden = false; oldSbOverride = nullptr; }
 #endif
