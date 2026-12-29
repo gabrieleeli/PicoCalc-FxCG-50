@@ -66,6 +66,17 @@ add_executable(${FXAI_TARGET}
 set_target_properties(${FXAI_TARGET} PROPERTIES OUTPUT_NAME "picocalc_fxai_${FXAI_BOARD_SUFFIX}")
 target_include_directories(${FXAI_TARGET} PRIVATE ${FXAI_INCLUDE_DIR}
   ${CMAKE_CURRENT_LIST_DIR}/src/platform/pico/config ${CMAKE_CURRENT_BINARY_DIR}/generated)
+# v1.31.0: sulla Plus la porta USB-C fa anche da disco e da host (usb_pico.cpp): configurazione
+# e descrittori nostri al posto di quelli di pico_stdio_usb, e la parte host di TinyUSB compilata
+# qui (la libreria tinyusb_host dell'SDK spegnerebbe la seriale).
+if(FXAI_BOARD STREQUAL "PICO_PLUS_2W")
+  set(_tusb ${PICO_SDK_PATH}/lib/tinyusb/src)
+  set(FXAI_USB_HOST_C ${_tusb}/portable/raspberrypi/rp2040/hcd_rp2040.c ${_tusb}/host/usbh.c ${_tusb}/class/cdc/cdc_host.c)
+  target_sources(${FXAI_TARGET} PRIVATE src/platform/pico/usb_pico.cpp ${FXAI_USB_HOST_C})
+  set_source_files_properties(${FXAI_USB_HOST_C} PROPERTIES COMPILE_OPTIONS "-w")
+  target_include_directories(${FXAI_TARGET} BEFORE PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src/platform/pico/usb)
+  target_compile_definitions(${FXAI_TARGET} PRIVATE PICO_STDIO_USB_USE_DEFAULT_DESCRIPTORS=0)
+endif()
 fxai_apply_board_definitions(${FXAI_TARGET})
 # v1.15.0 (F1): modalita' e servizi della scheda (cmake/fxai_sources.cmake).
 target_compile_definitions(${FXAI_TARGET} PRIVATE ${FXAI_FEATURE_DEFINITIONS})
@@ -131,6 +142,9 @@ target_link_libraries(${FXAI_TARGET}
   pico_stdlib pico_multicore pico_flash
   hardware_spi hardware_i2c hardware_flash hardware_xip_cache hardware_watchdog hardware_sync hardware_clocks
   pico_cyw43_arch_lwip_poll pico_lwip_mbedtls pico_mbedtls)
+if(FXAI_BOARD STREQUAL "PICO_PLUS_2W")
+  target_link_libraries(${FXAI_TARGET} pico_rand)   # v1.31.0: sale della password del nome utente
+endif()
 if(FXAI_ENABLE_BT)
   # Bluetooth LE is optional and never required to build the firmware.
   target_link_libraries(${FXAI_TARGET} pico_btstack_ble pico_btstack_cyw43)

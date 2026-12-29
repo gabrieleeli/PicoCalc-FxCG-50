@@ -43,10 +43,21 @@ public:
 };
 } // namespace
 
+#if FXAI_SERVICE_MEMSYS
+// v1.31.0: anche per il disco USB (usb_pico.cpp), che usa i blocchi della stessa scheda.
+fx::files::FatFsFileSystem& sdFileSystem() {
+    static PicoSdBus bus;
+    static fx::sd::SdCard card(bus);
+    static fx::files::FatFsFileSystem fs(card);
+    return fs;
+}
+fx::files::FileSystem* fileSystem() { return &sdFileSystem(); }
+#else
 fx::files::FileSystem* fileSystem() {
     static PicoSdBus bus;
     static fx::sd::SdCard card(bus);
     static fx::files::FatFsFileSystem fs(card);
     return &fs;
 }
+#endif
 } // namespace board
