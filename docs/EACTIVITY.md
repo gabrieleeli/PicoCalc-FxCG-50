@@ -65,7 +65,7 @@ riga), VIEW (DETAIL per il testo lungo).
 
 ## Strisce
 
-**STRIP** mostra i 24 tipi del manuale; quelli di modalità che questa scheda
+**STRIP** mostra i 24 tipi del manuale (sulla Plus anche Distribution, v1.32.0); quelli di modalità che questa scheda
 non ha sono «non disponibile» (Conics, Recur, Dynamic Graph, Financial,
 SpreadSheet, Geometry, Picture Plot arriveranno solo sulla Pimoroni Pico Plus
 2 W; E-CON è External). La striscia va sopra la riga; si scrive il titolo (16
@@ -84,6 +84,7 @@ testo lungo (JUMP, DEL-LINE, INSERT, MATH, CHAR, A⇔a; EXIT o SHIFT ' torna).
 | Solver, Simul Equation, Poly Equation | Equation |
 | Matrix Editor / Vector Editor | editor MAT/VCT |
 | 3D Graph / 3D Graph Editor | 3D Graph: grafico / lista |
+| Distribution (solo Pimoroni Pico Plus 2 W, v1.32.0; estensione: il manuale non ha questa striscia) | Distribution con valori, Tail e colori propri; si riapre sulla schermata lasciata, il grafico si ricalcola ([DISTRIBUTION.md](DISTRIBUTION.md)) |
 | SpreadSheet (solo Pimoroni Pico Plus 2 W; alla parità dalla v1.29.0) | Spreadsheet con un foglio proprio della striscia: celle, formati, condizioni, grafici e impostazioni stanno nel documento; niente NEW né Auto Save, OPEN copia un `.pcsheet` nella striscia e SAVE·AS ne esporta una copia ([SPREADSHEET.md](SPREADSHEET.md)) |
 
 ## Memorie e limiti

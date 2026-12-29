@@ -1,4 +1,4 @@
-# Statistics — guida (v1.18.0, parità con il capitolo 6)
+# Statistics — guida (v1.18.0, parità con il capitolo 6; DIST completato nella v1.32.0)
 
 MENU › **2**. Sulla **Pimoroni Pico Plus 2 W** Statistics è alla **parità
 completa** con il capitolo 6 del manuale fx-CG50 (il manuale descrive il
@@ -113,9 +113,14 @@ dell'ipotesi (≠ < >), **Save Res** (None o List n: i risultati in colonna),
 - **DIST**: NORM (Npd, Ncd, InvN con Tail Left/Right/Central), t, CHI, F,
   BINOMIAL | POISSON, GEO, H.GEO, ognuna con PD, CD e inversa. Data Variable:
   risultato in **Ans** e grafico per le continue; Data List: un risultato per
-  elemento in **ListAns** (e Save Res); CD continue con Lower List e Upper
-  List, CD discrete con la sola Upper List e Lower 0. Inverse e liste a passi
-  (AC = Break). È lo stesso nucleo della modalità **Distribution**.
+  elemento in **ListAns** (e Save Res), con **L.List** e **U.List** per le CD (nelle
+  discrete L.List può essere 0; Normal C.D mostra anche z:Low e z:Up). Inverse e liste
+  a passi (AC = Break). È lo stesso nucleo della modalità **Distribution**.
+  Dalla v1.32.0: **GphColor** sceglie il colore del grafico; sul grafico di una PD
+  **SHIFT F5 G-SOLVE › P-CAL** chiede x, porta il puntatore sulla curva e scrive x e p
+  nelle variabili X e P; con SET UP › Stat Wind **Manual** il grafico usa la V-Window
+  attuale. Le inverse discrete rifanno il calcolo con l'area diminuita di un'unità
+  sull'ultima cifra: se x cambia compare **WARNING!** con i due valori.
 
 ## VARS › STAT (Run-Matrix e le altre modalità)
 

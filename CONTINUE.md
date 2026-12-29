@@ -2,9 +2,11 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
-> **v1.32.0 IN CORSO — Distribution alla parità (capitolo 18 della guida
-> 3.60)**, solo sulla Pimoroni Pico Plus 2 W, branch
-> `claude/tender-planck-o9p9jt` (§2.0).
+> **v1.32.0 FATTA — Distribution alla parità (capitolo 18 della guida 3.60),
+> Available, solo sulla Pimoroni Pico Plus 2 W; motore delle distribuzioni
+> corretto sulle due schede.** Branch `claude/tender-planck-o9p9jt`, PR verso
+> `main` **aperta, da unire dal proprietario**; tag `v1.32.0` **non pubblicato**
+> (serve la conferma del proprietario). Prossima: **v1.33.0, chiusura** (§2.0).
 >
 > **v1.31.0 FATTA — Memory, System e Link alla parità (capitoli 11–13),
 > Available, solo sulla Pimoroni Pico Plus 2 W.** Branch
@@ -145,18 +147,18 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.29.0 | **Spreadsheet** (cap. 9): celle, GRAB, CLIP, SEQ, FILL, SORT, INSERT, DELETE, CellIf…CellProd, FORMAT, CONDIT, GRAPH e CALC, STORE e RECALL, CSV, Auto Save → Available | **fatta** (PR #13 unita, `0f980cf`, documenti con la PR #14 `990d88f`; tag `v1.29.0`) |
 | v1.30.0 | **Picture Plot** (cap. 15) alla parità → Available | **fatta** (PR #15 unita, `b4b5bdf`, tag `v1.30.0`) |
 | v1.31.0 | **Memory, System e Link** (cap. 11–13) alla parità → Available | **fatta** (PR #17 unita, `58a7eeb`, tag `v1.31.0`) |
-| v1.32.0 | **Distribution** (cap. 18 della guida 3.60) alla parità → Available | **in corso** (branch `claude/tender-planck-o9p9jt`, §2.0) |
+| v1.32.0 | **Distribution** (cap. 18 della guida 3.60) alla parità → Available | **fatta** (branch `claude/tender-planck-o9p9jt`, PR da unire, tag da pubblicare) |
 | v1.33.0 | chiusura: revisione completa e recap | proposta in `docs/ROADMAP.md`, da confermare |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
 (niente codice, grafica o testi copiati da Casio); `ANALISI_FONTI_v<ver>.md`
 con la tabella di parità **prima** del codice; un test per voce; una modalità è
 Available solo con la tabella completa; nessun «TESTED ON HARDWARE» senza prova
-fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-582**).
+fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-606**).
 Plus: immagine < 90 % della partizione (fino a 0xEFC000; controllo bloccante);
 dalla v1.24.0 nessun soffitto (le righe informative di
 `check_firmware_size.cmake` dicono fin dove arriva il controllo in sola
-lettura della flash vecchia). Schermate nuove dalla **509** (v1.32.0); prove su hardware dalla **HW-583**.
+lettura della flash vecchia). Schermate nuove dalla **540** (v1.33.0); prove su hardware dalla **HW-607**.
 
 ### Decisioni prese
 
@@ -265,9 +267,19 @@ lettura della flash vecchia). Schermate nuove dalla **509** (v1.32.0); prove su 
   `tests/python_corpus`, tartaruga contro `turtle.TNavigator` con
   `tools/python_ref.py`); il pacchetto `micropython_embed` resta quello
   generato (si rigenera con il README di `third_party/micropython`).
-- **Distribution**: Base dalla v1.18.0 (MENU › O, 24ª icona solo sulla Plus,
-  `AppId::Distribution` in coda all'enum solo sulla Plus), sezione `0x0117`,
-  nessun tipo di file; nucleo `dist_core` condiviso con il DIST di Statistics.
+- **Motore delle distribuzioni (v1.32.0, due schede)**: `fx::distmath`
+  (`src/dist_math.cpp`) è l'unico posto dove si calcolano densità, code e quantili;
+  `stats`, `calclib`, `statx` e `dist` lo chiamano. Coda superiore sempre diretta,
+  mai 1 − cdf. Riferimenti: `tools/dist_reference.py` (mpmath, 1E−11 relativo).
+- **Distribution (v1.32.0, Plus, Available)**: nucleo `src/distribution.cpp`
+  (`fx::dmode`: `Set` per distribuzione, `PictureTask`, `TableTask`), controller
+  `src/apps/distribution_{app,view,functions}.cpp`, stato in `distribution_ui.hpp`;
+  p mostrato sempre ricalcolato dai valori (D-7); `Keep::Commit` cambia i valori e
+  Ans, `Keep::Preview` no. Le 24 funzioni restano su `dist_core`, dietro F6. Sezione
+  **`0x0117` v2** (v1 letta), voce **`DIST`** in MEMORY, striscia 24 (estensione).
+  `GraphPictures` (`src/apps/graph_pictures.cpp`): sfondo, PICTURE, Fade I/O e
+  BGV-WIN per una modalità con il suo disegno; GraphApp ha ancora il suo, comune al
+  Pico 2 W.
 - **Statistics (Plus)**: sezione `0x0101` (StatGraph, SET, SET UP, colori e
   formule delle liste, risultati di VARS › STAT); DefG = ripristino dello
   StatGraph; quartili OnData; Sin in radianti; ANOVA a due vie bilanciata;
@@ -297,6 +309,18 @@ lettura della flash vecchia). Schermate nuove dalla **509** (v1.32.0); prove su 
   Limiti: 1 000 oggetti con la PSRAM, 250 senza.
 
 ## 1. Stato attuale
+
+**v1.32.0** (sopra la v1.31.0, branch `claude/tender-planck-o9p9jt`): sulla
+**Pimoroni Pico Plus 2 W** Distribution è alla parità con il capitolo 18 della guida
+3.60 ed è **Available** (DS 81/81): otto distribuzioni con Tail, DETAIL, grafico con
+la formula modificabile, calcolo inverso, colori, SET UP, sfondo, PICTURE, Fade I/O,
+BGV-WIN; estensioni EX-01…EX-07 (24 funzioni dietro F6, anteprima, LIMIT, TABLE,
+striscia); Statistics › DIST con le sette voci ST. **Sulle due schede** il motore
+`dist_math` corregge N1–N7. Plus 4 650 516 B (+78 436), Pico 2 W 1 965 784 B
+(+8 000: solo la correzione approvata).
+Rapporti: `docs/reports/ANALISI_FONTI_v1.32.0.md`,
+`docs/reports/SVILUPPO_v1.32.0.md`; guida `docs/DISTRIBUTION.md`; collaudo
+`docs/HARDWARE_TEST_v1.32.0.md` (HW-583…HW-606, nessuna prova fisica).
 
 **v1.30.0** (sopra la v1.29.0, branch `claude/wizardly-johnson-yinzzg`): sulla
 **Pimoroni Pico Plus 2 W** Picture Plot è alla parità con il capitolo 15 della
@@ -459,12 +483,30 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.0 Stato del branch `claude/tender-planck-o9p9jt` (v1.32.0 in corso) — Distribution (capitolo 18)
+### 2.0 Prossima versione: v1.33.0 — chiusura (proposta, da confermare)
 
-Obiettivo: **Distribution alla parità** con il capitolo 18 → Available, solo
-sulla Pimoroni Pico Plus 2 W; Pico 2 W congelato (immagine della v1.31.0 salvo la
-versione e la data, salvo correzioni approvate). Base `main` = `58a7eeb` (merge
-della PR #17). Schermate nuove dalla **509**, prove su hardware dalla **HW-583**.
+Obiettivo proposto: revisione completa e recap, nessuna modalità nuova. Da fare
+prima: il proprietario unisce la PR della v1.32.0 e decide se pubblicare il tag
+`v1.32.0` (note in `docs/releases/v1.32.0.md`, `release.yml` azione «publish»).
+
+| # | Che cosa | Perché |
+|---|---|---|
+| 1 | Rileggere con la **guida 3.60 in inglese** (comando qui sotto) i capitoli analizzati con la 3.00 in italiano, a partire dal **capitolo 6** | in Statistics › DIST, dichiarata completa nella v1.18.0, mancavano sette voci (ST-01…ST-07) |
+| 2 | Ordinare i **problemi noti** (§5): chiusi, solo su hardware, accettati | l'elenco parte dalla v1.13.1 |
+| 3 | Recap del progetto (modello: `docs/reports/RECAP_v1.14.0.md`) con la parità modalità per modalità e le differenze inevitabili in un solo posto | documento di chiusura |
+| 4 | Ripulire i documenti: questo file (§1, §2.1–§2.4, §3), ROADMAP, elenchi lunghi di README e TESTING | le parti storiche superano quelle attuali |
+| 5 | Domande per il proprietario: GraphApp su `GraphPictures` (cambierebbe l'immagine del Pico 2 W); traduzione completa in inglese; ordine del collaudo fisico | decisioni sue |
+
+Base: `main` dopo l'unione della PR; schermate nuove dalla **540**, prove dalla
+**HW-607**. Prima cosa: build di riferimento della v1.32.0 in un worktree separato
+(dimensioni e SHA-256 in `docs/BUILD_STATUS.md`).
+
+### 2.0pre Stato del branch `claude/tender-planck-o9p9jt` (v1.32.0 fatta, PR da unire) — Distribution (capitolo 18)
+
+Obiettivo: **Distribution alla parità** con il capitolo 18 → Available, solo sulla
+Pimoroni Pico Plus 2 W. Base `main` = `58a7eeb` (merge della PR #17). Risposte del
+proprietario: tutte le proposte D-1…D-7 accettate, tranne **D-4**: gli errori del
+nucleo si correggono **anche sul Pico 2 W**.
 
 **Fonte**: il capitolo 18 **non è** nella guida 3.00 in italiano della storia di
 git (`b527364`, finisce al capitolo 16). Serve la **guida 3.60 in inglese**,
@@ -491,12 +533,22 @@ anche negli SHA-256 (stesso giorno):
 
 | Fase | Che cosa | Stato |
 |---|---|---|
-| 0 | allineamento: CONTINUE.md, ROADMAP (anche le righe Graph e Table della §4), build di riferimento | fatta |
-| 1 | `docs/reports/ANALISI_FONTI_v1.32.0.md`: tabella DS-01…DS-81, esempi X1–X14, estensioni EX-01…EX-07, lacune ST-01…ST-07 di Statistics › DIST, difetti N1–N7 del nucleo misurati, decisioni Q1–Q8, differenze D1–D7, voci V1–V11, domande **D-1…D-7** | scritta; **in attesa delle risposte del proprietario** |
-| 2 | nucleo | da fare |
-| 3 | interfaccia | da fare |
-| 4 | cancello | da fare |
-| 5 | chiusura | da fare |
+| 0 | allineamento: CONTINUE.md, ROADMAP, build di riferimento | fatta |
+| 1 | `docs/reports/ANALISI_FONTI_v1.32.0.md`: DS-01…DS-81, X1–X14, EX-01…EX-07, ST-01…ST-07, N1–N7, V1–V11, risposte D-1…D-7 | fatta |
+| 2–3 | motore `dist_math`, nucleo `dmode`, controller, `GraphPictures`, Statistics › DIST, MEMORY, eActivity; `dist_math_test`, `distribution_test`, `distribution_flow_test`; schermate 509–539 | fatta |
+| 4 | cancello: Plus 118/118, Pico 2 W 56/56, anche ASan/UBSan e TSan; fuzzing ≥ 300 s; simulatore 523 schermate (31 nuove, 6 rifatte); ritorno alla v1.31.0 provato; firmware senza warning (Plus 4 650 516 B, Pico 2 W 1 965 784 B); relay 15/15 (numeri in `docs/BUILD_STATUS.md`) | fatta |
+| 5 | chiusura: `VERSION` 1.32.0, documenti, PR verso `main` | fatta |
+
+Note dalla v1.32.0 utili dopo:
+- `decodeParts` (`src/workspace.cpp`) ammette 24 modalità, una per bit di un `u32`:
+  una 25ª modalità con striscia richiede un tipo più grande.
+- Un test di striscia deve passare da eActivity (documento salvato e riaperto):
+  `beginStrip`/`endStrip` da soli non rileggono i dati. I test di Conic, Dyna e
+  Financial usano ancora quella forma.
+- Il firmware è senza RTTI: niente `dynamic_cast` (sul PC compila).
+- Dopo un cambio di `VERSION` le build host vanno riconfigurate (`cmake -S tests …`),
+  altrimenti test e schermate hanno ancora la versione vecchia.
+- Fuzzing di Distribution: anche `FXAI_FUZZ_DIST_CORE=1`.
 
 Note dalla v1.31.0 utili dopo:
 - Un dato nuovo del workspace va aggiunto a `mainmem::kinds()`
@@ -810,9 +862,10 @@ nuove 318–339.
 4. **v1.29.0 — Spreadsheet** (cap. 9): fatta (§2.0a), unita in `main` con la
    **PR #13** (`0f980cf`), tag e release `v1.29.0` pubblicati.
 5. **v1.30.0 — Picture Plot** (cap. 15): fatta (§2.0quater), unita con la PR #15
-   (`b4b5bdf`), tag e release `v1.30.0` pubblicati. In corso la **v1.31.0**
-   (§2.0a).
-6. **Collaudo fisico** appena c'è la PicoCalc: HW-529…HW-550 (v1.30.0, con
+   (`b4b5bdf`), tag e release `v1.30.0` pubblicati; **v1.31.0** (§2.0a) unita con la
+   PR #17; **v1.32.0** (§2.0) con la PR da unire. Poi la **v1.33.0** (§2.0).
+6. **Collaudo fisico** appena c'è la PicoCalc: HW-583…HW-606 (v1.32.0, HW-599 su
+   tutte e due le schede), HW-551…HW-582 (v1.31.0), HW-529…HW-550 (v1.30.0, con
    i confronti V1–V8 sulla fx-CG50 e i tempi dei flipbook), HW-507…HW-528 (v1.29.0, con i
    confronti V1–V11 sulla fx-CG50), HW-485…HW-506 (v1.28.0, con
    i confronti V1–V5 su una fx-CG50), HW-417…HW-440 (v1.25.0),
@@ -915,12 +968,15 @@ modulo, revisione della scheda).
 
 ## 5. Problemi noti / da verificare
 
-- Trovati nella fase 1 della v1.32.0, su entrambe le schede (misure in
-  `docs/reports/ANALISI_FONTI_v1.32.0.md` §3.1): **χ² cumulata sbagliata con df
-  oltre circa 50 000** (df = 1E6 dà 0,4216 invece di 0,5002), code alte
-  P(X≥x) calcolate come 1 − cdf (zero quando sono minuscole), PoissonCD con Upper
-  9.99E99 in errore, HypergeoPD e BinomialPD con argomenti grandi (A2);
-
+- v1.32.0: tempi del grafico e della tabella di Distribution sul Cortex-M33
+  (HW-588, HW-591), lettura dei colori chiari sul pannello (HW-593), voci V1–V11
+  da confermare con una fx-CG50 (HW-600…HW-606). I difetti N1–N7 del nucleo
+  (χ² con molti gradi di libertà, code minuscole, PoissonCD con Upper infinito, A2)
+  sono **corretti sulle due schede**.
+- v1.32.0, codice delle versioni precedenti: `fuzz_eactivity` ha un caso lento (250
+  tasti in una striscia RUN, 34 s con i sanitizer; stack in `RunMatrixApp::draw`,
+  che a ogni tasto ricostruisce le espressioni della cronologia). Finisce sempre; da
+  misurare senza sanitizer e, se serve, da rendere più leggero nella v1.33.0.
 - v1.22.1: tempi del ridisegno del Dual Screen (due riquadri), di GtoT con
   999 righe, della conversione ALL con 771 unità e del disegno di casioplot
   con il controller di Python a `-Os` sul Cortex-M33 (HW-363, HW-370);
@@ -959,8 +1015,8 @@ modulo, revisione della scheda).
   Link solo con `tests/link_peer` sul PC (nessuna USB CDC reale);
   un firmware ≤ v1.16.0 non legge il record v12 della Plus.
 - Problemi aperti della revisione v1.13.1 (A1–A6 di `docs/reports/ERRORI_v1.13.1.md`):
-  record illeggibile dopo il ritorno a un firmware precedente, precisione di
-  HypergeoPD con argomenti tutti grandi, risultati sotto 1E−99 in Run-Matrix
+  record illeggibile dopo il ritorno a un firmware precedente, (A2, HypergeoPD con
+  argomenti grandi, è risolto nella v1.32.0), risultati sotto 1E−99 in Run-Matrix
   da verificare su una fx-CG50, screenshot storici 01–05 e 09–11 non
   rigenerabili, nessun collaudo su hardware, SOLVER di EQUATION con SolveN/FMin/FMax
   nell'equazione (Time Out solo dopo un calcolo lungo).
@@ -1030,6 +1086,7 @@ python3 tools/program_corpus_ref.py          # v1.20.0: rigenera le uscite del c
 # Riferimenti numerici di Statistics e Distribution (v1.18.0): scipy, numpy, statsmodels
 pip install scipy numpy statsmodels pandas
 python3 tools/stat_reference.py --check      # fixture identica ai riferimenti rigenerati
+pip install mpmath && python3 tools/dist_reference.py --check   # v1.32.0: motore delle distribuzioni
 ```
 
 ```bash

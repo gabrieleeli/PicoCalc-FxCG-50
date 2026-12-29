@@ -262,8 +262,9 @@ nuove e legge e scrive solo la versione 1 delle immagini.
 
 Nessun tipo di file nuovo: lo stato di Statistics (StatGraph, SET, SET UP,
 colori e formule delle liste, risultati) è nella sezione `0x0101` del record
-v12 e quello di Distribution nella sezione `0x0117`
-([STORAGE.md](STORAGE.md)); le liste continuano a uscire e a entrare in CSV
+v12 e quello di Distribution nella sezione `0x0117` (versione 2 dalla v1.32.0)
+([STORAGE.md](STORAGE.md)); la striscia **Distribution** di eActivity (tipo 24,
+v1.32.0) contiene la stessa sezione, e la v1.31.0 la conserva senza aprirla; le liste continuano a uscire e a entrare in CSV
 (`PICOCALC/CSV`) e i risultati vanno nelle liste con Save Res.
 
 ## File di testo

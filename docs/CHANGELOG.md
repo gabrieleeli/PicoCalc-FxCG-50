@@ -1,5 +1,50 @@
 # Changelog
 
+## v1.32.0 — Distribution alla parità (Available), motore delle distribuzioni
+
+Base: `main` = `58a7eeb` (v1.31.0, PR #17). Funzioni nuove **solo sulla Pimoroni Pico
+Plus 2 W**; il **Raspberry Pi Pico 2 W** riceve soltanto la correzione del motore
+numerico, approvata dal proprietario (D-4). Analisi:
+[reports/ANALISI_FONTI_v1.32.0.md](reports/ANALISI_FONTI_v1.32.0.md) (DS-01…DS-81,
+estensioni EX-01…EX-07, lacune ST-01…ST-07, difetti N1–N7, voci V1–V11); rapporto:
+[reports/SVILUPPO_v1.32.0.md](reports/SVILUPPO_v1.32.0.md); guida:
+[DISTRIBUTION.md](DISTRIBUTION.md). **Nessuna prova su hardware fisico**: procedura
+[HARDWARE_TEST_v1.32.0.md](HARDWARE_TEST_v1.32.0.md) (HW-583…HW-606).
+
+### Nuovo (solo Pimoroni Pico Plus 2 W)
+- **Distribution Available** (capitolo 18): scelta fra otto distribuzioni, Tail X≤,
+  ≤X≤, X≥, X=, DETAIL, grafico con barre o area e la formula modificabile (ricalcolo e
+  calcolo inverso), EDIT e VIEW, G⇔T, V-WIN in sola lettura, FORMAT, SET UP con
+  Background, PICTURE, Fade I/O, BGV-WIN, limiti di 18-11.
+- Estensioni: anteprima mentre si scrive, parametri modificabili dal grafico, LIMIT,
+  TABLE con STORE nelle liste, striscia di eActivity.
+- Statistics › DIST: GphColor, G-SOLVE › P-CAL, Stat Wind Manual, L.List nelle C.D
+  discrete, z:Low e z:Up con Data List, WARNING! delle inverse discrete.
+
+### Cambiato
+- MENU › O apre la scelta delle otto distribuzioni; le 24 funzioni della v1.18.0 sono
+  dietro **F6 PD/CD**, con gli stessi valori.
+- MEMORY, Link e `@MainMem`: la voce `DISTRIB` si chiama **`DIST`** e non chiede la
+  conferma, come nella guida (11-3); i file vecchi si leggono.
+- Statistics › DIST: L.List e U.List partono da List 1 e List 2 anche nelle C.D
+  discrete (prima solo Upper List, con Lower 0: ora L.List = 0); il parametro di
+  Poisson si chiama λ.
+- Sezione del record `0x0117` versione 2 (la 1 si legge).
+
+### Corretto (le due schede)
+- **N1**: χ² cumulata sbagliata con df oltre circa 50 000 (df 1E6: 0.4216 invece di
+  0.5002).
+- **N2**: code alte calcolate come 1 − cdf: cifre perse, poi zero.
+- **N3**: PoissonCD con Upper 9.99E99 in errore.
+- **N4** (A2 della v1.13.1): HypergeoPD e BinomialPD con argomenti grandi.
+- **N5–N7**: t e F con gradi di libertà enormi, inverse con aree minuscole.
+
+### Test
+- Nuovi `dist_math_test` (due schede), `distribution_test`, `distribution_flow_test`;
+  `tools/dist_reference.py` (mpmath e scipy); harness `fuzz_dist`; schermate 509–539.
+- Plus 118/118, Pico 2 W 56/56, anche con ASan/UBSan e TSan. Firmware: Plus
+  4 650 516 B (+78 436), Pico 2 W 1 965 784 B (+8 000, solo il motore corretto).
+
 ## v1.31.0 — Memory, System e Link alla parità (Available)
 
 Base: `main` = `b4b5bdf` (v1.30.0, PR #15). **Solo Pimoroni Pico Plus 2 W**; il

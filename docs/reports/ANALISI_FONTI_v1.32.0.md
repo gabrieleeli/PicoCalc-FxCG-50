@@ -297,7 +297,9 @@ guida e nelle note di rilascio. Non contano per la parità.
   grafico, tabella) e controller diviso in tre sorgenti; `graph_view` per griglia,
   assi e curva.
 - **Q5 — Immagini.** Sfondo, PICTURE, Fade I/O e BGV-WIN usano le funzioni di
-  Graph (`graph_files.cpp`) portate in un componente comune della Plus, non copiate.
+  Graph (`graph_files.cpp`) in un componente della Plus, `GraphPictures`. Durante lo
+  sviluppo si è visto che GraphApp non può usarlo ora: il suo codice è comune al Pico
+  2 W congelato e la sua immagine cambierebbe (domanda per la v1.33.0).
   Sfondo e Fade sono quelli di Graph (18-6 «come nella modalità Graph»); Grid, Axes
   e Label sono propri di Distribution, perché i valori iniziali sono diversi.
 - **Q6 — Finestra.** Automatica, propria della modalità: non tocca la V-Window di
@@ -311,8 +313,8 @@ guida e nelle note di rilascio. Non contano per la parità.
 ## 7. Formati
 
 - **Sezione `0x0117` v2**: per ogni distribuzione Tail, x, Lower, Upper, parametri,
-  p, colore; distribuzione scelta, Grid/Axes/Label, valore evidenziato; in coda lo
-  stato delle 24 funzioni com'è nella v1.
+  colore; distribuzione scelta, Grid/Axes/Label, schermata della striscia; in coda lo
+  stato delle 24 funzioni com'è nella v1. p non si salva: si ricalcola dai valori.
 - **v1 letta**: le 24 funzioni restano identiche; i parametri della C.D cambiati
   dall'utente diventano Lower, Upper e parametri della distribuzione con Tail ≤X≤,
   la x viene dalla P.D.
@@ -341,13 +343,18 @@ guida e nelle note di rilascio. Non contano per la parità.
 | V2 | valori iniziali, salvo Binomial | x, Lower, Upper 0; Poisson λ 1; Geometric p 0.5; Hypergeometric n 1, M 1, N 2; Normal σ 1, μ 0; df 1 |
 | V3 | testo degli errori per dominio, limiti di 18-11 e Lower > Upper | messaggi del progetto con il motivo |
 | V4 | forma dei valori molto grandi, molto piccoli o negativi nei sei caratteri | esponenziale abbreviata come nelle celle di Table |
-| V5 | regola della finestra automatica | propria, vicina a quella delle schermate (Normal μ ± 4.5σ) |
+| V5 | regola della finestra automatica | propria, vicina a quella delle schermate (Normal μ ± 4.4σ) |
 | V6 | valori iniziali di Grid, Axes, Label | Line, Scale, On, visti in tutte le schermate |
 | V7 | tasti della seconda pagina di OPTN | F1 PICTURE, F2 Fade I/O, F3 BGV-WIN |
 | V8 | p mostrato dopo un'inversa **discreta** (0.8 scritto o la probabilità vera di x) | domanda D-7 |
 | V9 | x non intero nelle discrete | come Statistics di oggi: X= vale 0, le cumulate usano la parte intera |
 | V10 | AC sulla schermata del grafico | torna ai parametri come EXIT |
 | V11 | se Distribution cambia Ans | sì (EX-07) |
+
+Scelte prese durante la realizzazione, dove la guida tace: WARNING! delle inverse
+discrete solo con Data Variable; con Data List il controllo non si mostra; tasti sul
+grafico F1 LIMIT, F5 TABLE, F6 G⇔T; SHIFT F4 (Cls) toglie l'immagine richiamata.
+Motivi delle altre in [SVILUPPO_v1.32.0.md](SVILUPPO_v1.32.0.md) §5.
 
 ## 10. Domande per il proprietario
 

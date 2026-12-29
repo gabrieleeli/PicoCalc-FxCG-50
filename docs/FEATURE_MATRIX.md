@@ -1,4 +1,13 @@
-# Feature matrix — v1.31.0
+# Feature matrix — v1.32.0
+
+La v1.32.0 porta **Distribution** alla parità con il capitolo 18 della fx-CG50, solo
+sulla **Pimoroni Pico Plus 2 W** (**Available**), e colma sette lacune di Statistics ›
+DIST ([reports/ANALISI_FONTI_v1.32.0.md](reports/ANALISI_FONTI_v1.32.0.md),
+[reports/SVILUPPO_v1.32.0.md](reports/SVILUPPO_v1.32.0.md),
+[DISTRIBUTION.md](DISTRIBUTION.md)). **Sulle due schede** il motore numerico delle
+distribuzioni è nuovo e corregge i difetti N1–N7 (χ² con molti gradi di libertà, code
+minuscole, HypergeoPD con argomenti grandi…). Il **Raspberry Pi Pico 2 W** non ha
+altre novità. Nessuna voce è provata su hardware.
 
 La v1.31.0, **solo sulla Pimoroni Pico Plus 2 W**, porta **Memory, System e
 Link** alla parità con i capitoli 11–13 della fx-CG50; Link passa da Base ad
@@ -545,7 +554,13 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Python (v1.22.0): SHELL con la storia di 200 righe, righe del risultato fino a 509 caratteri, evidenziazione e copia, «SHELL Initialized», `input()`, AC; errori in rosso con file e riga, EXIT alla riga dell'errore nell'editor (PY-40…PY-47, PY-70, PY-71) | TESTED ON SIMULATOR | `python_flow_test`, `python_test`; screenshot 249–251, 255 |
 | Python (v1.22.0): casioplot sulla tela di 384 × 192 punti ridotta di 5/6, tre dimensioni del testo, colori controllati; turtle (geometria = `turtle.TNavigator` di CPython) e matplotl (`plot`, `scatter`, `bar`, `hist`, `boxplot`, `text`, `arrow`, assi e tacche automatici; alias `matplotlib.pyplot`) (PY-50…PY-56, PY-66, PY-67) | TESTED ON SIMULATOR | `python_test` (tabella di CPython), `python_flow_test`; screenshot 147, 252–254 |
 | Python (v1.22.0): MicroPython a livello EXTRA_FEATURES (f-string, testo unicode, complessi, `collections`, `random` con il seme dall'orologio), `import` dalla cartella dello script e da `PICOCALC/LIB/PY` con le maiuscole come CPython, sorgenti UTF-8 controllati (anche `exec`/`eval`/`compile`), librerie `frazioni` e `statistica`; sezione `0x0114` v2 (PY-60…PY-68, PY-80) | TESTED ON HOST | `python_test` (corpus di 6 programmi = CPython 3.13), `libraries_test`, `base_modes_test`, `fuzz_python`; differenze DP1–DP14 in [reports/SVILUPPO_v1.22.0.md](reports/SVILUPPO_v1.22.0.md) |
-| Distribution (v1.18.0, Base, solo Plus): elenco delle 24 funzioni, Data Variable/List, CALC con Ans o ListAns e Save Res, DRAW delle continue, AC sulle liste e sulle inverse; sezione `0x0117`; nessun tipo di file | TESTED ON SIMULATOR | `base_modes_test`, `base_flow_test`, `apps_init_test`, `fuzz_stats`, `fuzz_modes`; screenshot 172–174; [DISTRIBUTION.md](DISTRIBUTION.md); manca alla parità: schermo diviso dal vivo, limiti sul grafico, tabella, strisce |
+| Distribution (v1.32.0, Available, solo Plus): otto distribuzioni, Tail X≤ ≤X≤ X≥ X=, DETAIL, valori per distribuzione (DS-01…DS-25) | TESTED ON SIMULATOR | `distribution_test`, `distribution_flow_test`; screenshot 509–511; [DISTRIBUTION.md](DISTRIBUTION.md) |
+| Distribution: p, code, calcolo inverso di ogni Tail (DS-26…DS-37) | TESTED ON SIMULATOR | `distribution_test`, `dist_math_test` contro mpmath; screenshot 519 |
+| Distribution: grafico con la formula modificabile, barre o area, EDIT/VIEW, Tail da OPTN, G⇔T, V-WIN, limiti di 18-11, colori, SET UP, sfondo, PICTURE, Fade I/O, BGV-WIN (DS-38…DS-75) | TESTED ON SIMULATOR | `distribution_flow_test`; screenshot 512–520, 523–536 |
+| Distribution: voce DIST di MEMORY, Link e `@MainMem`, Examination, CAPTURE, sezione `0x0117` v2, AC e calcoli superati (DS-76…DS-81) | TESTED ON HOST | `memory_manager_test`, `memory_flow_test`, `distribution_test`, `distribution_flow_test`, `fuzz_dist` |
+| Distribution, estensioni: anteprima, parametri dal grafico, LIMIT, TABLE con STORE, striscia, le 24 funzioni (EX-01…EX-07) | TESTED ON SIMULATOR | `distribution_flow_test`, `base_flow_test`; screenshot 173–174, 513, 520–522, 537 |
+| Statistics › DIST (Plus): GphColor, G-SOLVE › P-CAL, Stat Wind Manual, L.List, z:Low/z:Up, WARNING, λ (ST-01…ST-07) | TESTED ON SIMULATOR | v1.32.0, `statistics_flow_test`; screenshot 169, 538–539 |
+| Motore delle distribuzioni (le due schede): N1–N7 | TESTED ON HOST | v1.32.0, `dist_math_test` (2 798 controlli), `tools/dist_reference.py` |
 | Statistics (fase 1 della v1.17.0) | TESTED ON SIMULATOR | solo inizializzazione (`apps_init_test`); parità completa nella v1.18.0 |
 | E-CON4 | NOT STARTED | richiede un data logger esterno: non realizzabile sulla PicoCalc (stato External) |
 

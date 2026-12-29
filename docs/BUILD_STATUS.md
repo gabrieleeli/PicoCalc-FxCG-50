@@ -1,7 +1,46 @@
-# Build status — v1.31.0 (Memory, System e Link alla parità sulla Plus; Raspberry Pi Pico 2 W congelato)
+# Build status — v1.32.0 (Distribution alla parità sulla Plus; motore delle distribuzioni corretto sulle due schede)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.31.0" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.32.0" descrivono le build delle versioni precedenti.
+
+## v1.32.0 — branch `claude/tender-planck-o9p9jt`
+
+Build con `scripts/build.sh --board <scheda>` (Release, `-O2` con gli elenchi
+`-Os` della v1.31.0), Pico SDK 2.2.0, `gcc-arm-none-eabi` 13.2.1. Sulla Plus
+Distribution alla parità e sette voci di Statistics › DIST; sulle due schede il motore
+`dist_math` ([reports/SVILUPPO_v1.32.0.md](reports/SVILUPPO_v1.32.0.md)). **Nessuna
+prova su hardware.**
+
+> **Raspberry Pi Pico 2 W**: l'immagine **cambia per la correzione approvata dal
+> proprietario (D-4)**: 1 965 784 byte, **+8 000**. Confronto dei simboli con la build
+> di `58a7eeb`: diversi solo `fx::distmath` (nuovo), le funzioni delle distribuzioni di
+> `fx::stats` e `fx::calclib` e tre test statistici che le chiamano (`tTest1`,
+> `zTest1`, `zInterval`). Nessuna funzione, schermata o modalità nuova: 479 schermate
+> di tutti gli script confrontate tra i due simulatori, diverse solo le due con la
+> cifra della versione.
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (9 302 016 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 932 160 byte) |
+| Partizione | invariata (0x000000–0xEFBFFF, record 0xEFF000) | 2 MB, invariata |
+| Immagine flash | **4 650 516 byte** (`__flash_binary_end` = `0x1046F614`) = 29 % della partizione; budget 90 % = 14 141 030 B: restano **9 490 514 B**; **+78 436 byte** sulla v1.31.0 | **1 965 784 byte** (`0x101DFED8`); budget 2 064 384 B: restano **98 600 B** |
+| RAM statica | `__end__` = `0x2004EC04`, **+520 B** | invariata (`0x2004A8CC`) |
+| Frame di stack | massimo invariato `conicmath::recognize` **4 576 B**; il più grande nuovo `dmode::decode` 984 B | massimo invariato; il più grande nuovo `distmath::fQuantile` 240 B |
+| Warning | **nessuno** del compilatore (compilazione da zero, 596 file) | nessuno (da zero, 363 file) |
+| SHA-256 dell'UF2 locale | `79181e02fc08dc76a84bfff284dbc950576339e755660cd45b85a3acf5ef9188` | `2551250f062fc13acf9c6d7488b16a75fc6f4ab86d4a1cb99e5a594c5911badc` |
+
+### Test
+
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | **118/118** (nuovi: `dist_math_test`, `distribution_test`, `distribution_flow_test`) | **56/56** (nuovo: `dist_math_test`) |
+| AddressSanitizer + UBSan (`--sanitize`) | **118/118**, nessun rapporto | **56/56** |
+| ThreadSanitizer (`--tsan`) | superato (`mem_pools_tsan`) | superato |
+| Relay AI (Python, `unittest`) | 15/15 | — |
+| Riferimenti numerici | `tools/dist_reference.py --check` (77 casi) e `tools/stat_reference.py --check` (483 valori) uguali alle fixture | gli stessi |
+| Fuzzing (≥ 300 s per harness nuovo o toccato, sul codice finale) | `fuzz_dist` nuovo 4 028 esecuzioni con i tasti (337 s) e 2 804 226 sul solo nucleo (331 s), `fuzz_stats` 1 215 581 (335 s), `fuzz_modes` 3 030 960 (334 s), `fuzz_expr` 315 838 (315 s), `fuzz_ui` 15 096 (326 s), `fuzz_eactivity` 694 (321 s) e 3 799 781 sui soli documenti (330 s), `fuzz_workspace` 1 500 954 (331 s), `fuzz_mainmem` 42 730 (320 s), `fuzz_memsys` 4 154 (316 s). Nessun crash; un caso lento di `fuzz_eactivity` ([rapporto](reports/SVILUPPO_v1.32.0.md) §8) | — |
+| Compatibilità | record della v1.32.0 letto, modificato e riscritto dal codice di `58a7eeb` e riletto: Distribution identica; documento eActivity con la striscia Distribution idem; la voce `DIST` v2 rifiutata dalla v1.31.0 senza cambiare nulla; record e voce `DISTRIB` della v1.31.0 letti dalla v1.32.0 | record della v1.31.0 come prima |
+| Simulatore (`tools/sim_compare.py`) | **523 schermate**: 486 identiche alla v1.31.0, **31 nuove** (509–539, guardate una per una), 6 rifatte per un cambiamento voluto: 115 (la barra di scorrimento del menu STRIP, una voce in più), 169 (campo GphColor), 172 (menu senza il triangolo di Distribution), 173 (titolo dell'elenco), 295 e 485 (la versione) | 479 schermate: 477 identiche alla v1.31.0, due diverse solo nella cifra della versione |
 
 ## v1.31.0 — branch `claude/dreamy-volta-qo3jgl`
 
