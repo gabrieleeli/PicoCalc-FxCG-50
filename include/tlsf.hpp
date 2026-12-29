@@ -54,6 +54,7 @@ public:
     std::size_t usableSize(const void* p) const noexcept;
 
     TlsfStats stats() const noexcept;
+    std::size_t usedBytes() const noexcept { return used_; }   // il solo contatore, senza visitare le liste
     // Walks every physical block and every free list; false on any inconsistency.
     bool check() const noexcept;
 

@@ -5,8 +5,7 @@ Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 > **v1.32.0 FATTA — Distribution alla parità (capitolo 18 della guida 3.60),
 > Available, solo sulla Pimoroni Pico Plus 2 W; motore delle distribuzioni
 > corretto sulle due schede.** Branch `claude/tender-planck-o9p9jt`, **PR #18**
-> verso `main` **aperta, da unire dal proprietario**; tag `v1.32.0` **non pubblicato**
-> (serve la conferma del proprietario). Prossima: **v1.33.0, chiusura** (§2.0).
+> **unita** in `main` (`6629ac2`); tag `v1.32.0` pubblicato. In corso: **v1.33.0, modalità CAS** (§2.0).
 >
 > **v1.31.0 FATTA — Memory, System e Link alla parità (capitoli 11–13),
 > Available, solo sulla Pimoroni Pico Plus 2 W.** Branch
@@ -147,8 +146,10 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.29.0 | **Spreadsheet** (cap. 9): celle, GRAB, CLIP, SEQ, FILL, SORT, INSERT, DELETE, CellIf…CellProd, FORMAT, CONDIT, GRAPH e CALC, STORE e RECALL, CSV, Auto Save → Available | **fatta** (PR #13 unita, `0f980cf`, documenti con la PR #14 `990d88f`; tag `v1.29.0`) |
 | v1.30.0 | **Picture Plot** (cap. 15) alla parità → Available | **fatta** (PR #15 unita, `b4b5bdf`, tag `v1.30.0`) |
 | v1.31.0 | **Memory, System e Link** (cap. 11–13) alla parità → Available | **fatta** (PR #17 unita, `58a7eeb`, tag `v1.31.0`) |
-| v1.32.0 | **Distribution** (cap. 18 della guida 3.60) alla parità → Available | **fatta** (branch `claude/tender-planck-o9p9jt`, PR #18 da unire, tag da pubblicare) |
-| v1.33.0 | chiusura: revisione completa e recap | proposta in `docs/ROADMAP.md`, da confermare |
+| v1.32.0 | **Distribution** (cap. 18 della guida 3.60) alla parità → Available | **fatta** (PR #18 unita, `6629ac2`; tag `v1.32.0` pubblicato) |
+| v1.33.0 | **CAS**, fase A: calcolo simbolico con Giac → **Base** | in corso (§2.0) |
+| v1.34.0 | **CAS**, fase B: passaggi, studio di funzione, matrici, equazioni differenziali, eActivity, Python → Available | da fare |
+| v1.35.0 | chiusura: revisione completa e recap | proposta in `docs/ROADMAP.md`, da confermare |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
 (niente codice, grafica o testi copiati da Casio); `ANALISI_FONTI_v<ver>.md`
@@ -483,11 +484,46 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.0 Prossima versione: v1.33.0 — chiusura (proposta, da confermare)
+### 2.0 Stato del branch `claude/tender-albattani-7r2pmf` (v1.33.0 in corso) — modalità CAS, fase A
 
-Obiettivo proposto: revisione completa e recap, nessuna modalità nuova. Da fare
-prima: il proprietario unisce la PR #18 (v1.32.0) e decide se pubblicare il tag
-`v1.32.0` (note in `docs/releases/v1.32.0.md`, `release.yml` azione «publish»).
+Obiettivo: la modalità **CAS** (calcolo simbolico con **Giac modificato**), fase A →
+stato **Base**, solo sulla Pimoroni Pico Plus 2 W; voci CA-01…CA-50 ed esempi X1…X30 di
+`docs/reports/PROGETTO_CAS.md` (proposte D-1…D-5 approvate). La «chiusura» passa alla
+**v1.35.0**; la fase B del CAS è la v1.34.0. Base `main` = `6629ac2` (merge della PR #18).
+
+Build di riferimento della v1.32.0 nel worktree `/home/user/ref132`: identiche a
+BUILD_STATUS anche negli SHA-256 (Plus 4 650 516 B, Pico 2 W 1 965 784 B).
+
+> **Manca la misura sulla scheda.** I tempi del progetto (§2.1) sono solo stimati.
+> SYSTEM › DIAG › **F3 CAS** esegue X1…X30 e mostra i millisecondi, la pila e la memoria
+> (anche sulla seriale, righe `[DIAG]`): li misura il proprietario. Finché non ci sono,
+> nessun documento può dire quanto è veloce il CAS.
+
+| Fase | Che cosa | Stato |
+|---|---|---|
+| A0 | build di riferimento, `docs/reports/ANALISI_FONTI_v1.33.0.md`, licenze | fatta |
+| A1 | Giac e libtommath in `third_party` (con `update.sh` e `fxai.patch`), `cas_port`, DIAG › CAS; firmware collegato: **8 851 648 B**, budget 14 141 030 B, senza RTTI né avvisi | fatta |
+| A2 | memoria con il tetto (1 MB) in un'arena, coroutine, AC, motore creato e distrutto: `cas_port_test` | fatta |
+| A3 | conversione (`cas_convert`), comandi, correzioni (`cas_solve`, `cas_calculus`): `cas_test`, un caso per voce CA-01…CA-45 e X1…X30 | fatta |
+| A4 | controllo automatico (`cas_verify`), riferimento `tools/cas_reference.py` (SymPy, mpmath): 423 esercizi, 423 giusti | fatta |
+| A5 | interfaccia, record, file, MEMORY (CA-46…CA-50) | da fare |
+| A6 | fuzzing, cancello, documenti, PR | da fare |
+
+Come funziona (dettagli in `docs/reports/ANALISI_FONTI_v1.33.0.md` §3): Giac è **un solo
+oggetto** con simboli locali e memoria propria (`cmake/fxai_giac.cmake`,
+`src/cas_memory.cpp`); chiudere la modalità butta l'arena e rimette le variabili globali.
+`src/cas_port.cpp` è l'unico file che include Giac e scambia solo testo.
+
+```bash
+third_party/giac/update.sh /tmp/giac --check          # sorgenti = originali + fxai.patch
+build/host-pico_plus_2w/cas_port_test -               # comandi di Giac da stdin
+tools/cas_probe/run_arm.sh                            # l'oggetto del firmware con qemu-arm (Cortex-M33)
+build/host-pico_plus_2w/cas_test -                    # espressioni del CAS da stdin (#deg, #complex...)
+```
+
+### 2.0fin Chiusura (v1.35.0, proposta, da confermare)
+
+Obiettivo proposto: revisione completa e recap, nessuna modalità nuova.
 
 | # | Che cosa | Perché |
 |---|---|---|

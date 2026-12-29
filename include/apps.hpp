@@ -27,6 +27,9 @@
 #include <vector>
 
 namespace fx::math { struct Size; }
+#if FXAI_MODE_CAS
+namespace fx::cas { class Bench; }
+#endif
 namespace fx::app {
 
 void drawAppIcon(gfx::Canvas& c, AppId id, int x, int y, int w, int h, bool available);
@@ -1146,6 +1149,11 @@ private:
     bool diag_{false};
     int diagTop_{0};
     std::vector<std::pair<bool, std::string>> diagLines_;
+#if FXAI_MODE_CAS
+    std::unique_ptr<cas::Bench> casBench_;               // v1.33.0: DIAG › CAS, i tempi di X1…X30
+    void showCasBench();
+    bool casTick();
+#endif
 };
 
 #if FXAI_SERVICE_MEMSYS

@@ -94,6 +94,31 @@ int main() {
         for (const auto& e : list) CHECK(e.name != "DIAG");
 #endif
 
+#if FXAI_MODE_CAS
+    {
+        // v1.33.0: DIAG › CAS esegue X1…X30 e lascia una riga con i millisecondi per ciascuno;
+        // AC interrompe; il motore si richiude e la memoria torna.
+        const std::size_t before = mem::stats(mem::Pool::PSRAM_BOARD).used;
+        r.home(); r.key(pckey::F10);
+        auto* sys = r.active<SA>();
+        CHECK(sys != nullptr);
+        r.key(pckey::F2); r.key(pckey::F3);
+        for (int i = 0; i < 4; ++i) { (void)r.fw.apps().tick(); board::host::advance(1); }
+        r.key(pckey::F1);                                                 // i tasti aspettano
+        CHECK(sys->diagnostics().size() >= 1);
+        CHECK(sys->diagnostics().back().second.find("Totale") == std::string::npos);
+        for (int i = 0; i < 100000 && sys->diagnostics().back().second.find("Pila") == std::string::npos; ++i) { (void)r.fw.apps().tick(); board::host::advance(1); }
+        CHECK(sys->diagnostics().size() == 33);
+        for (const auto& l : sys->diagnostics()) CHECK(l.first && (l.second.find(" ms") != std::string::npos || l.second.find("Pila") == 0));
+        CHECK(sys->diagnostics()[1].second.find("X1  ") == 0 && sys->diagnostics()[30].second.find("X30 ") == 0);
+        r.key(pckey::F3);
+        for (int i = 0; i < 3; ++i) { (void)r.fw.apps().tick(); board::host::advance(1); }
+        r.key(pckey::Esc);
+        CHECK(sys->diagnostics().back().second == "Interrotto con AC");
+        r.key(pckey::F1); r.key(pckey::Esc);
+        CHECK(mem::stats(mem::Pool::PSRAM_BOARD).used <= before + 4096);
+    }
+#endif
     // ---- flash chip line (MEM group and USB log): the module's chip, or a wrong UF2
     {
         char lines[24][sysinfo::kLineChars];

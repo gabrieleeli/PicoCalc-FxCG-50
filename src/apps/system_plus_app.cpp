@@ -1,6 +1,9 @@
 // SYSTEM (v1.31.0, solo Pimoroni Pico Plus 2 W): le schermate del capitolo 12 della fx-CG50.
 // Il modulo SET UP di sempre (system_app.cpp) si apre con SHIFT MENU e da F3 della seconda pagina.
 #include "apps.hpp"
+#if FXAI_MODE_CAS
+#include "cas_bench.hpp"
+#endif
 #include "app_widgets.hpp"
 #include "mode_shell.hpp"
 #include "plus_services.hpp"
@@ -200,6 +203,9 @@ void SystemApp::enterPages(Context& ctx) {
 bool SystemApp::tick(Context& ctx) {
     // OS Update: prima il salvataggio (Firmware, dopo questo giro), poi il riavvio in BOOTSEL.
     if (updatePending_ > 0 && --updatePending_ == 0) ctx.platform.rebootToUpdate();
+#if FXAI_MODE_CAS
+    if (!v_ && casTick()) return true;
+#endif
     if (!v_ || v_->page != Page::Work) return false;
     View& v = *v_;
     if (v.runner.running()) v.runner.tick([&ctx] { return ctx.now(); });

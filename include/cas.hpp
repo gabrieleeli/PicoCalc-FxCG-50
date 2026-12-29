@@ -1,0 +1,102 @@
+#pragma once
+// CAS (v1.33.0, solo Pimoroni Pico Plus 2 W): calcolo simbolico con il motore Giac.
+// docs/reports/PROGETTO_CAS.md, docs/CAS.md.
+//
+// Questa e' l'unica interfaccia: chi la usa vede testo, mai oggetti di Giac.
+#include "cas_port.hpp"
+#include "cas_state.hpp"
+#include "cas_verify.hpp"
+#include "coroutine.hpp"
+#include "step_task.hpp"
+#include <cstdint>
+#include <exception>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace fx::cas {
+
+using port::Stop;
+
+// Pila della coroutine di calcolo: 48 KB di SRAM sulla scheda (misurati fino a 14 KB);
+// sul PC le cornici a 64 bit e senza ottimizzazione sono piu' grandi.
+constexpr std::size_t StackBytes = sizeof(void*) == 8 ? 512u * 1024u : 48u * 1024u;
+constexpr std::size_t StackReserve = sizeof(void*) == 8 ? 64u * 1024u : 6u * 1024u;   // sotto: Stack ERROR
+constexpr std::uint32_t DefaultTimeMs = 120000;                                        // poi Time Out
+
+// Messaggio mostrato per un arresto ("Memory ERROR: ...").
+const char* stopMessage(Stop stop) noexcept;
+
+// Un lavoro qualsiasi del CAS su una pila sua, a passi: ogni step() riprende la coroutine
+// finche' il tempo del passo non e' finito. AC (cancelled) lo ferma dal primo punto in cui
+// Giac chiede se deve continuare, e la coroutine finisce sempre prima di essere distrutta.
+class Job : public step::Task {
+public:
+    using Body = std::function<void()>;
+    // clock: millisecondi, per il limite di tempo (senza orologio nessun limite).
+    explicit Job(Body body, step::Clock clock = {}, std::uint32_t timeMs = DefaultTimeMs);
+    ~Job() override;
+    bool step(step::Budget& budget) override;        // rilancia le eccezioni del corpo (non gli arresti)
+    void cancelled() override;
+    bool finished() const noexcept { return finished_; }
+    Stop stopped() const noexcept { return stop_; }  // perche' il corpo si e' fermato
+    std::size_t stackPeak() const noexcept { return stackPeak_; }
+
+    // Dal corpo di un lavoro: un punto dei nostri cicli in cui fermarsi o cedere il controllo.
+    static void checkpoint();
+    // Dal corpo di un lavoro: un comando di Giac. Un arresto lancia port::detail::StopError.
+    static port::Reply run(const std::string& command, const port::Settings& settings);
+    // Come run, ma un arresto per pila, memoria o numero troppo grande torna in reply.stop e il
+    // lavoro continua (il motore riparte da solo); AC e tempo scaduto lanciano sempre.
+    static port::Reply attempt(const std::string& command, const port::Settings& settings);
+private:
+    static void entry(void* self);
+    static Stop poll(void* self);
+    Stop ask();
+    void finish() noexcept;
+    Body body_;
+    step::Clock clock_;
+    std::uint32_t timeMs_, started_{0};
+    std::unique_ptr<coro::Coroutine> coroutine_;
+    step::Budget* budget_{nullptr};
+    std::exception_ptr error_;
+    Stop stop_{Stop::None}, request_{Stop::None};
+    std::size_t stackPeak_{0};
+    bool finished_{false};
+};
+
+// ---------------------------------------------------------------- calcolo
+// Un calcolo della modalita' CAS. La sessione non viene toccata: il risultato si legge alla
+// fine e lo applica il chiamante; con AC o con un errore resta tutto com'era.
+class EvalTask final : public step::Task {
+public:
+    EvalTask(std::string input, const Memory& memory, const Options& options, step::Clock clock = {}, std::string variable = {},
+             std::uint32_t timeMs = DefaultTimeMs);
+    bool step(step::Budget& budget) override { return job_.step(budget) ? (finish(), true) : false; }
+    void cancelled() override { job_.cancelled(); finish(); }
+    const Result& result() const noexcept { return result_; }
+    std::size_t stackPeak() const noexcept { return job_.stackPeak(); }
+private:
+    void run();
+    void finish();
+    std::string input_, variable_;
+    Memory memory_;
+    Options options_;
+    Result result_;
+    bool finished_{false};
+    Job job_;
+};
+
+// Il motore e' uno solo e sta aperto finche' la modalita' e' aperta. Dopo un arresto va
+// rimesso a nuovo: lo fa il calcolo successivo.
+class Engine {
+public:
+    static void open();                              // std::bad_alloc se manca la memoria
+    static void close() noexcept;                    // tutta la memoria torna
+    static bool isOpen() noexcept;
+    static void markDirty() noexcept;                // un calcolo si e' fermato a meta'
+    static void configure(const port::Config& config) noexcept;   // tetto della memoria (test)
+};
+
+} // namespace fx::cas

@@ -89,6 +89,7 @@
 | [FILE_FORMATS.md](FILE_FORMATS.md) | file tipizzati delle modalità: cartelle, estensioni, intestazione con CRC, testo UTF-8, regole dei nomi, ricerca; contenuto dei documenti eActivity `.pceact` (v1.16.0), dei file delle modalità Base, dei pacchetti `.pclink` e delle trame di Link (v1.17.0) |
 | [HARDWARE_TEST_v1.15.0.md](HARDWARE_TEST_v1.15.0.md) | collaudo delle fondamenta della v1.15.0 (aggiornamento del record dalla v1.14.0, mappa della flash, MEMORY › FILES, TABLE sul guscio, 3D sul runner, controlli del build; HW-190…HW-201) |
 | [reports/RECAP_v1.14.0.md](reports/RECAP_v1.14.0.md) | recap del progetto alla v1.14.0 e parità con la fx-CG50 modalità per modalità (3 complete, 2 quasi, 3 parziali, 10 con solo il modello, Python assente, E-CON4 non realizzabile) |
+| [reports/PROGETTO_CAS.md](reports/PROGETTO_CAS.md) | progetto della modalità CAS (calcolo simbolico, solo Plus): scelte, tabella CA-01…CA-60, esempi di accettazione, architettura, fasi, domande aperte; nessun codice ancora |
 | [BUILD_STATUS.md](BUILD_STATUS.md) | ambiente di build, audit della v1.5.4, risultati di build e test, cosa non è verificato |
 | [FEATURE_MATRIX.md](FEATURE_MATRIX.md) | stato di ogni funzione (NOT STARTED … TESTED ON SIMULATOR … TESTED ON HARDWARE) |
 | [GRAPH_PARITY.md](GRAPH_PARITY.md) | GRAPH: audit della v1.7.0 e matrice di parità voce per voce con il capitolo 5 del manuale fx-CG50 |

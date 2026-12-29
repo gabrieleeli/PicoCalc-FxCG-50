@@ -1,0 +1,201 @@
+diff -ru a/src/gen.cc b/src/gen.cc
+--- a/src/gen.cc	2026-12-29 21:29:32.193322496 +0000
++++ b/src/gen.cc	2026-12-29 21:29:32.215419772 +0000
+@@ -895,6 +895,7 @@
+ 
+   gen::gen(const mpz_t & m) { 
+     if (int(mpz_sizeinbase(m,2))>MPZ_MAXLOG2){
++      fxai_cas_too_big(); // FXAI: mai undef al posto di un numero grande
+       type=0;
+ #if 1
+       *this=undef;
+@@ -1253,6 +1254,7 @@
+     }
+     else {
+       if (l>MPZ_MAXLOG2){
++        fxai_cas_too_big(); // FXAI: mai undef al posto di un numero grande
+ 	type=0;
+ #if 1
+ 	*this=undef;
+@@ -1295,6 +1297,7 @@
+     }
+     else {
+       if (l>MPZ_MAXLOG2){
++        fxai_cas_too_big(); // FXAI: mai undef al posto di un numero grande
+ 	g.type=0;
+ #if 1
+ 	g=undef;
+@@ -1322,6 +1325,7 @@
+     }
+     else {
+       if (l>MPZ_MAXLOG2){
++        fxai_cas_too_big(); // FXAI: mai undef al posto di un numero grande
+ 	type=0;
+ #if 1
+ 	*this=undef;
+@@ -12086,6 +12090,7 @@
+ 
+   gen factorial(unsigned long int i){
+     if (i>(unsigned long int)FACTORIAL_SIZE_LIMIT){
++      fxai_cas_too_big(); // FXAI: mai +oo al posto di un numero grande
+ #ifndef NO_STDEXCEPT
+       setstabilityerr();
+ #endif
+@@ -12100,6 +12105,7 @@
+     if (i>(unsigned long int)FACTORIAL_SIZE_LIMIT){
+       double d=std::min(j,i-j)*std::log10(double(i));
+       if (d>2*FACTORIAL_SIZE_LIMIT){
++	fxai_cas_too_big(); // FXAI: mai undef al posto di un numero grande
+ #ifndef NO_STDEXCEPT
+ 	setstabilityerr();
+ #endif
+@@ -12129,6 +12135,7 @@
+     if (i>(unsigned long int)FACTORIAL_SIZE_LIMIT){
+       double d=j*std::log10(double(i));
+       if (d>2*FACTORIAL_SIZE_LIMIT){
++	fxai_cas_too_big(); // FXAI: mai undef al posto di un numero grande
+ #ifndef NO_STDEXCEPT
+ 	setstabilityerr();
+ #endif
+@@ -13078,7 +13085,7 @@
+     */
+     size_t l=mpz_sizeinbase (a, 10) + 2;
+     if (l>unsigned(MAX_PRINTABLE_ZINT))
+-      return "Integer_too_large_for_display";
++      fxai_cas_too_big(); // FXAI: mai un testo al posto del numero
+ #if defined( VISUALC ) || defined( BESTA_OS )
+     ALLOCA(char, s, l); //s = ( char * )alloca( l );
+ #else
+@@ -13093,7 +13100,7 @@
+   string hexa_print_ZINT(const mpz_t & a){
+     size_t l=mpz_sizeinbase (a, 16) + 2;
+     if (l>unsigned(MAX_PRINTABLE_ZINT))
+-      return "Integer_too_large";
++      fxai_cas_too_big(); // FXAI: mai un testo al posto del numero
+ #if defined( VISUALC ) || defined( BESTA_OS )
+     ALLOCA(char, s, l);//char * s = ( char * )alloca( l );
+ #else
+@@ -13125,7 +13132,7 @@
+   string octal_print_ZINT(const mpz_t & a){
+     size_t l=mpz_sizeinbase (a, 8) + 2;
+     if (l>unsigned(MAX_PRINTABLE_ZINT))
+-      return "Integer_too_large";
++      fxai_cas_too_big(); // FXAI: mai un testo al posto del numero
+ #if defined( VISUALC ) || defined( BESTA_OS )
+     ALLOCA(char, s, l);//char * s = ( char * )alloca( l );
+ #else
+@@ -13156,7 +13163,7 @@
+   string binary_print_ZINT(const mpz_t & a){
+     size_t l=mpz_sizeinbase (a, 2) + 2;
+     if (l>unsigned(MAX_PRINTABLE_ZINT))
+-      return "Integer_too_large";
++      fxai_cas_too_big(); // FXAI: mai un testo al posto del numero
+ #if defined( VISUALC ) || defined( BESTA_OS )
+     ALLOCA(char, s, l);//char * s = ( char * )alloca( l );
+ #else
+diff -ru a/src/global.cc b/src/global.cc
+--- a/src/global.cc	2026-12-29 21:29:32.193197254 +0000
++++ b/src/global.cc	2026-12-29 21:29:32.219865189 +0000
+@@ -8171,7 +8171,7 @@
+ #if !defined NSPIRE_NEWLIB || defined KHICAS
+ 	  res=0;
+ 	  int pos=int(p.first-builtin_lexer_functions_begin());
+-#if defined KHICAS && !defined SDL_KHICAS && !defined x86_64 && !defined __ARM_ARCH_ISA_A64 && !defined __MINGW_H
++#if defined FXAI_CAS || defined KHICAS && !defined SDL_KHICAS && !defined x86_64 && !defined __ARM_ARCH_ISA_A64 && !defined __MINGW_H // FXAI: la tabella e' la stessa anche sul PC
+ 	  const unary_function_ptr * at_val=*builtin_lexer_functions_[pos];
+ #else
+ 	  size_t val=builtin_lexer_functions_[pos];
+diff -ru a/src/help.cc b/src/help.cc
+--- a/src/help.cc	2026-12-29 21:29:32.193138132 +0000
++++ b/src/help.cc	2026-12-29 21:29:32.223158511 +0000
+@@ -81,7 +81,7 @@
+   };
+ 
+   const static_help_t static_help[]={
+-#if defined NSPIRE_NEWLIB || (defined NUMWORKS && !defined NUMWORKS_SLOTB ) || ( !defined(KHICAS) && !defined POCKETCAS) || defined HPG1 || defined HPG2
++#if !defined FXAI_CAS && (defined NSPIRE_NEWLIB || (defined NUMWORKS && !defined NUMWORKS_SLOTB ) || ( !defined(KHICAS) && !defined POCKETCAS) || defined HPG1 || defined HPG2) // FXAI: testi di aiuto fuori (826 KB)
+ #include "static_help.h"
+ #else
+     { "", { "", "", "", "",""}, "", "", "" },
+@@ -712,7 +712,7 @@
+     return (is1.chaine<is2.chaine);
+   }
+ 
+-  const char default_helpfile[]=giac_aide_location; // help filename
++  const char default_helpfile[]=""; // FXAI: nessun file di aiuto
+   const int HELP_MAXLENSIZE = 1600; // less than 20 lines of 80 chars
+ 
+ #ifdef TICE
+diff -ru a/src/input_lexer.ll b/src/input_lexer.ll
+--- a/src/input_lexer.ll	2026-12-29 21:29:32.192945432 +0000
++++ b/src/input_lexer.ll	2026-12-29 21:29:32.232855751 +0000
+@@ -1021,14 +1021,14 @@
+ 	}
+       }
+ #endif // RTOS_THREADX
+-#ifdef NUMWORKS
++#if defined NUMWORKS && !defined FXAI_CAS // FXAI: nessun limite di 4096 caratteri
+       char lexer_string[4096];
+ #else
+       string lexer_string;
+ #endif
+       {
+ 	string s(s_orig);
+-#ifdef NUMWORKS
++#if defined NUMWORKS && !defined FXAI_CAS // FXAI
+ 	if (s.size()>=sizeof(lexer_string)-100)
+ 	  s="Parse_string_too_large";
+ #endif
+@@ -1305,7 +1305,7 @@
+ 	if (debug_infolevel>2)
+ 	  CERR << "lexer " << ss << '\n';
+ 	s.clear();
+-#ifdef NUMWORKS
++#if defined NUMWORKS && !defined FXAI_CAS // FXAI
+ 	ss += " \n ÿ";
+ 	if (ss.size()>sizeof(lexer_string)-1)
+ 	  ss = "Parse_string_too_large";
+@@ -1317,7 +1317,7 @@
+       }
+       yylex_init(&scanner);
+       yyset_extra(contextptr, scanner);
+-#ifdef NUMWORKS
++#if defined NUMWORKS && !defined FXAI_CAS // FXAI
+       currently_scanned(contextptr)=lexer_string;
+       YY_BUFFER_STATE state=yy_scan_string(lexer_string,scanner);
+ #else
+diff -ru a/src/input_parser.yy b/src/input_parser.yy
+--- a/src/input_parser.yy	2026-12-29 21:29:32.192921975 +0000
++++ b/src/input_parser.yy	2026-12-29 21:29:32.233953313 +0000
+@@ -30,6 +30,7 @@
+  */
+ %pure-parser
+ %parse-param {void * scanner}
++%lex-param {void * scanner} // FXAI: bison recente non usa piu' YYLEX_PARAM
+ %{
+ #include "giacPCH.h"
+ #ifdef HAVE_CONFIG_H
+diff -ru a/src/kdisplay.h b/src/kdisplay.h
+--- a/src/kdisplay.h	2026-12-29 21:29:32.192689614 +0000
++++ b/src/kdisplay.h	2026-12-29 21:29:32.243648775 +0000
+@@ -584,7 +584,7 @@
+   
+ #define is_wchar(c) ((c == 0x7F) || (c == 0xF7) || (c == 0xF9) || (c == 0xE5) || (c == 0xE6) || (c == 0xE7))
+ #ifndef HP39
+-#define printf(s) Console_Output((const char *)s);
++#define printf(...) ((void)0) // FXAI: nessuna console (printf non deve essere un'istruzione completa)
+ #endif
+ 
+   int Console_DelStr(char *str, int end_pos, int n);
+diff -ru a/src/vecteur.cc b/src/vecteur.cc
+--- a/src/vecteur.cc	2026-12-29 21:29:32.190402753 +0000
++++ b/src/vecteur.cc	2026-12-29 21:29:32.310403704 +0000
+@@ -3189,7 +3189,7 @@
+   }
+ 
+   void multmatvecteur(const matrice & a,const vecteur & b,vecteur & res){
+-#ifndef HP39
++#if !defined HP39 && !defined NO_RTTI // FXAI: usa dynamic_cast
+     vector<int> B; gen x;
+     int btype=gf_char2_vecteur2vectorint(b,B,x);
+     if (btype>0){

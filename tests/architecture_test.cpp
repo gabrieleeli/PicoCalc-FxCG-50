@@ -94,6 +94,11 @@ int buildFlag(const std::string& name) {
 #else
         {"FXAI_SERVICE_MEMSYS", 0},
 #endif
+#if FXAI_MODE_CAS
+        {"FXAI_MODE_CAS", 1},                               // v1.33.0: CAS (solo Plus) nei file comuni
+#else
+        {"FXAI_MODE_CAS", 0},
+#endif
 #if FXAI_MODE_RECURSION
         {"FXAI_MODE_RECURSION", 1},                         // v1.24.0: Recursion (solo Plus) nei file comuni
 #else

@@ -1,0 +1,123 @@
+// CAS (v1.33.0): gli esercizi di tools/cas_reference.py (SymPy, mpmath e ricerche numeriche in
+// Python). Le risposte si confrontano per valore, mai come testo.
+#include "cas.hpp"
+#include "cas_expr.hpp"
+#include "test_util.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <functional>
+#include <map>
+#include <sstream>
+
+using namespace fx;
+using namespace fx::cas;
+
+namespace {
+struct Exercise { char kind; const char* command; const char* expected; };
+const Exercise kExercises[] = {
+#include "cas_reference_cases.inc"
+};
+Result calc(const std::string& input) {
+    static const Memory memory;
+    static const Options options;
+    EvalTask task(input, memory, options);
+    step::Budget budget;
+    while (!task.step(budget)) {}
+    return task.result();
+}
+std::vector<std::string> split(const std::string& s, char c) {
+    std::vector<std::string> v;
+    std::stringstream in(s);
+    for (std::string t; std::getline(in, t, c);) v.push_back(t);
+    return v;
+}
+bool close(double a, double b, double t = 1e-8) { return std::abs(a - b) <= t * std::max({1.0, std::abs(a), std::abs(b)}); }
+double at(const E& e, const std::string& x, double v) {
+    Env env;
+    env.set(x, v);
+    const Value r = evaluate(e, env);
+    return r.ok() ? r.real() : std::nan("");
+}
+// Le soluzioni di un risultato «x=a or x=b+kπ» tra lo e hi.
+std::vector<double> solutionsOf(const E& e, double lo, double hi) {
+    std::vector<double> out;
+    const std::function<void(const E&)> walk = [&](const E& r) {
+        if (r->op == Op::Or) { for (const E& a : r->args) walk(a); return; }
+        std::vector<std::string> k;
+        collectVars(r->args[1], k);
+        for (int i = k.empty() ? 0 : -60; i <= (k.empty() ? 0 : 60); ++i) {
+            const double v = at(r->args[1], k.empty() ? "k" : k[0], i);
+            if (v < lo || v > hi) continue;
+            if (std::none_of(out.begin(), out.end(), [&](double o) { return close(o, v, 1e-7); })) out.push_back(v);
+        }
+    };
+    walk(e);
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+std::string judge(const Exercise& x, const Result& r) {
+    const std::string expected = x.expected;
+    if (r.state == Result::State::Error) return r.message;
+    if (x.kind == 'S') {
+        const auto parts = split(expected, ';');
+        const auto range = split(parts[0], ',');
+        std::vector<double> want;
+        if (parts.size() > 1) for (const auto& s : split(parts[1], ',')) want.push_back(std::atof(s.c_str()));
+        std::vector<double> got;
+        if (r.state == Result::State::Value) got = solutionsOf(parse(r.text), std::atof(range[0].c_str()), std::atof(range[1].c_str()));
+        else if (r.message != "Nessuna soluzione reale") return r.message;
+        if (got.size() != want.size()) return "numero di soluzioni " + std::to_string(got.size()) + " invece di " + std::to_string(want.size());
+        for (std::size_t i = 0; i < got.size(); ++i) if (!close(got[i], want[i], 1e-7)) return "soluzione " + std::to_string(got[i]);
+        return {};
+    }
+    if (x.kind == 'R') {
+        const bool all = r.message.find("Vera per ogni") == 0 || r.message.find("Ogni x") == 0, none = r.message.find("Nessun") == 0;
+        if (r.state != Result::State::Value && !all && !none) return r.message;
+        const E e = r.state == Result::State::Value ? parse(r.text) : nullptr;
+        for (const auto& p : split(expected, ',')) {
+            const std::size_t c = p.find(':');
+            Env env;
+            env.set("x", std::atof(p.substr(0, c).c_str()));
+            const bool inside = e ? holds(e, env).value_or(false) : all;
+            if (inside != (p[c + 1] == '1')) return "sbagliato in x=" + p.substr(0, c);
+        }
+        return {};
+    }
+    if (r.state != Result::State::Value) return r.message;
+    const E got = parseStored(r.text);
+    if (x.kind == 'N') return close(evaluate(got, Env{}).real(), std::atof(x.expected)) ? "" : "valore " + std::to_string(evaluate(got, Env{}).real());
+    if (x.kind == 'P') {
+        const double d = at(got, "x", 1.4) - at(got, "x", 0.3);
+        return r.primitive && close(d, std::atof(x.expected)) ? "" : "F(1.4)-F(0.3) = " + std::to_string(d);
+    }
+    const E want = parse(expected);
+    if (x.kind == 'I') {                               // somme: n intero
+        for (int n = 1; n < 12; ++n) if (!close(at(got, "n", n), at(want, "n", n))) return "n=" + std::to_string(n);
+        return {};
+    }
+    if (x.kind == 'G') {                               // MCD a meno di una costante
+        const double q = at(got, "x", 0.37) / at(want, "x", 0.37);
+        for (double v : {1.9, -2.7, 11.3}) if (!close(at(got, "x", v), q * at(want, "x", v))) return "non proporzionali";
+        return {};
+    }
+    const Check c = equalValues(want, got, Env{});
+    return c.ok ? "" : "diverso in " + c.where;
+}
+} // namespace
+
+int main() {
+    Engine::open();
+    std::map<char, std::pair<int, int>> tally;
+    for (const Exercise& x : kExercises) {
+        const Result r = calc(x.command);
+        const std::string bad = judge(x, r);
+        ++tally[x.kind].first;
+        if (bad.empty()) ++tally[x.kind].second;
+        testutil::report(bad.empty(), x.command, "", 0, "=> " + (r.text.empty() ? "<" + r.message + ">" : r.text) + "  " + bad + "  atteso " + std::string(x.expected).substr(0, 120));
+    }
+    Engine::close();
+    for (const auto& [k, t] : tally) std::printf("  %c: %d su %d\n", k, t.second, t.first);
+    return testutil::finish("cas_reference_test");
+}

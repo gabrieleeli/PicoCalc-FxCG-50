@@ -389,7 +389,11 @@ const char* const kHGraphCore[] = {"graph_model.hpp", "graph_engine.hpp", "graph
 const char* const kHFiles[] = {"file_store.hpp", "graph_file.hpp", "pict.hpp", "csv_io.hpp", nullptr};
 #if FXAI_SERVICE_OLDFLASH
 // v1.24.0 (Plus): avviso e riga INT del controllo in sola lettura della flash vecchia.
+#if FXAI_MODE_CAS
+const char* const kHDiag[] = {"diagnostics.hpp", "old_flash.hpp", "cas_bench.hpp", nullptr};   // v1.33.0: DIAG › CAS
+#else
 const char* const kHDiag[] = {"diagnostics.hpp", "old_flash.hpp", nullptr};
+#endif
 #else
 const char* const kHDiag[] = {"diagnostics.hpp", nullptr};
 #endif

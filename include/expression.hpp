@@ -221,10 +221,30 @@ ast::NodePtr parseExpression(const std::string& expression, unsigned integerBase
 //  * boundNames: nomi scelti dal chiamante (le variabili di un programma,
 //    sensibili alle maiuscole) restano una parola sola: "raggio" diventa la
 //    variabile "var_raggio", risolta da NameResolver (bind::BindingResolver).
+#if FXAI_MODE_CAS
+//  * symbolic (v1.33.0, Plus): testo del CAS. Vale solo l'elenco di nomi dato: ogni altra
+//    lettera e' una variabile (maiuscole e minuscole diverse) e xy = x*y; f(x) e' una
+//    chiamata se f e' tra le funzioni dell'utente. In piu': ∞ ("inf") e il confronto ≈.
+//    engine: risposte del motore, dove una parola intera sconosciuta e' un nome (n_0) o una
+//    funzione (rootof). Il numero di token arriva a maxTokens; l'annidamento resta quello.
+struct SymbolicNames {
+    struct Name { const char* name; std::uint8_t minArgs, maxArgs; };   // maxArgs 0: una costante
+    const Name* names{nullptr};
+    std::size_t count{0};
+    const std::vector<std::string>* functions{nullptr};
+    bool engine{false};
+    std::size_t maxTokens{320};
+    const Name* find(const std::string& word) const noexcept;
+    bool isFunction(const std::string& word) const;
+};
+#endif
 struct ParseOptions {
     unsigned integerBase{0};
     bool cellReferences{false};
     const std::vector<std::string>* boundNames{nullptr};
+#if FXAI_MODE_CAS
+    const SymbolicNames* symbolic{nullptr};
+#endif
 };
 ast::NodePtr parseExpression(const std::string& expression, const ParseOptions& options);
 bool isCellVariableName(const std::string& lowerName) noexcept;   // "cell_b12"
