@@ -32,12 +32,13 @@ formati (progetti `.pcgraph`, immagini `.pcpict`, CSV) sono descritti in
 | Conic Graphs (v1.17.0) | `PICOCALC/CONIC` | `.pcconic` | binario con intestazione | come Program | 64 KB | Pico Plus 2 W |
 | Financial (v1.17.0) | `PICOCALC/FIN` | `.pcfin` | binario con intestazione | come Program | 64 KB | Pico Plus 2 W |
 | Link (v1.17.0) | `PICOCALC/LINK` | `.pclink` | binario con intestazione | come Program | 8 MB | Pico Plus 2 W |
+| Memory (v1.31.0) | `PICOCALC/MEM` o un'altra cartella scelta; `PICOCALC/@MainMem` durante USB Flash | `.pcmem` | binario con intestazione | 1–8 caratteri `A–Z 0–9 { } ' ~` | 1 MB | Pico Plus 2 W |
 
 Un tipo esiste su una scheda solo se c'è anche la sua modalità
 (`FXAI_MODE_<NOME>`, [APPLICATIONS_ARCHITECTURE.md](APPLICATIONS_ARCHITECTURE.md)):
 sul Pico 2 W solo eActivity (la tabella del Pico 2 W è rimasta quella della
-v1.16.0). MEMORY → F3 FILES mostra i file per tipo con il
-numero e lo spazio usato, e li elimina con conferma.
+v1.16.0). Sulla Plus i file si vedono, si copiano e si eliminano in MEMORY › F2
+STRGMEM (v1.31.0, [MEMORY.md](MEMORY.md)); sul Pico 2 W in MEMORY › F3 FILES.
 
 ## Intestazione dei file binari
 
@@ -45,7 +46,7 @@ numero e lo spazio usato, e li elimina con conferma.
 
 | Offset | Campo | Valore |
 |---|---|---|
-| 0 | `u32` magia | `PCEA` eActivity, `PCSH` Spreadsheet, `PCGO` Geometry, `PCPP` Picture Plot; v1.17.0: `PCDY` Dyna Graph, `PCRC` Recursion, `PCCN` Conic Graphs, `PCFN` Financial, `PCLK` Link |
+| 0 | `u32` magia | `PCEA` eActivity, `PCSH` Spreadsheet, `PCGO` Geometry, `PCPP` Picture Plot; v1.17.0: `PCDY` Dyna Graph, `PCRC` Recursion, `PCCN` Conic Graphs, `PCFN` Financial, `PCLK` Link; v1.31.0: `PCMM` Memory |
 | 4 | `u16` versione del formato | 1 nella v1.15.0 |
 | 6 | `u16` flag | 0 |
 | 8 | `u32` lunghezza dei dati | = dimensione del file − 16 |
@@ -122,6 +123,7 @@ modalità è la stessa codifica che il record v12 usa per `0x0100 + AppId`
 | `.pcplot` (`PCPP`) | **v1.30.0: versione 2** (intestazione del file), il **compagno** dell'immagine con lo stesso nome (l'immagine non cambia mai): `u8` 2, `u8` tipo dell'immagine (0 nessuna, 1 `.pcpict`, 2 `.pcbook`), `u32` CRC dei dati dell'immagine (un'immagine sostituita dal PC si riconosce: i punti restano, un avviso), `u8` Axtrans Wind (0 Auto, 1 Manual), Plot Color (0–6, colori di Graph), Plot Type (0 quadrato, 1 croce, 2 pieno), Sketch Color, Sketch Line (0–4), Grid (0–2), Axes (0–2), Label (0/1), V-Window (9 × `f64`, valida), `u8` Fade (0–100), `f64` Start e Step del tempo T (−1E+10 < Start < 1E+10, 0 < Step < 1E+10), `u16` punti (≤ 999) con `f64` x, `f64` y, `u8` colore, due regressioni disegnate (lato sinistro e lato destro di AXTRANS: `u8` tipo + 1, `u8` coefficienti, `f64` coefficienti finiti), AXTRANS: `u8` piano (0 T-Y, 1 T-X), `u8` disposizione (0 compressa, 1 ritaglio, 2 proporzionale), `u16` colonna del Cutout (0–161), `u8` V-Window del lato destro impostata, `f64` Ymin, Ymax, Yscale del lato destro. La **versione 1** della v1.17.0 si legge: `u8` 1, `str` file dello sfondo (in `PICT` o `CAPT`), `f64` Xmin, Xmax, Ymin, Ymax (una finestra che la V-Window non accetta diventa quella iniziale), `u8` regressione + 1 (0–9, ricalcolata e disegnata), `u16` punti, `f64` x, y. La v1.29.0 rifiuta i file della versione 2 |
 | `.pcbook` | **v1.30.0, flipbook** (senza l'intestazione dei file tipizzati): `char[8]` «PCFLIPBK», `u16` versione 1, `u16` fotogrammi (1–30), `u16` larghezza, `u16` altezza (uguali per tutti), per fotogramma `u32` lunghezza e un `.pcpict` completo (v1 o v2, con il suo CRC), `u32` CRC-32 di tutto il resto; al più 4 MB. Lo scrivono `tools/pict_tool.py tobook` e `video` (da un video, con ffmpeg) e MAKE di Picture Plot; si apre solo in Picture Plot. Con `video` (e `tobook --step`) lo strumento scrive accanto anche il compagno `.pcplot` v2 di un flipbook appena aperto, con il CRC del flipbook e il tempo T (Start, Step in secondi), byte per byte uguale a quello di FILE › SAVE con le impostazioni iniziali (`toolVideoCompanion` in `picture_plot_test`) |
 | `.pclink` (`PCLK`) | un **pacchetto** di Link (sotto) |
+| `.pcmem` (`PCMM`) | **v1.31.0**, voci della memoria principale (sotto) |
 
 ### Costruzioni di Geometry (`.pcgeo` versione 2, v1.19.0)
 
@@ -170,6 +172,28 @@ stessa regola: tornando a un firmware v1.19.0–v1.24.0 una sezione v3 è
 isolata come le altre sezioni più nuove (salvare prima la costruzione in un
 file `.pcgeo`).
 
+### File di memoria (`.pcmem`, v1.31.0)
+
+Interi little endian; `str` = `u16` lunghezza e byte UTF-8.
+
+| Campo | Contenuto |
+|---|---|
+| `u8` tipo | 0 voci scelte, 1 BACKUP |
+| `str` origine | scheda e versione del firmware che l'ha scritto |
+| `u16` voci (≤ 512) | per ognuna: `u16` tipo (1–32, `mainmem::Kind`), `u16` numero da 0, `str` nome (≤ 32 byte), `u16` versione della codifica, `u32` lunghezza, dati |
+| BACKUP | nessuna voce: il record v12 **senza i segreti** (≤ 512 KB) |
+
+Le voci delle modalità hanno la codifica della loro sezione del record. Una voce
+si legge a parte e si applica solo se è tutta valida; un tipo sconosciuto o una
+versione più nuova si salta. Password del Wi-Fi, token del relay e password del
+nome utente non ci sono mai: caricando un file restano quelli della calcolatrice.
+
+**`PICOCALC/@MainMem`** (solo durante USB Flash): cartelle `@3DGRAPH`, `FMEM`,
+`GEOM`, `GMEM`, `LISTFILE`, `MAT_VCT`, `@PICTPLT`, `PROGRAM`, `SSHEET`, `VMEM`,
+`ROOT`, un `.pcmem` per voce; l'indice `PICOCALC/.mainmem` ha percorso, lunghezza
+e CRC di ciò che il firmware ha scritto, per distinguere un file cancellato dal
+PC da uno mai scritto. Finito l'aggiornamento cartella e indice si tolgono.
+
 ### Pacchetti di Link (`.pclink`)
 
 `u8` versione 1, `u16` voci (≤ 256), per ogni voce `u8` tipo (0 workspace,
@@ -180,7 +204,32 @@ senza `..` né `//`) e `blob` contenuto (il record del workspace come lo scrive
 pacchetto ≤ 8 MB. APPLY scrive i file con `files::writeAtomic` e sostituisce il
 workspace solo dopo una conferma e solo se il record si legge.
 
-### Trame di Link sulla USB seriale
+### Link v2 (v1.31.0)
+
+Le stesse trame della v1 (sotto), con richieste numerate che ricevono una
+risposta ciascuna. La richiesta si ripete con lo stesso numero se la risposta
+non arriva; chi risponde rimanda la risposta di prima senza rifare il lavoro.
+
+| Tipo | Nome | Dati della richiesta | Dati della risposta |
+|---|---|---|---|
+| 8 | HELLO | `u8` versione (2), `u8` ruolo (0 PicoCalc, 1 computer), `str` scheda, `str` firmware, `u32` capacità, `u32` KB liberi | gli stessi campi |
+| 9 | ITEM | `u16` tipo, `u16` numero, `str` nome, `u16` versione, `u32` lunghezza, `u32` CRC-32 | — |
+| 10 | LIST | `str` cartella, `u32` prima voce | `u16` voci, `u8` altre, `u8` elenco troncato; per voce `u8` cartella, `u32` dimensione, `str` nome |
+| 11 | GET | `str` percorso, `u32` posizione | `u32` dimensione, dati |
+| 12 | PUT | `str` percorso, `u32` dimensione, `u32` CRC-32, `u8` da capo | `u32` posizione della ripresa e CRC-32 della parte già arrivata |
+| 13, 14 | MKDIR, DELETE | `str` percorso | — |
+| 15 | SCREEN | `u32` posizione, `u32` CRC-32 dell'ultima immagine vista | `u32` lunghezza (0: niente di nuovo), `u32` CRC-32, un pezzo dell'immagine |
+| 16 | RESULT | — | `u8` tipo della richiesta, `u8` codice (0 Ok, 1 aspetta, 2 salta, 3 ferma, 4 errore con il testo) e i dati |
+| 17 | UNLOCK | — | — (fine di Examination) |
+
+Dopo ITEM o PUT i byte viaggiano in DATA (3: `u32` posizione e dati) e END (4)
+li chiude; END senza una voce aperta chiude la sessione. Schermo: 320 × 320
+RGB565, per riga `u8` 0 (uguale a quella sopra) oppure `u8` 1, `u16` tratti e per
+tratto `u16` lunghezza e `u16` colore. File a metà:
+`PICOCALC/LINK/<crc>.part`, con la posizione resa sicura ogni 64 KB. Ogni
+percorso ricevuto resta sotto `PICOCALC`.
+
+### Trame di Link sulla USB seriale (v1)
 
 Il trasferimento porta un pacchetto diviso in trame (little endian):
 

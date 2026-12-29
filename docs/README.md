@@ -1,10 +1,14 @@
 # Documentazione
 
-## Documenti attuali (v1.30.0)
+## Documenti attuali (v1.31.0)
 
 | Documento | Contenuto |
 |---|---|
-| [reports/ANALISI_FONTI_v1.31.0.md](reports/ANALISI_FONTI_v1.31.0.md) | v1.31.0 (in corso): Memory, System e Link, voci MEM-01…MEM-77, SYS-01…SYS-35, LNK-01…LNK-68 (anche Examination), decisioni Q1–Q23, differenze D1–D13, formati, risposte del proprietario D-1…D-9 |
+| [reports/ANALISI_FONTI_v1.31.0.md](reports/ANALISI_FONTI_v1.31.0.md) | v1.31.0: Memory, System e Link, voci MEM-01…MEM-77, SYS-01…SYS-35, LNK-01…LNK-68 (anche Examination), decisioni Q1–Q23, differenze D1–D13, formati, risposte del proprietario D-1…D-9 |
+| [reports/SVILUPPO_v1.31.0.md](reports/SVILUPPO_v1.31.0.md) | v1.31.0: che cosa cambia e dove, copertura delle 180 voci con i test, errori con i test, firmware e memoria, cancello |
+| [MEMORY.md](MEMORY.md) · [SYSTEM.md](SYSTEM.md) · [LINK.md](LINK.md) | v1.31.0 (Plus): guide di Memory, System e Link alla parità, con il disco USB, due PicoCalc, `tools/picocalc_link.py` ed Examination |
+| [HARDWARE_TEST_v1.31.0.md](HARDWARE_TEST_v1.31.0.md) | collaudo della v1.31.0: Memory, System, riposo e spegnimento, disco USB, cavo tra due PicoCalc (**prima la misura con il tester**), Examination, ritorno alla v1.30.0 (HW-551…HW-582) |
+| [releases/v1.31.0.md](releases/v1.31.0.md) | note di rilascio della v1.31.0 |
 | [reports/ANALISI_FONTI_v1.30.0.md](reports/ANALISI_FONTI_v1.30.0.md) | v1.30.0: Picture Plot, esempi del capitolo 15 (X1–X10), voci PP-01…PP-112, decisioni Q1–Q25, differenze D1–D11, formati, voci da confermare V1–V8, risposte del proprietario D-1…D-4 |
 | [reports/SVILUPPO_v1.30.0.md](reports/SVILUPPO_v1.30.0.md) | v1.30.0: che cosa cambia e dove, copertura PP-01…PP-112 con i test, errori con i test, tempi, firmware e memoria, cancello |
 | [PICTURE_PLOT.md](PICTURE_PLOT.md) | v1.30.0 (Plus): guida di Picture Plot alla parità: immagini e flipbook, Plot, fotogrammi, Plot List e tempo T, AXTRANS, regressioni, funzioni di Graph, Fade, SET UP, file, `tools/pict_tool.py`, limiti |
@@ -70,7 +74,7 @@
 | [reports/SVILUPPO_v1.17.0.md](reports/SVILUPPO_v1.17.0.md) | v1.17.0: fase 1 (inizializzazione di tutte le modalità, errori trovati), fase 2 (dieci modalità Base, cosa manca alla parità), differenze, test, fuzzing, simulatore, firmware e flash per modalità, cancello |
 | [HARDWARE_TEST_v1.17.0.md](HARDWARE_TEST_v1.17.0.md) | collaudo della v1.17.0: segni Base, ogni modalità sul dispositivo, Python (coroutine, MSPLIM, AC), Link sulla USB con il PC, record v11 → v12 e ritorno, solo SRAM, Pico 2 W invariato (HW-220…HW-245) |
 | [RECURSION.md](RECURSION.md) · [CONIC_GRAPHS.md](CONIC_GRAPHS.md) | guide delle modalità arrivate come Base nella v1.17.0 e poi alla parità (Pimoroni Pico Plus 2 W): tasti, barre F1–F6, file, limiti |
-| [LINK.md](LINK.md) · [PICTURE_PLOT.md](PICTURE_PLOT.md) · [PYTHON.md](PYTHON.md) | guide di Link (Base, con `tools/picocalc_link.py`), di Picture Plot (alla parità dalla v1.30.0) e di Python con MicroPython (alla parità dalla v1.22.0) |
+| [PICTURE_PLOT.md](PICTURE_PLOT.md) · [PYTHON.md](PYTHON.md) | guide di Picture Plot (alla parità dalla v1.30.0) e di Python con MicroPython (alla parità dalla v1.22.0) |
 | [EACTIVITY.md](EACTIVITY.md) | guida di eActivity (v1.16.0): tasti della PicoCalc, elenco dei file, righe, barre, strisce, memorie e limiti per scheda |
 | [reports/ANALISI_FONTI_v1.16.0.md](reports/ANALISI_FONTI_v1.16.0.md) | M2: capitolo 10 del manuale, progetto (documento, strisce, espressioni nel testo, memorie per file), tabella di parità E01–E56 scritta prima del codice, differenze previste |
 | [reports/SVILUPPO_v1.16.0.md](reports/SVILUPPO_v1.16.0.md) | v1.16.0: eActivity, tabella di parità finale con le prove, differenze inevitabili, test, firmware e memoria, congelamento del Pico 2 W |

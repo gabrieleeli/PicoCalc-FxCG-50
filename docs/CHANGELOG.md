@@ -1,5 +1,59 @@
 # Changelog
 
+## v1.31.0 — Memory, System e Link alla parità (Available)
+
+Base: `main` = `b4b5bdf` (v1.30.0, PR #15). **Solo Pimoroni Pico Plus 2 W**; il
+**Raspberry Pi Pico 2 W resta congelato** (immagine identica alla v1.30.0 salvo
+la versione; schermate identiche, salvo le cifre della versione nella 295).
+Analisi: [reports/ANALISI_FONTI_v1.31.0.md](reports/ANALISI_FONTI_v1.31.0.md)
+(voci MEM-01…MEM-77, SYS-01…SYS-35, LNK-01…LNK-68, decisioni Q1–Q23, differenze
+D1–D13, voci da confermare V1–V10, risposte del proprietario D-1…D-9); rapporto:
+[reports/SVILUPPO_v1.31.0.md](reports/SVILUPPO_v1.31.0.md); guide:
+[MEMORY.md](MEMORY.md), [SYSTEM.md](SYSTEM.md), [LINK.md](LINK.md); formati:
+[FILE_FORMATS.md](FILE_FORMATS.md), [STORAGE.md](STORAGE.md). **Nessuna prova su
+hardware fisico**: procedura [HARDWARE_TEST_v1.31.0.md](HARDWARE_TEST_v1.31.0.md)
+(HW-551…HW-582).
+
+### Nuovo (solo Pimoroni Pico Plus 2 W)
+- **Memory** (capitolo 11): MAIN con ogni voce della memoria principale e i suoi
+  byte, STRGMEM con file e cartelle di `PICOCALC`; SELECT, COPY in file
+  `.pcmem`, SEARCH, MKEFLDR e RENFLDR, DETAIL e anteprima, DELETE, BACKUP SAVE e
+  LOAD, OPT.
+- **System** (capitolo 12): DISPLAY, PWRProp con spegnimento della luce e
+  riposo, LANGUAGE (Italiano, English), VERSION, otto RESET con la doppia
+  conferma quando si cancellano file, BattSet, UserName, OS Update.
+- **Link Available** (capitolo 13): TRANSMIT e RECV voce per voce, file e
+  cartelle; CABLE USB o USB C-C (**due PicoCalc con un cavo USB-C – USB-C**);
+  WAKEUP; CAPTURE in ogni schermata (`.pcpict` o BMP).
+- **USB Flash**: la microSD come disco del computer con `@MainMem`, aggiornamento
+  della memoria principale all'espulsione, `SAVE-F`.
+- **Link v2**: richieste con risposta, ripresa dei file, elenco, lettura,
+  scrittura, schermo dal vivo; nuovi comandi `info ls get put mkdir rm memory
+  screen` in `tools/picocalc_link.py`. La v1 e i `.pclink` restano.
+- **Examination** (appendice β): ENTER, UNLOCK, cornice verde, icona, tempo
+  trascorso, modalità e comandi bloccati, uscita dal PC, da un'altra PicoCalc o
+  dopo 12 ore. Non è una garanzia per una commissione.
+- Sezioni del record `0x0003` (System) e `0x010D` versione 2 (Link).
+
+### Cambiato
+- Lo schermo si spegne dopo 30 secondi e la calcolatrice va a riposo dopo 10
+  minuti (SYSTEM › PWRProp per cambiarli o toglierli).
+- MEMORY e SYSTEM dal menu principale aprono le schermate nuove; il SET UP di
+  SHIFT MENU è identico a prima.
+- SEND › ALL non c'è più: TRANSMIT › MAIN › ALL o BACKUP.
+- La porta USB-C del modulo è gestita da `usb_pico.cpp` con descrittori propri,
+  uguali a quelli dell'SDK per la seriale e per `picotool`.
+
+### Corretto
+- **E0-1**: SEND › ALL metteva la password del Wi-Fi e il token del relay nel
+  pacchetto. Ora nessun backup, file o trasferimento li contiene. I vecchi
+  `.pclink` creati con ALL possono contenerli: meglio cancellarli.
+- **E0-2**: `tools/picocalc_link.py` proponeva cartelle non più valide.
+- **E0-3**: dopo un avvio con un record salvato PxlTest( dava sempre 0.
+@@CORR@@
+### Test
+@@CHTEST@@
+
 ## v1.30.0 — Picture Plot alla parità (Available)
 
 Base: `main` = `990d88f` (v1.29.0, PR #13 e #14). **Solo Pimoroni Pico Plus 2 W**;

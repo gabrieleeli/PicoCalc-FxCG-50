@@ -1,0 +1,125 @@
+# Sviluppo della v1.31.0 — Memory, System e Link alla parità (Available)
+
+Solo **Pimoroni Pico Plus 2 W**. Memory, System e Link arrivano alla parità con
+i capitoli 11, 12 e 13 della fx-CG50, con l'appendice β (Examination), 1-38/1-39
+(CAPTURE) e gli errori α-7…α-9. Link passa da Base ad **Available**.
+
+Analisi scritta prima del codice:
+[ANALISI_FONTI_v1.31.0.md](ANALISI_FONTI_v1.31.0.md) (180 voci, decisioni Q1–Q23,
+differenze D1–D13, formati, voci da confermare V1–V10, risposte del proprietario
+D-1…D-9). Guide: [MEMORY.md](../MEMORY.md), [SYSTEM.md](../SYSTEM.md),
+[LINK.md](../LINK.md). Il **Raspberry Pi Pico 2 W resta congelato** (§8).
+**Nessuna prova su hardware**: procedura
+[HARDWARE_TEST_v1.31.0.md](../HARDWARE_TEST_v1.31.0.md) (HW-551…HW-582).
+
+## 1. Fonti e Git
+
+Fonte: la **Guida dell'utilizzatore fx-CG50 in italiano** (software 3.00), letta
+dalla storia di git solo nello spazio temporaneo della sessione, mai
+ricommittata; solo come descrizione del comportamento.
+
+Risposte del proprietario prima della fase 2: accettate le proposte D-1…D-9
+salvo due. **D-3**: la modalità Examination si fa. **D-4**: due PicoCalc si
+collegano con un cavo USB-C – USB-C tra i moduli Pimoroni.
+
+Branch `claude/dreamy-volta-qo3jgl`, base `main` = `b4b5bdf` (v1.30.0, PR #15):
+
+| Fase | Commit | Contenuto |
+|---|---|---|
+| 0 | `061e5fa` | stato controllato, CONTINUE e ROADMAP allineati, build di riferimento della v1.30.0 |
+| 1 | `b211cdc`, `e0c435d` | analisi e risposte del proprietario |
+| 2–3 | @@COMMIT23@@ | nucleo, formati, controller, porta USB-C, test |
+| 4–5 | (questo) | schermate, fuzzer, correzioni, `VERSION` 1.31.0, documentazione |
+
+## 2. Che cosa cambia
+
+| Modulo | Che cosa fa | Dove |
+|---|---|---|
+| `fx::mainmem` | elenco unico delle 32 specie di voci della memoria principale: nome, byte, controllo di sovrascrittura, codifica, cancellazione; `.pcmem`, `CopyPlan`, record senza segreti | `src/main_memory.cpp` |
+| `fx::smem` | elenco e cartelle di `PICOCALC`, scelta ad albero, cancellazione e OPT a passi | `src/storage_browser.cpp` |
+| `fx::sys`, `fx::power` | impostazioni nuove, nome utente, RESET, versioni; macchina del risparmio energetico | `src/system_state.cpp`, `system_manager.cpp`, `power_policy.cpp` |
+| `fx::link` v2 | richieste con risposta, invio e ricezione voce per voce, ripresa, telecomando dal PC, schermo | `src/link_session.cpp` |
+| `fx::usbdisk` | blocchi della microSD per il PC, `@MainMem` in uscita e in entrata | `src/usb_disk.cpp` |
+| `fx::exam` | che cosa è ammesso, tempi, workspace dell'esame | `src/exam_mode.cpp` |
+| Lingua | `tr()` e tabella italiano → inglese | `src/ui_language.cpp`, `ui_language_table.inc` |
+| Controller | MEMORY, SYSTEM, LINK, liste comuni; servizi in ogni schermata (riposo, CAPTURE, finestra di collegamento, cornice dell'esame) | `src/apps/memory_plus_app.cpp`, `system_plus_app.cpp`, `link_app.cpp`, `memory_browser.cpp`, `plus_services.cpp` |
+| Piattaforma | una porta USB-C per tre usi, uno alla volta: seriale, disco, host; riposo del pannello, spegnimento, BOOTSEL | `src/platform/pico/usb_pico.cpp`, `board_pico.cpp`, `cmake/usb_host_sources.cmake` |
+| Strumento | `info ls get put mkdir rm memory screen` | `tools/picocalc_link.py` |
+
+Tutto sta dietro `FXAI_SERVICE_MEMSYS`; nel ramo `#else` resta il codice della
+v1.30.0, con le funzioni nello stesso ordine.
+
+## 3. Copertura
+
+| Voci | Che cosa | Test |
+|---|---|---|
+| MEM-01…MEM-77 | capitolo 11 | `memory_manager_test`, `memory_flow_test` |
+| SYS-01…SYS-35 | capitolo 12 | `system_manager_test`, `system_flow_test` |
+| LNK-01…LNK-68 | capitolo 13, Examination | `link_v2_test`, `link_flow_test`, `link_tool_test`, `architecture_test` |
+
+**180/180** voci: 173 fatte e 7 non applicabili, con il motivo (E-CON4, formati e
+protocolli Casio, proiettori, Windows XP). Ogni caso nominato nella tabella
+esiste nei test: lo controlla `architecture_test`.
+
+## 4. Decisioni prese durante lo sviluppo
+
+| Decisione | Motivo |
+|---|---|
+| L'indice di `@MainMem` sta accanto alla cartella (`PICOCALC/.mainmem`) | si riconosce anche la cartella cancellata dal PC |
+| CABLE › F3 CONNECT | la finestra di collegamento non compare da sola se il cavo era già inserito all'accensione |
+| Entrando e uscendo da Examination le modalità si ricreano | il testo in scrittura e gli appunti non devono passare da una parte all'altra |
+| Gli appunti non sono nella voce `SYSTEM` | sono volatili: non stanno nel record |
+| La porta USB si spegne e si riaccende a ogni cambio di uso | senza farlo, TinyUSB crede ancora valido il collegamento di prima |
+| Il driver host dell'SDK si compila in una copia con sei righe cambiate | l'originale ferma il firmware se si stacca il cavo a metà di una trama; la configurazione si ferma se quelle righe cambiano |
+
+## 5. Errori trovati
+
+| # | Dove | Errore | Correzione | Test |
+|---|---|---|---|---|
+| E0-1 | Link (v1.17.0) | SEND › ALL metteva password del Wi-Fi e token del relay nel pacchetto | record pubblico senza segreti ovunque | `backupSecrets`, `fuzz_mainmem` |
+| E0-2 | `picocalc_link.py` | cartelle non più valide | cartelle di oggi | `link_tool_test` |
+| E0-3 | record | dopo l'avvio con un record PxlTest( dava sempre 0 | la lettura del record non cancella più il collegamento allo schermo | `recordKeepsPixelProbe` |
+| E1 | RESET (nuovo) | senza microSD il RESET dei file finiva come riuscito | controllo della scheda prima della conferma | `resetConfirm` |
+| E2 | Examination (nuovo) | riga di input e appunti passavano dentro e fuori dall'esame | modalità ricreate | `link_flow_test` |
+| E3 | porta USB (nuovo) | cavo staccato tra due PicoCalc a metà trama: `panic` del driver host | copia del driver che va avanti | da provare: HW-572 |
+| E4 | schermate (nuovo) | frecce mostrate come «?», righe tagliate, icona EXAM sopra il titolo | testo a capo, simboli del font, posto per l'icona | schermate 482, 486, 488, 490, 507, 508 |
+| E5 | Examination (nuovo) | se all'uscita il record dell'utente non si leggeva, il firmware salvava la memoria vuota dell'esame **sopra** quella dell'utente | si resta nell'esame, la flash non si scrive e un messaggio chiede di riaccendere | `examUnreadable` |
+@@ERRS@@
+E3 è stato trovato leggendo il codice dell'SDK ed E5 rileggendo il nostro, non con una prova.
+
+## 6. Che cosa non è verificato
+
+Sul PC si provano il nucleo (blocchi del disco, `@MainMem`, protocollo,
+macchina del riposo) e l'interfaccia, con porte simulate. **Non** sono provati,
+perché dipendono dall'hardware: il disco USB con i sistemi operativi veri, il
+ruolo di host e il cavo tra due PicoCalc, la tensione sul cavo (HW-571), il
+risveglio, lo spegnimento con il controllore della tastiera, i consumi, i tempi.
+
+## 7. Test, fuzzing, simulatore
+
+@@TESTS@@
+
+## 8. Firmware e memoria
+
+@@FW@@
+
+## 9. Cancello
+
+| Requisito | Esito |
+|---|---|
+| Tabella di parità completa, un test per voce | 180/180 |
+| Test su entrambi i profili, anche con ASan/UBSan e TSan | @@G1@@ |
+| Fuzzing ≥ 300 s per harness nuovo o toccato, nessun artefatto | @@G2@@ |
+| Vecchie schermate identiche, nuove dalla 467 | sì, con 10 rifatte per un cambiamento voluto |
+| Plus sotto il 90 % della partizione | @@G3@@ |
+| Pico 2 W congelato (immagine, simboli, schermate, 23 modalità) | @@G4@@ |
+| Record compatibile all'indietro | @@G5@@ |
+| Relay | @@G6@@ |
+| «TESTED ON HARDWARE» | **no**: nessuna prova fisica (HW-551…HW-582 da fare) |
+
+## 10. Non fatto
+
+- Finestra a più trame di Link v2 (solo velocità) e traduzione completa in
+  inglese delle altre modalità: scelte del proprietario (D-2, D-5).
+- Prove su hardware (HW-551…HW-582): nessuna.
+- Tag e release `v1.31.0`: li crea il proprietario dopo l'unione in `main`.

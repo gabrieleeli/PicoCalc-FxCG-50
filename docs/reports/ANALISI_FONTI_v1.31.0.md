@@ -147,7 +147,7 @@ non applicabile (motivo in §6). Test: **N** nucleo (`memory_manager_test`,
 | MEM-31 | 11-4 | `SETUP`: impostazioni di SET UP, **senza password e token** (No) | M | N `itemSetup` |
 | MEM-32 | 11-4 | `STAT`: risultati e impostazioni statistiche (No) | M | N `itemStat` |
 | MEM-33 | 11-4 | gruppo **STRING**: `STRING n`, n = 1–20 (No) | M | N `itemString` |
-| MEM-34 | 11-4 | `SYSTEM`: appunti, cronologia di Run-Matrix (No) | P (storia) | N `itemSystem` |
+| MEM-34 | 11-4 | `SYSTEM`: cronologia di Run-Matrix (No); gli appunti sono volatili, quindi non sono una voce | P (storia) | N `itemSystem` |
 | MEM-35 | 11-4 | `TABLE` (No) | M | N `itemTable` |
 | MEM-36 | 11-4 | `FINANCE` (No) | C | N `itemFinance` |
 | MEM-37 | 11-4 | gruppo **V-WIN**: `V-WIN n`, n = 1–6 (No) | M | N `itemVwin` |
@@ -211,8 +211,8 @@ non applicabile (motivo in §6). Test: **N** nucleo (`memory_manager_test`,
 
 | Voce | Pag. | Comportamento atteso | v1.30.0 | Test |
 |---|---|---|---|---|
-| SYS-01 | 12-1 | SYSTEM dal menu principale: elenco e barra **DISPLAY, PWRProp, LANGUAGE, VERSION, RESET, ▷ BattSet, UserName, OS Update** | M (modulo unico) | I `home` |
-| SYS-02 | — | Sulla seconda pagina anche le voci del progetto: **SET UP/Wi-Fi/AI** (il modulo di oggi), **INFO**, **DIAG**; SHIFT MENU apre sempre il SET UP di oggi, identico | C | I `projectPages`, `setupUnchanged` |
+| SYS-01 | 12-1 | SYSTEM dal menu principale: elenco e barra **DISPLAY, PWRProp, LANGUAGE, VERSION, RESET, ▷ BattSet, UserName, SETUP, INFO, OS Update, ▷ DIAG** | M (modulo unico) | I `home` |
+| SYS-02 | — | Anche le voci del progetto: pagina 2 **SETUP** (F3, il modulo di oggi con Wi-Fi e AI) e **INFO** (F4), pagina 3 **DIAG** (F1); SHIFT MENU apre sempre il SET UP di oggi, identico | C | I `projectPages`, `setupUnchanged` |
 | SYS-03 | 12-1 | F1 **DISPLAY**: barra della luminosità; → più chiaro, ← più scuro, effetto immediato | P (numero) | N `brightnessSteps`; I `display` |
 | SYS-04 | 12-1 | DISPLAY › F1 **INITIAL**: luminosità iniziale | M | I `displayInitial` |
 | SYS-05 | — | Anche la luce della tastiera (la fx-CG50 non l'ha): ↑/↓ scelgono la riga | P (numero) | I `keyboardLight` |
@@ -273,7 +273,7 @@ non applicabile (motivo in §6). Test: **N** nucleo (`memory_manager_test`,
 |---|---|---|---|---|
 | LNK-01 | 13-1 | Schermata iniziale con Cable Type, Wakeup, Capture e la barra **TRANSMIT, RECV, EXAM, CABLE, WAKEUP, CAPTURE** | P (SEND, RECEIVE, PACKETS) | I `home` |
 | LNK-02 | — | I pacchetti `.pclink` della Base restano: si aprono da STRGMEM o da RECV, APPLY come oggi | C | I `packets` |
-| LNK-03 | 13-1, 13-10 | F4 **CABLE** › F1 **USB** (PC) / F2 **USB C-C** (un'altra PicoCalc, al posto di 3PIN, D-4) | M | I `cable` |
+| LNK-03 | 13-1, 13-10 | F4 **CABLE** › F1 **USB** (PC) / F2 **USB C-C** (un'altra PicoCalc, al posto di 3PIN, D-4); F3 **CONNECT** apre la finestra di collegamento anche con il cavo già inserito all'accensione (Q13) | M | I `cable` |
 | LNK-04 | 13-1 | Parametri: la velocità è quella dell'USB (12 Mbit/s) in tutti e due i casi; i parametri della seriale a tre poli non servono (D13) | M | N `cableRoles` |
 | LNK-05 | 13-1 | F5 **WAKEUP** › On / Off, poi si torna alla schermata iniziale | M | I `wakeup` |
 | LNK-06 | 13-1, 13-2 | Con Wakeup On il collegamento a un PC o a un'altra PicoCalc **risveglia** quella a riposo; con USB C-C entra da sola in ricezione | M | N `wakeupMachine`; I `wakeupReceive` |
@@ -379,6 +379,14 @@ non applicabile (motivo in §6). Test: **N** nucleo (`memory_manager_test`,
 | 13 Link | LNK-01…LNK-68 (68) | 4 | 11 | 48 | 5 |
 | **Totale** | **180** | 12 | 34 | 127 | 7 |
 
+### 4.19 Scostamenti decisi durante lo sviluppo
+
+Le righe qui sopra dicono ciò che il codice fa; rispetto alla prima stesura
+cambiano: `SYSTEM` contiene solo la cronologia; le pagine 2 e 3 di SYSTEM;
+CABLE › F3 CONNECT; il posto dell'indice di `@MainMem`; il ruolo in HELLO. Il
+controllo automatico della tabella (`architecture_test`) verifica che ogni caso
+nominato esista nei test.
+
 ## 5. Decisioni tecniche
 
 **Q1 — Un solo elenco delle voci della memoria principale.** Modulo nuovo
@@ -451,7 +459,9 @@ trasferimento dei blocchi avviene nel ciclo principale, non nell'interruzione
 dell'USB. Firmware e PC non scrivono mai insieme. All'espulsione la scheda si
 rimonta e `@MainMem` si legge e si cancella.
 
-**Q15 — `@MainMem` dopo un incidente.** Un indice con l'impronta di ogni file
+**Q15 — `@MainMem` dopo un incidente.** Un indice in `PICOCALC/.mainmem`,
+accanto alla cartella e non dentro (così si riconosce anche la cartella
+cancellata), con l'impronta di ogni file
 scritto distingue «cancellato dal PC» da «mai scritto». Senza un'espulsione
 regolare la memoria principale non si aggiorna: si chiede se leggere i file
 validi.
@@ -534,8 +544,8 @@ progetto, fourcc `PCMM`, versione 1, CRC-32):
 
 **`@MainMem`**: `PICOCALC/@MainMem/<cartella>/<voce>.pcmem`, cartelle `@3DGRAPH`,
 `FMEM`, `GEOM`, `GMEM`, `LISTFILE`, `MAT_VCT`, `@PICTPLT`, `PROGRAM`, `SSHEET`,
-`VMEM`, `ROOT`; un file = una voce; indice `.index` con percorso, lunghezza e
-CRC di ogni file scritto.
+`VMEM`, `ROOT`; un file = una voce; indice `PICOCALC/.mainmem` con percorso,
+lunghezza e CRC di ogni file scritto.
 
 **Sezione `0x0003` v1 (System)**: `u8` spegnimento, `u8` durata della luce, `u8`
 lingua dei messaggi, `u8` lingua dei menu, `u8` tipo di batteria, `u8` prima
@@ -550,7 +560,7 @@ dati, CRC-32):
 
 | Tipo | Nome | Dati |
 |---|---|---|
-| 8 | HELLO | versione, scheda, firmware, `u32` capacità, `u32` KB liberi |
+| 8 | HELLO | versione, ruolo (0 PicoCalc, 1 computer), scheda, firmware, `u32` capacità, `u32` KB liberi |
 | 9 | ITEM | gruppo, numero, nome, controllo di sovrascrittura, lunghezza, CRC → risposta: invia, salta, ferma |
 | 10–14 | LIST, GET, PUT, MKDIR, DELETE | percorso relativo, posizione, dimensione, CRC |
 | 15 | SCREEN | 320 × 320 RGB565 compresso a righe uguali |
