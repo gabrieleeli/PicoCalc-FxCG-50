@@ -50,9 +50,15 @@ hardware fisico**: procedura [HARDWARE_TEST_v1.31.0.md](HARDWARE_TEST_v1.31.0.md
   `.pclink` creati con ALL possono contenerli: meglio cancellarli.
 - **E0-2**: `tools/picocalc_link.py` proponeva cartelle non più valide.
 - **E0-3**: dopo un avvio con un record salvato PxlTest( dava sempre 0.
-@@CORR@@
+- Il driver host USB dell'SDK fermava il firmware staccando il cavo a metà di una
+  trama: si compila una copia che va avanti (E3, da provare su hardware).
+
 ### Test
-@@CHTEST@@
+- `memory_manager_test`, `system_manager_test`, `link_v2_test`, `memory_flow_test`,
+  `system_flow_test`, `link_flow_test`; `fuzz_mainmem` e `fuzz_memsys` nuovi,
+  `fuzz_link` esteso. Plus 115/115, Pico 2 W 55/55, anche con ASan/UBSan e TSan;
+  fuzzing ≥ 300 s senza artefatti; simulatore: 492 schermate identiche (nuove
+  467–508); relay 15/15.
 
 ## v1.30.0 — Picture Plot alla parità (Available)
 

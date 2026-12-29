@@ -29,7 +29,15 @@ Examination. **Nessuna prova su hardware.**
 
 ### Test
 
-@@TESTS@@
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | **115/115** (nuovi: `memory_manager_test`, `system_manager_test`, `link_v2_test`, `memory_flow_test`, `system_flow_test`, `link_flow_test`) | **55/55** |
+| AddressSanitizer + UBSan (`--sanitize`) | **115/115**, nessun rapporto | **55/55** |
+| ThreadSanitizer (`--tsan`) | superato (`mem_pools_tsan`) | superato |
+| Relay AI (Python, `unittest`) | 15/15 | — |
+| Fuzzing (≥ 300 s per harness nuovo o toccato) | `fuzz_mainmem` nuovo 40 896 esecuzioni (311 s), `fuzz_memsys` nuovo 6 951 (302 s; ogni ingresso è una sequenza di tasti con il disegno della schermata), `fuzz_link` 1 227 369 (304 s), `fuzz_workspace` 1 608 282 (303 s), `fuzz_typedfile` 76 778 897 (304 s), `fuzz_modes` 3 858 236 (306 s), `fuzz_ui` 15 702 (301 s) e 13 245 (330 s), `fuzz_eactivity` 3 685 (300 s) e 5 425 421 sui soli documenti (302 s). **Nessun crash, timeout o artefatto** | — |
+| Compatibilità | sezione `0x010D` v1 letta; un record della v1.31.0 letto e riscritto dal codice di `b4b5bdf` (che conserva le sezioni `0x0003` e `0x010D` v2 senza leggerle) e riletto dalla v1.31.0: 38 voci su 38 uguali, con System e Link | record della v1.30.0 come prima |
+| Simulatore (`tools/sim_compare.py`) | **492 identiche** a `docs/screenshots`: 440 identiche alla v1.30.0, **42 nuove** (467–508), 10 rifatte per un cambiamento voluto: 105–107, 351, 432 e 466 (MEMORY), 143 (LINK), 128 e 172 (menu senza il triangolo di Link), 295 (la versione) | 449 schermate: 448 identiche alla v1.30.0, la 295 diversa solo nella cifra della versione |
 
 ## v1.30.0 — branch `claude/wizardly-johnson-yinzzg`
 

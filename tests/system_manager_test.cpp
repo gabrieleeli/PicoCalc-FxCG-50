@@ -11,10 +11,10 @@
 #include "system_manager.hpp"
 #include "test_util.hpp"
 #include "ui_language.hpp"
+#include <cctype>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
-#include <regex>
 #include <set>
 #include <sstream>
 
@@ -102,15 +102,29 @@ void translationsComplete() {
         known.insert(it);
     }
     // Ogni testo passato a tr, trm, trf e alle conferme nei sorgenti coperti ha la traduzione.
-    const std::regex call(R"re((?:\btr|\btrm|\btrf|FXAI_TR|confirm\.open|box\.open)\(\s*"((?:[^"\\]|\\.)*)")re");
+    // (Ricerca a mano: std::regex con AddressSanitizer da' un falso avviso di GCC 13.)
+    const auto literals = [](const std::string& src) {
+        std::vector<std::string> out;
+        const auto wordChar = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
+        for (const char* call : {"tr(", "trm(", "trf(", "FXAI_TR(", "confirm.open(", "box.open("})
+            for (std::size_t at = src.find(call); at != std::string::npos; at = src.find(call, at + 1)) {
+                if (call[0] == 't' && at > 0 && wordChar(src[at - 1])) continue;
+                std::size_t i = src.find_first_not_of(" \t\r\n", at + std::strlen(call));
+                if (i == std::string::npos || src[i] != '"') continue;
+                std::size_t e = ++i;
+                while (e < src.size() && src[e] != '"') e += src[e] == '\\' ? 2 : 1;
+                out.push_back(src.substr(i, e - i));
+            }
+        return out;
+    };
     std::size_t found = 0;
     for (const char* f : {"memory_plus_app", "system_plus_app", "link_app", "memory_browser", "plus_services", "widgets", "mode_shell"}) {
         std::ifstream in(std::string(FXAI_SOURCE_ROOT) + "/src/apps/" + f + ".cpp");
         std::stringstream ss; ss << in.rdbuf();
         const std::string src = ss.str();
         CHECK(!src.empty());
-        for (std::sregex_iterator it(src.begin(), src.end(), call), end; it != end; ++it) {
-            const std::string text = unescape((*it)[1].str());
+        for (const std::string& raw : literals(src)) {
+            const std::string text = unescape(raw);
             if (text.empty()) continue;
             ++found;
             testutil::report(known.count(text) != 0, "traduzione", f, 0, text);

@@ -28,8 +28,8 @@ Branch `claude/dreamy-volta-qo3jgl`, base `main` = `b4b5bdf` (v1.30.0, PR #15):
 |---|---|---|
 | 0 | `061e5fa` | stato controllato, CONTINUE e ROADMAP allineati, build di riferimento della v1.30.0 |
 | 1 | `b211cdc`, `e0c435d` | analisi e risposte del proprietario |
-| 2–3 | @@COMMIT23@@ | nucleo, formati, controller, porta USB-C, test |
-| 4–5 | (questo) | schermate, fuzzer, correzioni, `VERSION` 1.31.0, documentazione |
+| 2–3 | `6252bc5`, `caec257` | nucleo, formati, controller, porta USB-C, test |
+| 4–5 | `1b30997`, `52ec490`, (questo) | schermate, fuzzer, correzioni, `VERSION` 1.31.0, documentazione |
 
 ## 2. Che cosa cambia
 
@@ -84,7 +84,7 @@ esiste nei test: lo controlla `architecture_test`.
 | E3 | porta USB (nuovo) | cavo staccato tra due PicoCalc a metà trama: `panic` del driver host | copia del driver che va avanti | da provare: HW-572 |
 | E4 | schermate (nuovo) | frecce mostrate come «?», righe tagliate, icona EXAM sopra il titolo | testo a capo, simboli del font, posto per l'icona | schermate 482, 486, 488, 490, 507, 508 |
 | E5 | Examination (nuovo) | se all'uscita il record dell'utente non si leggeva, il firmware salvava la memoria vuota dell'esame **sopra** quella dell'utente | si resta nell'esame, la flash non si scrive e un messaggio chiede di riaccendere | `examUnreadable` |
-@@ERRS@@
+
 E3 è stato trovato leggendo il codice dell'SDK ed E5 rileggendo il nostro, non con una prova.
 
 ## 6. Che cosa non è verificato
@@ -97,7 +97,16 @@ risveglio, lo spegnimento con il controllore della tastiera, i consumi, i tempi.
 
 ## 7. Test, fuzzing, simulatore
 
-@@TESTS@@
+| Voce | Risultato |
+|---|---|
+| CTest Plus | **115/115**: `memory_manager_test` 3 847 controlli, `system_manager_test` 1 896, `link_v2_test` 1 064, `memory_flow_test` 246, `system_flow_test` 161, `link_flow_test` 310, `architecture_test` 4 655 |
+| CTest Pico 2 W | **55/55** (`architecture_test` 2 849, 23 modalità) |
+| ASan + UBSan, TSan | Plus 115/115, Pico 2 W 55/55, `mem_pools_tsan` superato sulle due schede; nessun rapporto |
+| Fuzzing (≥ 300 s, senza artefatti) | `fuzz_mainmem` nuovo 40 896 esecuzioni (311 s), `fuzz_memsys` nuovo 6 951 (302 s; ogni ingresso è una sequenza di tasti con il disegno della schermata), `fuzz_link` 1 227 369 (304 s), `fuzz_workspace` 1 608 282 (303 s), `fuzz_typedfile` 76 778 897 (304 s), `fuzz_modes` 3 858 236 (306 s), `fuzz_ui` 15 702 (301 s) e 13 245 (330 s), `fuzz_eactivity` 3 685 (300 s) e 5 425 421 sui soli documenti (302 s) |
+| Simulatore Plus | **492 identiche** a `docs/screenshots`: 440 identiche alla v1.30.0, **42 nuove** (467–508), 10 rifatte per un cambiamento voluto: 105–107, 351, 432 e 466 (MEMORY), 143 (LINK), 128 e 172 (menu senza il triangolo di Link), 295 (la versione) |
+| Simulatore Pico 2 W | 449 schermate, simulatori compilati da `b4b5bdf` e da questo codice: 448 identiche, la 295 cambia solo nella cifra della versione |
+| Ritorno alla v1.30.0 | un record della v1.31.0 letto e riscritto dal codice di `b4b5bdf` (che conserva le sezioni `0x0003` e `0x010D` v2 senza leggerle) e riletto dalla v1.31.0: 38 voci su 38 uguali, con System e Link |
+| Relay AI | 15/15 |
 
 ## 8. Firmware e memoria
 
@@ -118,8 +127,8 @@ di host USB, che richiede i suoi buffer nella SRAM.
 | Requisito | Esito |
 |---|---|
 | Tabella di parità completa, un test per voce | 180/180 |
-| Test su entrambi i profili, anche con ASan/UBSan e TSan | @@G1@@ |
-| Fuzzing ≥ 300 s per harness nuovo o toccato, nessun artefatto | @@G2@@ |
+| Test su entrambi i profili, anche con ASan/UBSan e TSan | Plus 115/115, Pico 2 W 55/55 |
+| Fuzzing ≥ 300 s per harness nuovo o toccato, nessun artefatto | sì (§7) |
 | Vecchie schermate identiche, nuove dalla 467 | sì, con 10 rifatte per un cambiamento voluto |
 | Plus sotto il 90 % della partizione | sì: 4 572 080 B su 14 141 030 B |
 | Pico 2 W congelato (immagine, simboli, schermate, 23 modalità) | sì: 4 byte (la versione), 6 119 simboli uguali, 448 schermate su 449 identiche, la 295 solo nella cifra della versione |
