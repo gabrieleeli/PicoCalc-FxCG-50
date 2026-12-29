@@ -101,7 +101,17 @@ risveglio, lo spegnimento con il controllore della tastiera, i consumi, i tempi.
 
 ## 8. Firmware e memoria
 
-@@FW@@
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Immagine | **4 572 080 B** (`__flash_binary_end` = `0x1045C3B0`), +266 120 B sulla v1.30.0 (4 305 960 B), 29 % della partizione; UF2 9 144 832 B | **1 957 784 B**, come la v1.30.0; UF2 3 916 288 B |
+| Budget del 90 % (14 141 030 B) | restano **9 568 950 B** | — |
+| RAM statica | `__end__` = `0x2004E9FC`, **+5 724 B**: buffer del disco (2 KB) e della parte host di TinyUSB, stato dei servizi | invariata |
+| Frame di stack | massimo invariato `conicmath::recognize` 4 576 B; il più grande nuovo `encodeMemoryItem` 1 728 B | invariati |
+| Confronto con la v1.30.0 | — | **4 byte** diversi, la cifra «0» → «1» nelle quattro stringhe della versione; **6 119 simboli agli stessi indirizzi** (`arm-none-eabi-nm`) |
+| Warning del compilatore | nessuno | nessuno |
+
+La RAM statica supera la stima dell'analisi (≤ 4 KB) di circa 1,7 KB: è il ruolo
+di host USB, che richiede i suoi buffer nella SRAM.
 
 ## 9. Cancello
 
@@ -111,10 +121,10 @@ risveglio, lo spegnimento con il controllore della tastiera, i consumi, i tempi.
 | Test su entrambi i profili, anche con ASan/UBSan e TSan | @@G1@@ |
 | Fuzzing ≥ 300 s per harness nuovo o toccato, nessun artefatto | @@G2@@ |
 | Vecchie schermate identiche, nuove dalla 467 | sì, con 10 rifatte per un cambiamento voluto |
-| Plus sotto il 90 % della partizione | @@G3@@ |
+| Plus sotto il 90 % della partizione | sì: 4 572 080 B su 14 141 030 B |
 | Pico 2 W congelato (immagine, simboli, schermate, 23 modalità) | @@G4@@ |
 | Record compatibile all'indietro | @@G5@@ |
-| Relay | @@G6@@ |
+| Relay | 15/15 |
 | «TESTED ON HARDWARE» | **no**: nessuna prova fisica (HW-551…HW-582 da fare) |
 
 ## 10. Non fatto

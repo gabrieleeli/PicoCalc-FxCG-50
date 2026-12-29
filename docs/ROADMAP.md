@@ -73,8 +73,8 @@ con la PR #15 (`b4b5bdf`), tag `v1.30.0`. La **v1.31.0** porta Memory, System e 
 parità ([reports/SVILUPPO_v1.31.0.md](reports/SVILUPPO_v1.31.0.md)), sul branch
 `claude/dreamy-volta-qo3jgl` (base `main` = `b4b5bdf`).
 
-**Budget della Plus nella v1.31.0**: immagine di **@@PLUSB@@ B** (+@@PLUSD@@ B sulla
-v1.30.0), restano **@@PLUSR@@ B** nel budget del 90 %.
+**Budget della Plus nella v1.31.0**: immagine di **4 572 080 B** (+266 120 B sulla
+v1.30.0), restano **9 568 950 B** nel budget del 90 %.
 
 **Budget della Plus nella v1.30.0**: immagine di **4 305 960 B** (+66 240 B sulla
 v1.29.0), restano **9 835 070 B** nel budget del 90 %.
