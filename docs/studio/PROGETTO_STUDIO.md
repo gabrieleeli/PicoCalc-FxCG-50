@@ -47,7 +47,7 @@ microSD, display e colori resta [S] fino al collaudo.
 | Foto | `.pcpict` versione 1, con anteprima dal file prodotto | si legge su ogni firmware e ogni scheda |
 | Video | **flipbook `.pcbook` con il tempo in `.pcplot`** per Picture Plot, già nella MVP | serve ad analizzare traiettorie; formati e firmware esistono già |
 | Firmware su misura | profilo **`.pcfw`**, solo per la Pico Plus 2 W, build **locale** con toolchain scaricata su richiesta | il Pico 2 W è congelato; nessun server da mantenere |
-| Trasferimento | nella MVP **microSD** e Link di oggi sulla USB del modulo; poi Link sulla **USB-C della PicoCalc** ed estensioni negoziate | la MVP non dipende da un firmware nuovo |
+| Trasferimento | **USB-C del modulo Pimoroni** con il Link di oggi, e microSD; estensioni negoziate dopo | funziona con il firmware attuale: nessun pin GPIO, nessuna modifica |
 | Repository | **stesso repository**, cartella `studio/` | formati, simulatore e vettori di prova devono cambiare insieme al firmware |
 | Licenza | **GPL-3.0**, come il firmware | Studio contiene codice del firmware |
 | Linux | AppImage, `.deb`, `.rpm`, AUR; Flatpak dopo | USB e seriale dentro la sandbox di Flatpak richiedono lavoro in più |
@@ -63,11 +63,10 @@ Tre osservazioni cambiano le priorità dell'idea iniziale:
   nelle modalità proprie. Per questo è l'ultima delle funzioni grandi. Se lo
   scopo è solo un menu più corto, basterebbe un'opzione «modalità visibili» in
   SYSTEM ([domanda D9](#14-domande-aperte)).
-- **La USB-C della PicoCalc oggi non trasferisce file.** È collegata alla UART0
-  con un convertitore seriale, ma il firmware la lascia spenta: Link usa la USB
-  **del modulo Pico** ([§9.2](#92-le-due-porte-usb)). Per usare il cavo che si usa
-  ogni giorno serve una modifica al firmware (FW-5); fino ad allora la via più
-  comoda è la microSD.
+- **Il cavo va nella USB-C del modulo Pimoroni**, non in quella sul bordo della
+  PicoCalc ([§9.2](#92-le-due-porte-usb)). È la porta che Link usa già e che serve
+  anche per installare il firmware: un solo cavo per tutto, senza modifiche.
+
 - **Per «video» si intende l'analisi, non la visione.** Un video diventa al più 30
   fotogrammi su cui segnare i punti in Picture Plot. Un lettore di filmati non è
   previsto.
@@ -119,7 +118,7 @@ fontana in Picture Plot.
 6. Sulla PicoCalc: Picture Plot › OPEN › `FONTANA`.
 
 **C2 — Mandare un programma via USB (MVP).** Luca ha scritto `primi.cpp`.
-1. Collega la USB del modulo Pico ([§9.2](#92-le-due-porte-usb)); Studio mostra
+1. Collega la USB-C del modulo Pimoroni ([§9.2](#92-le-due-porte-usb)); Studio mostra
    «PicoCalc su COM5».
 2. Trascina `primi.cpp`; Studio propone `PICOCALC/CODE/CPP/primi.cpp`.
 3. Preme «Invia». Studio mostra che cosa fare sulla calcolatrice:
@@ -699,7 +698,7 @@ host del simulatore e di `architecture_test`):
 combinazioni non sono provate: le opzioni esistono per distinguere le due schede,
 non per l'utente. Le cause sono poche e localizzate (soprattutto le posizioni
 fisse dell'elenco di MEMORY), ma vanno corrette nel firmware prima della 0.7
-([§16](#16-che-cosa-serve-dal-firmware), FW-6).
+([§16](#16-che-cosa-serve-dal-firmware), FW-5).
 
 ### 8.2 Quanto spazio si libera
 
@@ -865,39 +864,32 @@ Con la Pico Plus 2 W le porte USB-C sono **due** e non fanno la stessa cosa:
 | Collegata a | convertitore CH340 → **UART0**, GP0 e GP1 [D, forum ClockworkPi] | USB del RP2350 |
 | Nome sul computer | «USB-SERIAL CH340»: `COMx`, `/dev/ttyUSB0`, `/dev/cu.wchusbserial…` | `COMx`, `/dev/ttyACM0`, `/dev/cu.usbmodem…` |
 | Identificativo | VID `0x1A86`, di solito PID `0x7523` [S] | VID `0x2E8A`, PID `0x0009` |
-| **Link con la v1.30.0** | **no**: `pico_enable_stdio_uart(… 0)`, la UART0 è spenta [D] | sì |
+| **Link** | no: `pico_enable_stdio_uart(… 0)`, la UART0 è spenta [D] | **sì, è la porta di Studio** |
 | BOOTSEL e UF2 | no | sì |
 | Velocità | quella della UART: 11 KB/s a 115 200 baud, 90 KB/s a 921 600 | USB Full Speed; 100–400 KB/s [S] |
 
-**Oggi, con il solo cavo nella USB-C della PicoCalc**, il computer vede una porta
-seriale ma il firmware non risponde. Studio la riconosce e lo spiega: «Questa porta
-non è ancora usata dal firmware: usa la microSD, o la USB del modulo». Non prova
-all'infinito.
+**Scelta del proprietario: la USB-C del modulo Pimoroni.** Link la usa già
+(`UsbSerialPort`, USB CDC del RP2350), quindi trasferimenti, diario e installazione del
+firmware passano dallo stesso cavo e il firmware non cambia. La UART0 sui pin GP0 e
+GP1 resta spenta.
 
-**Proposta (FW-5): Link anche sulla UART0.** Il protocollo è già separato dalla porta
-(`fx::link::Port`): serve una seconda porta accanto a `UsbSerialPort`, e Link ascolta
-quella da cui arriva una trama valida. Si parte a 115 200 baud e, se le due parti sono
-d'accordo, si sale a 921 600. Si può fare con Link v1, quindi prima di Link v2.
-
-| File | Dimensione | 115 200 baud | 921 600 baud | microSD |
-|---|---|---|---|---|
-| Programma | 20 KB | 2 s | meno di 1 s | immediato |
-| Foto | 200 KB | 18 s | 2–3 s | immediato |
-| Flipbook al limite | 4 MB | **oltre 6 minuti** | circa 50 s | pochi secondi |
-
-Tempi minimi calcolati, senza le attese delle conferme. Per i flipbook Studio propone
-quindi per prima la **microSD**, anche quando il cavo funzionerà.
+Se l'utente collega per errore la USB-C sul bordo, il computer vede una porta CH340
+che non risponde. Studio la riconosce e scrive: «Questa è la porta della PicoCalc.
+Sposta il cavo nella USB-C del modulo Pimoroni». Non prova all'infinito.
 
 Le due porte vanno usate **una per volta**: il forum di ClockworkPi consiglia di
-staccare il cavo del modulo prima di collegare la USB-C. Lo schema della scheda va
-riletto e la prova fatta sulla PicoCalc vera prima di scrivere FW-5.
+staccare il cavo del modulo prima di collegare l'altro. Se il modulo da solo alimenti
+tutta la calcolatrice (display, tastiera, microSD) durante un trasferimento va provato:
+la guida di Studio dirà quindi di accendere la PicoCalc con la sua batteria.
+
+Per i flipbook (fino a 4 MB) vanno bene sia il cavo sia la microSD: a 100–400 KB/s
+stimati, da 10 a 40 secondi via USB.
 
 **Regole comuni**
 
 - Più schede usano gli stessi identificativi: Studio conferma con uno scambio di
   trame, non con il nome.
-- USB del modulo: **DTR deve essere attivo**, altrimenti il firmware considera la
-  porta chiusa. Per il CH340 Windows e macOS possono richiedere il driver.
+- **DTR deve essere attivo**, altrimenti il firmware considera la porta chiusa.
 - Le righe di log viaggiano sulla stessa porta: il decodificatore le scarta e
   Studio le mostra in una finestra «Diario».
 - Linux: messaggio preciso se manca il permesso (gruppo `dialout` su
@@ -936,8 +928,7 @@ raggiunta e il CRC di quella parte. Se coincide si continua, altrimenti si
 ricomincia da zero. I `.part` più vecchi di 7 giorni si eliminano entrando in
 Link.
 
-**Velocità**: dipende dalla porta ([§9.2](#92-le-due-porte-usb)) e va misurata. Studio
-mostra quella reale. Sulla UART la finestra di trame conta poco: il limite è la linea.
+**Velocità** [S]: 100–400 KB/s con v1, da misurare. Studio mostra quella reale.
 
 ### 9.4 Se la PicoCalc si scollega
 
@@ -1142,8 +1133,8 @@ firmware. L'AppImage si compila su Ubuntu 22.04, per la glibc più vecchia.
 | R10 | Toolchain ritirata dal sito di origine | bassa | medio | più indirizzi, stessa impronta; copia nelle release del progetto se la licenza lo permette |
 | R11 | Progetto troppo grande per chi lo mantiene | **alta** | alto | ogni versione è utile da sola e ci si può fermare a ognuna; firmware su misura per ultimo |
 | R12 | Marchi | bassa | alto | nessun materiale Casio, nome senza «Casio» e «fx», diciture «non ufficiale» |
-| R13 | Spegnere modalità rompe la build: 6 su 12 oggi | **certa** | medio | correzioni FW-6 e build di ogni modalità spenta in CI, prima di promettere la 0.7 |
-| R14 | L'utente collega la USB-C della PicoCalc e Link non risponde | **certa** oggi | alto | messaggio chiaro, microSD come via principale, FW-5 al più presto |
+| R13 | Spegnere modalità rompe la build: 6 su 12 oggi | **certa** | medio | correzioni FW-5 e build di ogni modalità spenta in CI, prima di promettere la 0.7 |
+| R14 | Il cavo finisce nella USB-C sul bordo e Link non risponde | media | basso | Studio riconosce il CH340 e dice dove spostare il cavo |
 | R15 | Tempo o scala sbagliati in un flipbook: misure sbagliate senza accorgersene | media | alto | fotogrammi veri, passo ed errore sempre visibili, prova con un video sintetico di accelerazione nota |
 
 ---
@@ -1151,7 +1142,8 @@ firmware. L'AppImage si compila su Ubuntu 22.04, per la glibc più vecchia.
 ## 14. Domande aperte
 
 **Decise dal proprietario** (dicembre 2026). Ha chiarito inoltre che i video servono
-a Picture Plot (fotogrammi in un flipbook da analizzare), non a essere riprodotti.
+a Picture Plot (fotogrammi in un flipbook da analizzare), non a essere riprodotti, e
+che il collegamento al PC usa la **USB-C del modulo Pimoroni**, non la UART sui GPIO.
 
 | # | Domanda | Decisione |
 |---|---|---|
@@ -1174,7 +1166,6 @@ confermate prima della versione che ne dipende.
 | D11 | Codice nativo o WebAssembly nelle app? | no; `engine` permette di riparlarne |
 | D12 | Si può scaricare `ffmpeg` da Studio? | sì, su richiesta e con impronta fissata; prima si usa quello installato |
 | D13 | Telemetria? | nessuna; i registri si inviano solo a mano |
-| D14 | Link sulla USB-C della PicoCalc (FW-5) già nella v1.31.0? | **sì**, prima delle altre estensioni di Link: è la porta che si usa ogni giorno |
 
 ---
 
@@ -1186,7 +1177,7 @@ verificati dal proprietario; finché mancano, la nota di rilascio lo dice.
 
 | Versione | Contenuto | Firmware necessario |
 |---|---|---|
-| **0.1 MVP** | file, foto, **video per Picture Plot**, installazione | v1.30.0 (di oggi); Link sulla USB-C della PicoCalc con FW-5 |
+| **0.1 MVP** | file, foto, **video per Picture Plot**, installazione | v1.30.0 (di oggi) |
 | 0.2 | progetti, editor, simulatore | v1.30.0 + portabilità host |
 | 0.3 | Link v2, schermate, CSV, librerie, picotool | con Link v2 |
 | 0.4 | risorse: immagini, sprite, icone, font | nessuno (uso completo dalla 0.5) |
@@ -1199,7 +1190,7 @@ verificati dal proprietario; finché mancano, la nota di rilascio lo dice.
 ### 0.1 — MVP: trasferire, convertire, installare
 
 **Dentro**: microSD (sfoglia, copia, elimina, copia di sicurezza, espelli); Link
-v1 nei due sensi, su entrambe le porte dove il firmware lo permette; foto → `.pcpict` e
+v1 nei due sensi dalla USB-C del modulo; foto → `.pcpict` e
 `.pcpict` → PNG; **video → `.pcbook` con `.pcplot`** (tratto, fotogrammi, ritaglio, tempo,
 scala); UF2 ufficiale scaricato o
 locale, verifica e copia su BOOTSEL; diario seriale; pacchetti dei tre sistemi;
@@ -1220,7 +1211,7 @@ comando `picocalc-studio`.
 | Con la sola porta CH340 collegata a un firmware che non risponde: messaggio giusto entro 5 s | porta virtuale muta |
 | Una foto da 12 megapixel si converte in meno di 2 s sulla macchina di CI | test di durata |
 | Installazione, avvio e disinstallazione su Ubuntu, Debian, Fedora, Arch, Windows 11 e macOS puliti | `studio-smoke` |
-| *Su dispositivo*: installazione da BOOTSEL, foto e **flipbook** via microSD aperti in Picture Plot, foto dalla USB del modulo, quale porta USB compare con ciascun cavo, programma eseguito, cavo staccato a metà | scheda di collaudo HW-S01… |
+| *Su dispositivo*: installazione da BOOTSEL, foto e **flipbook** via microSD aperti in Picture Plot, gli stessi file dalla USB-C del modulo, velocità misurata, programma eseguito, cavo staccato a metà | scheda di collaudo HW-S01… |
 
 ### 0.2 — Progetti e simulatore
 
@@ -1321,9 +1312,8 @@ Questo documento non cambia il firmware. Le richieste, da inserire nella
 | FW-2 | Link v2: HELLO, elenco, GET, PUT, schermata, ripresa, sessione «PC» | sì, solo Plus | 0.3 |
 | FW-3 | Correzione delle cartelle in `tools/picocalc_link.py` | no | subito |
 | FW-4 | Modalità APPS, API livello 2, `.pcres`, `.pcapp`, fuzzer | sì, solo Plus | 0.5 |
-| **FW-5** | **Link sulla USB-C della PicoCalc**: UART0 (GP0, GP1) come seconda `link::Port`, 115 200 e poi 921 600 baud; il più urgente ([§9.2](#92-le-due-porte-usb)) | sì, solo Plus | 0.1 |
-| FW-6 | Ogni modalità facoltativa si può spegnere, da sola e in gruppo ([§8.1](#81-come-funziona-oggi)); `FXAI_PROFILE`, `profile_test`, esportazione del registro, opzioni per 3D Graph, Conversion, Symbols e AI Chat, icone sostituibili | no nell'immagine ufficiale | 0.7 |
-| FW-7 | «Modalità visibili» in SYSTEM (D9) | sì, solo Plus | — |
+| FW-5 | Ogni modalità facoltativa si può spegnere, da sola e in gruppo ([§8.1](#81-come-funziona-oggi)); `FXAI_PROFILE`, `profile_test`, esportazione del registro, opzioni per 3D Graph, Conversion, Symbols e AI Chat, icone sostituibili | no nell'immagine ufficiale | 0.7 |
+| FW-6 | «Modalità visibili» in SYSTEM (D9) | sì, solo Plus | — |
 
 ---
 
