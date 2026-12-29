@@ -38,7 +38,7 @@
     {"Con altre batterie la ricarica della PicoCalc e' pericolosa", "Charging other batteries in the PicoCalc is dangerous"},
     {"Contenuto", "Contents"},
     {"Cornice verde e icona EXAM lampeggiante per tutto l'esame.", "Green frame and flashing EXAM icon for the whole exam."},
-    {"Data ERROR: memoria principale non leggibile", "Data ERROR: main memory cannot be read"},
+    {"Data ERROR: memoria principale non leggibile, riaccendere la PicoCalc", "Data ERROR: main memory cannot be read, turn the PicoCalc off and on"},
     {"Documento eActivity", "eActivity document"},
     {"Durante l'esame la memoria principale e' vuota; la tua resta al sicuro e torna all'uscita.", "During the exam main memory is empty; yours is kept safe and comes back when you exit."},
     {"EXE cerca dall'inizio del nome, EXIT annulla", "EXE searches from the start, EXIT cancels"},

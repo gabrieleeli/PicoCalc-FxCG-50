@@ -624,6 +624,21 @@ void examReset(Rig& r) {
     r.type("1"); r.enter("6*7"); r.home(); r.type("e"); r.key(pk::F3); r.key(pk::F2); r.key(pk::F1); r.key(pk::F1); r.type("2"); r.key(EXIT); r.settle();
     CHECK(exam::active() && r.ws().history.empty());
 }
+// Il record dell'utente non si legge all'uscita: si resta nell'esame e la flash non si scrive.
+void examUnreadable(Rig& r) {
+    enterExam(r);
+    std::vector<std::uint8_t> blob, now;
+    { storage::RecordStore rs(board::storageFlash()); CHECK(rs.load(blob) && !blob.empty() && rs.eraseAll()); }
+    r.type("1"); r.enter("6*7");
+    ctx(r).examReason = exam::ExitReason::TwelveHours; ctx(r).examRequest = Context::ExamRequest::Exit;
+    loop(r);
+    CHECK(exam::active() && starts(error(r), "Data ERROR"));
+    r.closeError(); wait(r, 100'000);
+    { storage::RecordStore rs(board::storageFlash()); CHECK(!rs.load(now)); CHECK(rs.save(blob)); }
+    ctx(r).examRequest = Context::ExamRequest::Exit;           // di nuovo leggibile: si esce con i dati di prima
+    loop(r); r.settle();
+    CHECK(!exam::active() && !r.ws().matrices.mat[0].empty());
+}
 void examExitUsb(Rig& r) {
     enterExam(r);
     hw().usbConfigured = true; loop(r); loop(r);
@@ -677,6 +692,6 @@ int main() {
     home(r); packets(r); cable(r); wakeup(r); wakeupReceive(r); captureFormat(r); captureEverywhere(r); captureRecall(r);
     transmitMenu(r); transmitCurrent(r); transmitSelect(r); transmitConfirm(r); transmitProgress(r); transmitError(r); transmitFiles(r);
     receive(r); receiveOverwrite(r); twoDevices(r); receiverFullUi(r); connectionMode(r); noDialogBusy(r); usbFlash(r); usbUpdate(r); usbDeleted(r); usbUnplugged(r); fileSystemError(r); screenReceive(r);
-    examMenu(r); examEnter(r); examRestores(r); examBlocked(r); examVectors(r); examNoFiles(r); examFrame(r); examTime(r); examSleep(r); examReboot(r); examReset(r); examExitUsb(r); examTwelveHours(r); examUnlock(r);
+    examMenu(r); examEnter(r); examRestores(r); examBlocked(r); examVectors(r); examNoFiles(r); examFrame(r); examTime(r); examSleep(r); examReboot(r); examReset(r); examUnreadable(r); examExitUsb(r); examTwelveHours(r); examUnlock(r);
     return testutil::finish("link_flow_test");
 }

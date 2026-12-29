@@ -247,17 +247,28 @@ void Firmware::serviceExam() {
     redraw_ = true;
     if (request == app::Context::ExamRequest::Exit) {
         if (!exam::active()) return;
-        std::vector<std::uint8_t> blob;
-        const auto user = std::make_unique<Workspace>();
-        const bool ok = store_.load(blob) && deserializeWorkspace(blob.data(), blob.size(), *user);
+        std::unique_ptr<Workspace> user;
+        bool ok = false;
+        try {
+            std::vector<std::uint8_t> blob;
+            user = std::make_unique<Workspace>();
+            ok = store_.load(blob) && deserializeWorkspace(blob.data(), blob.size(), *user);
+        } catch (const std::bad_alloc&) {}
+        if (!ok) {
+            // Uscire salverebbe il workspace dell'esame sopra quello dell'utente: si resta
+            // nell'esame e la flash non si tocca. Al riavvio il record si rilegge da capo.
+            manager_.showError("Data ERROR: memoria principale non leggibile, riaccendere la PicoCalc");
+            return;
+        }
         exam::setActive(false);
         renewApps();
-        if (ok) { user->pixelProbe = ws_.pixelProbe; ws_ = std::move(*user); }
+        user->pixelProbe = ws_.pixelProbe;
+        ws_ = std::move(*user);
         ws_.system.exam = false;
         ctx.markDirty();
         (void)saveNow();
         manager_.start();
-        manager_.services().notice(ok ? exam::exitText(ctx.examReason) : "Data ERROR: memoria principale non leggibile");
+        manager_.services().notice(exam::exitText(ctx.examReason));
         return;
     }
     if (request == app::Context::ExamRequest::Enter && !exam::active()) {
