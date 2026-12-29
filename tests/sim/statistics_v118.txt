@@ -336,7 +336,7 @@ key SETUP
 shot 171_stat_setup.png
 key EXIT
 key MENU
-# ---- DISTRIBUTION (Base): la 24a icona, il menu, il grafico
+# ---- DISTRIBUTION: la 24a icona, le 24 funzioni, il grafico di una P.D
 key DOWN
 key DOWN
 key DOWN
@@ -346,6 +346,8 @@ key RIGHT
 key RIGHT
 shot 172_main_menu_distribution.png
 key EXE
+# v1.32.0: le 24 funzioni della v1.18.0 stanno dietro F6 PD/CD
+key F6
 shot 173_distribution_menu.png
 key EXE
 key F6

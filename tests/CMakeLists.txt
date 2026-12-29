@@ -40,7 +40,7 @@ target_link_libraries(fxai_host_board PUBLIC fxai_core)
 
 enable_testing()
 set(FXAI_TESTS
-  expression_test exact_test run_matrix_test architecture_test editor_test math_engine_test storage_test app_test apps_flow_test solvers_test statistics_test ai_test
+  expression_test exact_test run_matrix_test architecture_test editor_test math_engine_test storage_test app_test apps_flow_test solvers_test statistics_test dist_math_test ai_test
   graph_engine_test graph_solve_test graph_file_test graph_app_test sd_fatfs_test graph_verify_test table_test
   graphics_smoke font_smoke animation_smoke cheatsheet_smoke vpam_ast_smoke
   # v1.9.0: memory architecture, PSRAM, internal flash, 3D, board profiles
@@ -100,6 +100,11 @@ endif()
 # indipendente, solo Pimoroni Pico Plus 2 W)
 if("FXAI_MODE_FINANCIAL=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_TESTS financial_test financial_flow_test)
+endif()
+# v1.32.0: Distribution alla parita' del capitolo 18 (solo Pimoroni Pico Plus 2 W; i valori di
+# dist_math_test e distribution_test vengono da tools/dist_reference.py, con mpmath e scipy)
+if("FXAI_MODE_DISTRIBUTION=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
+  list(APPEND FXAI_TESTS distribution_test distribution_flow_test)
 endif()
 # v1.30.0: Picture Plot alla parita' del capitolo 15 (nucleo con il riferimento Python
 # indipendente, solo Pimoroni Pico Plus 2 W)

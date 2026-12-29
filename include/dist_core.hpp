@@ -42,9 +42,10 @@ struct ParamSpec { const char* label; double def; };
 std::vector<ParamSpec> paramSpecs(Kind k);
 std::size_t argCount(Kind k) noexcept;                  // 1 (x o Area) o 2 (Lower, Upper)
 bool hasTail(Kind k) noexcept;                          // Inverse Normal
-// Ingresso List: le etichette dei campi lista (al posto degli argomenti).
-// Continue CD: Lower List e Upper List; discrete CD: solo Upper List con Lower 0 (fx-CG50).
+// Ingresso List: le etichette dei campi lista (al posto degli argomenti). C.D: L.List
+// e U.List (6-53); nelle discrete L.List puo' anche essere 0 per tutti (6-59).
 std::vector<const char*> listLabels(Kind k);
+bool lowerListOptional(Kind k) noexcept;
 
 struct Input {
     std::vector<double> values;                         // nell'ordine di paramSpecs
@@ -58,9 +59,16 @@ struct Result {
 // Calcolo di una funzione (MathError con il messaggio della fx-CG50 fuori dominio).
 Result compute(Kind k, const Input& in);
 
+// v1.32.0, inverse discrete (6-60, 6-62, 6-63, 6-65): la calcolatrice ripete il calcolo
+// con l'area diminuita di un'unita' sull'ultima cifra scritta (almeno il primo decimale:
+// 1 -> 0.9, 0.85 -> 0.84) e avvisa quando x cambia.
+struct InverseCheck { double area{0}, unit{0}, xInv{0}, xLess{0}; bool differs{false}; };
+bool hasInverseCheck(Kind k) noexcept;
+InverseCheck checkInverse(Kind k, const Input& in, double xInv);
+
 // Ingresso List: un elemento per unita' di lavoro. `first` sostituisce
-// l'argomento (x, Area, Upper per le CD discrete, Lower per le CD continue),
-// `second` l'Upper delle CD continue.
+// l'argomento (x, Area, Lower per le CD), `second` l'Upper delle CD; nelle CD
+// discrete senza `second`, `first` e' l'Upper con Lower 0.
 class ListTask final : public step::Task {
 public:
     ListTask(Kind k, Input base, std::vector<double> first, std::vector<double> second = {});
@@ -68,13 +76,20 @@ public:
     std::size_t total() const override { return first_.size(); }
     std::size_t done() const override { return next_; }
     const std::vector<double>& results() const noexcept { return out_; }
+    // v1.32.0: colonne dopo la prima (z:Low e z:Up di Normal C.D, 6-53; t:Low, t:Up), con il nome.
+    const std::vector<std::pair<std::string, std::vector<double>>>& extra() const noexcept { return extra_; }
 private:
     Kind k_;
     Input base_;
     std::vector<double> first_, second_, out_;
+    std::vector<std::pair<std::string, std::vector<double>>> extra_;
     std::size_t next_{0};
 };
 std::vector<double> computeList(Kind k, const Input& base, const std::vector<double>& first, const std::vector<double>& second = {});
+
+// v1.32.0: valore in un campo di sei caratteri, troncato e non arrotondato come nella
+// formula di Distribution (18-2, 18-7) e nelle colonne delle liste.
+std::string fieldText(double v);
 
 // ---- grafico (continue): densita', finestra, aree evidenziate, punto
 struct GraphModel {
@@ -85,7 +100,13 @@ struct GraphModel {
     std::vector<std::pair<double, double>> areas;       // intervalli evidenziati (anche infiniti)
     bool hasMark{false};
     double markX{0}, markY{0};
+    // v1.32.0
+    double ymin{0};                                     // con `window`: la V-Window attuale (Stat Wind Manual, 6-52)
+    bool window{false};
+    bool pcal{false};                                   // P-CAL: punto e valori in basso
+    std::uint8_t color{0};                              // GphColor (GraphColor, 0 = Blue)
 };
+void useWindow(GraphModel& g, double xmin, double xmax, double ymin, double ymax) noexcept;
 double density(const GraphModel& g, double x) noexcept;
 GraphModel graphModel(Kind k, const Input& in, const Result& r);
 // Grafico di un test (DRAW): curva della statistica con l'area del p-value.

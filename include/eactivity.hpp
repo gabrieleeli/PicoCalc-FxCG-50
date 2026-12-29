@@ -40,7 +40,11 @@ enum class LineKind : std::uint8_t { Text = 0, Calc = 1, Stop = 2, Picture = 3, 
 enum class StripKind : std::uint8_t {
     Run = 0, Graph, GraphEditor, TableEditor, ConicsGraph, ConicsEditor, StatGraph, ListEditor, Solver, RecurEditor, Notes,
     MatrixEditor, VectorEditor, SimulEquation, PolyEquation, DynamicGraph, Financial, SpreadSheet, EConTop, EConResult,
-    Graph3D, Graph3DEditor, Geometry, PicturePlot, Count
+    Graph3D, Graph3DEditor, Geometry, PicturePlot,
+#if FXAI_MODE_DISTRIBUTION
+    Distribution,                                          // v1.32.0 (solo Plus): estensione, il manuale (10-17) non ha questa striscia
+#endif
+    Count
 };
 constexpr std::size_t StripKindCount = static_cast<std::size_t>(StripKind::Count);
 struct StripInfo {

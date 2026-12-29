@@ -5,7 +5,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 B="$(cd "${1:?cartella di build}" && pwd)"; T="${2:-300}"
-C="$B/corpus"; mkdir -p "$C"/{expr,ws,csv,pcg,eq,ui,g3d,tf,te,prog,ea,sheet,link,modes,py,stats,geo,sheetui,c,cpp,cs,java,libjson,http,cstore,conv,dual,oldf,rec,dyna,conic,fin,pp,mm,ms}
+C="$B/corpus"; mkdir -p "$C"/{expr,ws,csv,pcg,eq,ui,g3d,tf,te,prog,ea,sheet,link,modes,py,stats,geo,sheetui,c,cpp,cs,java,libjson,http,cstore,conv,dual,oldf,rec,dyna,conic,fin,pp,mm,ms,dist}
 "$B/gen_seeds" "$C"
 # Espressioni dalle stringhe dei test (primo byte: modo 0 = Comp).
 grep -ohE '"[^"\\]{2,80}"' "$ROOT"/tests/*_test.cpp | sort -u | head -3000 | sed 's/^"//; s/"$//' |
@@ -82,6 +82,12 @@ printf '\004\014\001\001\001\002\002\002\003\003\003\001\002\003' > "$C/stats/an
 printf '\005\001\000\001\000\002\001\003' > "$C/stats/dist"; printf '\001\001\001\000\000\000\000\000\000\000\000\000\000\000\000\000' > "$C/stats/dmode"
 for f in "$ROOT"/tests/fixtures/fuzz/fuzz_stats_*; do if [ -f "$f" ]; then cp "$f" "$C/stats/"; fi; done   # casi gia' trovati
 [ -x "$B/fuzz_stats" ] && run fuzz_stats stats 2000
+# v1.32.0: Distribution (motore, sezione 0x0117 e grafico, tasti)
+printf '\000\001\200\005\377\003\100' > "$C/dist/a"; printf '\002\002\001\003\002\020\002\003\005\005\100' > "$C/dist/b"
+printf '\004\000\043\013\031\002\043\005\043\007\004\043\013\003\043\013\034\021\020\043' > "$C/dist/c"
+for f in "$ROOT"/tests/fixtures/fuzz/fuzz_dist_*; do if [ -f "$f" ]; then cp "$f" "$C/dist/"; fi; done   # casi gia' trovati
+[ -x "$B/fuzz_dist" ] && run fuzz_dist dist 300
+[ -x "$B/fuzz_dist" ] && FXAI_FUZZ_DIST_CORE=1 run fuzz_dist dist 300 fuzz_dist_core   # solo motore e nucleo
 # v1.19.0 (solo Pico Plus 2 W): sezione e file .pcgeo (v1 della v1.17.0 e v2), sequenze di comandi
 python3 - "$ROOT/tests/fixtures/geometry_v1_17_0.inc" "$C/geo" <<'PY'
 import re, sys

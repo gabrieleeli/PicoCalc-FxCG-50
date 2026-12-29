@@ -5,6 +5,7 @@
 // statistics_test; qui si controlla che l'interfaccia li produca e li salvi.
 #include "app_rig.hpp"
 #include "dist_core.hpp"
+#include "graph_view.hpp"
 #include "expression.hpp"
 #include "stat_engine.hpp"
 #include "test_util.hpp"
@@ -629,6 +630,7 @@ int main() {
             ::testutil::report(!r.error() && !st->results().rows.empty() && near(std::stod(st->results().rows[0].second), want, 1e-9) && near(ws.memory.answer(), want, 1e-12),
                                k.id, __FILE__, __LINE__, st->results().title);
             r.closeError();
+            if (st->warningShown()) r.key(pk::Esc);                                // v1.32.0: inverse discrete (6-60)
             r.key(pk::Esc); r.key(pk::Esc);
         }
         // D09 List: Npd con List 1, risultati in ListAns e Save Res; D05 Bcd con U.List (Lower 0)
@@ -645,10 +647,59 @@ int main() {
         ws.lists[0] = {0, 3, 7};
         r.key(pk::F5); r.key(pk::F5); r.key(pk::F2);
         setChoice(r, st, "Data", 0);
-        T("D05 U.List", fieldIndex(st, "Upper List") >= 0 && fieldIndex(st, "Lower List") < 0);
+        T("D05 U.List", fieldIndex(st, "U.List") >= 0 && fieldIndex(st, "L.List") >= 0);   // v1.32.0: L.List anche nelle discrete (ST-04)
+        setChoice(r, st, "L.List", 0); setChoice(r, st, "U.List", 0);                       // L.List = 0, U.List = List 1
         r.key(pk::F1); r.settle();
         T("D05 Bcd con lista", !r.error() && st->results().rows.size() == 3 && near(std::stod(st->results().rows[2].second), 0.9453125, 1e-9));
         r.key(pk::Esc); r.key(pk::Esc);
+        // ---- v1.32.0: le lacune ST-01...ST-07 di ANALISI_FONTI_v1.32.0 (6-51...6-60)
+        // ST-04: L.List e U.List insieme
+        ws.lists[1] = {1, 5, 7};
+        r.key(pk::F5); r.key(pk::F5); r.key(pk::F2);
+        setChoice(r, st, "L.List", 1); setChoice(r, st, "U.List", 1);
+        r.key(pk::F1); r.settle();
+        T("ST-04 L.List e U.List", !r.error() && near(std::stod(st->results().rows[1].second), dist::compute({dist::Family::Binomial, dist::Func::CD}, {{3, 5, 10, 0.5}, dist::Tail::Left}).main, 1e-9));
+        r.key(pk::Esc); r.key(pk::Esc);
+        // ST-06: Normal C.D in lista con z:Low e z:Up
+        r.key(pk::F5); r.key(pk::F1); r.key(pk::F2);
+        setChoice(r, st, "Data", 0);
+        r.key(pk::F1); r.settle();
+        T("ST-06 z:Low z:Up", !r.error() && st->results().title.find("z:Low  z:Up") != std::string::npos && st->results().rows[1].second.find("  3  5") != std::string::npos);
+        r.key(pk::Esc); r.key(pk::Esc);
+        // ST-05: WARNING delle inverse discrete, con i numeri della guida (Area 1, xInv 3; Area-0.1, xInv 0)
+        r.key(pk::F5); r.key(pk::F5); r.key(pk::F3);
+        setNumber(r, st, "Area", "1"); setNumber(r, st, "Numtrial", "3"); setNumber(r, st, "p", "0.02");
+        r.key(pk::F1); r.settle();
+        const dist::InverseCheck wc = dist::checkInverse({dist::Family::Binomial, dist::Func::Inv}, {{1, 3, 0.02}, dist::Tail::Left}, 3);
+        T("ST-05 WARNING", st->warningShown() && rowValue(st, "xInv") == 3 && wc.unit == 0.1 && wc.xLess == 0 && wc.differs);
+        r.key(pk::Esc);
+        T("ST-05 EXIT", !st->warningShown() && st->screen() == StatisticsApp::Screen::Results);
+        T("ST-05 cifre", near(dist::checkInverse({dist::Family::Binomial, dist::Func::Inv}, {{0.85, 3, 0.5}, dist::Tail::Left}, 2).unit, 0.01, 1e-15) &&
+                         near(dist::checkInverse({dist::Family::Binomial, dist::Func::Inv}, {{0.96875, 3, 0.5}, dist::Tail::Left}, 2).unit, 1e-5, 1e-18));
+        r.key(pk::Esc); r.key(pk::Esc);
+        // ST-01: GphColor; ST-02: G-SOLVE > P-CAL sulle P.D; ST-03: V-Window attuale con Stat Wind Manual
+        r.key(pk::F5); r.key(pk::F1); r.key(pk::F1);
+        setChoice(r, st, "Data", 1);
+        T("ST-01 campo GphColor", fieldIndex(st, "GphColor") >= 0);
+        setChoice(r, st, "GphColor", 1);
+        r.key(pk::F6); r.settle();
+        T("ST-01 colore", st->screen() == StatisticsApp::Screen::DistGraph && st->distributionGraph().color == 1 && colorPixels(graphview::lineColor(1)) > 200);
+        r.key(pk::F7); r.key(pk::F5); r.key(pk::F1);
+        r.enter("0"); redraw(r);
+        T("ST-02 P-CAL", !r.error() && st->distributionGraph().pcal && near(ws.memory.recall('P'), 0.3989422804014327, 1e-15) && ws.memory.recall('X') == 0);
+        r.type("1"); r.key(pk::Enter);                                             // una cifra ripropone la richiesta
+        T("ST-02 di nuovo", near(ws.memory.recall('P'), 0.24197072451914337, 1e-15) && ws.memory.recall('X') == 1);
+        r.key(pk::Esc);
+        T("ST-02 EXIT toglie i valori", !st->distributionGraph().pcal && st->screen() == StatisticsApp::Screen::DistGraph);
+        r.key(pk::Esc); r.key(pk::Esc);
+        ws.statistics.statWindManual = true;
+        const ViewWindow keepView = ws.view;
+        ws.view.xmin = -2; ws.view.xmax = 5; ws.view.ymin = -0.1; ws.view.ymax = 0.6;
+        r.key(pk::F6); r.settle();
+        T("ST-03 Stat Wind Manual", st->distributionGraph().window && st->distributionGraph().xmin == -2 && st->distributionGraph().ymax == 0.6);
+        ws.statistics.statWindManual = false; ws.view = keepView;
+        r.key(pk::Esc); r.key(pk::Esc); r.key(pk::Esc);
+        T("ST-07 Poisson con \xCE\xBB", std::string(dist::paramSpecs({dist::Family::Poisson, dist::Func::CD})[2].label) == "\xCE\xBB");
         // D11: 999 inverse della t in lista, AC a meta'
         std::vector<double> areas(999);
         for (int i = 0; i < 999; ++i) areas[static_cast<std::size_t>(i)] = 0.001 + 0.998 * i / 998.0;

@@ -1,4 +1,4 @@
-# Roadmap — dopo la v1.31.0
+# Roadmap — dopo la v1.32.0
 
 **Piano dalla v1.17.0** ([reports/ANALISI_FONTI_v1.17.0.md](reports/ANALISI_FONTI_v1.17.0.md)):
 la v1.17.0 è la **base di tutte le modalità** (ogni modalità del registro si
@@ -29,9 +29,9 @@ budget, relay, documentazione) e un solo commit su `main`.
 | v1.28.0 | **Financial** (cap. 7; fatta, PR #12 unita in `8ea7717`, tag `v1.28.0`) | menu a due schermate, SET UP (Payment, Date Mode 365/360, Periods/YR., Graph Color), Simple, Compound, Cash Flow su List n, Amortization, Conversion, Cost/Sel/Margin, Days con 360 giorni, Depreciation SL/FP/SYD/DB con TABLE, Bond PRC/YLD con MEMO, GRAPH con TRACE e FORMAT, OPTN › FINANCE e VARS › FINANCE, Bond_PRC/Bond_YLD e comandi di SET UP in Run-Matrix e Program, `.pcfin` e sezione `0x010B` v2 → Available, [reports/ANALISI_FONTI_v1.28.0.md](reports/ANALISI_FONTI_v1.28.0.md) | Plus |
 | v1.29.0 | **Spreadsheet** (cap. 9; fatta, PR #13 dal branch `claude/inspiring-dirac-tenqdj` unita in `0f980cf`, tag `v1.29.0`) | costanti, testi e formule come nel manuale, GRAB, CLIP, JUMP, SEQ, FILL, SORT, INSERT, DELETE, CLEAR, CellIf…CellProd, FORMAT, CONDIT, GRAPH e CALC con le schermate di Statistics e Color Link, STORE e RECALL, CSV, Auto Save sulla microSD, striscia, S-SHEET in MEMORY, STORE › S-SHT in Geometry, `.pcsheet` e sezione `0x0103` v2 → Available, [reports/ANALISI_FONTI_v1.29.0.md](reports/ANALISI_FONTI_v1.29.0.md) | Plus |
 | v1.30.0 | **Picture Plot** (cap. 15; fatta, PR #15 dal branch `claude/wizardly-johnson-yinzzg` unita in `b4b5bdf`, tag `v1.30.0`) | immagini e flipbook `.pcbook` con la lista dei file e MAKE, Plot con un punto per fotogramma, UNDO, EDIT, PLAY, Plot List con il tempo T, STORE e RECALL, AXTRANS T-Y/T-X, regressioni e Y=f(x) sopra l'immagine con le schermate di Graph (`GraphHost`) e Statistics, Fade I/O, SET UP, file compagno `.pcplot` v2, sezione `0x0111` v2, PICTPLOT in MEMORY, `tools/pict_tool.py` → Available, [reports/ANALISI_FONTI_v1.30.0.md](reports/ANALISI_FONTI_v1.30.0.md) | Plus |
-| v1.31.0 | **Memory, System e Link** (cap. 11–13; fatta, branch `claude/dreamy-volta-qo3jgl`) | memoria principale voce per voce e file `.pcmem`, STRGMEM, BACKUP, OPT; risparmio energetico, lingua, RESET, nome utente; Link v2, due PicoCalc con un cavo USB-C – USB-C, disco USB con `@MainMem`, schermo dal vivo, CAPTURE ovunque, Examination → Available, [reports/ANALISI_FONTI_v1.31.0.md](reports/ANALISI_FONTI_v1.31.0.md) | Plus |
-| **v1.32.0** | Distribution (cap. 18) | dalla Base della v1.18.0: schermo diviso dal vivo, limiti sul grafico, tabella, strisce | Plus |
-| v1.33.0 | chiusura: revisione completa e recap | | entrambe |
+| v1.31.0 | **Memory, System e Link** (cap. 11–13; fatta, PR #17 dal branch `claude/dreamy-volta-qo3jgl` unita in `58a7eeb`, tag `v1.31.0`) | memoria principale voce per voce e file `.pcmem`, STRGMEM, BACKUP, OPT; risparmio energetico, lingua, RESET, nome utente; Link v2, due PicoCalc con un cavo USB-C – USB-C, disco USB con `@MainMem`, schermo dal vivo, CAPTURE ovunque, Examination → Available, [reports/ANALISI_FONTI_v1.31.0.md](reports/ANALISI_FONTI_v1.31.0.md) | Plus |
+| v1.32.0 | **Distribution** (cap. 18; fatta, branch `claude/tender-planck-o9p9jt`, PR #18 da unire, tag con la conferma del proprietario) | otto distribuzioni con Tail, grafico con ricalcolo e inversa, colori, sfondo, PICTURE, Fade I/O; estensioni: anteprima, LIMIT, TABLE, striscia; Statistics › DIST con GphColor, P-CAL, L.List e WARNING; sezione `0x0117` v2; **motore delle distribuzioni corretto sulle due schede** → Available, [reports/ANALISI_FONTI_v1.32.0.md](reports/ANALISI_FONTI_v1.32.0.md) | Plus (motore: entrambe) |
+| **v1.33.0** | chiusura: revisione completa e recap | proposta: rilettura dell'intera tabella di parità con la **guida 3.60** (le analisi fino alla v1.31.0 usano la 3.00 in italiano; per Statistics › DIST erano sfuggite sette voci), pulizia dei documenti, recap; punti di partenza in `CONTINUE.md` §2.0 | entrambe |
 
 La v1.18.0 (Statistics), la v1.19.0 (Geometry), la v1.20.0 (Program in C,
 C++ e C#), la v1.21.0 (Java, Program **Available**), la v1.22.0 (Python
@@ -71,7 +71,8 @@ Available ([reports/SVILUPPO_v1.30.0.md](reports/SVILUPPO_v1.30.0.md)), sul
 branch `claude/wizardly-johnson-yinzzg` (base `main` = `990d88f`), unita
 con la PR #15 (`b4b5bdf`), tag `v1.30.0`. La **v1.31.0** porta Memory, System e Link alla
 parità ([reports/SVILUPPO_v1.31.0.md](reports/SVILUPPO_v1.31.0.md)), sul branch
-`claude/dreamy-volta-qo3jgl` (base `main` = `b4b5bdf`).
+`claude/dreamy-volta-qo3jgl` (base `main` = `b4b5bdf`), unita con la PR #17
+(`58a7eeb`), tag `v1.31.0`.
 
 **Budget della Plus nella v1.31.0**: immagine di **4 572 080 B** (+266 120 B sulla
 v1.30.0), restano **9 568 950 B** nel budget del 90 %.
@@ -148,8 +149,7 @@ tale: le tabelle sotto elencano ciò che manca. Fanno eccezione **Run-Matrix**
 **3D Graph** (dalla v1.14.0, [reports/SVILUPPO_v1.14.0.md](reports/SVILUPPO_v1.14.0.md))
 ed **eActivity** (dalla v1.16.0, [reports/SVILUPPO_v1.16.0.md](reports/SVILUPPO_v1.16.0.md)),
 con ogni voce della tabella di parità presente o documentata come differenza
-inevitabile; dopo sono arrivate alla parità, sulla Plus, anche Program, Python, Graph e Table, Recursion, Dyna Graph, Conic Graphs, Financial, Spreadsheet, Picture Plot (v1.30.0), **Memory, System e Link** (v1.31.0). Distribution è ancora **Base**: si usa, ma la
-parità non c'è ancora ([reports/SVILUPPO_v1.17.0.md](reports/SVILUPPO_v1.17.0.md)). Il documento storico
+inevitabile; dopo sono arrivate alla parità, sulla Plus, anche Program, Python, Graph e Table, Recursion, Dyna Graph, Conic Graphs, Financial, Spreadsheet, Picture Plot (v1.30.0), **Memory, System e Link** (v1.31.0) e **Distribution** (v1.32.0): nessuna modalità è più **Base**. Il documento storico
 `archive/CG50_PARITY_ROADMAP.md` descrive gli obiettivi delle versioni precedenti.
 La v1.9.0 ha unito la v1.8.0 al supporto del Pimoroni Pico Plus 2 W
 ([reports/CONSOLIDAMENTO_v1.9.0.md](reports/CONSOLIDAMENTO_v1.9.0.md)); la
@@ -210,9 +210,9 @@ Run-Matrix con l'editor MAT/VCT e quattro voci del Punto 3. Restano, in ordine:
 | # | Voce | Note |
 |---|---|---|
 | 0 | **Esito del collaudo fisico** della v1.13.1 sulla Pico Plus 2 W | procedure [HARDWARE_TEST_v1.13.1.md](HARDWARE_TEST_v1.13.1.md), [HARDWARE_TEST_v1.13.0.md](HARDWARE_TEST_v1.13.0.md), [HARDWARE_TEST_v1.12.0.md](HARDWARE_TEST_v1.12.0.md), [HARDWARE_TEST_v1.11.0.md](HARDWARE_TEST_v1.11.0.md), [HARDWARE_TEST_v1.10.0.md](HARDWARE_TEST_v1.10.0.md), [HARDWARE_TEST_v1.9.0.md](HARDWARE_TEST_v1.9.0.md) e [HARDWARE_TEST_v1.8.0.md](HARDWARE_TEST_v1.8.0.md); correggere i KO prima del resto e aggiornare a TESTED ON HARDWARE solo le voci provate |
-| 1 | Dual Screen G+G (COPY, SWAP), GtoT e T+G, Graph to Table | `graph::Viewport` accetta già un'area diversa da 320×282 |
-| 2 | Dyna Graph, Recursion, Conic Graphs | sul servizio GraphCore (`sampleStep`, `Viewport`, G-Solve, `table_model` per le tabelle delle successioni); i dati (D Start/End/pitch, an+1, a0, R Start/End) sono nel workspace dalla v1.13.0 e i comandi DrawDyna/DrawR/DrawWeb li disegnano già |
-| 3 | FORMAT durante lo SKETCH | piccolo completamento di GRAPH (i suffissi angolari °/ʳ/ᵍ sono fatti nella v1.13.0) |
+| 1 | Dual Screen G+G (COPY, SWAP), GtoT e T+G, Graph to Table | **fatti nella v1.22.1** (Plus) |
+| 2 | Dyna Graph, Recursion, Conic Graphs | **fatti** (v1.26.0, v1.24.0, v1.27.0; Plus) |
+| 3 | FORMAT durante lo SKETCH | **fatto nella v1.22.1** (Plus; i suffissi angolari °/ʳ/ᵍ sono fatti nella v1.13.0) |
 | 4 | Completamenti di matrici e liste | **fatti nella v1.10.0 e nella v1.11.0**: matrici/vettori/liste nel parser, editor MAT/VCT, List 1–26 e sottonomi, CSV, MatAns/ListAns, celle esatte e complesse; **v1.13.0**: List File 1–6, `List "nome"` nei calcoli, RanList#/RanSamp# e tutte le funzioni di lista |
 | 5 | Punto 3: Natural V.P.A.M. ↔ formato lineare | **fatto** (v1.10.0–v1.13.0), dettaglio sotto |
 
@@ -258,10 +258,10 @@ Stato e progetto di ogni modalità in [APPLICATIONS_ARCHITECTURE.md](APPLICATION
 
 | Modalità | Contenuto da realizzare |
 |---|---|
-| Statistics | **parità completata nella v1.18.0** sulla Plus ([STATISTICS.md](STATISTICS.md)); il Pico 2 W congelato resta alla v1.16.0. Differenze inevitabili: frequenze intere, Sin/Logistic con un metodo iterativo proprio, ANOVA a due vie bilanciata |
-| Distribution | **Base dalla v1.18.0** (solo Plus, [DISTRIBUTION.md](DISTRIBUTION.md)): mancano lo schermo diviso dal vivo, i limiti sul grafico, la tabella, le strisce |
-| Graph | Dual Screen G+G/GtoT, Graph to Table, FORMAT nello SKETCH (i comandi grafici di Run-Matrix sono completi dalla v1.13.0) (dettaglio in [GRAPH_PARITY.md](GRAPH_PARITY.md)) |
-| Table | Dual Screen T+G (LISTMEM con 999 elementi già sulla Plus; 255 sul Pico 2 W) |
+| Statistics | **parità completata nella v1.18.0** sulla Plus ([STATISTICS.md](STATISTICS.md)), DIST completato nella v1.32.0 con la guida 3.60 (ST-01…ST-07); il resto del capitolo 6 va riletto con la 3.60 (v1.33.0). Il Pico 2 W congelato resta alla v1.16.0. Differenze inevitabili: frequenze intere, Sin/Logistic con un metodo iterativo proprio, ANOVA a due vie bilanciata |
+| Distribution | **parità completata nella v1.32.0** sulla Plus ([DISTRIBUTION.md](DISTRIBUTION.md), DS-01…DS-81); differenze inevitabili D1–D7 di [reports/ANALISI_FONTI_v1.32.0.md](reports/ANALISI_FONTI_v1.32.0.md); voci V1–V11 da confermare con una fx-CG50 |
+| Graph | **parità completata nella v1.22.1** sulla Plus ([GRAPH_PARITY.md](GRAPH_PARITY.md)): Dual Screen G+G e GtoT con COPY e SWAP, Graph to Table, FORMAT nello SKETCH; i comandi grafici di Run-Matrix sono completi dalla v1.13.0. Il Pico 2 W congelato resta senza Dual Screen |
+| Table | **parità completata nella v1.22.1** sulla Plus ([TABLE.md](TABLE.md)): Dual Screen T+G con i due riquadri, LISTMEM con 999 elementi. Il Pico 2 W congelato resta senza Dual Screen e a 255 elementi |
 | Equation | **parità completata nella v1.12.0** ([EQUATION.md](EQUATION.md)); restano come estensioni: interfaccia per i sistemi di disequazioni; forme esatte di quozienti complessi (`1/(1+i)`) e delle radici cubiche |
 | Recursion | **parità completata nella v1.24.0** sulla Plus ([RECURSION.md](RECURSION.md)); estensione: giudizio scritto della ragnatela; Dual Screen T+G in alto e in basso come Graph e Table |
 | Dyna Graph | **parità completata nella v1.26.0** sulla Plus ([DYNA_GRAPH.md](DYNA_GRAPH.md)); differenze inevitabili D1–D7 di [reports/ANALISI_FONTI_v1.26.0.md](reports/ANALISI_FONTI_v1.26.0.md) (schermo, tasti, al più 100 grafici, pause a tempo, DYNA MEM nel record e nel `.pcdyna`, lettere R T X Y E I non coefficienti) |

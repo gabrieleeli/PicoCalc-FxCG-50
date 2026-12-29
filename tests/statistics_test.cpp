@@ -289,7 +289,9 @@ void plusEngine() {
         CHECK_THROWS(run(Family::Normal, Func::CD, {2, 1, 1, 0}));                       // Lower > Upper
         // Trovato dal fuzzing (fuzz_stats): InvN Right con un'area minuscola calcolava 1 - Area = 1.
         { const double x = run(Family::Normal, Func::Inv, {1e-300, 1, 0}, Tail::Right).main; CHECK(std::isfinite(x) && x > 37 && x < 37.1); }
-        CHECK_THROWS_AS(run(Family::F, Func::CD, {30, 31, 27, 1e300}), fx::MathError);      // fuzz_stats: NaN -> Math ERROR
+        // Trovato da fuzz_stats: con d:df = 1E300 usciva NaN (fino alla v1.31.0 Math ERROR); il motore
+        // della v1.32.0 calcola il valore giusto, la coda del chi^2: P(27*30 <= chi^2(27) <= 27*31).
+        { const double v = run(Family::F, Func::CD, {30, 31, 27, 1e300}).main; CHECK(std::abs(v / 3.050480637975677e-153 - 1) < 1e-10); }
         // D09: ingresso List (Npd; Bcd con U.List e Lower 0; InvT) come ListTask a passi
         Input in; in.values = {0, 1.7, 0.5};
         auto l = computeList({Family::Normal, Func::PD}, in, {-1.0, 0.0, 0.5, 2.0, 3.5});

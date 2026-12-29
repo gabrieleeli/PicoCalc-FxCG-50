@@ -51,7 +51,7 @@ void mainItems() {
     const auto n = names(*w);
     for (const char* s : {"3DGRAPH", "3DGMEM 7", "3DVWIN 2", "ALPHA MEM", "CONICS", "DYNA MEM", "EQUATION", "F-MEM 4", "G-MEM 5", "@IMAGE", "LIST 1", "LIST 26", "LIST Ans", "LISTFILE 1",
                           "LISTFILE 3", "MAT A", "MAT Z", "MAT Ans", "VCT B", "VCT Ans", "PICTPLOT", "PROGRAM", "RECURSION", "_SETTING", "CONTI", "SETUP", "STAT", "STRING 20", "SYSTEM",
-                          "TABLE", "FINANCE", "V-WIN 3", "Y=DATA", "EACT", "DISTRIB", "CONVERT", "PYTHON", "AI CHAT"})
+                          "TABLE", "FINANCE", "V-WIN 3", "Y=DATA", "EACT", "DIST", "CONVERT", "PYTHON", "AI CHAT"})
         CHECK(has(n, s));
     CHECK(!has(n, "MAT B") && !has(n, "LIST 2") && !has(n, "V-WIN 1"));
     std::size_t sum = 0;
@@ -184,14 +184,46 @@ void itemVwin() { roundTrip(Kind::VWindow, 2, "V-WIN 3", false); }
 void itemYData() { roundTrip(Kind::YData, 0, "Y=DATA", false); }
 void itemExtras() {
     roundTrip(Kind::EActivity, 0, "EACT", true);
-    roundTrip(Kind::Distribution, 0, "DISTRIB", true);
+    roundTrip(Kind::Distribution, 0, "DIST", false);
     roundTrip(Kind::Conversion, 0, "CONVERT", true);
     roundTrip(Kind::Python, 0, "PYTHON", true);
     roundTrip(Kind::AiChat, 0, "AI CHAT", true);
 }
+// v1.32.0: la voce si chiama DIST, con «No» (11-3), subito dopo CONICS; quella della v1.31.0
+// (DISTRIB, sezione v1) si legge ancora, da un .pcmem e da un file di @MainMem.
+void itemDist() {
+    const auto& k = mainmem::kinds();
+    std::size_t at = 0;
+    while (at < k.size() && k[at].kind != Kind::Distribution) ++at;
+    CHECK(at > 0 && at < k.size() && std::string(k[at - 1].label) == "CONICS" && std::string(k[at].label) == "DIST" && !k[at].overwrite && std::string(k[at].file) == "DIST");
+}
+void oldDistrib() {
+    mainmem::Item i;
+    CHECK(mainmem::itemFromFile("ROOT", "DISTRIB", i) && i.kind == Kind::Distribution);
+    CHECK(mainmem::itemFromFile("ROOT", "DIST", i) && i.kind == Kind::Distribution);
+    CHECK(!mainmem::itemFromFile("VMEM", "DISTRIB", i));
+    // La voce com'era scritta dalla v1.31.0: la stessa codifica con la sezione 0x0117 versione 1.
+    const auto w = fixture::filled();
+    std::vector<std::uint8_t> now = mainmem::encode(*w, {Kind::Distribution, 0}), v2, v1;
+    dmode::encode(w->distribution, v2);
+    dmode::encodeV1(w->distribution, v1);
+    const auto body = std::search(now.begin(), now.end(), v2.begin(), v2.end());
+    CHECK(body != now.end());
+    if (body == now.end()) return;
+    std::vector<std::uint8_t> old(now.begin(), body);
+    CHECK(old.size() >= 6);
+    // ... id u16, versione u16, lunghezza u32
+    const std::size_t n = old.size();
+    old[n - 6] = 1; old[n - 5] = 0;
+    for (int b = 0; b < 4; ++b) old[n - 4 + static_cast<std::size_t>(b)] = static_cast<std::uint8_t>(v1.size() >> (8 * b));
+    old.insert(old.end(), v1.begin(), v1.end());
+    Workspace back;
+    CHECK(mainmem::decode(back, {Kind::Distribution, 0}, 1, old.data(), old.size()) == Result::Ok);
+    CHECK(back.distribution.kind == w->distribution.kind && back.distribution.params == w->distribution.params);
+}
 void overwriteTable() {
     // La colonna del manuale, voce per voce, in un solo posto.
-    const std::vector<std::string> yes = {"3DGMEM", "DYNA MEM", "G-MEM", "@IMAGE", "LIST", "LISTFILE", "MAT", "VCT", "PICTPLOT", "PROGRAM", "S-SHEET", "EACT", "DISTRIB", "CONVERT", "PYTHON", "AI CHAT"};
+    const std::vector<std::string> yes = {"3DGMEM", "DYNA MEM", "G-MEM", "@IMAGE", "LIST", "LISTFILE", "MAT", "VCT", "PICTPLOT", "PROGRAM", "S-SHEET", "EACT", "CONVERT", "PYTHON", "AI CHAT"};
     std::vector<std::string> found;
     for (const auto& k : mainmem::kinds()) if (k.overwrite) found.push_back(k.label);
     CHECK(found == yes);
@@ -512,7 +544,7 @@ int main() {
     mainItems(); freeText(); smemPath(); shortNames(); folderLimit(); levels(); displayName(); fileKinds();
     item3dGraph(); item3dGmem(); item3dVwin(); itemAlpha(); itemConics(); itemDyna(); itemEquation(); itemFmem(); itemGmem(); itemGeometry(); itemList(); itemListFile();
     itemMatrix(); itemVector(); itemPictPlot(); itemProgram(); itemRecursion(); itemSheet(); itemSetup(); itemStat(); itemString(); itemSystem(); itemTable(); itemFinance();
-    itemVwin(); itemYData(); itemExtras(); overwriteTable(); eraseEach();
+    itemVwin(); itemYData(); itemExtras(); itemDist(); oldDistrib(); overwriteTable(); eraseEach();
     folderName(); reservedFolders(); previewScale(); selection(); selectionTree(); selectionPartial();
     memoryFile(); copyPlan(); copyDecisions(); batteryGate(); memoryFull(); tooMuchData(); damagedFile(); newerItem();
     removeTree(); searchPrefix(); backupFile(); backupSecrets(); recordKeepsPixelProbe(); backupDamaged(); optimizePlan(); autoOptimize(); errorNames();

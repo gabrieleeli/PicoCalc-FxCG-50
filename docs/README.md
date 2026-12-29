@@ -1,9 +1,14 @@
 # Documentazione
 
-## Documenti attuali (v1.31.0)
+## Documenti attuali (v1.32.0)
 
 | Documento | Contenuto |
 |---|---|
+| [reports/ANALISI_FONTI_v1.32.0.md](reports/ANALISI_FONTI_v1.32.0.md) | v1.32.0: Distribution, voci DS-01…DS-81 dal capitolo 18 della guida 3.60, estensioni EX, lacune ST di Statistics › DIST, difetti N1–N7 misurati, decisioni, voci V1–V11, risposte D-1…D-7 |
+| [reports/SVILUPPO_v1.32.0.md](reports/SVILUPPO_v1.32.0.md) | v1.32.0: che cosa cambia e dove, copertura, precisione, errori con i test, firmware e memoria, cancello |
+| [DISTRIBUTION.md](DISTRIBUTION.md) | v1.32.0 (Plus): guida di Distribution alla parità |
+| [HARDWARE_TEST_v1.32.0.md](HARDWARE_TEST_v1.32.0.md) | collaudo della v1.32.0: Distribution, tempi, motore numerico sulle due schede, confronto con una fx-CG50 (HW-583…HW-606) |
+| [releases/v1.32.0.md](releases/v1.32.0.md) | note di rilascio della v1.32.0 |
 | [reports/ANALISI_FONTI_v1.31.0.md](reports/ANALISI_FONTI_v1.31.0.md) | v1.31.0: Memory, System e Link, voci MEM-01…MEM-77, SYS-01…SYS-35, LNK-01…LNK-68 (anche Examination), decisioni Q1–Q23, differenze D1–D13, formati, risposte del proprietario D-1…D-9 |
 | [reports/SVILUPPO_v1.31.0.md](reports/SVILUPPO_v1.31.0.md) | v1.31.0: che cosa cambia e dove, copertura delle 180 voci con i test, errori con i test, firmware e memoria, cancello |
 | [MEMORY.md](MEMORY.md) · [SYSTEM.md](SYSTEM.md) · [LINK.md](LINK.md) | v1.31.0 (Plus): guide di Memory, System e Link alla parità, con il disco USB, due PicoCalc, `tools/picocalc_link.py` ed Examination |
@@ -68,7 +73,7 @@
 | [HARDWARE_TEST_v1.19.0.md](HARDWARE_TEST_v1.19.0.md) | collaudo della v1.19.0: Geometry sul dispositivo (risolutore, animazioni, 1 000 oggetti, file v1/v2, ritorno alla v1.18.0), Pico 2 W invariato (HW-272…HW-295) |
 | [reports/ANALISI_FONTI_v1.18.0.md](reports/ANALISI_FONTI_v1.18.0.md) | v1.18.0: tabella di parità del capitolo 6 voce per voce (stato, cosa manca, test previsto), progetto di Distribution Base, verifica numerica indipendente con le tolleranze, domande e risposte prima del codice |
 | [reports/SVILUPPO_v1.18.0.md](reports/SVILUPPO_v1.18.0.md) | v1.18.0: tabella di parità finale, nucleo e controller, Distribution, errori trovati (fuzzing), test, simulatore, firmware, cancello |
-| [STATISTICS.md](STATISTICS.md) · [DISTRIBUTION.md](DISTRIBUTION.md) | guide di Statistics (parità con il capitolo 6, Plus) e di Distribution (Base, Plus) |
+| [STATISTICS.md](STATISTICS.md) · [DISTRIBUTION.md](DISTRIBUTION.md) | guide di Statistics (parità con il capitolo 6, Plus) e di Distribution |
 | [HARDWARE_TEST_v1.18.0.md](HARDWARE_TEST_v1.18.0.md) | collaudo della v1.18.0: editor, grafici, regressioni (tempi di Sin/Logistic), TEST/INTR/DIST, VARS, Distribution, record, Pico 2 W invariato (HW-246…HW-271) |
 | [reports/ANALISI_FONTI_v1.17.0.md](reports/ANALISI_FONTI_v1.17.0.md) | v1.17.0: fonti, fondamenta riusate, stato Base, casi d'inizializzazione C1–C7 e controlli K1–K6, progetto delle dieci modalità Base e del record v12, domande e risposte prima del codice |
 | [reports/SVILUPPO_v1.17.0.md](reports/SVILUPPO_v1.17.0.md) | v1.17.0: fase 1 (inizializzazione di tutte le modalità, errori trovati), fase 2 (dieci modalità Base, cosa manca alla parità), differenze, test, fuzzing, simulatore, firmware e flash per modalità, cancello |

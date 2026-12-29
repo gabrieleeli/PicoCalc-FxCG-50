@@ -118,7 +118,7 @@ void translationsComplete() {
         return out;
     };
     std::size_t found = 0;
-    for (const char* f : {"memory_plus_app", "system_plus_app", "link_app", "memory_browser", "plus_services", "widgets", "mode_shell"}) {
+    for (const char* f : {"memory_plus_app", "system_plus_app", "link_app", "memory_browser", "plus_services", "widgets", "mode_shell", "graph_pictures", "distribution_app", "distribution_view"}) {
         std::ifstream in(std::string(FXAI_SOURCE_ROOT) + "/src/apps/" + f + ".cpp");
         std::stringstream ss; ss << in.rdbuf();
         const std::string src = ss.str();

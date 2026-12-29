@@ -78,8 +78,8 @@ void mainList(Rig& r) {
     r.key(pk::F1);
     const auto p = P(r);
     // I gruppi una volta sola, le altre voci da sole, nell'ordine della tabella.
-    const std::vector<std::string> want = {"@3DGRAPH", "ALPHA MEM", "CONICS", "DYNA MEM", "EQUATION", "F-MEM", "G-MEM", "@GEOM", "LISTFILE", "MAT_VCT", "@PICTPLT", "PROGRAM", "RECURSION", "S-SHEET",
-                                           "SETUP", "STAT", "STRING", "SYSTEM", "TABLE", "FINANCE", "V-WIN", "Y=DATA", "EACT", "DISTRIB", "CONVERT", "PYTHON", "AI CHAT"};
+    const std::vector<std::string> want = {"@3DGRAPH", "ALPHA MEM", "CONICS", "DIST", "DYNA MEM", "EQUATION", "F-MEM", "G-MEM", "@GEOM", "LISTFILE", "MAT_VCT", "@PICTPLT", "PROGRAM", "RECURSION", "S-SHEET",
+                                           "SETUP", "STAT", "STRING", "SYSTEM", "TABLE", "FINANCE", "V-WIN", "Y=DATA", "EACT", "CONVERT", "PYTHON", "AI CHAT"};
     CHECK(p.lines == want && p.selected == 0);
     r.key(pk::Up);
     CHECK(P(r).selected == static_cast<int>(want.size()) - 1);
