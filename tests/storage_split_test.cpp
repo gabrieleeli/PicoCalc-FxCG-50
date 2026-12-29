@@ -111,7 +111,8 @@ int main() {
             r.type(std::string(1, static_cast<char>(*k | 0x20)));
             const AppId id = r.fw.apps().activeId();
             r.fw.draw(board::graphics());
-            const bool fileList = id == AppId::EActivity || id == AppId::Program || id == AppId::Python;
+            // v1.30.0: Picture Plot apre la lista delle immagini al primo ingresso (manuale 15-5)
+            const bool fileList = id == AppId::EActivity || id == AppId::Program || id == AppId::Python || id == AppId::PicturePlot;
             if (id != AppId::MainMenu && !fileList)
                 ::testutil::report(counting.ops == 0, "apertura senza la SD", __FILE__, __LINE__, appInfo(id).name);
             r.closeError();

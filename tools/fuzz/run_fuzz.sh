@@ -5,7 +5,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 B="$(cd "${1:?cartella di build}" && pwd)"; T="${2:-300}"
-C="$B/corpus"; mkdir -p "$C"/{expr,ws,csv,pcg,eq,ui,g3d,tf,te,prog,ea,sheet,link,modes,py,stats,geo,sheetui,c,cpp,cs,java,libjson,http,cstore,conv,dual,oldf,rec,dyna,conic,fin}
+C="$B/corpus"; mkdir -p "$C"/{expr,ws,csv,pcg,eq,ui,g3d,tf,te,prog,ea,sheet,link,modes,py,stats,geo,sheetui,c,cpp,cs,java,libjson,http,cstore,conv,dual,oldf,rec,dyna,conic,fin,pp}
 "$B/gen_seeds" "$C"
 # Espressioni dalle stringhe dei test (primo byte: modo 0 = Comp).
 grep -ohE '"[^"\\]{2,80}"' "$ROOT"/tests/*_test.cpp | sort -u | head -3000 | sed 's/^"//; s/"$//' |
@@ -68,6 +68,7 @@ printf 'import sys; sys.path.append("/lib/fraz"); import fraz\n' > "$C/py/line" 
 for f in "$ROOT"/tests/fixtures/fuzz/fuzz_python_*; do if [ -f "$f" ]; then cp "$f" "$C/py/"; fi; done   # v1.22.0: casi gia' trovati
 [ -x "$B/fuzz_sheet" ] && run fuzz_sheet sheet 4000
 [ -x "$B/fuzz_sheetui" ] && run fuzz_sheetui sheetui 400
+[ -x "$B/fuzz_pictplot" ] && run fuzz_pictplot pp 4000     # v1.30.0: formati (primo byte < 0x40) e tasti di Picture Plot
 [ -x "$B/fuzz_link" ] && run fuzz_link link 8000
 [ -x "$B/fuzz_modes" ] && run fuzz_modes modes 6000
 [ -x "$B/fuzz_python" ] && run fuzz_python py 2000

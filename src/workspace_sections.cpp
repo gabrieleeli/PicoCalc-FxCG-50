@@ -258,7 +258,13 @@ const SectionCodec kCodecs[] = {
     FXAI_MODE_CODEC(geo, geometry, Geometry),
 #endif
 #if FXAI_MODE_PICTUREPLOT
-    FXAI_MODE_CODEC(pplot, pictplot, PicturePlot),
+    // v1.30.0: sezione 0x0111 v2 (immagine aperta, punti con il colore, tempo T, Fade, impostazioni,
+    // regressioni, AXTRANS; la v1 della v1.17.0 si legge: il primo byte dei dati dice la versione).
+    // Con la versione 2 nel record la v1.29.0 conserva la sezione senza leggerla.
+    {modeId(app::AppId::PicturePlot), pplot::SectionVersion, [](const Workspace& ws) { pplot::State d; pplot::reset(d); return !(ws.pictplot == d); },
+     [](const Workspace& ws, std::vector<std::uint8_t>& out) { pplot::encode(ws.pictplot, out); },
+     [](Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) { return pplot::decode(ws.pictplot, d, n); },
+     [](Workspace& ws) { pplot::reset(ws.pictplot); }},
 #endif
 #if FXAI_SERVICE_UNITS
     {ConversionId, 1, convPresent, convEncode, convDecode, convReset},   // v1.22.1: 0x0113

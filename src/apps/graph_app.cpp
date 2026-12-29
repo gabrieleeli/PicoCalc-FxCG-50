@@ -10,6 +10,14 @@
 #include <cstdio>
 #include <new>
 
+#if FXAI_MODE_PICTUREPLOT
+// v1.30.0: dentro Picture Plot gli SKETCH e il colore di SKETCH sono dell'ospite (GraphHost).
+#define FX_SKETCH(ctx) (host_ ? hostSketch_ : (ctx).ws.graph.sketch)
+#define FX_SKETCH_COLOR(ctx) sketchColor(ctx)
+#else
+#define FX_SKETCH(ctx) ((ctx).ws.graph.sketch)
+#define FX_SKETCH_COLOR(ctx) ((ctx).ws.graph.settings.plotColor)
+#endif
 namespace fx::app {
 using namespace ui::theme;
 
@@ -242,6 +250,19 @@ void GraphApp::listKey(Context& ctx, const KeyEvent& ev) {
         default: break;
         }
     }
+#if FXAI_MODE_PICTUREPLOT
+    if (host_) {
+        // DefG di Picture Plot (manuale 15-10): solo Y= (F3 «Y»), senza MODIFY, OPTN e FILE;
+        // EXIT torna alla schermata di Picture Plot.
+        switch (ev.key) {
+        case Key::F3: ctx.ws.graph.settings.funcType = GraphType::Y; changed(ctx); return;
+        case Key::F5: case Key::Optn: return;
+        case Key::F4: showMenu(Menu::Tool, "TOOL", {"STYLE \xE2\x96\xB6", "GPH-MEM \xE2\x96\xB6", "BUILT-IN \xE2\x96\xB6", "FORMAT"}); return;
+        case Key::Exit: case Key::AC: showPlot(); return;
+        default: break;
+        }
+    }
+#endif
     switch (ev.key) {
     case Key::Up: row_ = (row_ + n - 1) % n; return;
     case Key::Down: row_ = (row_ + 1) % n; return;
@@ -527,7 +548,7 @@ void GraphApp::openFormat(Context& ctx, int function, int sketchItem, int pasted
     }
     else if (sketchItem == -2) { color = sketchFormat_.color; style = sketchFormat_.style; }
     else if (pasted >= 0 && pasted < static_cast<int>(pastedFormat_.size())) { color = pastedFormat_[static_cast<std::size_t>(pasted)].first; style = pastedFormat_[static_cast<std::size_t>(pasted)].second; }
-    else if (sketchItem >= 0 && sketchItem < static_cast<int>(ctx.ws.graph.sketch.size())) { const auto& s = ctx.ws.graph.sketch[static_cast<std::size_t>(sketchItem)]; color = s.color; style = s.style; }
+    else if (sketchItem >= 0 && sketchItem < static_cast<int>(FX_SKETCH(ctx).size())) { const auto& s = FX_SKETCH(ctx)[static_cast<std::size_t>(sketchItem)]; color = s.color; style = s.style; }
     else return;
     formatFn_ = function; formatSketch_ = sketchItem; formatPasted_ = pasted;
     format_.fields = {choice("Line Style", styleNames(), static_cast<int>(style)), choice("Line Color", colorNames(), color)};
@@ -551,8 +572,8 @@ void GraphApp::formatKey(Context& ctx, const KeyEvent& ev) {
             pastedFormat_[static_cast<std::size_t>(formatPasted_)] = {color, style};
             built_ = false;
         }
-        else if (formatSketch_ >= 0 && formatSketch_ < static_cast<int>(ctx.ws.graph.sketch.size())) {
-            auto& s = ctx.ws.graph.sketch[static_cast<std::size_t>(formatSketch_)]; s.style = style; s.color = color;
+        else if (formatSketch_ >= 0 && formatSketch_ < static_cast<int>(FX_SKETCH(ctx).size())) {
+            auto& s = FX_SKETCH(ctx)[static_cast<std::size_t>(formatSketch_)]; s.style = style; s.color = color;
             ctx.markDirty(); ctx.ws.graph.projectModified = true;
         }
         screen_ = formatReturn_;
@@ -579,6 +600,9 @@ void GraphApp::startModify(Context& ctx, int plot) {
     for (int i = 0; i < static_cast<int>(plots.size()); ++i) {
         const auto& p = plots[static_cast<std::size_t>(i)];
         if (p.pasted || p.function < 0 || p.variant != 0) continue;
+#if FXAI_MODE_PICTUREPLOT
+        if (host_ && p.type != GraphType::Y) continue;            // Picture Plot: solo le Y= (15-10)
+#endif
         std::string v = graph::GraphEngine::coefficients(*p.body, p.variable);
         if (p.body2) for (char c : graph::GraphEngine::coefficients(*p.body2, p.variable)) if (v.find(c) == std::string::npos) v.push_back(c);
         if (p.bindName[0]) v.erase(std::remove(v.begin(), v.end(), static_cast<char>(std::toupper(static_cast<unsigned char>(p.bindName[0])))), v.end());
@@ -681,6 +705,14 @@ void GraphApp::menuChoice(Context& ctx, Menu menu, int c) {
     const Line line = ls[static_cast<std::size_t>(std::clamp(row_, 0, static_cast<int>(ls.size()) - 1))];
     GraphFunction& f = ctx.ws.functions[static_cast<std::size_t>(line.fn)];
     switch (menu) {
+#if FXAI_MODE_PICTUREPLOT
+    case Menu::HostColor: {
+        // SHIFT 5 FORMAT in TRACE su un punto di Picture Plot (manuale 15-18), colori nell'ordine del manuale.
+        static const std::uint8_t kOrder[] = {4, 0, 1, 3, 2, 5, 6};
+        if (host_ && tracingPoints() && c >= 0 && c < 7) { host_->recolor(ctx, hostPoint_, kOrder[c]); layerValid_ = false; }
+        return;
+    }
+#endif
     case Menu::Type:
         if (c == 4) {
             std::vector<std::string> items;
@@ -889,7 +921,11 @@ void GraphApp::confirmed(Context& ctx, Confirm c) {
     case Confirm::Overwrite: saveProject(ctx, pendingName_); return;
     case Confirm::DeleteFile: deleteFile(ctx); return;
     case Confirm::ClearSketch:
+#if FXAI_MODE_PICTUREPLOT
+        FX_SKETCH(ctx).clear(); if (!host_) ctx.ws.graph.overlay.clear(); overlay_ = pict::Image{}; overlayPath_.clear();
+#else
         ctx.ws.graph.sketch.clear(); ctx.ws.graph.overlay.clear(); overlay_ = pict::Image{}; overlayPath_.clear();
+#endif
         pasted_.clear(); pastedFormat_.clear(); marks_.clear(); changed(ctx);
         return;
     case Confirm::BgvLoad:
@@ -1042,6 +1078,13 @@ void GraphApp::drawList(Context& ctx, gfx::Canvas& c) {
         const char* keys[6] = {"TRACE", "ZOOM", "V-WIN", "SKETCH", "G-SOLV", "G\xE2\x87\x94T"};
         ui::softKeys(c, keys);
     } else {
+#if FXAI_MODE_PICTUREPLOT
+        if (host_) {
+            const char* hostKeys[6] = {"SELECT", "DELETE", "Y", "TOOL", nullptr, "DRAW"};
+            ui::softKeys(c, hostKeys);
+            return;
+        }
+#endif
         const char* keys[6] = {"SELECT", "DELETE", "TYPE", "TOOL", "MODIFY", "DRAW"};
         ui::softKeys(c, keys);
     }
@@ -1077,7 +1120,11 @@ void GraphApp::drawPopups(Context& ctx, gfx::Canvas& c) {
 
 void GraphApp::draw(Context& ctx, gfx::Canvas& c) {
     ui::clear(c);
+#if FXAI_MODE_PICTUREPLOT
+    ctx.drawStatus(c, host_ ? "PICTURE PLOT" : "GRAPH");
+#else
     ctx.drawStatus(c, "GRAPH");
+#endif
     switch (screen_) {
     case Screen::List: case Screen::Edit: drawList(ctx, c); break;
     case Screen::Plot: drawPlot(ctx, c); break;
@@ -1106,4 +1153,37 @@ void GraphApp::draw(Context& ctx, gfx::Canvas& c) {
     menu_.draw(c);
     drawPopups(ctx, c);
 }
+
+#if FXAI_MODE_PICTUREPLOT
+// ---------------------------------------------------------------- v1.30.0: dentro Picture Plot
+void GraphApp::host(Context& ctx, GraphHost* h) {
+    host_ = h;
+    built_ = false; layerValid_ = false;
+    menu_.close(); menuKind_ = Menu::None;
+    input_.ask = Ask::None; confirm_ = Confirm::None; copyTarget_ = -1;
+    background_ = pict::Image{}; backgroundPath_.clear();
+    overlay_ = pict::Image{}; overlayPath_.clear();
+    pasted_.clear(); pastedFormat_.clear(); marks_.clear();
+    shade_.clear(); shadeIntegral_ = false; fadeSlider_ = false;
+    zoomStack_.clear(); haveOriginal_ = false;
+    hostSketch_.clear(); hostPoint_ = 0;
+    screen_ = Screen::Plot; mode_ = Mode::View; action_ = Action::None;
+    (void)ctx;
+}
+void GraphApp::unhost(Context& ctx) {
+    if (!host_) return;
+    leave(ctx);
+    host_ = nullptr;
+    screen_ = Screen::List; mode_ = Mode::View;
+}
+bool GraphApp::hostIdle() const noexcept {
+    return host_ && screen_ == Screen::Plot && mode_ == Mode::View && input_.ask == Ask::None && confirm_ == Confirm::None && !menu_.open &&
+           !fadeSlider_ && copyTarget_ < 0 && !shadeIntegral_;
+}
+void GraphApp::hostList(Context& ctx) { (void)ctx; screen_ = Screen::List; mode_ = Mode::View; }
+void GraphApp::hostModify(Context& ctx) { startModify(ctx, -1); }
+void GraphApp::hostPan(Context& ctx) { ensureBuilt(ctx); startPointer(Action::Pan); }
+void GraphApp::hostPicture(Context& ctx, int choice) { ensureBuilt(ctx); menuChoice(ctx, Menu::Picture, choice == 0 ? 0 : 1); }
+int GraphApp::tracedPoint() const noexcept { return tracingPoints() && mode_ == Mode::Trace ? static_cast<int>(hostPoint_) : -1; }
+#endif
 } // namespace fx::app

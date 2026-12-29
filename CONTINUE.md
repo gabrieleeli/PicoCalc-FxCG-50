@@ -2,12 +2,20 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
+> **v1.30.0 FATTA — Picture Plot alla parità (capitolo 15), Available, solo
+> sulla Pimoroni Pico Plus 2 W.** Branch `claude/wizardly-johnson-yinzzg`,
+> base `main` = `990d88f` (v1.29.0 con i documenti della PR #14); **PR verso
+> `main` aperta**, da unire. Tag e release `v1.30.0` (e `v1.29.0`) li crea il
+> proprietario con `release.yml`. Fasi nella §2.0a; **ripresa dalla v1.31.0**
+> nella §2.0.
+>
 > **v1.29.0 FATTA — Spreadsheet alla parità (capitolo 9), Available, solo
 > sulla Pimoroni Pico Plus 2 W.** Branch `claude/inspiring-dirac-tenqdj`,
-> **unita in `main` con la PR #13** (`0f980cf`, 28 dicembre 2026). **Tag e
-> release `v1.29.0` non ancora pubblicati**: li crea il proprietario con
-> `release.yml`, azione «publish», da `main`. Prossima: **Picture Plot
-> (v1.30.0)**, punto di ripresa nella §2.0.
+> **unita in `main` con la PR #13** (`0f980cf`) e con i documenti della
+> **PR #14** (`990d88f`, 28 dicembre 2026). **Tag e release `v1.29.0` non
+> ancora pubblicati** (controllato il 28 dicembre 2026: l'ultima release è
+> `v1.28.0`): li crea il proprietario con `release.yml`, azione «publish», da
+> `main`.
 >
 > **v1.28.0 FATTA — Financial alla parità (capitolo 7), Available, solo
 > sulla Pimoroni Pico Plus 2 W.** Branch `claude/bold-planck-gk3piw`,
@@ -129,8 +137,8 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.26.0 | **Dyna Graph** (5-42…5-44): BUILT-IN, Locus, Dynamic Graph Memory → Available | **fatta** (PR #10 unita, `9f24db2`, tag `v1.26.0`) |
 | v1.27.0 | **Conic Graphs** (5-48/5-49, 5-59…5-61, Modify 5-36…5-38) sul modulo comune `fx::conicmath`: RECT, POL, PARAM, MODIFY, FORMAT, G-SOLVE per tipo → Available | **fatta** (PR #11 unita, `800b325`, tag `v1.27.0`) |
 | v1.28.0 | **Financial** (cap. 7): nove pagine, SET UP (Payment, Date Mode, Periods/YR., Graph Color), GRAPH e TRACE, Cost/Sell/Margin, Depreciation, Bond, anno di 360 giorni, funzioni di Run-Matrix e Program → Available | **fatta** (PR #12 unita, `8ea7717`, tag `v1.28.0`) |
-| v1.29.0 | **Spreadsheet** (cap. 9): celle, GRAB, CLIP, SEQ, FILL, SORT, INSERT, DELETE, CellIf…CellProd, FORMAT, CONDIT, GRAPH e CALC, STORE e RECALL, CSV, Auto Save → Available | **fatta** (PR #13 unita, `0f980cf`; tag `v1.29.0` ancora da pubblicare) |
-| **v1.30.0** | **Picture Plot** (cap. 15) alla parità → Available | **prossima** |
+| v1.29.0 | **Spreadsheet** (cap. 9): celle, GRAB, CLIP, SEQ, FILL, SORT, INSERT, DELETE, CellIf…CellProd, FORMAT, CONDIT, GRAPH e CALC, STORE e RECALL, CSV, Auto Save → Available | **fatta** (PR #13 unita, `0f980cf`, documenti con la PR #14 `990d88f`; tag `v1.29.0` ancora da pubblicare) |
+| v1.30.0 | **Picture Plot** (cap. 15) alla parità → Available | **fatta** (branch `claude/wizardly-johnson-yinzzg`, PR verso `main`) |
 | v1.31.0… | Memory/System/Link, Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
@@ -141,7 +149,7 @@ fisica; HARDWARE_TEST con numerazione continua (ultima usata: **HW-528**).
 Plus: immagine < 90 % della partizione (fino a 0xEFC000; controllo bloccante);
 dalla v1.24.0 nessun soffitto (le righe informative di
 `check_firmware_size.cmake` dicono fin dove arriva il controllo in sola
-lettura della flash vecchia). Schermate nuove dalla **435** (v1.30.0); prove su hardware dalla **HW-529**.
+lettura della flash vecchia). Schermate nuove dalla **467** (v1.31.0); prove su hardware dalla **HW-551**.
 
 ### Decisioni prese
 
@@ -282,6 +290,20 @@ lettura della flash vecchia). Schermate nuove dalla **435** (v1.30.0); prove su 
   Limiti: 1 000 oggetti con la PSRAM, 250 senza.
 
 ## 1. Stato attuale
+
+**v1.30.0** (sopra la v1.29.0, branch `claude/wizardly-johnson-yinzzg`): sulla
+**Pimoroni Pico Plus 2 W** Picture Plot è alla parità con il capitolo 15 della
+fx-CG50 ed è **Available**: lista delle immagini e dei flipbook `.pcbook` (fino
+a 30 fotogrammi) con DETAIL e MAKE, Plot con i salti 1–9, UNDO che rimette,
+fino a 999 punti o uno per fotogramma, PLAY, EDIT, colori e forme, Plot List
+con il tempo T, STORE e RECALL, AXTRANS T-Y/T-X con Cutout e P-LINK, REG con le
+schermate di Statistics, DefG e MODIFY, TRACE, ZOOM, V-WIN, SKETCH, G-SOLVE,
+PAN e PICTURE di Graph sopra l'immagine (`GraphHost`), Fade I/O, SET UP, file
+compagno `.pcplot` v2 e sezione `0x0111` v2 (le v1 lette), PICTPLOT in MEMORY;
+`tools/pict_tool.py` per le fotografie del PC. Copertura PP 112/112; Plus
+4 305 960 B (+66 240), Pico 2 W 1 957 784 B identico alla v1.29.0 salvo gli 8
+byte della versione. Rapporti: `docs/reports/ANALISI_FONTI_v1.30.0.md`,
+`docs/reports/SVILUPPO_v1.30.0.md`.
 
 **v1.29.0** (sopra la v1.28.0, branch `claude/inspiring-dirac-tenqdj`): sulla
 **Pimoroni Pico Plus 2 W** Spreadsheet è alla parità con il capitolo 9 della
@@ -430,21 +452,72 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.0 Prossima: Picture Plot (v1.30.0)
+### 2.0 Ripresa: v1.31.0 — Memory, System e Link (capitoli 11–13)
 
-La v1.29.0 è in `main` (PR #13, `0f980cf`). Prima di cominciare la v1.30.0:
+Prossima versione della proposta in `docs/ROADMAP.md` (da confermare con il
+proprietario a inizio sessione): **Memory, System e Link** (capitoli 11–13
+della fx-CG50; Link è ancora **Base** dalla v1.17.0: più file, immagini dello
+schermo), solo sulla Pimoroni Pico Plus 2 W, con lo stesso metodo: fase 0
+(stato di `main`, PR della v1.30.0 unita, CI, tag `v1.29.0` e `v1.30.0`,
+build di riferimento della v1.30.0 in un worktree separato con il Pico SDK
+2.2.0), fase 1 `docs/reports/ANALISI_FONTI_v1.31.0.md` con la tabella di
+parità prima del codice e le domande al proprietario tutte insieme, fasi 2–5
+come nella v1.30.0 (§2.0a). Schermate nuove dalla **467**, prove su hardware
+dalla **HW-551**. Il Pico 2 W resta congelato (immagine della v1.30.0 salvo
+la versione e la data).
 
-1. il proprietario pubblica tag e release `v1.29.0`: `release.yml`, azione
-   «publish», da `main`;
-2. **Picture Plot** (capitolo 15) alla parità, solo sulla Pimoroni Pico Plus 2 W,
-   da `main` con la v1.29.0: mancano fotogrammi, AXTRANS, Plot List, Fade I/O
-   ([docs/ROADMAP.md](docs/ROADMAP.md), [docs/PICTURE_PLOT.md](docs/PICTURE_PLOT.md)).
-   Fasi e metodo come nella v1.29.0: allineamento e build di riferimento,
-   `ANALISI_FONTI_v1.30.0.md` prima del codice, nucleo, controller, cancello,
-   chiusura. Il manuale si legge con `git show b527364:fx-CG50_Soft_IT.pdf`,
-   solo nello scratchpad;
-3. schermate dalla **435**, prove su hardware dalla **HW-529**; per grafici e
-   regressioni riusare `StatSource` e `stat_plot`; per i file, `AtomicWrite`.
+Note dalla v1.30.0 utili dopo:
+- `GraphHost` (`include/apps.hpp`) ospita la GraphApp vera in un'altra
+  modalità: fotogramma, punti, regressione extra, SKETCH propri; si azzera con
+  `host()` a ogni apertura di un'immagine.
+- `StatSource::drawFit` passa DRAW di una regressione all'ospite;
+  `kStatRegMenu` è la barra delle regressioni di Statistics.
+- La sezione `0x0111` va con la versione 2 nell'intestazione del record:
+  una sezione con la versione più recente la v1.29.0 la conserva senza
+  leggerla. Prova di ritorno: programma in
+  `/tmp/claude-0/.../scratchpad/compat/compat.cpp` (non nel repository),
+  compilato contro la libreria host della versione di riferimento.
+- Per i fuzzer serve `libclang-rt-18-dev` (runtime di libFuzzer).
+
+### 2.0a Stato del branch `claude/wizardly-johnson-yinzzg` (v1.30.0 fatta, PR verso `main`)
+
+Obiettivo: **Picture Plot alla parità completa** con il capitolo 15 della
+fx-CG50 → Available, solo sulla Pimoroni Pico Plus 2 W; Pico 2 W congelato
+(immagine identica alla v1.29.0 salvo i byte della versione e della data,
+simboli controllati con `arm-none-eabi-nm`, `architecture_test` con le 23
+modalità). Base `main` = `990d88f` (v1.29.0: PR #13 `0f980cf` e documenti
+della PR #14). Fonte: Guida dell'utilizzatore fx-CG50 in italiano (software
+3.00), capitolo 15 (PDF 521–538) e i rimandi (1-38, 5-5…5-12, 5-20…5-22,
+5-36…5-38, 5-50…5-54, 6-16/6-17/6-24, 10-17, 11-3…11-6, 13-5, α-11), letta
+con `git show b527364:fx-CG50_Soft_IT.pdf` solo nello scratchpad, **mai
+ricommittata**. Schermate nuove dalla **435**, prove su hardware dalla
+**HW-529**.
+
+Stato controllato nella fase 0 (28 dicembre 2026): PR #13 e #14 unite in
+`main`; CI di `main` verde sul merge della PR #13 (run 52322628697), quella
+sul merge della PR #14 (documenti) poi verde; tag e release `v1.29.0` **non
+ancora pubblicati** (ultima release `v1.28.0`).
+
+Build di riferimento della v1.29.0 (fase 0) nel worktree separato
+`/home/user/ref129` (`990d88f`, Pico SDK 2.2.0 come in `release.yml`), senza
+warning del compilatore:
+
+| Scheda | Immagine | SHA-256 dell'UF2 |
+|---|---|---|
+| Pimoroni Pico Plus 2 W | **4 239 720 B** (`__flash_binary_end` = `0x1040B168`; margine al 90 %: 9 901 310 B) | `d8773af1842f716b1b1366890dfdde6f63745814e2636d6164cca31771dfbf16` |
+| Raspberry Pi Pico 2 W | **1 957 784 B** (`0x101DDF98`, 6 119 simboli) | `6033dd862c6504a06f8d784f3426ecc91288b5985726045a67591d7ebd693a72` |
+
+Le dimensioni sono quelle di BUILD_STATUS della v1.29.0; gli SHA-256 cambiano
+perché l'immagine contiene la data di compilazione.
+
+| Fase | Che cosa | Stato |
+|---|---|---|
+| 0 | allineamento: CONTINUE.md e ROADMAP con lo stato vero (PR #13 e #14 unite, tag `v1.29.0` non pubblicato), build di riferimento | fatta |
+| 1 | `docs/reports/ANALISI_FONTI_v1.30.0.md`: tabella PP-01…PP-112, esempi X1–X10, decisioni Q1–Q25, differenze D1–D9, formati, voci da confermare V1–V8, domande D-1…D-4 con le risposte del proprietario (file compagno, `.pcbook` con MAKE, `pict_tool.py`, 999 punti) | fatta |
+| 2 | nucleo `src/picture_plot.cpp` e `src/picture_plot_file.cpp` (punti, UNDO, salti, tempo T, AXTRANS, Fade, PLAY, sezione `0x0111` v2 con la v1, compagno `.pcplot` v2 con la v1, flipbook `.pcbook` v1, MAKE), `picture_plot_test` (895 controlli + le immagini dello strumento), `tests/picture_plot_reference.py --check`, `tools/pict_tool.py` (`--self-test` in CTest) e le immagini di prova generate in `tests/sim/picture_plot_v130`; Plus 108/108 | fatta |
+| 3 | `GraphHost` in GraphApp (fotogramma con il Fade, punti nello strato dei grafici, regressione «Regression» tracciabile, TRACE sui punti con SHIFT 5 FORMAT, SKETCH propri, DefG solo Y=), `StatSource::drawFit` e `kStatRegMenu`, controller in tre sorgenti (`src/apps/picture_plot_{app,list,axtrans}.cpp`, stato in `picture_plot_ui.hpp`), MEMORY PICTPLOT, registro **Available**; `picture_plot_flow_test` (1 545 controlli, un caso per voce), `tests/sim/picture_plot_v130.txt` (435–466); rifatte per un cambiamento voluto 105, 351, 432 (MEMORY con PICTPLOT), 145 (Picture Plot alla parità, `base_v117.txt` adattato), 172 (menu senza il triangolo); Plus 109/109, Pico 2 W 55/55 | fatta |
+| 4 | cancello: Plus 109/109, Pico 2 W 55/55, anche ASan/UBSan e TSan (nessun rapporto); fuzzing ≥ 300 s senza artefatti sul codice finale: `fuzz_pictplot` nuovo 1 508 e 1 769 esecuzioni (308 s, 317 s), `fuzz_modes` 4 360 693 (306 s; il giro prima aveva trovato E1), `fuzz_workspace` 1 192 193 (304 s), `fuzz_eactivity` 1 329 (309 s) e 3 752 232 sui soli documenti (303 s), `fuzz_ui` 10 974 (307 s), `fuzz_dual` 14 192 (318 s), `fuzz_stats` 1 493 783 (308 s), `fuzz_sheetui` 10 839 (306 s), `fuzz_typedfile` 74 818 147 (305 s); simulatore Plus 450 schermate identiche (32 nuove 435–466; 6 rifatte: 105, 351, 432 MEMORY con PICTPLOT; 145 Picture Plot alla parità; 172 menu senza il triangolo; 295 la versione); Pico 2 W 416 su 417 identiche, la 295 solo nelle cifre; ritorno alla v1.29.0 provato; firmware senza warning: Plus **4 305 960 B**, RAM statica +256 B; Pico 2 W 8 byte diversi (la versione), 6 119 simboli agli stessi indirizzi; relay 15/15 | fatta |
+| 5 | chiusura: `VERSION` 1.30.0, `docs/PICTURE_PLOT.md` riscritta, `docs/HARDWARE_TEST_v1.30.0.md` (HW-529…HW-550), `docs/reports/SVILUPPO_v1.30.0.md`, `docs/releases/v1.30.0.md`, CHANGELOG, BUILD_STATUS, FEATURE_MATRIX, ROADMAP, FILE_FORMATS, STORAGE, TESTING, README, docs/README; PR verso `main` | fatta |
 
 ### 2.0a Stato del branch `claude/inspiring-dirac-tenqdj` (v1.29.0 fatta, unita con la PR #13)
 
@@ -653,8 +726,13 @@ nuove 318–339.
    e release» › Run workflow da `main` con **publish** (crea il tag `v1.29.0` e
    la release con `docs/releases/v1.29.0.md` e gli UF2 della stessa run): da
    questo ambiente il push dei tag e la creazione delle release non sono
-   permessi. Poi la **v1.30.0 — Picture Plot** (§2.0).
-5. **Collaudo fisico** appena c'è la PicoCalc: HW-507…HW-528 (v1.29.0, con i
+   permessi.
+5. **v1.30.0 — Picture Plot** (cap. 15): fatta (§2.0a), PR verso `main`.
+   **Da fare dal proprietario**: unire la PR, poi `release.yml` con
+   **publish** da `main` per `v1.29.0` (se non ancora fatto) e `v1.30.0`
+   (note in `docs/releases/v1.30.0.md`). Poi la **v1.31.0** (§2.0).
+6. **Collaudo fisico** appena c'è la PicoCalc: HW-529…HW-550 (v1.30.0, con
+   i confronti V1–V8 sulla fx-CG50 e i tempi dei flipbook), HW-507…HW-528 (v1.29.0, con i
    confronti V1–V11 sulla fx-CG50), HW-485…HW-506 (v1.28.0, con
    i confronti V1–V5 su una fx-CG50), HW-417…HW-440 (v1.25.0),
    HW-441…HW-462 (v1.26.0) e HW-463…HW-484 (v1.27.0: leggibilità delle

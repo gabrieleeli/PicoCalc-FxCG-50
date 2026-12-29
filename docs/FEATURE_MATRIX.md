@@ -1,4 +1,19 @@
-# Feature matrix — v1.29.0
+# Feature matrix — v1.30.0
+
+La v1.30.0, **solo sulla Pimoroni Pico Plus 2 W**, porta **Picture Plot** alla
+parità con il capitolo 15 della fx-CG50 ed è **Available**: immagini `.pcpict`
+e flipbook `.pcbook` (fino a 30 fotogrammi, PLAY), lista dei file con DETAIL e
+MAKE, Plot con i salti 1–9 e un punto per fotogramma, UNDO, EDIT, colori e
+forme, Plot List con il tempo T, STORE e RECALL, AXTRANS T-Y/T-X con Switch,
+Cutout e P-LINK, REG con le schermate di Statistics, DefG e MODIFY, TRACE,
+ZOOM, V-WIN, SKETCH, G-SOLVE, PAN e PICTURE di Graph sopra l'immagine, Fade
+I/O, SET UP, file compagno `.pcplot` v2 e sezione `0x0111` v2, PICTPLOT in
+MEMORY; `tools/pict_tool.py` converte le fotografie dal PC
+([reports/ANALISI_FONTI_v1.30.0.md](reports/ANALISI_FONTI_v1.30.0.md),
+[reports/SVILUPPO_v1.30.0.md](reports/SVILUPPO_v1.30.0.md),
+[PICTURE_PLOT.md](PICTURE_PLOT.md)). Il **Raspberry Pi Pico 2 W resta
+congelato**: immagine della v1.29.0 salvo la versione e la data. Nessuna voce è
+provata su hardware.
 
 La v1.29.0, **solo sulla Pimoroni Pico Plus 2 W**, porta **Spreadsheet** alla
 parità con il capitolo 9 della fx-CG50 ed è **Available**: celle, GRAB, CLIP,
@@ -179,7 +194,7 @@ due profili). Sulla **Pimoroni Pico Plus 2 W** arrivano dieci modalità nello
 stato **Base** del registro (aperte e usabili, parità con la fx-CG50 non
 ancora completa; icona con il triangolo ambra): Spreadsheet, Dyna Graph,
 Recursion, Conic Graphs, Financial, Program, Link, Geometry, Picture Plot e
-Python (MicroPython), con il record del workspace **v12**
+Python (MicroPython) (Picture Plot è Available dalla v1.30.0), con il record del workspace **v12**
 ([reports/ANALISI_FONTI_v1.17.0.md](reports/ANALISI_FONTI_v1.17.0.md),
 [reports/SVILUPPO_v1.17.0.md](reports/SVILUPPO_v1.17.0.md)). Il **Raspberry
 Pi Pico 2 W resta congelato alla v1.16.0** (stesse modalità, solo correzioni
@@ -504,7 +519,12 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Geometry v1.25.0: casella con le misure nuove (distanza punto-retta, posizioni, intersezioni, punto medio, equazioni implicita e generale, asse, punti notevoli, raggi, tipo di triangolo, allineati, conciclici, centro, potenza, distanza dei centri, k dei fasci; per le coniche tipo, vertici, fuochi, direttrici, assi, semiassi, eccentricità, asintoti, parametro p, area; punto, retta e circonferenza con una conica); scrivere/LOCK dove ha senso, PASTE, `@n`, TABLE | TESTED ON SIMULATOR | GA-38…GA-68 (`geometry_analytic_test`, `geometry_conic_measure_test`); screenshot 325, 330–331, 336, 338 |
 | Geometry v1.25.0: **F6 FORMULA** (formula, dati sostituiti, risultato esatto con frazioni, radicali e π) e indice delle formule in sette pagine (Key Help › F6 FORMUL) | TESTED ON SIMULATOR | GA-69…GA-71; screenshot 324, 326–328, 332–333, 339 |
 | Geometry v1.25.0: `.pcgeo` e sezione `0x0110` **versione 3** solo se la costruzione usa oggetti o misure nuovi (altrimenti la 2), lettura delle versioni 1–3, v2 con valori della v3 rifiutata; limiti invariati (1 000 / 250 oggetti) | TESTED ON HOST | GA-83, GA-84; `fuzz_geometry` (con i semi `fuzz_geometry_v3_conics_*`), `fuzz_modes`, `fuzz_workspace` |
-| Picture Plot (v1.17.0, Base, solo Plus): sfondo `.pcpict`, punti numerati con il cursore (fino a 999), coordinate in List 1/List 2, regressione di Statistics sopra lo sfondo, file `.pcplot` | TESTED ON SIMULATOR | screenshot 145; [PICTURE_PLOT.md](PICTURE_PLOT.md) |
+| Picture Plot (v1.30.0, **Available**, solo Plus): lista delle immagini e dei flipbook con cartelle, OPEN, DELETE, SEARCH, DETAIL e anteprima, MAKE; riapertura dell'ultima immagine; FILE › SAVE e SAVE·AS con il compagno `.pcplot` (immagine mai modificata); `.pcplot` v1 letti (PP-01…PP-15) | TESTED ON SIMULATOR | `picture_plot_test` (riferimento Python `tests/picture_plot_reference.py`), `picture_plot_flow_test`; screenshot 145, 435–439, 463; [PICTURE_PLOT.md](PICTURE_PLOT.md) |
+| Picture Plot: schermata con «Press [OPTN]» e la barra a tre pagine, frecce che scorrono gli assi, SHIFT F1…F5 di Graph, SHIFT F6 G⇔T; Plot con il puntatore, tasti 1–9, UNDO che rimette, fino a 999 punti, «Too many plots»; flipbook con un punto per fotogramma, PLAY Auto (tre giri) e Manual; EDIT con il lampeggio; FORMAT, Plot Color, Plot Type, DELETE (PP-16…PP-51) | TESTED ON SIMULATOR | `picture_plot_flow_test`; screenshot 440–442, 456, 457, 464, 465 |
+| Picture Plot: Plot List con X, Y, T nei colori dei punti, EDIT, DEL·BTM, DEL-ALL, SET (Start, Step), JUMP, Plot, REG, STORE, RECALL; AXTRANS T-Y/T-X con le tre disposizioni, Cutout, P-LINK, Axtrans Wind Auto/Manual, REG a destra (PP-52…PP-79) | TESTED ON SIMULATOR | `picture_plot_test`, `picture_plot_flow_test`; screenshot 443–450 |
+| Picture Plot: REG con i 12 tipi e le schermate di Statistics (COPY, DRAW «Regression» tracciabile e analizzabile), DefG solo Y=, MODIFY, Fade I/O, TRACE sui punti con SHIFT 5 FORMAT, ZOOM, V-WIN, SKETCH con Sketch Color, G-SOLVE, PAN, PICTURE, SET UP con le impostazioni del file (PP-80…PP-106) | TESTED ON SIMULATOR | `picture_plot_flow_test` (GraphApp ospitata con `GraphHost`, StatisticsApp con `StatSource::drawFit`); screenshot 451–455, 458–462 |
+| Picture Plot: sfondo di Graph, striscia di eActivity, PICTPLOT in MEMORY, «Too many plots», `.pcplot` v2, `.pcbook` v1 e sezione `0x0111` v2 con la v1 letta, registro (PP-107…PP-112) | TESTED ON HOST | `picture_plot_test`, `picture_plot_flow_test`, `fuzz_pictplot`, `fuzz_modes`, `architecture_test`; screenshot 466 |
+| `tools/pict_tool.py` (v1.30.0): fotografie PNG/JPEG/BMP → `.pcpict`, sequenze → `.pcbook`, ritorno in PNG, immagini di prova; **video** (ffmpeg) → `.pcbook` con un fotogramma ogni K e il compagno `.pcplot` con il tempo T in secondi | TESTED ON HOST | `pict_tool_py` (`--self-test`, con un video vero quando c'è ffmpeg), le immagini e il compagno dello strumento letti dal firmware in `picture_plot_test` (`toolFixtures`, `toolVideoCompanion`: compagno uguale byte per byte) e in `picture_plot_flow_test` (`bookFromVideo`) |
 | Python (v1.17.0, Base, solo Plus): MicroPython v1.24.1 vero (interi grandi, `math`, eccezioni), SHELL con blocchi e cronologia, script `.py` con l'editor di testo, `input()`, AC → KeyboardInterrupt, esecuzione a passi su una pila propria (coroutine), heap separato 512 KB PSRAM / 48 KB SRAM, `casioplot` | TESTED ON SIMULATOR | `base_modes_test`, `fuzz_python`; screenshot 146, 147; pila e MSPLIM sul dispositivo da collaudare (HW-241…HW-243); [PYTHON.md](PYTHON.md) |
 | Python (v1.22.0, **Available**, solo Plus): elenco di `PICOCALC/CODE/PY` con cartelle e byte, RUN, OPEN, NEW (1–8 caratteri, niente cifra iniziale né parole riservate né doppioni), SHELL, DELETE con conferma, SEARCH; migrazione di `PICOCALC/PY` proposta una volta; messaggi della SD (PY-01…PY-09) | TESTED ON SIMULATOR | `python_flow_test`, `code_store_test`; screenshot 245, 246 |
 | Python (v1.22.0): editor con FILE › SAVE/SAV·AS (CR+LF), RUN con «Salvare ed eseguire?», SYMBOL, CHAR (UTF-8), A⇔a, COMMAND (if, if·else, if·elif, for, for·range, while), OPERAT, JUMP › TOP/BOTTOM/LINE, SEARCH («Not Found»), rientro di due spazi dopo `:`, SHIFT+EXE, CTRL+C/X/V, evidenziazione, file grandi «Invalid Data Size» (PY-10…PY-23) | TESTED ON SIMULATOR | `python_flow_test`; screenshot 247 |

@@ -115,7 +115,8 @@ std::vector<Mode> modes() {
                  [](Workspace& w) { return str(w.geometry.objects.size()); }, static_cast<int>(eact::StripKind::Geometry)});
 #endif
 #if FXAI_MODE_PICTUREPLOT
-    m.push_back({AppId::PicturePlot, [](Rig& r) { r.key(pk::F2); r.key(pk::Right); r.key(pk::F2); },
+    // v1.30.0: al primo ingresso la lista delle immagini (15-5): DETAIL di una cartella e ritorno
+    m.push_back({AppId::PicturePlot, [](Rig& r) { r.key(pk::Down); r.key(pk::F4); r.key(pk::Esc); },
                  [](Workspace& w) { return str(w.pictplot.points.size()); }, static_cast<int>(eact::StripKind::PicturePlot)});
 #endif
 #if FXAI_MODE_DISTRIBUTION

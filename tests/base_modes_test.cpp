@@ -354,34 +354,8 @@ void linkProtocol() {
 // v1.19.0: Geometry e' alla parita' del capitolo 14 (Available): il nucleo e' provato
 // da geometry_test (un caso per voce, proprieta', migrazione della v1.17.0).
 
-void picturePlot() {
-    pplot::State s;
-    s.window = {0, 10, 0, 20};
-    double x, y, px, py;
-    pplot::toPlane(s.window, 321, 201, 160, 100, x, y);
-    CHECK(x == 5 && y == 10);
-    pplot::toScreen(s.window, 321, 201, x, y, px, py);
-    CHECK(px == 160 && py == 100);
-    for (int i = 0; i < 5; ++i) pplot::addPoint(s, i, 2 * i + 1);
-    std::vector<double> xs, ys;
-    pplot::coordinates(s, xs, ys);
-    const auto r = stats::regress(stats::RegType::Linear, xs, ys);
-    CHECK_NEAR(r.coef[0], 2, 1e-12);
-    CHECK_NEAR(r.coef[1], 1, 1e-12);
-    CHECK(!pplot::validate(pplot::Window{1, 1, 0, 1}).empty() && pplot::validate(s.window).empty());
-    s.background = "PICT01.pcpict"; s.regression = 0; s.file = "MELA.pcplot";
-    std::vector<std::uint8_t> b;
-    pplot::encode(s, b);
-    pplot::State back;
-    CHECK(pplot::decode(back, b.data(), b.size()) && back == s);
-    const auto file = pplot::encodeFile(s);
-    pplot::State fromFile;
-    fromFile.file = "MELA.pcplot";
-    CHECK(pplot::decodeFile(file.data(), file.size(), fromFile) && fromFile == s);
-    pplot::State many;
-    for (std::size_t i = 0; i < pplot::MaxPoints; ++i) pplot::addPoint(many, 1, 1);
-    CHECK_THROWS(pplot::addPoint(many, 1, 1));
-}
+// v1.30.0: Picture Plot e' alla parita' del capitolo 15 (Available): il nucleo e' provato
+// da picture_plot_test (un caso per voce, riferimento Python, formati v1 e v2).
 
 struct TestCanvas final : py::Canvas {
     int pixels{0}, strings{0}, shows{0};
@@ -560,7 +534,6 @@ int main() {
     financial();
     program();
     linkProtocol();
-    picturePlot();
     python();
 #if FXAI_MODE_DISTRIBUTION
     distribution();

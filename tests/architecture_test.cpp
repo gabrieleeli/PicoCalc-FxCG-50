@@ -114,6 +114,11 @@ int buildFlag(const std::string& name) {
 #else
         {"FXAI_MODE_DYNAGRAPH", 0},
 #endif
+#if FXAI_MODE_PICTUREPLOT
+        {"FXAI_MODE_PICTUREPLOT", 1},                       // v1.30.0: Picture Plot (solo Plus) nei file comuni
+#else
+        {"FXAI_MODE_PICTUREPLOT", 0},
+#endif
     };
     for (const auto& f : flags) if (name == f.name) return f.value;
     return -1;
@@ -317,7 +322,8 @@ int main() {
             // v1.27.0: Conic Graphs esce dalle Base (5-48/5-49, 5-59...5-61, Modify 5-36...5-38; CG-01...CG-75).
             // v1.28.0: Financial esce dalle Base (capitolo 7; FN-01...FN-105).
             // v1.29.0: Spreadsheet esce dalle Base (capitolo 9; SS-01...SS-134).
-            const std::set<AppId> v117Base = {AppId::Link, AppId::PicturePlot};
+            // v1.30.0: Picture Plot esce dalle Base (capitolo 15; PP-01...PP-112).
+            const std::set<AppId> v117Base = {AppId::Link};
             for (AppId id : v117Base)
                 ::testutil::report(appInfo(id).status == AppStatus::Base || !modeCompiled(id), "v1.17.0 modes are Base on the Plus", appInfo(id).name, 0, "Plus");
             ::testutil::report(appInfo(AppId::Geometry).status == AppStatus::Available || !modeCompiled(AppId::Geometry), "v1.19.0 Geometry e' Available", "Geometry", 0, "Plus");
@@ -337,6 +343,10 @@ int main() {
                                 (appInfo(AppId::Spreadsheet).services & service::StepTask) && (appInfo(AppId::Spreadsheet).services & service::Stats) &&
                                 (appInfo(AppId::Spreadsheet).data & data::Sheet)) ||
                                !modeCompiled(AppId::Spreadsheet), "v1.29.0 Spreadsheet e' Available", "Spreadsheet", 0, "Plus");
+            ::testutil::report((appInfo(AppId::PicturePlot).status == AppStatus::Available && appInfo(AppId::PicturePlot).missing == nullptr &&
+                                (appInfo(AppId::PicturePlot).services & service::GraphCore) && (appInfo(AppId::PicturePlot).services & service::Stats) &&
+                                (appInfo(AppId::PicturePlot).data & data::PicturePlot)) ||
+                               !modeCompiled(AppId::PicturePlot), "v1.30.0 Picture Plot e' Available", "Picture Plot", 0, "Plus");
             ::testutil::report((appInfo(AppId::Program).status == AppStatus::Available && appInfo(AppId::Program).missing == nullptr) || !modeCompiled(AppId::Program),
                                "v1.21.0 Program e' Available", "Program", 0, "Plus");
             // v1.21.0: sulla Plus snprintf e' quello della newlib (esatto): il printf del Pico SDK

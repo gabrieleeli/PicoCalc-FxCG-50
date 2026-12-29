@@ -16,6 +16,16 @@
 #include <functional>
 #include <limits>
 
+#if FXAI_MODE_PICTUREPLOT
+// v1.30.0: dentro Picture Plot gli SKETCH e il colore di SKETCH sono dell'ospite (GraphHost).
+#define FX_SKETCH(ctx) (host_ ? hostSketch_ : (ctx).ws.graph.sketch)
+#define FX_SKETCH_COLOR(ctx) sketchColor(ctx)
+#define FX_SKETCH_COLOR_GS(ctx) sketchColor(ctx)
+#else
+#define FX_SKETCH(ctx) ((ctx).ws.graph.sketch)
+#define FX_SKETCH_COLOR(ctx) ((ctx).ws.graph.settings.plotColor)
+#define FX_SKETCH_COLOR_GS(ctx) gs.plotColor          // dove c'e' il riferimento locale gs: lo stesso codice della v1.29.0
+#endif
 namespace fx::app {
 using namespace ui::theme;
 
@@ -121,8 +131,11 @@ std::uint64_t GraphApp::sourceFingerprint(Context& ctx) const {
     for (const auto& l : ctx.ws.lists) { const std::size_t n = l.size(); mix(&n, sizeof(n)); for (double d : l) mixd(d); }
     const std::uint8_t settings[3] = {static_cast<std::uint8_t>(ctx.ws.settings.angle), static_cast<std::uint8_t>(ctx.ws.graph.settings.plotDraw), static_cast<std::uint8_t>(ctx.ws.table.draw)};
     mix(settings, 3);
-    for (const auto& s : ctx.ws.graph.sketch) if (s.kind == SketchItem::Kind::Inverse) { mix(s.text.data(), s.text.size()); mix(&s.color, 1); }
+    for (const auto& s : FX_SKETCH(ctx)) if (s.kind == SketchItem::Kind::Inverse) { mix(s.text.data(), s.text.size()); mix(&s.color, 1); }
     for (const auto& p : pasted_) mix(p.data(), p.size());
+#if FXAI_MODE_PICTUREPLOT
+    if (host_) for (const auto& p : host_->extraGraphs()) mix(p.data(), p.size());
+#endif
     for (const auto& cg : ctx.ws.graph.commandGraphs) {
         mix(cg.expr.data(), cg.expr.size()); mix(cg.expr2.data(), cg.expr2.size());
         const std::uint8_t meta[3] = {static_cast<std::uint8_t>(cg.type), cg.color, static_cast<std::uint8_t>(cg.style)};
@@ -168,12 +181,22 @@ void GraphApp::ensureBuilt(Context& ctx) {
     if (built_ && builtView_ == ctx.ws.view && lay == builtLayout_ && sameSub) return;
     if (!built_) {
         ctx.ws.apply();
+#if FXAI_MODE_PICTUREPLOT
+        // Picture Plot: la regressione disegnata e' un grafico incollato in piu', «Regression».
+        std::vector<std::string> pasted = pasted_;
+        const std::vector<std::string> extra = host_ ? host_->extraGraphs() : std::vector<std::string>{};
+        pasted.insert(pasted.end(), extra.begin(), extra.end());
+        engine_.build({&ctx.ws.functions, &ctx.ws.memory, &ctx.ws, &ctx.ws.lists, &ctx.ws.graph.commandGraphs}, pasted);
+        for (std::size_t i = 0, k = 0; i < engine_.plots().size(); ++i)
+            if (engine_.plots()[i].pasted && k++ >= pasted_.size()) engine_.setPlotLabel(i, "Regression");
+#else
         engine_.build({&ctx.ws.functions, &ctx.ws.memory, &ctx.ws, &ctx.ws.lists, &ctx.ws.graph.commandGraphs}, pasted_);
+#endif
         // v1.18.0: colour and style chosen with FORMAT for the pasted graphs (manual 5-31).
         for (std::size_t i = 0, k = 0; i < engine_.plots().size(); ++i)
             if (engine_.plots()[i].pasted && k < pastedFormat_.size()) { engine_.setPlotFormat(i, pastedFormat_[k].first, pastedFormat_[k].second); ++k; }
         sketchPlots_.clear();
-        for (const auto& s : ctx.ws.graph.sketch) {
+        for (const auto& s : FX_SKETCH(ctx)) {
             if (s.kind != SketchItem::Kind::Inverse) continue;
             try {
                 graph::Plot p = engine_.makePlot(s.text, GraphType::X, s.color, s.style);
@@ -197,6 +220,12 @@ void GraphApp::ensureBuilt(Context& ctx) {
     subCurves_.clear(); subCurves_.shrink_to_fit();
     subRenderPlot_ = 0;
     onMain_.assign(plots.size(), 1);
+#if FXAI_MODE_PICTUREPLOT
+    // Picture Plot: solo i grafici Y= della lista (manuale 15-10) e la regressione.
+    if (host_)
+        for (std::size_t i = 0; i < plots.size(); ++i)
+            if (!plots[i].pasted && plots[i].type != GraphType::Y) { curves_[i].done = true; onMain_[i] = 0; }
+#endif
     if (lay == Layout::GraphGraph) {
         subCurves_.assign(plots.size(), graph::Curve{});
         for (std::size_t i = 0; i < plots.size(); ++i) {
@@ -340,6 +369,19 @@ void GraphApp::drawPaneLayers(Context& ctx, gfx::Canvas& c, bool sub, int parts)
     const GraphSettings& gs = ctx.ws.graph.settings;
     c.setClip({L, T, Cols, Rows});
     // 1) background picture with its lightness (Fade I/O)
+#if FXAI_MODE_PICTUREPLOT
+    // Picture Plot: il fotogramma dell'ospite con il suo Fade (manuale 15-12), fermo quando gli assi scorrono.
+    if (host_) {
+        const pict::Image* frame = host_->frame();
+        const int hostFade = host_->fade();
+        if (backPart && full && frame && !frame->empty())
+            pict::forEachSpan(*frame, [&](int x, int y, int n, std::uint16_t col) {
+                if (y >= Rows || x >= Cols) return;
+                const std::uint16_t shown = hostFade ? gfx::Canvas::blend(0xFFFF, col, static_cast<std::uint8_t>(hostFade * 255 / 100)) : col;
+                c.hLine(L + x, T + y, std::min(n, Cols - x), shown);
+            });
+    } else
+#endif
     if (backPart && full && !background_.empty()) {
         const int fade = gs.fade;
         pict::forEachSpan(background_, [&](int x, int y, int n, std::uint16_t col) {
@@ -414,7 +456,7 @@ void GraphApp::drawPaneLayers(Context& ctx, gfx::Canvas& c, bool sub, int parts)
     for (std::size_t i = 0; i < sketchPlots_.size() && i < sketchCurves_.size(); ++i)
         drawCurve(c, sketchCurves_[i].xy, penFor(sketchPlots_[i].style, false), graphColor(sketchPlots_[i].color));
     // 8) sketches
-    for (const auto& s : ctx.ws.graph.sketch) {
+    for (const auto& s : FX_SKETCH(ctx)) {
         const std::uint16_t col = graphColor(s.color);
         const Pen pen = penFor(s.style, false);
         switch (s.kind) {
@@ -474,6 +516,10 @@ void GraphApp::drawPaneLayers(Context& ctx, gfx::Canvas& c, bool sub, int parts)
         }
         }
     }
+#if FXAI_MODE_PICTUREPLOT
+    // Picture Plot: i punti sopra i grafici e gli SKETCH (anche nelle immagini di PICTURE).
+    if (host_) host_->drawPlots(c, vp);
+#endif
     // 9) marks placed with EXE (filled: on the graph, hollow: not included)
     for (const auto& m : marks_) {
         const int x = static_cast<int>(std::lround(vp.screenX(m.x))), y = static_cast<int>(std::lround(vp.screenY(m.y)));
@@ -486,6 +532,9 @@ void GraphApp::drawPaneLayers(Context& ctx, gfx::Canvas& c, bool sub, int parts)
 
 bool GraphApp::tracePoint(double& x, double& y) const {
     const auto& plots = engine_.plots();
+#if FXAI_MODE_PICTUREPLOT
+    if (tracingPoints()) return host_->plotAt(hostPoint_, x, y);
+#endif
     if (cursorPlot_ < 0 || cursorPlot_ >= static_cast<int>(plots.size())) return false;
     const graph::Plot& p = plots[static_cast<std::size_t>(cursorPlot_)];
     if (isYType(p.type)) { x = cursorV_; return engine_.eval(p, cursorV_, y); }
@@ -523,6 +572,17 @@ void GraphApp::drawOverlays(Context& ctx, gfx::Canvas& c) {
         c.hLine(x - 6, y + 1, 4, 0xFFFF); c.hLine(x + 3, y + 1, 4, 0xFFFF);
         c.resetClip();
     };
+#if FXAI_MODE_PICTUREPLOT
+    if (mode_ == Mode::Trace && tracingPoints()) {
+        double x = NaN, y = NaN;
+        if (host_->plotAt(hostPoint_, x, y)) {
+            const int sx = static_cast<int>(std::lround(vp.screenX(x))), sy = static_cast<int>(std::lround(vp.screenY(y)));
+            if (vp.inside(sx, sy)) cross(sx, sy, Error);
+            topText_ = "Plot " + std::to_string(hostPoint_ + 1) + "/" + std::to_string(host_->plotCount());
+            if (gs.coord) bottomText_ = "X=" + value(x, df) + "  Y=" + value(y, df);
+        }
+    } else
+#endif
     switch (mode_) {
     case Mode::Trace: {
         double x = NaN, y = NaN;
@@ -588,14 +648,14 @@ void GraphApp::drawOverlays(Context& ctx, gfx::Canvas& c) {
         if (havePoint1_) {
             const int x1 = static_cast<int>(std::lround(vp.screenX(p1x_))), y1 = static_cast<int>(std::lround(vp.screenY(p1y_)));
             if (action_ == Action::ZoomBox) c.dottedRect(std::min(x1, px_), std::min(y1, py_), std::abs(px_ - x1) + 1, std::abs(py_ - y1) + 1, Ink);
-            else if (action_ == Action::FLine) c.dashedLine(x1, y1, px_, py_, graphColor(gs.plotColor));
+            else if (action_ == Action::FLine) c.dashedLine(x1, y1, px_, py_, graphColor(FX_SKETCH_COLOR_GS(ctx)));
             else if (action_ == Action::Circle) {
                 const double r = std::hypot(x - p1x_, y - p1y_);
-                c.ellipse(x1, y1, std::max(1, static_cast<int>(std::lround(r / vp.xdot()))), std::max(1, static_cast<int>(std::lround(r / vp.ydot()))), graphColor(gs.plotColor));
+                c.ellipse(x1, y1, std::max(1, static_cast<int>(std::lround(r / vp.xdot()))), std::max(1, static_cast<int>(std::lround(r / vp.ydot()))), graphColor(FX_SKETCH_COLOR_GS(ctx)));
             }
         }
         if (action_ == Action::Pen && pen_.size() >= 4)
-            for (std::size_t i = 2; i + 1 < pen_.size(); i += 2) mathSegment(c, vp, pen_[i - 2], pen_[i - 1], pen_[i], pen_[i + 1], penFor(gs.sketchLine, false), graphColor(gs.plotColor));
+            for (std::size_t i = 2; i + 1 < pen_.size(); i += 2) mathSegment(c, vp, pen_[i - 2], pen_[i - 1], pen_[i], pen_[i + 1], penFor(gs.sketchLine, false), graphColor(FX_SKETCH_COLOR_GS(ctx)));
         c.resetClip();
         cross(px_, py_, action_ == Action::Pan && panGrab_ ? Accent : Error);
         if (gs.coord) bottomText_ = "X=" + value(x, df) + "  Y=" + value(y, df);
@@ -728,8 +788,11 @@ std::uint64_t GraphApp::layerFingerprint(const Context& ctx) const {
         num(list->size());
         for (const auto& c : *list) { num(c.xy.size()); num(c.boundary.size()); num(c.done); num(c.truncated); }
     }
-    num(ctx.ws.graph.sketch.size());
-    for (const auto& s : ctx.ws.graph.sketch) { num(static_cast<std::uint64_t>(s.kind)); num(s.color); num(s.path.size()); num(s.text.size()); }
+    num(FX_SKETCH(ctx).size());
+    for (const auto& s : FX_SKETCH(ctx)) { num(static_cast<std::uint64_t>(s.kind)); num(s.color); num(s.path.size()); num(s.text.size()); }
+#if FXAI_MODE_PICTUREPLOT
+    if (host_) num(host_->fingerprint());
+#endif
     return h;
 }
 
@@ -914,6 +977,20 @@ void GraphApp::plotKey(Context& ctx, const KeyEvent& ev) {
 void GraphApp::startTrace(Context& ctx, Action purpose) {
     ensureBuilt(ctx);
     const auto& plots = engine_.plots();
+#if FXAI_MODE_PICTUREPLOT
+    // Picture Plot (manuale 15-18): il cursore va prima su un grafico; senza grafici sui punti.
+    if (host_ && purpose == Action::None && host_->plotCount() > 0) {
+        bool anyGraph = false;
+        for (std::size_t i = 0; i < plots.size(); ++i) anyGraph = anyGraph || i >= onMain_.size() || onMain_[i];
+        if (!anyGraph || tracingPoints()) {
+            action_ = purpose;
+            cursorPlot_ = static_cast<int>(plots.size());
+            hostPoint_ = std::min(hostPoint_, host_->plotCount() - 1);
+            mode_ = Mode::Trace;
+            return;
+        }
+    }
+#endif
     if (plots.empty()) throw MathError("Math ERROR: nessun grafico da tracciare");
     action_ = purpose;
     const ViewWindow& v = ctx.ws.view;
@@ -941,6 +1018,13 @@ void GraphApp::startTrace(Context& ctx, Action purpose) {
 
 void GraphApp::traceMove(Context& ctx, int steps) {
     const auto& plots = engine_.plots();
+#if FXAI_MODE_PICTUREPLOT
+    if (tracingPoints()) {
+        const long n = static_cast<long>(host_->plotCount());
+        if (n > 0) hostPoint_ = static_cast<std::size_t>(std::clamp<long>(static_cast<long>(hostPoint_) + steps, 0, n - 1));
+        return;
+    }
+#endif
     if (cursorPlot_ < 0 || cursorPlot_ >= static_cast<int>(plots.size())) return;
     const graph::Plot& p = plots[static_cast<std::size_t>(cursorPlot_)];
     ViewWindow& v = ctx.ws.view;
@@ -986,6 +1070,36 @@ void GraphApp::traceSet(Context& ctx, double v) {
 
 void GraphApp::traceKey(Context& ctx, const KeyEvent& ev) {
     const auto& plots = engine_.plots();
+#if FXAI_MODE_PICTUREPLOT
+    if (host_ && action_ == Action::None && host_->plotCount() > 0) {
+        // Picture Plot: ↑/↓ passano tra i grafici e i punti (15-18); sui punti ←/→ da un punto
+        // all'altro e SHIFT 5 FORMAT cambia il colore del punto (anche in Plot List).
+        if ((ev.is(Key::Up) || ev.is(Key::Down)) && !ctx.shift()) {
+            std::vector<int> targets;
+            for (int i = 0; i < static_cast<int>(plots.size()); ++i)
+                if (static_cast<std::size_t>(i) >= onMain_.size() || onMain_[static_cast<std::size_t>(i)]) targets.push_back(i);
+            targets.push_back(static_cast<int>(plots.size()));
+            const int n = static_cast<int>(targets.size());
+            int at = 0;
+            for (int k = 0; k < n; ++k) if (targets[static_cast<std::size_t>(k)] == cursorPlot_) at = k;
+            const int next = targets[static_cast<std::size_t>((at + (ev.is(Key::Up) ? n - 1 : 1)) % n)];
+            const bool wasPoints = tracingPoints();
+            cursorPlot_ = next;
+            if (tracingPoints()) hostPoint_ = std::min(hostPoint_, host_->plotCount() - 1);
+            else if (wasPoints) { const graph::Viewport vp = mainViewport(ctx); FX_PANE_GEO(vp); cursorV_ = vp.xAt(std::round((Cols - 1) / 2.0)); }
+            return;
+        }
+        if (tracingPoints()) {
+            if (ctx.shift() && ev.isChar('5')) {
+                std::vector<std::string> items;
+                for (std::uint8_t k : {4, 0, 1, 3, 2, 5, 6}) items.push_back(graphColorName(k));   // ordine del manuale
+                showMenu(Menu::HostColor, "FORMAT", items);
+                return;
+            }
+            if (ev.is(Key::Exe) || ev.is(Key::Del) || (ev.is(Key::Char) && !ev.ctrl)) return;
+        }
+    }
+#endif
     switch (ev.key) {
     case Key::Left: traceMove(ctx, ev.ctrl ? -10 : -1); return;
     case Key::Right: traceMove(ctx, ev.ctrl ? 10 : 1); return;
@@ -1028,7 +1142,7 @@ void GraphApp::traceKey(Context& ctx, const KeyEvent& ev) {
             // E1: Sketch Line and Plot/LineCol of the Setup, or the FORMAT of the operation (manual 5-52, 5-53).
             if (kParity) {
                 const GraphSettings& gs = ctx.ws.graph.settings;
-                s.color = sketchFormatSet_ ? sketchFormat_.color : gs.plotColor;
+                s.color = sketchFormatSet_ ? sketchFormat_.color : FX_SKETCH_COLOR_GS(ctx);
                 s.style = sketchFormatSet_ ? sketchFormat_.style : gs.sketchLine;
             }
             s.x0 = x; s.y0 = y;
@@ -1116,7 +1230,7 @@ void GraphApp::pointerKey(Context& ctx, const KeyEvent& ev) {
         }
         px_ = std::clamp(px_ + dx, L, R); py_ = std::clamp(py_ + dy, T, B);
         if (action_ == Action::Pen && penDown_ &&
-            pen_.size() < 2 * std::min(MaxPenPoints, MaxSketchPenPoints - std::min(MaxSketchPenPoints, sketchPenPoints(ctx.ws.graph.sketch)))) {
+            pen_.size() < 2 * std::min(MaxPenPoints, MaxSketchPenPoints - std::min(MaxSketchPenPoints, sketchPenPoints(FX_SKETCH(ctx))))) {
             const graph::Viewport vp = mainViewport(ctx); FX_PANE_GEO(vp);
             pen_.push_back(static_cast<float>(vp.mathX(px_))); pen_.push_back(static_cast<float>(vp.mathY(py_)));
         }
@@ -1140,12 +1254,12 @@ void GraphApp::pointerKey(Context& ctx, const KeyEvent& ev) {
 // elements drawn next in the same operation.
 void GraphApp::sketchFormatOpen(Context& ctx) {
     const GraphSettings& gs = ctx.ws.graph.settings;
-    if (!sketchFormatSet_) sketchFormat_ = {gs.plotColor, gs.sketchLine};
+    if (!sketchFormatSet_) sketchFormat_ = {FX_SKETCH_COLOR_GS(ctx), gs.sketchLine};
     openFormat(ctx, -1, -2);
 }
 
 void GraphApp::addSketch(Context& ctx, SketchItem item) {
-    auto& sk = ctx.ws.graph.sketch;
+    auto& sk = FX_SKETCH(ctx);
     if (sk.size() >= MaxSketchItems) throw MathError("Memory ERROR: massimo 64 elementi SKETCH (Cls per cancellare)");
     const std::string e = validateSketch(item);
     if (!e.empty()) throw MathError("Argument ERROR: " + e);
@@ -1159,7 +1273,7 @@ void GraphApp::pointerDone(Context& ctx) {
     const double x = vp.mathX(px_), y = vp.mathY(py_);
     const GraphSettings& gs = ctx.ws.graph.settings;
     SketchItem s;
-    s.color = sketchFormatSet_ ? sketchFormat_.color : gs.plotColor;
+    s.color = sketchFormatSet_ ? sketchFormat_.color : FX_SKETCH_COLOR_GS(ctx);
     s.style = sketchFormatSet_ ? sketchFormat_.style : gs.sketchLine;
     s.x0 = x; s.y0 = y;
     switch (action_) {
@@ -1180,7 +1294,7 @@ void GraphApp::pointerDone(Context& ctx) {
     case Action::Plot: case Action::PlotOn: s.kind = SketchItem::Kind::Point; addSketch(ctx, s); return;
     case Action::PlotOff: s.kind = SketchItem::Kind::PointOff; addSketch(ctx, s); return;
     case Action::PlotChg: {
-        auto& sk = ctx.ws.graph.sketch;
+        auto& sk = FX_SKETCH(ctx);
         for (std::size_t i = sk.size(); i-- > 0;) {
             const auto& it = sk[i];
             if (it.kind == SketchItem::Kind::Point && std::abs(vp.screenX(it.x0) - px_) <= 1.5 && std::abs(vp.screenY(it.y0) - py_) <= 1.5) {
@@ -1212,7 +1326,7 @@ void GraphApp::pointerDone(Context& ctx) {
     case Action::Text: ask(Ask::SketchText, "Testo (max 32):", {}, true); return;
     case Action::Pen:
         if (!penDown_) {
-            if (sketchPenPoints(ctx.ws.graph.sketch) + 2 > MaxSketchPenPoints)
+            if (sketchPenPoints(FX_SKETCH(ctx)) + 2 > MaxSketchPenPoints)
                 throw MathError("Memory ERROR: punti PEN esauriti (1200 in totale, Cls o Elementi per cancellare)");
             penDown_ = true; pen_ = {static_cast<float>(x), static_cast<float>(y)}; return;
         }
@@ -1304,7 +1418,7 @@ void GraphApp::selected(Context& ctx, int plot) {
         SketchItem s;
         s.kind = SketchItem::Kind::Inverse;
         s.text = plots[static_cast<std::size_t>(plot)].text;
-        s.color = ctx.ws.graph.settings.plotColor; s.style = ctx.ws.graph.settings.sketchLine;
+        s.color = FX_SKETCH_COLOR(ctx); s.style = ctx.ws.graph.settings.sketchLine;
         addSketch(ctx, s);
         return;
     }
@@ -1591,7 +1705,7 @@ void GraphApp::sketchAction(Context& ctx, Action a) {
     case Action::Inverse: startSelect(ctx, a); return;
     case Action::Line: {
         // Line: joins the last two points placed with PLOT (manual 5-52).
-        const auto& sk = ctx.ws.graph.sketch;
+        const auto& sk = FX_SKETCH(ctx);
         const SketchItem* last[2] = {nullptr, nullptr};
         for (std::size_t i = sk.size(); i-- > 0 && !last[1];) {
             if (sk[i].kind != SketchItem::Kind::Point) continue;
@@ -1601,7 +1715,7 @@ void GraphApp::sketchAction(Context& ctx, Action a) {
         SketchItem s;
         s.kind = SketchItem::Kind::Segment;
         s.x0 = last[1]->x0; s.y0 = last[1]->y0; s.x1 = last[0]->x0; s.y1 = last[0]->y0;
-        s.color = ctx.ws.graph.settings.plotColor; s.style = ctx.ws.graph.settings.sketchLine;
+        s.color = FX_SKETCH_COLOR(ctx); s.style = ctx.ws.graph.settings.sketchLine;
         addSketch(ctx, s);
         return;
     }
@@ -1610,7 +1724,7 @@ void GraphApp::sketchAction(Context& ctx, Action a) {
 }
 
 void GraphApp::plotMenu(Context& ctx, Menu menu, int c) {
-    auto& sk = ctx.ws.graph.sketch;
+    auto& sk = FX_SKETCH(ctx);
     switch (menu) {
     case Menu::Zoom: zoomAction(ctx, c); return;
     case Menu::Sketch: {
@@ -1835,7 +1949,7 @@ bool GraphApp::plotAnswer(Context& ctx, Ask a, const std::string& text) {
         s.kind = SketchItem::Kind::Text;
         s.x0 = vp.mathX(px_); s.y0 = vp.mathY(py_);
         s.text = text;
-        s.color = sketchFormatSet_ ? sketchFormat_.color : ctx.ws.graph.settings.plotColor;
+        s.color = sketchFormatSet_ ? sketchFormat_.color : FX_SKETCH_COLOR(ctx);
         addSketch(ctx, s);
         return true;
     }

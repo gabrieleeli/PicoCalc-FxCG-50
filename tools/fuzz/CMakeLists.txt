@@ -31,6 +31,9 @@ if("FXAI_MODE_SPREADSHEET=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_FUZZERS fuzz_sheet fuzz_link fuzz_modes)   # v1.17.0, solo Pico Plus 2 W
   list(APPEND FXAI_FUZZERS fuzz_sheetui)                # v1.29.0: tasti di Spreadsheet e microSD guasta
 endif()
+if("FXAI_MODE_PICTUREPLOT=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
+  list(APPEND FXAI_FUZZERS fuzz_pictplot)               # v1.30.0, solo Pico Plus 2 W: formati e tasti di Picture Plot
+endif()
 if("FXAI_SERVICE_STATFULL=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_FUZZERS fuzz_stats)                  # v1.18.0, solo Pico Plus 2 W
 endif()

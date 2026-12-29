@@ -1,5 +1,74 @@
 # Changelog
 
+## v1.30.0 — Picture Plot alla parità (Available)
+
+Base: `main` = `990d88f` (v1.29.0, PR #13 e #14). **Solo Pimoroni Pico Plus 2 W**;
+il **Raspberry Pi Pico 2 W resta congelato** (Picture Plot non è nella sua
+immagine; immagine identica alla v1.29.0 salvo la versione; schermate
+identiche, salvo le cifre della versione nella 295). Analisi:
+[reports/ANALISI_FONTI_v1.30.0.md](reports/ANALISI_FONTI_v1.30.0.md) (esempi
+X1–X10, voci PP-01…PP-112, decisioni Q1–Q25, differenze D1–D11, voci da
+confermare V1–V8, risposte del proprietario D-1…D-4); rapporto:
+[reports/SVILUPPO_v1.30.0.md](reports/SVILUPPO_v1.30.0.md); guida:
+[PICTURE_PLOT.md](PICTURE_PLOT.md); formati: [FILE_FORMATS.md](FILE_FORMATS.md),
+[STORAGE.md](STORAGE.md). **Nessuna prova su hardware fisico**: procedura
+[HARDWARE_TEST_v1.30.0.md](HARDWARE_TEST_v1.30.0.md) (HW-529…HW-550).
+
+### Nuovo (solo Pimoroni Pico Plus 2 W)
+- **Picture Plot Available** (capitolo 15): lista delle immagini al primo
+  ingresso con cartelle, OPEN, DELETE, SEARCH, DETAIL con l'anteprima; poi si
+  riapre l'ultima immagine.
+- **Flipbook** `.pcbook` (fino a 30 fotogrammi): un punto per fotogramma,
+  PLAY Auto (tre giri) e Manual; **MAKE** crea un flipbook da una cartella di
+  immagini.
+- Schermata con «Press [OPTN]» e la barra a tre pagine; frecce che scorrono gli
+  assi con l'immagine ferma; **Plot** con i tasti 1–9, UNDO che rimette il
+  punto, fino a 999 punti, «Too many plots»; **EDIT** con il lampeggio.
+- Colori e forme dei punti (Plot Color, Plot Type, SHIFT 5 FORMAT, FORMAT del
+  singolo punto in TRACE); DELETE.
+- **Plot List** con X, Y e il **tempo T** (SET Start e Step), EDIT, DEL·BTM,
+  DEL-ALL, JUMP, STORE e RECALL delle colonne.
+- **AXTRANS** T-Y e T-X: lato sinistro compresso, ritagliato (Cutout) o
+  proporzionale, Axtrans Wind Auto/Manual, P-LINK, REG sul lato destro.
+- **REG** con i 12 tipi e le schermate di Statistics (COPY, DRAW): la
+  regressione disegnata si segue con TRACE e si analizza con G-SOLVE.
+- **DefG** (lista di Graph, solo Y=) e **MODIFY**; **TRACE, ZOOM, V-WIN,
+  SKETCH, G-SOLVE, PAN, PICTURE** di Graph sopra l'immagine (GraphApp ospitata
+  con l'interfaccia nuova `GraphHost`).
+- **Fade I/O**, SET UP proprio (Axtrans Wind, Plot Color, Plot Type, Sketch
+  Color e le voci comuni), impostazioni e V-Window salvate con l'immagine.
+- Dati nel **file compagno** `.pcplot` v2 accanto all'immagine (l'immagine non
+  cambia mai); sezione `0x0111` **versione 2**; `.pcplot` e sezione v1 letti.
+- **PICTPLOT** in MEMORY; striscia «Picture Plot» di eActivity con lo stato v2.
+- **`tools/pict_tool.py`**: fotografie PNG/JPEG/BMP → `.pcpict`, sequenze →
+  `.pcbook`, ritorno in PNG, immagini di prova (Pillow facoltativo).
+- **Video** con `tools/pict_tool.py video` (serve ffmpeg): un tratto del video
+  diventa un flipbook di al più 30 fotogrammi, presi uno ogni K del video, e il
+  compagno `.pcplot` con il **tempo T in secondi** già impostato; anche
+  `tobook --step`.
+
+### Cambiato
+- Picture Plot apre la lista dei file al primo ingresso (la Base apriva la
+  schermata vuota); i menu sono sotto OPTN come nel manuale; F4 LIST in List 1
+  e List 2 è sostituito da STORE di Plot List; la finestra propria della Base
+  è diventata la V-Window di Graph.
+- MEMORY ha la quindicesima voce PICTPLOT (la riga del salvataggio automatico
+  sotto la barra non ci sta più).
+- `StatSource` ha `drawFit` (DRAW preso dalla modalità ospite) e Statistics
+  esporta la barra delle regressioni (`kStatRegMenu`).
+
+### Corretto
+- E1: un `.pcplot` della v1.17.0 con una finestra che la V-Window non accetta si
+  apriva ma non si rileggeva dopo il salvataggio: ora prende la V-Window
+  iniziale (trovato da `fuzz_modes`).
+
+### Test
+- `picture_plot_test` (910 controlli, con il riferimento Python
+  `tests/picture_plot_reference.py --check`), `picture_plot_flow_test`
+  (1 577), `pict_tool_py` (con un video vero quando c'è ffmpeg); `fuzz_pictplot` nuovo. Plus 109/109, Pico 2 W 55/55,
+  anche con ASan/UBSan e TSan; fuzzing ≥ 300 s senza artefatti; simulatore: 450
+  schermate identiche (nuove 435–466); relay 15/15.
+
 ## v1.29.0 — Spreadsheet alla parità (Available)
 
 Base: `main` = `8ea7717` (v1.28.0, PR #12). **Solo Pimoroni Pico Plus 2 W**; il

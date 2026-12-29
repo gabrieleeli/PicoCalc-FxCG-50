@@ -181,7 +181,7 @@ fxai_feature(MODE GEOMETRY     BOARDS PICO_PLUS_2W SYMBOLS GeometryApp 2fx3geo
   SOURCES src/geometry.cpp src/geometry_build.cpp src/geometry_measure.cpp src/geometry_anim.cpp src/geometry_file.cpp
           src/geometry_analytic.cpp src/geometry_formula.cpp src/geometry_conic.cpp
           src/apps/geometry_app.cpp src/apps/geometry_view.cpp)
-fxai_feature(MODE PICTUREPLOT  BOARDS PICO_PLUS_2W SYMBOLS PicturePlotApp SOURCES src/picture_plot.cpp src/apps/picture_plot_app.cpp)
+fxai_feature(MODE PICTUREPLOT  BOARDS PICO_PLUS_2W SYMBOLS PicturePlotApp SOURCES src/picture_plot.cpp src/picture_plot_file.cpp src/apps/picture_plot_app.cpp src/apps/picture_plot_list.cpp src/apps/picture_plot_axtrans.cpp)
 # v1.18.0: Statistics alla parita' del capitolo 6 (nucleo, distribuzioni condivise,
 # controller) e Distribution come modalita' Base, solo sulla Pimoroni Pico Plus 2 W;
 # sul Pico 2 W congelato Statistics resta il codice della v1.16.0 (statistics_app.cpp).
@@ -293,6 +293,8 @@ set(FXAI_PLUS_UI_SIZE_SOURCES
   ${FXAI_ROOT}/src/apps/financial_app.cpp ${FXAI_ROOT}/src/apps/picture_plot_app.cpp ${FXAI_ROOT}/src/apps/distribution_app.cpp
   ${FXAI_ROOT}/src/apps/dyna_app.cpp ${FXAI_ROOT}/src/apps/recursion_app.cpp ${FXAI_ROOT}/src/apps/spreadsheet_app.cpp
   ${FXAI_ROOT}/src/apps/spreadsheet_forms.cpp ${FXAI_ROOT}/src/apps/spreadsheet_view.cpp
+  # v1.30.0: lista dei file, Plot List e moduli di Picture Plot (AXTRANS, che disegna, resta a -O2)
+  ${FXAI_ROOT}/src/apps/picture_plot_list.cpp
   ${FXAI_ROOT}/src/apps/conic_app.cpp ${FXAI_ROOT}/src/apps/symbols_app.cpp ${FXAI_ROOT}/src/geometry_file.cpp
   # v1.25.0: i testi della schermata Formule di Geometry (costruiti a ogni F6, non nel disegno)
   ${FXAI_ROOT}/src/geometry_formula.cpp

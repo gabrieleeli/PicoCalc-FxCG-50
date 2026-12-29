@@ -544,8 +544,16 @@ public:
     virtual std::string category(int graph, std::size_t k) const = 0;
     virtual void recolor(int index, std::size_t k, int color) = 0;   // SHIFT 5 in TRACE: colore 0-7 alla cella
     virtual const char* title() const = 0;
+#if FXAI_MODE_PICTUREPLOT
+    // v1.30.0: DRAW dei risultati di una regressione. Picture Plot la disegna sopra
+    // i punti (true: Statistics torna inattiva); Spreadsheet usa il grafico di Statistics.
+    virtual bool drawFit(Context& ctx, const stats::Fit& fit) { (void)ctx; (void)fit; return false; }
+#endif
 };
 extern const FKeyMenu kStatGraphMenu, kStatCalcMenu;                  // GRAPH e CALC della barra F1-F6
+#if FXAI_MODE_PICTUREPLOT
+extern const FKeyMenu kStatRegMenu;                                   // v1.30.0: barra dei tipi di regressione (6-24)
+#endif
 bool isStatAction(int action) noexcept;                               // azione di una di queste barre
 #endif
 // v1.18.0 (solo Pimoroni Pico Plus 2 W): STATISTICS alla parita' del capitolo 6
@@ -677,6 +685,27 @@ private:
 
 #endif
 
+#if FXAI_MODE_PICTUREPLOT
+// v1.30.0 (solo Plus): la schermata del grafico dentro Picture Plot (manuale 15-10,
+// 15-11, 15-18). Picture Plot possiede una GraphApp e le da' l'immagine (il
+// fotogramma con il Fade), i punti da disegnare nello strato dei grafici, la
+// regressione disegnata come grafico in piu' (tracciabile e analizzabile), i
+// punti per TRACE e SHIFT 5 FORMAT e il colore di SKETCH. La lista delle
+// relazioni e' quella di Graph, con il solo tipo Y= e senza MODIFY.
+class GraphHost {
+public:
+    virtual ~GraphHost() = default;
+    virtual const pict::Image* frame() const = 0;                      // nullptr: nessuna immagine
+    virtual int fade() const = 0;
+    virtual void drawPlots(gfx::Canvas& c, const graph::Viewport& vp) = 0;
+    virtual std::vector<std::string> extraGraphs() const = 0;           // espressioni (regressione)
+    virtual std::size_t plotCount() const = 0;
+    virtual bool plotAt(std::size_t k, double& x, double& y) const = 0;
+    virtual void recolor(Context& ctx, std::size_t k, std::uint8_t color) = 0;
+    virtual std::uint8_t sketchColor() const = 0;
+    virtual std::uint64_t fingerprint() const = 0;                     // cambia con i punti, l'immagine, il Fade
+};
+#endif
 // GRAPH (fx-CG50 chapter 5): relation list Y1..Y20 with every graph type,
 // V-Window, Setup, Trace, Zoom, Sketch, G-Solve, Modify, graph and V-Window
 // memories, pictures and .pcgraph projects on the microSD card. The numerical
@@ -731,6 +760,20 @@ public:
     bool fadeSliderOpen() const noexcept { return fadeSlider_; }        // Fade I/O slider (manual 5-12)
     const std::string& filesFolder() const noexcept { return files_.folder; }
     static constexpr int PlotLeft = graphgeo::Left, PlotRight = graphgeo::Right, PlotTop = graphgeo::Top, PlotBottom = graphgeo::Bottom;
+#if FXAI_MODE_PICTUREPLOT
+    // v1.30.0: dentro Picture Plot (GraphHost). hostIdle: schermata del grafico
+    // senza strumenti ne' finestre aperte, i tasti tornano all'ospite.
+    void host(Context& ctx, GraphHost* h);
+    void unhost(Context& ctx);
+    bool hosted() const noexcept { return host_ != nullptr; }
+    bool hostIdle() const noexcept;
+    void hostList(Context& ctx);                         // OPTN F4 DefG
+    void hostModify(Context& ctx);                       // OPTN F5 MODIFY
+    void hostPan(Context& ctx);                          // PAN
+    void hostPicture(Context& ctx, int choice);          // PICTURE: 0 Pict 1~20, 1 SAVE•AS
+    int tracedPoint() const noexcept;                    // punto dell'ospite sotto il cursore di TRACE (-1)
+    const std::vector<SketchItem>& hostSketch() const noexcept { return hostSketch_; }
+#endif
 
     // What the pointer, the trace cursor, the graph choice or a pop-up is for.
     enum class Action : std::uint8_t {
@@ -745,6 +788,9 @@ public:
         Zoom, Sketch, SketchPlot, SketchLine, SketchItems, SketchItem, Solve, SolveIntegral, PlotOptn,
         Picture, PictureStore, PictureRecall, BgvWin, VMem, Square, Color, StyleSketch,
         DualOptn, GtoTOptn, EditAngle,                  // v1.18.0
+#if FXAI_MODE_PICTUREPLOT
+        HostColor,                                      // v1.30.0: SHIFT 5 FORMAT in TRACE su un punto di Picture Plot
+#endif
     };
     // Number / text pop-up purposes.
     enum class Ask : std::uint8_t {
@@ -974,6 +1020,13 @@ private:
     bool sketchFormatSet_{false};
     std::string pointerLabel_;
     bool fadeSlider_{false};                             // Fade I/O slider (manual 5-12)
+#if FXAI_MODE_PICTUREPLOT
+    GraphHost* host_{nullptr};
+    std::vector<SketchItem> hostSketch_;                 // SKETCH di Picture Plot (non quelli di Graph)
+    std::size_t hostPoint_{0};                           // TRACE sui punti dell'ospite
+    std::uint8_t sketchColor(const Context& ctx) const noexcept { return host_ ? host_->sketchColor() : ctx.ws.graph.settings.plotColor; }
+    bool tracingPoints() const noexcept { return host_ && cursorPlot_ == static_cast<int>(engine_.plots().size()); }
+#endif
 };
 
 // TABLE: values of the Y= functions of the shared relation list (Y1..Y20,
@@ -1651,7 +1704,41 @@ private:
 };
 #endif
 #if FXAI_MODE_PICTUREPLOT
-FXAI_BASE_APP(PicturePlotApp, PicturePlot)
+// v1.30.0: Picture Plot alla parita' del capitolo 15 (picture_plot_app.cpp, _list.cpp,
+// _axtrans.cpp; nucleo picture_plot.hpp): lista delle immagini e dei flipbook,
+// schermata con l'immagine e i menu sotto OPTN, Plot con un punto per fotogramma,
+// EDIT, PLAY, Plot List con il tempo T, AXTRANS, REG con le schermate di Statistics,
+// Y=f(x), TRACE, ZOOM, V-WIN, SKETCH, G-SOLVE, PAN, PICTURE e MODIFY con la GraphApp
+// ospitata (GraphHost), Fade I/O, SET UP, file compagno .pcplot.
+class PicturePlotApp final : public App {
+public:
+    PicturePlotApp();
+    ~PicturePlotApp() override;
+    AppId id() const override { return AppId::PicturePlot; }
+    void enter(Context& ctx) override;
+    void leave(Context& ctx) override;
+    void key(Context& ctx, const KeyEvent& ev) override;
+    void draw(Context& ctx, gfx::Canvas& c) override;
+    bool tick(Context& ctx) override;
+    bool ownsSetup() const override { return true; }
+    std::string screenName() const;      // schermata attiva (test, simulatore)
+    bool open() const noexcept { return v_ != nullptr; }
+    // Test e simulatore: che cosa mostra la schermata.
+    struct Probe {
+        std::string screen, mode, header, footer, file, menuTitle, error;
+        std::array<std::string, 6> fkeys;
+        std::vector<std::string> lines;  // lista dei file, Plot List, moduli
+        std::size_t frames{0}, frame{0};
+        int pointerX{0}, pointerY{0}, selected{-1}, row{0}, column{0}, blinking{-1};
+        bool modal{false}, picture{false}, graphActive{false}, optn{false}, fade{false};
+    };
+    Probe probe() const;
+    const GraphApp* graph() const noexcept;              // GraphApp ospitata (nullptr se chiusa)
+    const StatisticsApp* statistics() const noexcept;    // risultati di REG aperti (nullptr: nessuno)
+    struct View;
+private:
+    std::unique_ptr<View> v_;
+};
 #endif
 #if FXAI_MODE_PYTHON
 // v1.22.0: Python alla parita' del capitolo 17 (script in PICOCALC/CODE/PY, import dalla
