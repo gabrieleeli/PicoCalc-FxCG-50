@@ -23,19 +23,76 @@ Tre regole che vengono prima di tutto il resto:
 2. **Ogni risultato si controlla da solo** prima di essere mostrato (§5.6).
 3. **Mai bloccare la calcolatrice**: AC interrompe sempre, la memoria ha un tetto.
 
-## 2. Motore: scritto da zero
+## 2. Motore: Giac modificato
+
+La prima stesura proponeva un motore scritto da zero e scartava Giac **senza averlo
+provato**. La prova del 29 dicembre 2026 dice il contrario: Giac 2.1.0 ha già una
+configurazione per Numworks (Cortex-M7) e si compila anche per il Cortex-M33.
 
 | Scelta | Pro | Contro | Esito |
 |---|---|---|---|
-| **Motore proprio `fx::cas`** | coerente con il README («scritto da zero»), stesso parser, AC, memoria e disegno del progetto; test e fuzzing come il resto | più lavoro; meno potente di Giac sugli integrali difficili | **scelto [D-1]** |
-| Giac (GPL3, compatibile con la LICENSE GPL3) | potentissimo, esiste già sulla fx-CG50 vera come KhiCAS | enorme, stato globale, sue librerie numeriche; nessuna porta nota per RP2350; passaggi non controllabili | no |
-| Eigenmath (BSD 2 clausole) | piccolo, in C | stato globale, algebra più debole (scomposizione, equazioni), niente passaggi | no |
+| **Giac modificato** (GPL3 o successiva, compatibile con la LICENSE GPL3) | maturo, molto più potente; provato qui sul Cortex-M33 | circa 5 MB di flash; stato globale; codice di terzi da adattare e aggiornare | **scelto [D-1]** |
+| motore proprio | tutto sotto controllo | mesi di algoritmi difficili per arrivare a meno | no |
+| Eigenmath (BSD 2 clausole) | piccolo | algebra più debole | no |
 
-SymPy si usa **solo sul PC** come riferimento dei test (`tools/cas_reference.py`),
-come scipy e mpmath per Statistics e Distribution. **SymPy non è un oracolo**:
-nella verifica di questo documento `solveset(log(x-1)+log(x+1)-log(3), x, Reals)`
-di SymPy 1.13.3 ha dato {−2, 2}, ma −2 è fuori dal dominio (caso X29). Ogni
-fixture va controllata anche per sostituzione.
+### 2.1 La prova
+
+Sorgenti `giac_2.1.0.1+dfsg2` di Debian e libtommath 1.3.0, `arm-none-eabi-g++`
+13.2.1 `-Os`, eseguiti con `qemu-arm -cpu cortex-m33`. **Non** su una scheda vera e
+**non** ancora nel firmware.
+
+| Misura | Valore |
+|---|---|
+| File del motore compilati | 48 su 48 (esclusi `kdisplay` e `kadd`, solo interfaccia) |
+| Simboli mancanti al collegamento | solo schermo, tastiera, tartaruga e poche funzioni di sistema |
+| Codice e costanti | **5 142 832 B**, newlib e programma di prova compresi; 826 KB sono i testi di aiuto (`help.cc`) |
+| RAM statica | 11,5 KB |
+| Heap | fino a circa 138 KB visti **dopo** i calcoli; il picco vero è da misurare |
+| Pila | fino a 12 208 B nei 23 casi misurati |
+| Correttezza | i 30 calcoli della prima prova sono tutti giusti (quasi tutti gli X di §4.1) |
+| Interruzione | con `ctrl_c` attivo `factor(x^40-1)` si ferma con un messaggio e il calcolo dopo è giusto |
+| Velocità | **non misurata**: l'emulatore non dice nulla sui tempi del chip |
+
+Con la v1.32.0 l'immagine arriverebbe a circa 9,8 MB sui 14,1 del budget.
+
+### 2.2 Che cosa va corretto attorno a Giac
+
+| Visto nella prova | Rimedio |
+|---|---|
+| `solve(x+` dà `[]` invece di un errore | l'input passa **prima** dal nostro parser, che dà Syntax ERROR |
+| `x³-3x+1=0` dà `rootof(…)`, illeggibile | mai mostrare `rootof`: valori `≈` |
+| `sin(x)=1/2` dà solo π/6 e 5π/6 | attivare tutte le soluzioni trigonometriche |
+| `limit(1/x,x,0)` dà `infinity` senza segno | calcolare i due lati; se diversi, «non esiste» |
+| `∫ 1/x² dx` da −1 a 1 dà `oo` | mostrare «diverge» |
+| `√(x+3)=x+1` scarta −2 senza dirlo | l'avviso lo ricava il nostro controllo (§5.6), se possibile |
+| forme poco leggibili (`2/4*x*…`) | semplificazione finale prima del disegno |
+
+### 2.3 Come rifare la prova
+
+1. `https://deb.debian.org/debian/pool/main/g/giac/giac_2.1.0.1+dfsg2.orig.tar.xz`
+   (SHA-256 `3fd4f06a75e386dc13690b3f43dcdbaf0df35b7060d7a7b8952ea0c2efdf6c0a`) e `libtommath_1.3.0.orig.tar.gz` dallo stesso archivio.
+2. Elenco dei file: `OBJS` di `src/Makefile.numworks.tommath`, senza `kdisplay` e `kadd`.
+3. `bison -y -p giac_yy -d -o input_parser.cc input_parser.yy` (poi `.hh` → `.h`),
+   `flex -oinput_lexer.cc input_lexer.ll`; nel `.cc` generato
+   `yylex (&yylval)` diventa `yylex (&yylval, scanner)`.
+4. `config.h`: `USE_GMP_REPLACEMENTS`, `HAVE_LIBTOMMATH`, `HAVE_CONFIG_H`, `IN_GIAC`,
+   `GIAC_NO_OPTIMIZATIONS`, `HAVE_NO_*`, `HAVE_SSTREAM`, `VERSION`.
+5. Opzioni: `-Os -std=gnu++14 -mcpu=cortex-m33 -mfloat-abi=softfp -fpermissive
+   -fno-strict-aliasing -ffunction-sections -fdata-sections -DDEVICE -DNUMWORKS
+   -DNSPIRE_NEWLIB -DTIMEOUT -DNO_STDEXCEPT -DGIAC_BINARY_ARCHIVE
+   -DNO_UNARY_FUNCTION_COMPOSE -DNO_TEMPLATE_MULTGCD -DSTATIC_BUILTIN_LEXER_FUNCTIONS`.
+6. Header vuoti per `gint.h`, `path.h`, `os.h`, `libndls.h` (con `typedef void* Gc;`),
+   `pari.cc.old` vuoto; dichiarazioni di `SHA256_CTX`, `BYTE`, `on_key_pressed`,
+   `read_nand`; `alloc_mp_div` = `mp_div`; `printf` di `kdisplay.h` neutralizzato.
+7. Funzioni finte per schermo, tastiera e tartaruga; ingresso:
+   `gen g(std::string(s), &ct); g = eval(g, 1, &ct); g.print(&ct)`.
+
+Restano da provare: `-fno-rtti` (la prova aveva l'RTTI, il firmware no), i nomi in
+conflitto con il firmware, i tempi, il picco dello heap, `new` instradato alla PSRAM.
+
+SymPy si usa **solo sul PC** come riferimento indipendente (`tools/cas_reference.py`).
+**Non è un oracolo**: `solveset(log(x-1)+log(x+1)-log(3), x, Reals)` di SymPy 1.13.3
+ha dato {−2, 2}, ma −2 è fuori dal dominio (X29); Giac ha dato 2.
 
 ## 3. Che cosa si vede
 
@@ -190,43 +247,42 @@ può avere un altro ordine: il test confronta il **valore** e, a parte, la forma
 
 | File | Contenuto |
 |---|---|
-| `include/cas.hpp` | unica interfaccia: `Session`, `Request`, `Result`, `EvalTask` |
-| `src/cas_internal.hpp` | nodi, arena, budget (privato) |
-| `src/cas_bigint.cpp` | interi e razionali senza limite |
-| `src/cas_expr.cpp` | nodi, ordine, semplificazione automatica, sostituzione |
-| `src/cas_convert.cpp` | da `ast::Node` a CAS e ritorno, testo canonico |
-| `src/cas_poly.cpp` | polinomi, MCD, scomposizione, fratti semplici |
-| `src/cas_simplify.cpp` | simplify, trigonometria, logaritmi, radicali |
-| `src/cas_calculus.cpp` | derivate, limiti, serie, somme |
-| `src/cas_integrate.cpp` | integrali |
-| `src/cas_solve.cpp` | equazioni, sistemi, disequazioni, dominio |
+| `third_party/giac/` | sorgenti ridotti ai file usati, licenza, README con versione, SHA-256, **elenco delle modifiche** e come aggiornarli |
+| `third_party/libtommath/` | interi senza limite (licenza Unlicense) |
+| `src/cas_port.cpp` | ciò che Giac chiede al sistema: memoria, orologio, interruzione, schermo e tastiera finti |
+| `include/cas.hpp`, `src/cas.cpp` | unica interfaccia: `Session`, `Request`, `Result`, `EvalTask`; **nessun altro file include Giac** |
+| `src/cas_convert.cpp` | `ast::Node` → testo di Giac e risultato → `ast::Node` |
 | `src/cas_verify.cpp` | controllo dei risultati (§5.6) |
 | `src/apps/cas_app.cpp`, `cas_view.cpp`, `cas_ui.hpp` | controller, disegno, stato |
+
+Le modifiche a Giac restano poche, piccole e segnate con `FXAI`; ciò che si può
+risolvere in `cas_port.cpp` non si tocca nei sorgenti. Codice di terzi con `-w`, come
+MicroPython; il nostro resta senza warning. Il README del progetto va corretto: il CAS
+non è «scritto da zero».
 
 Registrazione: `fxai_feature(MODE CAS BOARDS PICO_PLUS_2W SYMBOLS CasApp 2fx3cas …)`,
 `features::kCas`, `AppId::Cas` **in coda** dopo `Distribution` (id 24).
 
-### 5.2 Espressioni e memoria
+### 5.2 Memoria
 
-- Nodi **immutabili** in un'**arena in PSRAM**, indici a 32 bit, uguali = stesso indice
-  (hash-consing). Somme e prodotti n-ari, piatti e ordinati; sottrazione, divisione e
-  radice non esistono come nodi: sono somme, potenze −1 e potenze 1/n.
-- **Un'arena per calcolo**, buttata intera alla fine: niente garbage collector e niente
-  perdite. Tra un calcolo e l'altro vive solo il **testo canonico** (cronologia,
-  variabili, record, file).
-- Tetto dell'arena 2 MB (degli 8 di PSRAM), da misurare; oltre: Memory ERROR e la
-  sessione resta com'era.
-- `fx::exact` ha interi a 64 bit e al più due radicali: resta a Run-Matrix **senza
-  modifiche**.
+- Le allocazioni di Giac durante un calcolo vanno in PSRAM (`mem::PlacementScope`),
+  con un **tetto** (proposta: 3 MB). Oltre: Memory ERROR e la sessione resta com'era.
+- Giac ha stato globale e tabelle proprie: **un solo contesto**, creato aprendo la
+  modalità e distrutto uscendo; un test controlla che la memoria torni al punto di
+  partenza dopo molte aperture.
+- Cronologia, variabili, record e file tengono solo il **testo canonico**, mai oggetti di Giac.
+- `fx::exact` resta a Run-Matrix **senza modifiche**.
 
 ### 5.3 Pila e AC
 
-Gli algoritmi sono ricorsivi e la pila del core 0 è di 32 KB. Il calcolo gira in una
+Giac è ricorsivo e la pila del core 0 è di 32 KB. Il calcolo gira in una
 `fx::coro::Coroutine` con pila propria (48 KB, da misurare con `stackUntouched()`),
-dentro uno `step::Task`. Ogni riduzione consuma il budget; a tempo scaduto `yield()`.
-AC riprende la coroutine con il segno di annullamento, che lancia `Cancelled`: la
-coroutine **deve finire** prima del distruttore e le eccezioni non la attraversano.
-Profondità massima esplicita oltre alla guardia. Il firmware è **senza RTTI**.
+dentro uno `step::Task`. Giac controlla già spesso l'interruzione (`control_c`,
+`TIMEOUT`): lì si aggancia lo `yield()` a tempo scaduto. AC imposta `ctrl_c`; Giac
+risale da solo. La coroutine **deve finire** prima del distruttore e le eccezioni non la
+attraversano. I tratti senza controllo (libtommath su numeri enormi) vanno cercati e
+misurati. Attenzione al controllo di pila di `gen.cc`: i limiti vanno dati per la pila
+della coroutine.
 
 ### 5.4 Parser: che cosa c'è già (provato il 29 dicembre 2026)
 
@@ -237,17 +293,13 @@ Rifiutati: `factor(…)`, `limit(…)`. Serve `ParseOptions::symbolic`, solo con
 dall'utente. **Un solo lexer**: nessun secondo parser. Limiti attuali: 320 token,
 annidamento 32, 9 argomenti.
 
-### 5.5 Algoritmi
+### 5.5 Comandi
 
-| Parte | Metodo |
-|---|---|
-| MCD | subresultanti; modulare se le misure lo chiedono |
-| scomposizione | senza quadrati (Yun), poi modulo p (Cantor-Zassenhaus), sollevamento di Hensel, ricombinazione con tetto |
-| uguaglianza a zero | normalizzazione razionale sui «nuclei» trascendenti, poi prova numerica: se non si può **dimostrare**, non si semplifica |
-| limiti | serie e confronto degli ordini di crescita (Gruntz) sulle funzioni esp-log |
-| integrali | tabella, linearità, sostituzione, razionali (Hermite), trigonometrici, parti; profondità limitata |
-| equazioni | scomposizione, isolamento, sostituzione t = eˣ o t = sin x, **poi verifica di ogni soluzione** |
-| disequazioni | zeri e punti esclusi, segno in ogni intervallo |
+Ogni comando del §3 corrisponde a uno o più comandi di Giac in **una sola tabella**
+(`factor`, `partfrac`, `normal`, `int`, `limit`, `series`, `solve`, `linsolve`,
+`desolve`, `tabvar`…). Dove la risposta di Giac non rispetta le regole del §1 la
+corregge `cas.cpp`, non l'interfaccia. L'utente non scrive comandi di Giac fuori tabella
+(niente file, programmi o grafici).
 
 ### 5.6 Controllo automatico
 
@@ -284,15 +336,15 @@ Wi-Fi. `FXAI_MODE_CAS=OFF` costruisce un firmware senza CAS.
 
 ## 7. Budget
 
-Immagine della v1.32.0: 4 650 516 B, restano **9 490 514 B**. Stima (da misurare):
-300–500 KB per la fase A. Obiettivi: esercizio tipico sotto 1 s; AC sentito entro
+Immagine della v1.32.0: 4 650 516 B, restano **9 490 514 B**. Con Giac: circa
+5 MB in più (§2.1), meno togliendo aiuto, tartaruga e grafici. Obiettivi: esercizio tipico sotto 1 s; AC sentito entro
 100 ms; nessuna funzione oltre 4 KB di frame.
 
 ## 8. Prove
 
 | Prova | Contenuto |
 |---|---|
-| `cas_bigint_test`, `cas_expr_test`, `cas_poly_test`, `cas_calculus_test`, `cas_solve_test` | un caso per voce CA e X1–X30 |
+| `cas_port_test`, `cas_convert_test`, `cas_test` | un caso per voce CA e X1–X30, memoria restituita, AC in ogni punto |
 | `tools/cas_reference.py` + `tests/cas_reference_cases.inc` | almeno 400 esercizi; `--check` in CTest senza SymPy obbligatorio |
 | proprietà su espressioni casuali | (∫f)′ = f; expand(factor(p)) = p; mcd·mcm = a·b; ogni soluzione verifica |
 | `cas_flow_test` | tasti, AC a metà, memoria esaurita, record e file, ritorno alla v1.32.0 |
@@ -303,24 +355,26 @@ Immagine della v1.32.0: 4 650 516 B, restano **9 490 514 B**. Stima (da misurare
 
 | Fase | Contenuto | Si passa oltre se |
 |---|---|---|
-| **A0** | build di riferimento, `ANALISI_FONTI_v1.33.0.md` | numeri uguali a BUILD_STATUS |
-| **A1** | interi, espressioni, conversione, derivate, expand | CA-01…10, 21, 22 |
-| **A2** | polinomi, scomposizione, simplify, controllo §5.6 | CA-11…20 |
-| **A3** | equazioni, sistemi, disequazioni, dominio | CA-35…43 |
-| **A4** | limiti, serie, integrali, somme | CA-23…34 |
-| **A5** | controller, disegno, record, file, MEMORY | CA-44…50 |
+| **A0** | build di riferimento, `ANALISI_FONTI_v1.33.0.md`, licenze | numeri uguali a BUILD_STATUS |
+| **A1** | Giac e libtommath in `third_party`, `cas_port`, prova del §2 rifatta nel progetto | X1–X30 sul PC; **firmware della Plus collegato**, dentro il budget, senza RTTI |
+| **A2** | memoria in PSRAM con il tetto, coroutine, AC, contesto creato e distrutto | CA-44, CA-45; nessuna perdita |
+| **A3** | conversione nei due sensi, tabella dei comandi, correzioni del §2.2 | CA-01…CA-43 |
+| **A4** | controllo automatico §5.6, riferimento SymPy | almeno 400 esercizi |
+| **A5** | controller, disegno, record, file, MEMORY | CA-46…CA-50 |
 | **A6** | fuzzing, misure, documenti, cancello → **v1.33.0, Base** | tutto verde |
-| **B** | CA-12 e CA-51…60 → **v1.34.0, Available** | tutto verde |
+| **B** | CA-12 e CA-51…60 (Giac ne calcola già buona parte; STEPS e STUDY restano da scrivere) → **v1.34.0, Available** | tutto verde |
 
-Il motore (A1–A4) è completo e provato sul PC **prima** dell'interfaccia. Se il tempo
-non basta si taglia dal fondo di A4, mai dal controllo §5.6 o dai test.
+**A1 è il punto di decisione**: se il firmware non si collega, non sta nel budget o
+l'esecuzione dalla flash è inutilizzabile, ci si ferma e si riferisce prima di scrivere
+l'interfaccia. I tempi veri li dà solo la scheda: A1 lascia una voce di diagnostica che
+esegue X1–X30 e mostra i millisecondi.
 
 ## 10. Domande per il proprietario
 
 | # | Domanda | Proposta |
 |---|---|---|
-| D-1 | motore proprio o Giac/Eigenmath? | **proprio** |
+| D-1 | motore proprio o Giac? | **Giac modificato** (§2) |
 | D-2 | numero di versione? La v1.33.0 era la «chiusura» | CAS v1.33.0 e v1.34.0, **chiusura v1.35.0** |
 | D-3 | le lettere A–Z memorizzate in Run-Matrix valgono nel CAS? | **no**, solo con RECALL: altrimenti `x²−1` darebbe un numero |
 | D-4 | variabili reali o complesse? | **reali**, secondo Complex Mode |
-| D-5 | una versione o due? | **due**: prima un motore affidabile, poi passaggi e studio |
+| D-5 | una versione o due? | **due**: prima il CAS completo, poi passaggi, studio, eActivity e Python |
