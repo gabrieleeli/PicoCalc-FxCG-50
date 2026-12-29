@@ -97,6 +97,7 @@ bool on_key_pressed() {
     return false;
 }
 
+void fxai_cas_bad_access() { fx::cas::port::detail::stop(fx::cas::port::Stop::Failure); }
 void fxai_cas_too_big() { fx::cas::port::detail::stop(fx::cas::port::Stop::TooBig); }
 
 // ---------------------------------------------------------------- la calcolatrice finta

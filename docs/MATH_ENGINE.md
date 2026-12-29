@@ -28,6 +28,30 @@ Run-Matrix, Graph, Table, Equation, Statistics e i test usano lo stesso codice
 (`include/expression.hpp`). `CompiledExpression` analizza una volta e valuta molte
 volte (grafici, tabelle, solver).
 
+## Il CAS (v1.33.0, solo Pimoroni Pico Plus 2 W)
+
+Il calcolo simbolico è un motore **a parte**: `fx::exact` e Run-Matrix non lo usano e non
+cambiano. L'unica cosa comune è il parser: `ParseOptions::symbolic` (`expression.hpp`, solo
+con `FXAI_MODE_CAS`) aggiunge i nomi dei comandi, le lettere come variabili e le funzioni
+definite dall'utente allo stesso lexer.
+
+`testo → parser → ast::Node → cas::Expr → comando di Giac (testo) → cas::Expr → controllo → testo canonico`
+
+- `cas::Expr` (`cas_expr.hpp`) è un albero immutabile con somme e prodotti a più termini;
+  `tidy` fa solo passaggi sicuri.
+- Giac **propone**, il nostro codice **decide**: `cas_verify.cpp` valuta le espressioni
+  portando con sé una stima dell'errore e confronta in più punti; `cas_solve.cpp`
+  sostituisce ogni soluzione nell'equazione di partenza e studia i segni;
+  `cas_calculus.cpp` deriva ogni primitiva e cerca le discontinuità di un integrale
+  definito. Se il controllo non riesce, il risultato non si mostra.
+- In gradi e gradianti primitive, limiti e sviluppi si calcolano in radianti e si
+  riconvertono.
+- Giac, LibTomMath e `cas_port.cpp` sono **un solo oggetto** con i simboli locali
+  (`cmake/fxai_giac.cmake`) e memoria propria (`cas_memory.cpp`): 48 KB di SRAM e 1 MB di
+  PSRAM presi aprendo la modalità e restituiti chiudendola; pila di 48 KB. AC, memoria,
+  pila, tempo e numeri troppo grandi escono con un'eccezione dal punto in cui Giac chiede
+  se continuare; il motore riparte da nuovo al calcolo seguente.
+
 ## Costanti (v1.22.1, solo Pimoroni Pico Plus 2 W)
 
 Dal branch della v1.14.0 `claude/physical-constants-codata-rtl5rv`. Sulla

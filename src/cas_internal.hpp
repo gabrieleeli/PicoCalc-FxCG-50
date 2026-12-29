@@ -101,6 +101,7 @@ public:
 
 private:
     enum class LimitState : std::uint8_t { Value, Oscillates, Unknown };
+    E primitiveHere(const E& f, const std::string& x);   // nell'unita' angolare di adesso
     LimitState oneSided(const E& f, const std::string& x, const E& at, int side, E& out);
     bool definedNear(const E& f, const std::string& x, double at, int side);
     int limitTrend(const E& f, const std::string& x, const E& at, int side, const E& value);

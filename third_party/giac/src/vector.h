@@ -216,12 +216,14 @@ namespace std {
     const_reverse_iterator rend() const { return _taille>0?_begin_immediate_vect-1:((_Tp *) _tab)-1;}
     size_t size() const { return _abs(_taille); }
     size_t capacity() const { return _taille<0?(sizeof(int)*IMMEDIATE_VECTOR)/sizeof(_Tp):_endalloc_immediate_vect-_begin_immediate_vect;}
-    _Tp & front() { return *begin(); }
-    _Tp & back() { return *rbegin(); }
-    _Tp & operator [](size_t i) { return *(begin()+i); }
-    const _Tp & front() const { return *begin(); }
-    const _Tp & back() const { return *rbegin(); }
-    const _Tp & operator [](size_t i) const { return *(begin()+i); }
+    // FXAI: un indice fuori dal vettore ferma il calcolo invece di leggere memoria a caso
+    size_t _checked(size_t i) const { if (i>=size()) fxai_cas_bad_access(); return i; }
+    _Tp & front() { return *(begin()+_checked(0)); }
+    _Tp & back() { _checked(0); return *rbegin(); }
+    _Tp & operator [](size_t i) { return *(begin()+_checked(i)); }
+    const _Tp & front() const { return *(begin()+_checked(0)); }
+    const _Tp & back() const { _checked(0); return *rbegin(); }
+    const _Tp & operator [](size_t i) const { return *(begin()+_checked(i)); }
     void push_back(const _Tp & p0){ 
       if (_taille<=0){ 
 	if (unsigned(-_taille)<(sizeof(int)*IMMEDIATE_VECTOR)/sizeof(_Tp)){
@@ -255,6 +257,7 @@ namespace std {
       ++_taille;
     }
     _Tp pop_back(){ 
+      _checked(0); // FXAI
       if (_taille<=0){
 	if (_taille) ++_taille;
 	_Tp res=*( ((_Tp *) _tab) -_taille);

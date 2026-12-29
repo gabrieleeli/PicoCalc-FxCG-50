@@ -11,6 +11,24 @@ namespace fx::cas {
 namespace {
 constexpr double Inf = std::numeric_limits<double>::infinity();
 int infinity(const E& e) { return isConst(e, "inf") ? 1 : isMinusInf(e) ? -1 : 0; }
+// Le funzioni circolari in un'altra unita': sin(u) in gradi = sin(πu/180) in radianti,
+// atan(u) in gradi = atan(u)·180/π. back: dai radianti ai gradi.
+E angles(const E& e, AngleUnit unit, bool back) {
+    if (e->args.empty()) return e;
+    const E half = num(unit == AngleUnit::Gradian ? 200 : 180), pi = constant("pi");
+    const auto scaled = [&](const E& u, bool grow) { return grow ? mul({u, half, inv(pi)}) : mul({u, pi, inv(half)}); };
+    std::vector<E> a;
+    for (const E& c : e->args) a.push_back(angles(c, unit, back));
+    const std::string& n = e->text;
+    if (e->op == Op::Fn && (n == "sin" || n == "cos" || n == "tan")) {
+        if (a[0]->op != Op::Add) return fn(n, {scaled(a[0], back)});
+        std::vector<E> terms;                             // π/180·x + π/6 -> x + 30, termine per termine
+        for (const E& t : a[0]->args) terms.push_back(scaled(t, back));
+        return fn(n, {add(std::move(terms))});
+    }
+    if (e->op == Op::Fn && (n == "asin" || n == "acos" || n == "atan")) return scaled(fn(n, std::move(a)), !back);
+    return std::make_shared<Expr>(e->op, e->text, std::move(a));
+}
 bool close(double a, double b, double t) { return std::abs(a - b) <= t * std::max({1.0, std::abs(a), std::abs(b)}); }
 } // namespace
 
@@ -91,7 +109,36 @@ void Machine::noteCorners(const E& f, const std::string& x, int order) {
 }
 
 // ---------------------------------------------------------------- primitive
+namespace {
+struct RadianScope {
+    port::Settings& s; Env& e; port::Settings::Angle a; AngleUnit u;
+    RadianScope(port::Settings& settings, Env& env) : s(settings), e(env), a(settings.angle), u(env.angle) { s.angle = port::Settings::Angle::Radian; e.angle = AngleUnit::Radian; }
+    ~RadianScope() { s.angle = a; e.angle = u; }
+};
+} // namespace
+
 E Machine::primitive(const E& f, const std::string& x) {
+    try {
+        return primitiveHere(f, x);
+    } catch (const Refusal&) {
+        if (env.angle == AngleUnit::Radian) throw;
+    }
+    // In gradi Giac sbaglia diverse primitive (il controllo le scarta): si integra in radianti
+    // e si torna indietro, poi la primitiva si deriva in gradi.
+    const AngleUnit unit = env.angle;
+    E p;
+    {
+        RadianScope radians(settings, env);
+        p = primitiveHere(tidy(angles(f, unit, false)), x);
+    }
+    const E back = simplest(tidy(angles(p, unit, true)));
+    CheckOptions o;
+    o.conditions = conditions;
+    if (!equalValues(f, derivative(back, x, 1), env, o).ok) throw Refusal{"Risultato non verificato"};
+    return back;
+}
+
+E Machine::primitiveHere(const E& f, const std::string& x) {
     const E d = var(x);
     // Con i complessi Giac scrive arctan come differenza di logaritmi: una funzione reale si
     // integra tra i reali.
@@ -213,17 +260,7 @@ int Machine::limitTrend(const E& f, const std::string& x, const E& at, int side,
 Machine::LimitState Machine::oneSided(const E& f, const std::string& x, const E& at, int side, E& out) {
     // Gradi e gradi centesimali: Giac calcola i limiti in radianti, sin(u) = sin(πu/180).
     const bool radians = env.angle == AngleUnit::Radian || !(contains(f, Op::Fn) || contains(at, Op::Fn));
-    const long long half = env.angle == AngleUnit::Gradian ? 200 : 180;
-    const std::function<E(const E&)> toRadians = [&](const E& e) -> E {
-        if (e->args.empty()) return e;
-        std::vector<E> a;
-        for (const E& c : e->args) a.push_back(toRadians(c));
-        const std::string& n = e->text;
-        if (e->op == Op::Fn && (n == "sin" || n == "cos" || n == "tan")) return fn(n, {mul({a[0], constant("pi"), inv(num(half))})});
-        if (e->op == Op::Fn && (n == "asin" || n == "acos" || n == "atan")) return mul({fn(n, std::move(a)), num(half), inv(constant("pi"))});
-        return std::make_shared<Expr>(e->op, e->text, std::move(a));
-    };
-    const E g = radians ? f : toRadians(f), point = radians ? at : toRadians(at);
+    const E g = radians ? f : angles(f, env.angle, false), point = radians ? at : angles(at, env.angle, false);
     const port::Settings saved = settings;
     if (!radians) settings.angle = port::Settings::Angle::Radian;
     std::string raw;
@@ -428,7 +465,16 @@ E Machine::definite(const E& f, const std::string& x, const E& a, const E& b) {
 // ---------------------------------------------------------------- sviluppi
 E Machine::taylor(const E& f, const std::string& x, const E& at, int order) {
     if (order < 0 || order > 20) throw Failure{"Argument ERROR: ordine da 0 a 20"};
-    const E t = ask(G::Taylor, {f, var(x), at, num(order)});
+    E t;
+    if (env.angle == AngleUnit::Radian) t = ask(G::Taylor, {f, var(x), at, num(order)});
+    else {                                                // i coefficienti contengono π/180, il centro resta in gradi
+        const AngleUnit unit = env.angle;
+        RadianScope radians(settings, env);
+        t = ask(G::Taylor, {tidy(angles(f, unit, false)), var(x), angles(at, unit, false), num(order)});
+        TidyOptions keep;
+        keep.sortTerms = false;
+        if (t) t = angles(tidy(t, keep), unit, true);
+    }
     const Refusal none{"Sviluppo non trovato in questo punto"};
     if (!t || !elementary(t)) throw none;
     TidyOptions o;

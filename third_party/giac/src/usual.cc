@@ -3635,6 +3635,7 @@ namespace giac {
 #endif
 	return ans;
       } // end if (contextptr)
+      return ans; // FXAI: senza contesto il valore finirebbe nella variabile stessa, che per le lettere e' una costante (in flash)
       if (contains(lidnt(a),b)){
 	if (a.is_symb_of_sommet(at_when) || a.is_symb_of_sommet(at_ifte) || a.is_symb_of_sommet(at_program))
 	  *logptr(contextptr) << b.print(contextptr)+gettext(": recursive definition") << '\n';
@@ -11584,7 +11585,7 @@ namespace giac {
 
   const define_tab2_alias_gen(alias_rad2deg_e_tab,_INT_,0,180,_SYMB,0,&inv_pi_symb);
   const define_alias_ref_vecteur2(rad2deg_e_refv,alias_rad2deg_e_tab);
-  const define_alias_ref_symbolic( rad2deg_e_symb ,(size_t)&_prod,_VECT,_SEQ__VECT,&rad2deg_e_refv);
+  const define_alias_ref_symbolic( rad2deg_e_symb ,(size_t)&__prod,_VECT,_SEQ__VECT,&rad2deg_e_refv); // FXAI: era &_prod, crash nelle derivate delle inverse
   const define_alias_gen(alias_rad2deg_e,_SYMB,0,&rad2deg_e_symb);
   const gen & rad2deg_e = *(const gen *)&alias_rad2deg_e;
 
@@ -11597,11 +11598,12 @@ namespace giac {
   //grad
   const define_tab2_alias_gen(alias_rad2grad_e_tab, _INT_, 0, 200, _SYMB, 0, &inv_pi_symb);
   const define_alias_ref_vecteur2(rad2grad_e_refv, alias_rad2grad_e_tab);
-  const define_alias_ref_symbolic(rad2grad_e_symb, (size_t)&_prod, _VECT, _SEQ__VECT, &rad2grad_e_refv);
+  const define_alias_ref_symbolic(rad2grad_e_symb, (size_t)&__prod, _VECT, _SEQ__VECT, &rad2grad_e_refv); // FXAI: era &_prod, crash nelle derivate delle inverse
   const define_alias_gen(alias_rad2grad_e, _SYMB, 0, &rad2grad_e_symb);
   const gen & rad2grad_e = *(const gen *)&alias_rad2grad_e;
 
-  const define_tab2_alias_gen(alias_grad2rad_e_tab, _IDNT, 0, &ref_pi, _SYMB, 0, &inv_180_symb);
+  const define_alias_ref_symbolic( inv_200_symb,alias_at_inv,_INT_,0,200); // FXAI: era 180 anche per i gradianti
+  const define_tab2_alias_gen(alias_grad2rad_e_tab, _IDNT, 0, &ref_pi, _SYMB, 0, &inv_200_symb);
   const define_alias_ref_vecteur2(grad2rad_e_refv, alias_grad2rad_e_tab);
   const define_alias_ref_symbolic(grad2rad_e_symb, (size_t)&__prod, _VECT, _SEQ__VECT, &grad2rad_e_refv);
   const define_alias_gen(alias_grad2rad_e, _SYMB, 0, &grad2rad_e_symb);

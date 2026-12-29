@@ -13,6 +13,7 @@ typedef unsigned char BYTE;
 struct SHA256_CTX { BYTE data[64]; unsigned datalen; unsigned long long bitlen; unsigned state[8]; };
 bool on_key_pressed();
 [[noreturn]] void fxai_cas_too_big();   /* numero oltre il limite: Memory ERROR, mai undef o infinito */
+[[noreturn]] void fxai_cas_bad_access(); /* indice fuori da un vettore: il calcolo si ferma */
 namespace giac { extern const char* giac_aide_location; }
 int read_nand(...);
 #endif

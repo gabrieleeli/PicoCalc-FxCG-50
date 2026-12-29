@@ -395,12 +395,35 @@ void equations() {
     form("CA-43", "domain(ln(ln(x)))", "x>1");
     form("CA-43", "domain(sqrt(x)+sqrt(-x))", "x=0");
     says("CA-43", "domain(1/(x^2+1))", "Ogni x reale");
+    // Trovato da fuzz_cas: Giac scriveva un'ipotesi dentro la lettera y, che e' una costante.
+    says("CA-23", "limit(e^(10/x^3/sqrt(y)),x,0)", "Nessun limite trovato", Result::State::Refused);
+    // Un ciclo che in Giac non finiva (1/0 nascosto), un vettore vuoto letto oltre la fine.
+    says("CA-44", "factor((1/((x+1)-(x+1)))/(e^(x^2)/tan(x^2)))", "Nessuna forma chiusa trovata", Result::State::Refused);
+    says("CA-33", "int(sqrt(sin(10/x)),x)", "Nessuna primitiva elementare trovata", Result::State::Refused);
     // gradi e complessi
     g_options.angle = AngleUnit::Degree;
     form("CA-05", "sin(30)", "1/2");
     form("CA-39", "solve(sin(x)=1/2)", "x=30+360*k or x=150+360*k");
     form("CA-21", "diff(sin(x))", "pi*cos(x)/180");
     form("CA-23", "limit(sin(x)/x,x,0)", "pi/180");
+    // Trovati da fuzz_cas: nell'originale Giac le derivate delle inverse in gradi finiscono in un
+    // crash, grad -> rad usa 180, e varie primitive in gradi sono sbagliate.
+    form("CA-21", "diff(atan(x))", "180/(pi*(x^2+1))");
+    form("CA-21", "diff(1/atan(x))", "-180/(pi*(x^2+1)*atan(x)^2)");
+    form("CA-21", "diff(asin(x))", "180/(pi*sqrt(1-x^2))");
+    form("CA-21", "diff(acos(x))", "-180/(pi*sqrt(1-x^2))");
+    form("CA-26", "int(1/(x^2+4))", "pi*atan(x/2)/360");
+    form("CA-26", "int(sin(2x+30))", "-90*cos(2*x+30)/pi");
+    form("CA-28", "int(atan(x))", "(pi*x*atan(x)-90*ln(x^2+1))/pi");
+    form("CA-28", "int(asin(x))", "(pi*x*asin(x)+180*sqrt(1-x^2))/pi");
+    form("CA-31", "int(1/(1+x^2),x,0,1)", "pi/4");
+    form("CA-31", "int(sin(x),x,0,180)", "360/pi");
+    form("CA-25", "taylor(sin(x),x,0,3)", "pi*x/180-pi^3*x^3/34992000");
+    g_options.angle = AngleUnit::Gradian;
+    form("CA-21", "diff(sin(x))", "pi*cos(x)/200");
+    form("CA-21", "diff(atan(x))", "200/(pi*(x^2+1))");
+    form("CA-28", "int(atan(x))", "(pi*x*atan(x)-100*ln(x^2+1))/pi");
+    form("CA-23", "limit(sin(x)/x,x,0)", "pi/200");
     g_options.angle = AngleUnit::Radian;
     g_options.complexNumbers = true;
     form("CA-04", "sqrt(-4)", "2*i");
@@ -448,6 +471,7 @@ int main(int argc, char** argv) {
             if (line == "#complex") g_options.complexNumbers = true;
             if (line == "#real") g_options.complexNumbers = false;
             if (line == "#deg") g_options.angle = AngleUnit::Degree;
+            if (line == "#grad") g_options.angle = AngleUnit::Gradian;
             if (line == "#rad") g_options.angle = AngleUnit::Radian;
             if (line.empty() || line[0] == '#') { std::cout << line << "\n"; continue; }
             const Result r = calc(line);

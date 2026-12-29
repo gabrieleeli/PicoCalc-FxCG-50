@@ -209,9 +209,9 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
             E step = simplest(sub(at1, at0)), start = at0;
             const auto s = constantValue(step, env), a = constantValue(start, env);
             if (s && *s < 0) step = simplest(neg(step));
-            if (s && a) {                              // partenza nel primo giro
+            if (s && a && *s != 0) {                   // partenza nel primo giro
                 const double period = std::abs(*s), turns = std::floor(*a / period + 1e-9);
-                if (turns != 0) start = simplest(sub(start, mul({num(static_cast<long long>(turns)), step})));
+                if (std::abs(turns) < 1e15 && turns != 0) start = simplest(sub(start, mul({num(static_cast<long long>(turns)), step})));
             }
             for (int k = -2; k <= 2; ++k)
                 if (accepts(lhs, rhs, x, tidy(add({start, mul({num(k), step})}))) != 1) return;

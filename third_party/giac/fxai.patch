@@ -1,6 +1,6 @@
 diff -ru a/src/gen.cc b/src/gen.cc
---- a/src/gen.cc	2026-12-29 22:44:48.364254659 +0000
-+++ b/src/gen.cc	2026-12-29 22:44:48.390930064 +0000
+--- a/src/gen.cc	2026-12-29 23:18:38.680184726 +0000
++++ b/src/gen.cc	2026-12-29 23:18:38.709092234 +0000
 @@ -895,6 +895,7 @@
  
    gen::gen(const mpz_t & m) { 
@@ -94,8 +94,8 @@ diff -ru a/src/gen.cc b/src/gen.cc
      ALLOCA(char, s, l);//char * s = ( char * )alloca( l );
  #else
 diff -ru a/src/global.cc b/src/global.cc
---- a/src/global.cc	2026-12-29 22:44:48.364401362 +0000
-+++ b/src/global.cc	2026-12-29 22:44:48.395737822 +0000
+--- a/src/global.cc	2026-12-29 23:18:38.680332517 +0000
++++ b/src/global.cc	2026-12-29 23:18:38.714769734 +0000
 @@ -7459,7 +7459,7 @@
  	    if (p.first!=p.second && p.first!=builtin_lexer_functions_end()){
  	      res = p.first->second;
@@ -115,8 +115,8 @@ diff -ru a/src/global.cc b/src/global.cc
  #else
  	  size_t val=builtin_lexer_functions_[pos];
 diff -ru a/src/help.cc b/src/help.cc
---- a/src/help.cc	2026-12-29 22:44:48.364495970 +0000
-+++ b/src/help.cc	2026-12-29 22:44:48.399259469 +0000
+--- a/src/help.cc	2026-12-29 23:18:38.680426706 +0000
++++ b/src/help.cc	2026-12-29 23:18:38.718618862 +0000
 @@ -81,7 +81,7 @@
    };
  
@@ -136,8 +136,8 @@ diff -ru a/src/help.cc b/src/help.cc
  
  #ifdef TICE
 diff -ru a/src/input_lexer.ll b/src/input_lexer.ll
---- a/src/input_lexer.ll	2026-12-29 22:44:48.364716363 +0000
-+++ b/src/input_lexer.ll	2026-12-29 22:44:48.409842621 +0000
+--- a/src/input_lexer.ll	2026-12-29 23:18:38.680584057 +0000
++++ b/src/input_lexer.ll	2026-12-29 23:18:38.730752552 +0000
 @@ -1021,14 +1021,14 @@
  	}
        }
@@ -183,8 +183,8 @@ diff -ru a/src/input_lexer.ll b/src/input_lexer.ll
        g= gen(*g._FUNCptr);
        return true;
 diff -ru a/src/input_parser.yy b/src/input_parser.yy
---- a/src/input_parser.yy	2026-12-29 22:44:48.364746439 +0000
-+++ b/src/input_parser.yy	2026-12-29 22:44:48.410984058 +0000
+--- a/src/input_parser.yy	2026-12-29 23:18:38.680611889 +0000
++++ b/src/input_parser.yy	2026-12-29 23:18:38.731986014 +0000
 @@ -30,6 +30,7 @@
   */
  %pure-parser
@@ -193,9 +193,20 @@ diff -ru a/src/input_parser.yy b/src/input_parser.yy
  %{
  #include "giacPCH.h"
  #ifdef HAVE_CONFIG_H
+diff -ru a/src/intg.cc b/src/intg.cc
+--- a/src/intg.cc	2026-12-29 23:18:38.680635929 +0000
++++ b/src/intg.cc	2026-12-29 23:18:38.733160190 +0000
+@@ -3487,6 +3487,7 @@
+ 	gen num=nd[0],den=nd[1];
+ 	vecteur propf=lvarx(den,gen_x);
+ 	gen_sort_f(propf.begin(),propf.end(),islesscomplexthanf);
++	if (propf.empty()) nd=0; else // FXAI: denominatore senza x
+ 	nd=_quorem(makesequence(num,den,propf.back()),contextptr);
+ 	if (nd.type==_VECT && nd._VECTptr->size()==2){
+ 	  gen q=nd[0],r=nd[1];
 diff -ru a/src/kdisplay.h b/src/kdisplay.h
---- a/src/kdisplay.h	2026-12-29 22:44:48.364909275 +0000
-+++ b/src/kdisplay.h	2026-12-29 22:44:48.421164143 +0000
+--- a/src/kdisplay.h	2026-12-29 23:18:38.680784577 +0000
++++ b/src/kdisplay.h	2026-12-29 23:18:38.742247837 +0000
 @@ -584,7 +584,7 @@
    
  #define is_wchar(c) ((c == 0x7F) || (c == 0xF7) || (c == 0xF9) || (c == 0xE5) || (c == 0xE6) || (c == 0xE7))
@@ -205,9 +216,67 @@ diff -ru a/src/kdisplay.h b/src/kdisplay.h
  #endif
  
    int Console_DelStr(char *str, int end_pos, int n);
+diff -ru a/src/poly.h b/src/poly.h
+--- a/src/poly.h	2026-12-29 23:18:38.681583163 +0000
++++ b/src/poly.h	2026-12-29 23:18:38.771590270 +0000
+@@ -2187,6 +2187,7 @@
+       y.TSub(w.derivative(),y); // y=y-w.derivative();
+       // y=sum_{i>=k+1} (i-(k+1)) p_i' * pi_{j!=i, j>=k+1} p_j
+       k++;
++      if (k>p.lexsorted_degree()+2) fxai_cas_bad_access(); // FXAI: con un coefficiente indefinito (1/0) il ciclo non finiva
+     }
+     if (!Tis_one(w))
+       v.push_back(facteur< tensor<T> >(w,k));
+diff -ru a/src/sym2poly.cc b/src/sym2poly.cc
+--- a/src/sym2poly.cc	2026-12-29 23:18:38.682189706 +0000
++++ b/src/sym2poly.cc	2026-12-29 23:18:38.798492860 +0000
+@@ -3223,7 +3223,7 @@
+       sort0(l);
+       if (!L.empty() && debug_infolevel)
+ 	*logptr(contextptr) << gettext("Making implicit assumption for sqrt argument ") << L << "\n";
+-      if (contextptr && contextptr->previous)
++      if (!contextptr || contextptr->previous) // FXAI: senza contesto un'ipotesi non si puo' ricordare
+ 	L.clear(); // otherwise ggbsort(x):=sort(x); r:=[sqrt(a)/a,1]; ggbsort(r); VARS(); keeps implicit assumption a>=0 globally
+       for (unsigned k=0;k<L.size();++k)
+ 	giac_assume(L[k],contextptr);
+diff -ru a/src/usual.cc b/src/usual.cc
+--- a/src/usual.cc	2026-12-29 23:18:38.682601603 +0000
++++ b/src/usual.cc	2026-12-29 23:18:38.817277865 +0000
+@@ -3635,6 +3635,7 @@
+ #endif
+ 	return ans;
+       } // end if (contextptr)
++      return ans; // FXAI: senza contesto il valore finirebbe nella variabile stessa, che per le lettere e' una costante (in flash)
+       if (contains(lidnt(a),b)){
+ 	if (a.is_symb_of_sommet(at_when) || a.is_symb_of_sommet(at_ifte) || a.is_symb_of_sommet(at_program))
+ 	  *logptr(contextptr) << b.print(contextptr)+gettext(": recursive definition") << '\n';
+@@ -11584,7 +11585,7 @@
+ 
+   const define_tab2_alias_gen(alias_rad2deg_e_tab,_INT_,0,180,_SYMB,0,&inv_pi_symb);
+   const define_alias_ref_vecteur2(rad2deg_e_refv,alias_rad2deg_e_tab);
+-  const define_alias_ref_symbolic( rad2deg_e_symb ,(size_t)&_prod,_VECT,_SEQ__VECT,&rad2deg_e_refv);
++  const define_alias_ref_symbolic( rad2deg_e_symb ,(size_t)&__prod,_VECT,_SEQ__VECT,&rad2deg_e_refv); // FXAI: era &_prod, crash nelle derivate delle inverse
+   const define_alias_gen(alias_rad2deg_e,_SYMB,0,&rad2deg_e_symb);
+   const gen & rad2deg_e = *(const gen *)&alias_rad2deg_e;
+ 
+@@ -11597,11 +11598,12 @@
+   //grad
+   const define_tab2_alias_gen(alias_rad2grad_e_tab, _INT_, 0, 200, _SYMB, 0, &inv_pi_symb);
+   const define_alias_ref_vecteur2(rad2grad_e_refv, alias_rad2grad_e_tab);
+-  const define_alias_ref_symbolic(rad2grad_e_symb, (size_t)&_prod, _VECT, _SEQ__VECT, &rad2grad_e_refv);
++  const define_alias_ref_symbolic(rad2grad_e_symb, (size_t)&__prod, _VECT, _SEQ__VECT, &rad2grad_e_refv); // FXAI: era &_prod, crash nelle derivate delle inverse
+   const define_alias_gen(alias_rad2grad_e, _SYMB, 0, &rad2grad_e_symb);
+   const gen & rad2grad_e = *(const gen *)&alias_rad2grad_e;
+ 
+-  const define_tab2_alias_gen(alias_grad2rad_e_tab, _IDNT, 0, &ref_pi, _SYMB, 0, &inv_180_symb);
++  const define_alias_ref_symbolic( inv_200_symb,alias_at_inv,_INT_,0,200); // FXAI: era 180 anche per i gradianti
++  const define_tab2_alias_gen(alias_grad2rad_e_tab, _IDNT, 0, &ref_pi, _SYMB, 0, &inv_200_symb);
+   const define_alias_ref_vecteur2(grad2rad_e_refv, alias_grad2rad_e_tab);
+   const define_alias_ref_symbolic(grad2rad_e_symb, (size_t)&__prod, _VECT, _SEQ__VECT, &grad2rad_e_refv);
+   const define_alias_gen(alias_grad2rad_e, _SYMB, 0, &grad2rad_e_symb);
 diff -ru a/src/vecteur.cc b/src/vecteur.cc
---- a/src/vecteur.cc	2026-12-29 22:44:48.366819488 +0000
-+++ b/src/vecteur.cc	2026-12-29 22:44:48.494732788 +0000
+--- a/src/vecteur.cc	2026-12-29 23:18:38.682754410 +0000
++++ b/src/vecteur.cc	2026-12-29 23:18:38.819821720 +0000
 @@ -3189,7 +3189,7 @@
    }
  
@@ -217,3 +286,35 @@ diff -ru a/src/vecteur.cc b/src/vecteur.cc
      vector<int> B; gen x;
      int btype=gf_char2_vecteur2vectorint(b,B,x);
      if (btype>0){
+diff -ru a/src/vector.h b/src/vector.h
+--- a/src/vector.h	2026-12-29 23:18:38.682978679 +0000
++++ b/src/vector.h	2026-12-29 23:18:38.822432960 +0000
+@@ -216,12 +216,14 @@
+     const_reverse_iterator rend() const { return _taille>0?_begin_immediate_vect-1:((_Tp *) _tab)-1;}
+     size_t size() const { return _abs(_taille); }
+     size_t capacity() const { return _taille<0?(sizeof(int)*IMMEDIATE_VECTOR)/sizeof(_Tp):_endalloc_immediate_vect-_begin_immediate_vect;}
+-    _Tp & front() { return *begin(); }
+-    _Tp & back() { return *rbegin(); }
+-    _Tp & operator [](size_t i) { return *(begin()+i); }
+-    const _Tp & front() const { return *begin(); }
+-    const _Tp & back() const { return *rbegin(); }
+-    const _Tp & operator [](size_t i) const { return *(begin()+i); }
++    // FXAI: un indice fuori dal vettore ferma il calcolo invece di leggere memoria a caso
++    size_t _checked(size_t i) const { if (i>=size()) fxai_cas_bad_access(); return i; }
++    _Tp & front() { return *(begin()+_checked(0)); }
++    _Tp & back() { _checked(0); return *rbegin(); }
++    _Tp & operator [](size_t i) { return *(begin()+_checked(i)); }
++    const _Tp & front() const { return *(begin()+_checked(0)); }
++    const _Tp & back() const { _checked(0); return *rbegin(); }
++    const _Tp & operator [](size_t i) const { return *(begin()+_checked(i)); }
+     void push_back(const _Tp & p0){ 
+       if (_taille<=0){ 
+ 	if (unsigned(-_taille)<(sizeof(int)*IMMEDIATE_VECTOR)/sizeof(_Tp)){
+@@ -255,6 +257,7 @@
+       ++_taille;
+     }
+     _Tp pop_back(){ 
++      _checked(0); // FXAI
+       if (_taille<=0){
+ 	if (_taille) ++_taille;
+ 	_Tp res=*( ((_Tp *) _tab) -_taille);

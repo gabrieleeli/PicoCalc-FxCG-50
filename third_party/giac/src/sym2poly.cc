@@ -3223,7 +3223,7 @@ namespace giac {
       sort0(l);
       if (!L.empty() && debug_infolevel)
 	*logptr(contextptr) << gettext("Making implicit assumption for sqrt argument ") << L << "\n";
-      if (contextptr && contextptr->previous)
+      if (!contextptr || contextptr->previous) // FXAI: senza contesto un'ipotesi non si puo' ricordare
 	L.clear(); // otherwise ggbsort(x):=sort(x); r:=[sqrt(a)/a,1]; ggbsort(r); VARS(); keeps implicit assumption a>=0 globally
       for (unsigned k=0;k<L.size();++k)
 	giac_assume(L[k],contextptr);

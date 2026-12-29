@@ -113,6 +113,12 @@ Una sola rappresentazione (`ast::Node`) è condivisa da editor, parser, valutato
 Binary/Unary/Call/Matrix/List valutati da un unico valutatore templato su `double` (modo Real) e
 `std::complex<double>` (modi a+bi e r∠θ). Vedi [MATH_ENGINE.md](MATH_ENGINE.md).
 
+### CAS (v1.33.0, solo Pimoroni Pico Plus 2 W)
+
+Motore a parte, con Giac modificato dietro una porta che scambia solo testo:
+[MATH_ENGINE.md](MATH_ENGINE.md#il-cas-v1330-solo-pimoroni-pico-plus-2-w) e
+[reports/ANALISI_FONTI_v1.33.0.md](reports/ANALISI_FONTI_v1.33.0.md) §3.
+
 ### Matrici, vettori e liste (v1.10.0)
 
 ```

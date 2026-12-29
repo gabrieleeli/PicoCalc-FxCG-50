@@ -3,8 +3,8 @@
 // con il firmware vero. Il secondo byte dice quante domande di Giac lasciar passare prima di
 // AC (0: nessun AC) e le opzioni.
 // Invarianti: niente crash; un risultato si rilegge uguale; un comando che conserva il valore
-// lo conserva in punti a caso; una soluzione soddisfa la sua equazione; la derivata coincide
-// con quella numerica; dopo un arresto il motore da' ancora 2+2=4; la sessione si rilegge.
+// lo conserva in punti a caso; una soluzione soddisfa la sua equazione; derivate e primitive
+// coincidono con la derivata numerica; dopo un arresto il motore da' ancora 2+2=4; la sessione si rilegge.
 #include "app_rig.hpp"
 #include "cas.hpp"
 #include "cas_expr.hpp"
@@ -120,7 +120,7 @@ void calculations(Bytes& b, bool raw) {
     const cas::Options options = optionsOf(b.u8());
     const std::size_t stopAfter = stop & 1 ? static_cast<std::size_t>(stop) * 7 : 0;
     std::string text, f;
-    enum { None, Value, Slope, Zero } check = None;
+    enum { None, Value, Slope, Primitive, Zero } check = None;
     if (raw) {
         text.assign(reinterpret_cast<const char*>(b.p + b.i), std::min<std::size_t>(b.n - b.i, 200));
         if (text.find('\0') != std::string::npos) return;
@@ -132,7 +132,7 @@ void calculations(Bytes& b, bool raw) {
             text = c ? std::string(keep[c]) + "(" + f + (c == 4 || c == 6 ? ",x)" : ")") : f;
             check = Value;
         } else if (c < 14) { text = "diff(" + f + ",x)"; check = Slope; }
-        else if (c < 16) text = "int(" + f + ",x)";
+        else if (c < 16) { text = "int(" + f + ",x)"; check = Primitive; }
         else if (c < 19) { text = "solve(" + f + "=0,x)"; check = Zero; }
         else if (c == 19) text = "solve(" + f + ">0,x)";
         else if (c == 20) text = "limit(" + f + ",x,0)";
@@ -140,6 +140,7 @@ void calculations(Bytes& b, bool raw) {
         else if (c == 22) text = "taylor(" + f + ",x,0,4)";
         else text = "domain(" + f + ",x)";
     }
+    if (std::getenv("FXAI_FUZZ_SHOW")) std::fprintf(stderr, "[%s] stop %zu opzioni %d %d\n", text.c_str(), stopAfter, static_cast<int>(options.angle), options.complexNumbers);
     Outcome o = calculate(text, {}, options, stopAfter);
     if (o.result.state == RS::Ask) {
         if (o.result.choices.size() < 2) fail("VARIABILE? CON MENO DI DUE", text);
@@ -151,16 +152,22 @@ void calculations(Bytes& b, bool raw) {
         cas::Env env; env.angle = options.angle;
         const cas::E e = cas::parseStored(o.result.text);
         if (check == Value && e->op != cas::Op::Rel) sameValue(f, o.result, options);
-        if (check == Zero) solutions(e, cas::parse(f), "x", env, text);
-        if (check == Slope) {
+        // «valida se ...», «reali per ...»: la soluzione vale solo per certe lettere
+        const bool limited = !o.result.notes.empty();
+        if (check == Zero && !limited) solutions(e, cas::parse(f), "x", env, text);
+        if (check == Slope || check == Primitive) {
             const cas::E g = cas::parse(f);
             std::vector<std::string> names; cas::collectVars(g, names); cas::collectVars(e, names);
-            for (int k = 0; k < 12; ++k) {
+            int agree = 0, differ = 0;                                       // vicino ai poli di tan(tan(x)) la derivata numerica sbaglia: decide la maggioranza
+            for (int k = 0; k < 24; ++k) {
                 cas::samplePoint(names, k, env);
                 const double* x = env.find("x");
-                const cas::Value want = cas::slope(g, "x", x ? *x : 0, env), got = cas::evaluate(e, env);
-                if (want.ok() && got.ok() && std::abs(want.real() - got.real()) > 1e-3 * (1 + std::abs(want.real())) + 64 * (want.error + got.error)) fail("DERIVATA FALSA", text, o.result.text, std::to_string(want.real()) + " " + std::to_string(got.real()));
+                const bool back = check == Primitive;
+                const cas::Value want = cas::slope(back ? e : g, "x", x ? *x : 0, env), got = cas::evaluate(back ? g : e, env);
+                if (!want.ok() || !got.ok()) continue;
+                if (std::abs(want.real() - got.real()) > 1e-3 * (1 + std::abs(want.real())) + 64 * (want.error + got.error)) ++differ; else ++agree;
             }
+            if (differ > 3 && differ > agree) fail(check == Primitive ? "PRIMITIVA FALSA" : "DERIVATA FALSA", text, o.result.text, std::to_string(agree) + " punti uguali, " + std::to_string(differ) + " diversi");
         }
     }
     if (o.stopped || o.result.state == RS::Error) alive(text);

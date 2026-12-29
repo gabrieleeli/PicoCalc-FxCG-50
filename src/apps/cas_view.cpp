@@ -102,7 +102,7 @@ void drawEntry(const V& v, gfx::Canvas& c, std::size_t index, int y, int areaTop
         c.rect(0, top, ui::ScreenW, bottom - top, SelectSoft, true);
     }
     const int h = areaBottom - areaTop;
-    char n[8];
+    char n[12];
     std::snprintf(n, sizeof n, "%u", static_cast<unsigned>(index + 1));
     c.setClip({0, areaTop, ui::ScreenW, h});
     ui::text(c, 2, y + 6, n, Muted, font::Face::Small);

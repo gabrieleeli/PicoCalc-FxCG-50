@@ -31,7 +31,8 @@ function(fxai_giac_object out)
   if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     list(APPEND _cxx -fno-gnu-unique)
   else()
-    list(APPEND _cxx -Wno-c++11-narrowing)               # solo i fuzzer si compilano con clang
+    # solo i fuzzer si compilano con clang: con i controlli degli indici di libstdc++
+    list(APPEND _cxx -Wno-c++11-narrowing -D_GLIBCXX_ASSERTIONS)
   endif()
   add_library(fxai_giac OBJECT ${_giac})
   target_compile_options(fxai_giac PRIVATE ${_opt} ${_cxx} -w)

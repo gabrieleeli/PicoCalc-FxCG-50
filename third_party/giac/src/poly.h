@@ -2187,6 +2187,7 @@ namespace giac {
       y.TSub(w.derivative(),y); // y=y-w.derivative();
       // y=sum_{i>=k+1} (i-(k+1)) p_i' * pi_{j!=i, j>=k+1} p_j
       k++;
+      if (k>p.lexsorted_degree()+2) fxai_cas_bad_access(); // FXAI: con un coefficiente indefinito (1/0) il ciclo non finiva
     }
     if (!Tis_one(w))
       v.push_back(facteur< tensor<T> >(w,k));

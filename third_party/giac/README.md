@@ -25,6 +25,11 @@ Ogni modifica è segnata `FXAI` nel sorgente ed è in `fxai.patch`.
 | `gen.cc` | lo stesso stampando un intero troppo lungo | dava il testo `Integer_too_large…` |
 | `input_lexer.ll` | il testo da leggere è una `std::string` e non un vettore di 4 096 caratteri sulla pila | oltre il limite calcolava un'altra espressione |
 | `global.cc` | la tabella dei nomi si legge allo stesso modo a 32 e a 64 bit | sul PC le funzioni erano puntatori nulli |
+| `usual.cc` | `rad2deg_e` e `rad2grad_e` puntavano alla funzione `_prod` invece che a `__prod`; `grad2rad_e` usava 180 invece di 200 (la tabella non `alias` dello stesso file ha 200) | derivare arcsin, arccos, arctan in gradi mandava in crash; derivate in gradianti sbagliate |
+| `usual.cc` (`sto`), `sym2poly.cc` (`normal`) | senza contesto nessuna ipotesi e nessuna memorizzazione | scriveva il valore nella variabile stessa, che per le lettere è una costante: crash (sulla scheda, una scrittura in flash) |
+| `vector.h` | un indice fuori da un `imvector` chiama `fxai_cas_bad_access()` | leggeva memoria a caso: ora il calcolo si ferma con un messaggio |
+| `intg.cc` | `integrate_id_rem` controlla che `propf` non sia vuoto | `int(sqrt(sin(10/x)),x)`: `back()` di un vettore vuoto |
+| `poly.h` | `Tsqff_char0` ha un numero massimo di giri | con un coefficiente indefinito (`factor(1/((x+1)-(x+1))…)`) non finiva e AC non lo fermava |
 | `global.cc`, `input_lexer.ll` | due conversioni da puntatore a intero scritte per esteso, in funzioni che il CAS non chiama | clang a 64 bit (il fuzzer) non le accettava; sulla scheda il codice è lo stesso |
 | `vecteur.cc` | `multmatvecteur` non prova i campi finiti | usa `dynamic_cast`, il firmware è senza RTTI |
 | `help.cc` | niente testi di aiuto né file di aiuto | 826 KB inutili qui |

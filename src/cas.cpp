@@ -127,6 +127,9 @@ void Job::checkpoint() {
 
 port::Reply Job::run(const std::string& command, const port::Settings& settings) {
     port::Reply reply = attempt(command, settings);
+    // Un errore interno di Giac (indice fuori da un vettore, abort) vale «non trovato»: chi ha
+    // chiesto lo dice con le sue parole, e il prossimo comando trova un motore nuovo.
+    if (reply.stop == Stop::Failure) reply.stop = Stop::None;
     if (reply.stop != Stop::None) {
         if (g_job) g_job->stop_ = reply.stop;
         throw port::detail::StopError{};

@@ -1,10 +1,12 @@
 # PicoCalc FX-CG50 AI — firmware indipendente per PicoCalc + Pimoroni Pico Plus 2 W
 
-Firmware **scritto da zero** in C++20 per la ClockworkPi **PicoCalc**, ispirato
+Firmware indipendente in C++20 per la ClockworkPi **PicoCalc**, ispirato
 alle funzioni e all'interfaccia della calcolatrice grafica Casio fx-CG50, con
 chat AI (Claude e ChatGPT) tramite Wi-Fi. Scheda principale: **Pimoroni Pico
 Plus 2 W** (RP2350B, 8 MB di PSRAM, 16 MB di flash); profilo alternativo:
 **Raspberry Pi Pico 2 W** (RP2350A, 4 MB di flash, senza PSRAM).
+Le modalità sono scritte da zero; il **CAS usa il motore Giac** modificato e Python
+usa MicroPython ([Licenze](#licenze)).
 
 > **Non è un emulatore.** Non contiene firmware, ROM, codice o grafica Casio:
 > ogni modalità è reimplementata in modo indipendente. La documentazione Casio è
@@ -12,7 +14,20 @@ Plus 2 W** (RP2350B, 8 MB di PSRAM, 16 MB di flash); profilo alternativo:
 
 ![Menu principale](docs/screenshots/01_main_menu.png) ![Run-Matrix](docs/screenshots/12_run_matrix_exact.png) ![Matrici](docs/screenshots/46_run_matrix_matrices.png) ![Comandi grafici](docs/screenshots/61_graph_commands.png) ![CATALOG](docs/screenshots/79_catalog.png) ![Base-N](docs/screenshots/60_base_n.png) ![Equation](docs/screenshots/70_equation_poly_complex.png) ![Graph](docs/screenshots/22_graph_multi.png) ![3D Graph](docs/screenshots/90_graph3d_sphere.png) ![3D Graph: INTSECT](docs/screenshots/93_graph3d_intsect.png) ![3D Graph: CROSS](docs/screenshots/97_graph3d_cross.png) ![eActivity](docs/screenshots/112_eact_calc_lines.png) ![eActivity: striscia](docs/screenshots/118_eact_doc_strip.png) ![Modalità Base](docs/screenshots/128_main_menu_base.png) ![Spreadsheet](docs/screenshots/129_spreadsheet_formulas.png) ![Python](docs/screenshots/146_python_shell.png) ![Python: turtle](docs/screenshots/253_python_turtle.png) ![Python: matplotl](docs/screenshots/254_python_matplotl.png) ![Geometry: costruzioni](docs/screenshots/185_geometry_construct_result.png) ![Geometry: omotetia](docs/screenshots/196_geometry_dilation_2.png) ![Conversion](docs/screenshots/256_conversion_menu.png) ![Conversion: fotone](docs/screenshots/261_conversion_photon.png) ![CONST](docs/screenshots/265_const_groups.png) ![Symbols: costanti](docs/screenshots/269_symbols_atomic_scroll.png) ![Graph: G+G](docs/screenshots/274_graph_gg_list.png) ![Graph to Table](docs/screenshots/277_graph_gtot_table.png) ![Table: T+G](docs/screenshots/282_table_tg.png) ![Recursion: tabella con Σ](docs/screenshots/302_recursion_table_sigma.png) ![Recursion: fase](docs/screenshots/305_recursion_phase.png) ![Recursion: ragnatela](docs/screenshots/307_recursion_web_verdict.png) ![Recursion: T+G](docs/screenshots/308_recursion_dual_screen.png) ![Conic Graphs: POL](docs/screenshots/355_conic_pol.png) ![Conic Graphs: MODIFY](docs/screenshots/362_conic_modify.png) ![Conic Graphs: FOCUS](docs/screenshots/365_conic_focus.png) ![Financial: Bond](docs/screenshots/396_financial_bond_prc.png) ![Financial: Depreciation](docs/screenshots/395_financial_depr_graph.png) ![Flash ≤ v1.22.1: avviso](docs/screenshots/296_storage_old_flash_notice.png) ![eActivity: FLASHOLD](docs/screenshots/293_storage_eact_flashold_doc.png)
 
-## Stato (v1.32.0)
+## Stato (v1.33.0)
+
+La **v1.33.0** aggiunge la modalità **CAS** (MENU › P, stato **Base**, solo sulla
+**Pimoroni Pico Plus 2 W**): calcolo simbolico esatto con il motore **Giac** 2.1.0
+modificato (GPL-3.0-or-later). Scompone, semplifica, deriva, integra, calcola limiti,
+sviluppi e somme, risolve equazioni, disequazioni e sistemi lineari; ogni risultato è
+ricontrollato con i numeri da codice nostro prima di essere mostrato
+([docs/CAS.md](docs/CAS.md)). Il **Raspberry Pi Pico 2 W** resta identico alla v1.32.0
+salvo la versione. I tempi sulla scheda **non sono ancora misurati**: SYSTEM › DIAG ›
+CAS li mostra. Rapporti:
+[docs/reports/ANALISI_FONTI_v1.33.0.md](docs/reports/ANALISI_FONTI_v1.33.0.md),
+[docs/reports/SVILUPPO_v1.33.0.md](docs/reports/SVILUPPO_v1.33.0.md).
+
+### Versioni precedenti
 
 La **v1.32.0** porta **Distribution** alla parità con il capitolo 18 della fx-CG50
 (**Available**, solo sulla Pimoroni Pico Plus 2 W): otto distribuzioni, grafico con la
@@ -389,6 +404,7 @@ interna (MEMORY › STRGMEM); le operazioni lunghe si interrompono con AC.
 | C | **Financial** | **parità con il capitolo 7 (v1.28.0)**: SIMPLE, COMPND, CASH, AMORTZN, CONVERT, COST, DAYS (365/360), DEPREC, BOND con GRAPH e TRACE, OPTN › FINANCE in Run-Matrix e Program, `.pcfin` — [docs/FINANCIAL.md](docs/FINANCIAL.md) |
 | E | **Link** | **parità con il capitolo 13 (v1.31.0)**: due PicoCalc con un cavo USB-C – USB-C, disco USB con `@MainMem`, schermo dal vivo e file dal PC con `tools/picocalc_link.py`, CAPTURE, Examination — [docs/LINK.md](docs/LINK.md) |
 | O | **Distribution** | **parità con il capitolo 18 (v1.32.0)**: Binomial, Normal, Poisson, Geometric, Hypergeometric, Student-t, χ², F con quattro Tail, grafico con la formula modificabile, calcolo inverso, colori, sfondo, PICTURE; LIMIT, tabella dei valori, striscia e le 24 funzioni con Data List — [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) |
+| P | **CAS** | **Base (v1.33.0, fase A)**: calcolo simbolico con Giac modificato: simplify, factor, expand, apart, diff, int, limit, taylor, sum, solve, system, domain; foglio con risultati 2D, condizioni e soluzioni scartate, COPY, GRAPH, variabili proprie, `.pccas` — [docs/CAS.md](docs/CAS.md) |
 | H | **Geometry** | **parità con il capitolo 14 (v1.19.0)**: Draw e Draw Spec, Construct e Transform legati ai genitori, casella di misura con blocchi, animazioni con traccia e tabella; **geometria analitica del piano (v1.25.0)**: punti notevoli, rette e circonferenze da equazione, tangenti, fasci, coniche, luoghi, Formule — [docs/GEOMETRY.md](docs/GEOMETRY.md) |
 | I | **Picture Plot** | **parità con il capitolo 15 (v1.30.0)**: punti su immagini e flipbook, PLAY, Plot List con il tempo T, AXTRANS, regressioni, Y=f(x) e MODIFY, funzioni di Graph sopra l'immagine, Fade I/O, file compagno `.pcplot`, `tools/pict_tool.py` — [docs/PICTURE_PLOT.md](docs/PICTURE_PLOT.md) |
 | L | **Python** | MicroPython v1.24.1 alla parità del capitolo 17 (v1.22.0): script `.py` sulla microSD, editor con i menu del manuale, CATALOG, SHELL con la storia, `casioplot`, `turtle`, `matplotl`, `random`, `import` dalle librerie — [docs/PYTHON.md](docs/PYTHON.md) |
@@ -489,4 +505,7 @@ Configurazioni lwIP/mbedTLS derivate da pico-examples (BSD-3-Clause).
 FatFs R0.16 di ChaN (licenza FatFs, tipo BSD a una clausola) in `third_party/fatfs`.
 LittleFS v2.11.3 (BSD-3-Clause) in `third_party/littlefs`.
 MicroPython v1.24.1 (MIT, porta `embed`) in `third_party/micropython`, solo nel firmware della Pimoroni Pico Plus 2 W.
+**Giac** 2.1.0 di Bernard Parisse e altri (GPL-3.0-or-later) in `third_party/giac`, **modificato** (modifiche in
+`third_party/giac/README.md` e `fxai.patch`), e LibTomMath 1.3.0 (Unlicense) in `third_party/libtommath`: motore del CAS, solo nel
+firmware della Pimoroni Pico Plus 2 W.
 Casio e fx-CG50 sono marchi dei rispettivi proprietari; il progetto non è affiliato a Casio.

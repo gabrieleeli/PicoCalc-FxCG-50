@@ -267,6 +267,13 @@ v12 e quello di Distribution nella sezione `0x0117` (versione 2 dalla v1.32.0)
 v1.32.0) contiene la stessa sezione, e la v1.31.0 la conserva senza aprirla; le liste continuano a uscire e a entrare in CSV
 (`PICOCALC/CSV`) e i risultati vanno nelle liste con Save Res.
 
+## Fogli del CAS (`.pccas`, v1.33.0, solo Pimoroni Pico Plus 2 W)
+
+`PICOCALC/CAS/NOME.pccas`, file tipizzato binario con magic `PCCA`, versione 1, nome fino
+a 8 caratteri, al più 256 KB. Dopo l'intestazione e il CRC comuni contiene la stessa
+codifica della sezione `0x0118` del record ([STORAGE.md](STORAGE.md)): cronologia,
+variabili, funzioni e opzioni come testo. Un file rovinato non cambia la sessione aperta.
+
 ## File di testo
 
 I sorgenti di Program (C, C++, C#) e gli script Python non hanno intestazione

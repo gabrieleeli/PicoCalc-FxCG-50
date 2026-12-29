@@ -582,6 +582,13 @@ std::string human(const E& e) {
     };
     swap(" and ", " e ");
     swap(" or ", " oppure ");
+    // |u| invece di abs(u), se dentro non ce n'e' un altro
+    for (std::size_t i = s.find("abs("); i != std::string::npos; i = s.find("abs(", i + 1)) {
+        std::size_t depth = 1, j = i + 4;
+        while (j < s.size() && depth) { depth += s[j] == '(' ? 1 : s[j] == ')' ? -1 : 0; ++j; }
+        const std::string inner = s.substr(i + 4, j - i - 5);
+        if (!depth && inner.find("abs(") == std::string::npos) s.replace(i, j - i, "|" + inner + "|");
+    }
     swap("sqrt(", "\xE2\x88\x9A(");
     swap("pi", "\xCF\x80");
     swap("theta", "\xCE\xB8");

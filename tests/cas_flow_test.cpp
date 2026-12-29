@@ -129,7 +129,7 @@ void templates(Rig& r) {
     calc(r, "integral(x^2,0,3)");
     CHECK(result(r, "9"));
     calc(r, "abs(x)+abs(-x)");
-    CHECK(result(r, "2abs(x)"));
+    CHECK(result(r, "2|x|"));
 }
 
 void ca44(Rig& r) {

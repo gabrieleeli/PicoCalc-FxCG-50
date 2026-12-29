@@ -3487,6 +3487,7 @@ namespace giac {
 	gen num=nd[0],den=nd[1];
 	vecteur propf=lvarx(den,gen_x);
 	gen_sort_f(propf.begin(),propf.end(),islesscomplexthanf);
+	if (propf.empty()) nd=0; else // FXAI: denominatore senza x
 	nd=_quorem(makesequence(num,den,propf.back()),contextptr);
 	if (nd.type==_VECT && nd._VECTptr->size()==2){
 	  gen q=nd[0],r=nd[1];

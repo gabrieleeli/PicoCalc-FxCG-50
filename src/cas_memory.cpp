@@ -48,6 +48,7 @@ Engine* g_engine = nullptr;
 char* g_pristine = nullptr;        // PC: copia di fxcas_data prima di ogni costruttore
 #endif
 std::size_t g_used = 0, g_peak = 0, g_fast = 0;
+std::uint32_t g_allocations = 0;
 std::uint32_t g_polls = 0;
 Poll g_poll = nullptr;
 void* g_pollUser = nullptr;
@@ -80,7 +81,8 @@ void checkStack() {
 
 void* allocate(std::size_t size) {
     if (!g_engine) return nullptr;
-    checkStack();
+    // Qualche ciclo di Giac non chiede mai se deve fermarsi: lo si chiede ogni tanto da qui.
+    if (g_stop == Stop::None && (++g_allocations & 127u) == 0) detail::poll(); else checkStack();
     const std::size_t limit = g_engine->cap + (g_stop == Stop::None ? 0 : Emergency);
     void* p = nullptr;
     if (usedNow() + size <= limit) {
@@ -106,7 +108,7 @@ void release(void* p) noexcept {
 
 namespace detail {
 
-void begin() noexcept { g_stop = Stop::None; g_polls = 0; }
+void begin() noexcept { g_stop = Stop::None; g_polls = 0; g_allocations = 0; }
 Stop pending() noexcept { return g_stop; }
 
 void stop(Stop why) {
