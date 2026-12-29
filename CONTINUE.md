@@ -2,10 +2,14 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
+> **v1.32.0 IN CORSO — Distribution alla parità (capitolo 18 della guida
+> 3.60)**, solo sulla Pimoroni Pico Plus 2 W, branch
+> `claude/tender-planck-o9p9jt` (§2.0).
+>
 > **v1.31.0 FATTA — Memory, System e Link alla parità (capitoli 11–13),
 > Available, solo sulla Pimoroni Pico Plus 2 W.** Branch
-> `claude/dreamy-volta-qo3jgl`, PR verso `main` da unire; tag e release
-> `v1.31.0` li crea il proprietario. Prossima: **v1.32.0 Distribution** (§2.0).
+> `claude/dreamy-volta-qo3jgl`, **unita in `main` con la PR #17** (`58a7eeb`,
+> 29 dicembre 2026); tag e release `v1.31.0` pubblicati (29 dicembre 2026).
 >
 > **v1.30.0 FATTA — Picture Plot alla parità (capitolo 15), Available, solo
 > sulla Pimoroni Pico Plus 2 W.** Branch `claude/wizardly-johnson-yinzzg`,
@@ -140,8 +144,9 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.28.0 | **Financial** (cap. 7): nove pagine, SET UP (Payment, Date Mode, Periods/YR., Graph Color), GRAPH e TRACE, Cost/Sell/Margin, Depreciation, Bond, anno di 360 giorni, funzioni di Run-Matrix e Program → Available | **fatta** (PR #12 unita, `8ea7717`, tag `v1.28.0`) |
 | v1.29.0 | **Spreadsheet** (cap. 9): celle, GRAB, CLIP, SEQ, FILL, SORT, INSERT, DELETE, CellIf…CellProd, FORMAT, CONDIT, GRAPH e CALC, STORE e RECALL, CSV, Auto Save → Available | **fatta** (PR #13 unita, `0f980cf`, documenti con la PR #14 `990d88f`; tag `v1.29.0`) |
 | v1.30.0 | **Picture Plot** (cap. 15) alla parità → Available | **fatta** (PR #15 unita, `b4b5bdf`, tag `v1.30.0`) |
-| v1.31.0 | **Memory, System e Link** (cap. 11–13) alla parità → Available | **fatta** (branch `claude/dreamy-volta-qo3jgl`, §2.0a) |
-| v1.32.0… | Distribution (v1.32.0), chiusura (v1.33.0) | proposta in `docs/ROADMAP.md`, da confermare a ogni versione |
+| v1.31.0 | **Memory, System e Link** (cap. 11–13) alla parità → Available | **fatta** (PR #17 unita, `58a7eeb`, tag `v1.31.0`) |
+| v1.32.0 | **Distribution** (cap. 18 della guida 3.60) alla parità → Available | **in corso** (branch `claude/tender-planck-o9p9jt`, §2.0) |
+| v1.33.0 | chiusura: revisione completa e recap | proposta in `docs/ROADMAP.md`, da confermare |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
 (niente codice, grafica o testi copiati da Casio); `ANALISI_FONTI_v<ver>.md`
@@ -454,18 +459,44 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.0 Ripresa: v1.32.0 — Distribution (capitolo 18)
+### 2.0 Stato del branch `claude/tender-planck-o9p9jt` (v1.32.0 in corso) — Distribution (capitolo 18)
 
-Prossima versione, da confermare con il proprietario: **Distribution**
-(capitolo 18 della fx-CG50; **Base** dalla v1.18.0) alla parità → Available, solo
-sulla Pimoroni Pico Plus 2 W: schermo diviso dal vivo, limiti sul grafico,
-tabella, strisce. Stesso metodo: fase 0 (stato di `main`, PR della v1.31.0
-unita, CI, tag `v1.31.0`, build di riferimento della v1.31.0 in un worktree
-separato con il Pico SDK 2.2.0), fase 1 `docs/reports/ANALISI_FONTI_v1.32.0.md`
-con la tabella di parità prima del codice e le domande al proprietario tutte
-insieme, fasi 2–5 come nella v1.31.0 (§2.0a). Schermate nuove dalla **509**,
-prove su hardware dalla **HW-583**. Il Pico 2 W resta congelato (immagine della
-v1.31.0 salvo la versione e la data).
+Obiettivo: **Distribution alla parità** con il capitolo 18 → Available, solo
+sulla Pimoroni Pico Plus 2 W; Pico 2 W congelato (immagine della v1.31.0 salvo la
+versione e la data, salvo correzioni approvate). Base `main` = `58a7eeb` (merge
+della PR #17). Schermate nuove dalla **509**, prove su hardware dalla **HW-583**.
+
+**Fonte**: il capitolo 18 **non è** nella guida 3.00 in italiano della storia di
+git (`b527364`, finisce al capitolo 16). Serve la **guida 3.60 in inglese**,
+scaricata solo nello scratchpad e mai committata:
+
+```bash
+curl -fsSL -o cg360.pdf https://www.casio.com/content/dam/casio/global/support/manuals/calculators/pdf/004-en/f/fx-CG50_Soft_v360_EN.pdf
+sha256sum cg360.pdf    # c07468926de63740803575dd19a05396879f72066c8fc73bbe2c8f66c8c70e5e
+pdftotext -layout -f 592 -l 602 cg360.pdf ch18.txt   # 18-1…18-11; i segni ≤ si vedono solo nelle immagini
+```
+
+Stato controllato nella fase 0 (29 dicembre 2026): PR #17 unita (`58a7eeb`), CI
+di `main` verde (push e avvio manuale), tag e release `v1.31.0` **pubblicati**.
+Aperta la PR #16 (solo documenti, PicoCalc Studio).
+
+Build di riferimento della v1.31.0 nel worktree `/home/user/ref131` (`58a7eeb`,
+Pico SDK 2.2.0), senza warning del compilatore, **identiche** a BUILD_STATUS
+anche negli SHA-256 (stesso giorno):
+
+| Scheda | Immagine | SHA-256 dell'UF2 |
+|---|---|---|
+| Pimoroni Pico Plus 2 W | **4 572 080 B** (`__flash_binary_end` = `0x1045C3B0`; margine al 90 %: 9 568 950 B) | `2898842b6ec7a77a941a15cb2a20997835045a55273895db9719bb851264e81e` |
+| Raspberry Pi Pico 2 W | **1 957 784 B** (`0x101DDF98`, 6 119 simboli) | `86f07edc11a6fd0f7852700481dd6d687e3a18dcad95e0a8b98abe1a786887d4` |
+
+| Fase | Che cosa | Stato |
+|---|---|---|
+| 0 | allineamento: CONTINUE.md, ROADMAP (anche le righe Graph e Table della §4), build di riferimento | fatta |
+| 1 | `docs/reports/ANALISI_FONTI_v1.32.0.md`: tabella DS-01…DS-81, esempi X1–X14, estensioni EX-01…EX-07, lacune ST-01…ST-07 di Statistics › DIST, difetti N1–N7 del nucleo misurati, decisioni Q1–Q8, differenze D1–D7, voci V1–V11, domande **D-1…D-7** | scritta; **in attesa delle risposte del proprietario** |
+| 2 | nucleo | da fare |
+| 3 | interfaccia | da fare |
+| 4 | cancello | da fare |
+| 5 | chiusura | da fare |
 
 Note dalla v1.31.0 utili dopo:
 - Un dato nuovo del workspace va aggiunto a `mainmem::kinds()`
@@ -496,7 +527,7 @@ Note dalla v1.30.0 utili dopo:
   compilato contro la libreria host della versione di riferimento.
 - Per i fuzzer serve `libclang-rt-18-dev` (runtime di libFuzzer).
 
-### 2.0a Stato del branch `claude/dreamy-volta-qo3jgl` (v1.31.0 fatta)
+### 2.0a Stato del branch `claude/dreamy-volta-qo3jgl` (v1.31.0 fatta, unita con la PR #17)
 
 Obiettivo: **Memory, System e Link alla parità completa** con i capitoli
 11–13 della fx-CG50, solo sulla Pimoroni Pico Plus 2 W: Link da Base ad
@@ -883,6 +914,12 @@ test e corretto; solo le voci provate passano a TESTED ON HARDWARE (data,
 modulo, revisione della scheda).
 
 ## 5. Problemi noti / da verificare
+
+- Trovati nella fase 1 della v1.32.0, su entrambe le schede (misure in
+  `docs/reports/ANALISI_FONTI_v1.32.0.md` §3.1): **χ² cumulata sbagliata con df
+  oltre circa 50 000** (df = 1E6 dà 0,4216 invece di 0,5002), code alte
+  P(X≥x) calcolate come 1 − cdf (zero quando sono minuscole), PoissonCD con Upper
+  9.99E99 in errore, HypergeoPD e BinomialPD con argomenti grandi (A2);
 
 - v1.22.1: tempi del ridisegno del Dual Screen (due riquadri), di GtoT con
   999 righe, della conversione ALL con 771 unità e del disegno di casioplot
