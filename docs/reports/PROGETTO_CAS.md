@@ -38,22 +38,35 @@ configurazione per Numworks (Cortex-M7) e si compila anche per il Cortex-M33.
 ### 2.1 La prova
 
 Sorgenti `giac_2.1.0.1+dfsg2` di Debian e libtommath 1.3.0, `arm-none-eabi-g++`
-13.2.1 `-Os`, eseguiti con `qemu-arm -cpu cortex-m33`. **Non** su una scheda vera e
-**non** ancora nel firmware.
+13.2.1 `-Os`, **senza RTTI**, 49 calcoli (`tools/cas_probe/cases.inc`) eseguiti con
+`qemu-arm -cpu cortex-m33`. **Nessuna prova su una scheda vera.**
 
 | Misura | Valore |
 |---|---|
-| File del motore compilati | 48 su 48 (esclusi `kdisplay` e `kadd`, solo interfaccia) |
-| Simboli mancanti al collegamento | solo schermo, tastiera, tartaruga e poche funzioni di sistema |
-| Codice e costanti | **5 142 832 B**, newlib e programma di prova compresi; 826 KB sono i testi di aiuto (`help.cc`) |
-| RAM statica | 11,5 KB |
-| Heap | fino a circa 138 KB visti **dopo** i calcoli; il picco vero è da misurare |
-| Pila | fino a 12 208 B nei 23 casi misurati |
-| Correttezza | i 30 calcoli della prima prova sono tutti giusti (quasi tutti gli X di §4.1) |
-| Interruzione | con `ctrl_c` attivo `factor(x^40-1)` si ferma con un messaggio e il calcolo dopo è giusto |
-| Velocità | **non misurata**: l'emulatore non dice nulla sui tempi del chip |
+| **Collegamento nel firmware vero** | riuscito con la v1.32.0 della Plus e il Pico SDK 2.2.0, nessun simbolo in conflitto. La build di partenza ha lo stesso SHA-256 di BUILD_STATUS |
+| **Immagine con Giac** | **9 628 780 B** (+4 978 264), restano **4 512 250 B** nel budget del 90 % |
+| **RAM statica** | 332 876 B (+8 264) |
+| **Picco dello heap** | sotto i 30 KB in 47 casi su 49; 136 KB per ∫ 1/x² da −1 a 1, **155 KB** per (x+y+1)^20 |
+| **Pila** | fino a 14 088 B |
+| **Memoria a fine sessione** | nessuna crescita nei 49 calcoli |
+| **AC** | 501 interruzioni in punti diversi: 501 uscite pulite e calcolo dopo sempre giusto; circa 40 B persi per interruzione |
+| Risultati | giusti, salvo i comportamenti di §2.2; uguali in due emulatori |
 
-Con la v1.32.0 l'immagine arriverebbe a circa 9,8 MB sui 14,1 del budget.
+**Velocità, solo stimata.** Istruzioni contate con Unicorn 2.1.3, più un modello della
+cache XIP del RP2350 (16 KB, 2 vie, righe da 8 byte; flash a 75 MHz, CPU a 150 MHz).
+Il modello **non è tarato** su una scheda: l'errore può essere di un fattore 2 o 3.
+
+| Tempo stimato | Casi (su 49) |
+|---|---|
+| fino a 0,1 s | 36 |
+| 0,1–1 s | 10 |
+| 1–3 s | ∫ 1/(x⁸+1) ≈ 1,4–1,9 s; `factor(2^67-1)` ≈ 1,8–2,4 s |
+| oltre | ∫ 1/x² da −1 a 1 ≈ **11–18 s**: Giac prova la quadratura numerica |
+
+Giac controlla AC spesso: l'intervallo più lungo è di circa 25 ms, salvo 130 ms per
+(x+y+1)^20 e 400 ms per la scomposizione di 2^67−1 (stime).
+
+La misura vera si fa sulla scheda con `cas_bench.cpp` (§2.3).
 
 ### 2.2 Che cosa va corretto attorno a Giac
 
@@ -66,29 +79,24 @@ Con la v1.32.0 l'immagine arriverebbe a circa 9,8 MB sui 14,1 del budget.
 | `∫ 1/x² dx` da −1 a 1 dà `oo` | mostrare «diverge» |
 | `√(x+3)=x+1` scarta −2 senza dirlo | l'avviso lo ricava il nostro controllo (§5.6), se possibile |
 | forme poco leggibili (`2/4*x*…`) | semplificazione finale prima del disegno |
+| `1000!` dà `oo`: **sbagliato** (`FACTORIAL_SIZE_LIMIT` = 254) | alzare il limite o dare Memory ERROR; cercare gli altri limiti silenziosi (`MPZ_MAXLOG2`) |
+| ∫ 1/x² da −1 a 1: circa 15 s prima di `oo` | cercare **prima** i punti singolari nell'intervallo |
+| AC con il solo segnale di Giac: alcuni cicli non finiscono e riempiono la memoria | `on_key_pressed()` **lancia un'eccezione** a ogni chiamata finché AC è attivo, con `on_key_enabled` = 1; poi si azzerano `ctrl_c`, `interrupted`, `kbd_interrupted` |
+| `stackptr` = 0x20036000 (indirizzo della Numworks) se manca `NSPIRE_NEWLIB` | tenere quella definizione, o correggere la riga |
 
 ### 2.3 Come rifare la prova
 
-1. `https://deb.debian.org/debian/pool/main/g/giac/giac_2.1.0.1+dfsg2.orig.tar.xz`
-   (SHA-256 `3fd4f06a75e386dc13690b3f43dcdbaf0df35b7060d7a7b8952ea0c2efdf6c0a`) e `libtommath_1.3.0.orig.tar.gz` dallo stesso archivio.
-2. Elenco dei file: `OBJS` di `src/Makefile.numworks.tommath`, senza `kdisplay` e `kadd`.
-3. `bison -y -p giac_yy -d -o input_parser.cc input_parser.yy` (poi `.hh` → `.h`),
-   `flex -oinput_lexer.cc input_lexer.ll`; nel `.cc` generato
-   `yylex (&yylval)` diventa `yylex (&yylval, scanner)`.
-4. `config.h`: `USE_GMP_REPLACEMENTS`, `HAVE_LIBTOMMATH`, `HAVE_CONFIG_H`, `IN_GIAC`,
-   `GIAC_NO_OPTIMIZATIONS`, `HAVE_NO_*`, `HAVE_SSTREAM`, `VERSION`.
-5. Opzioni: `-Os -std=gnu++14 -mcpu=cortex-m33 -mfloat-abi=softfp -fpermissive
-   -fno-strict-aliasing -ffunction-sections -fdata-sections -DDEVICE -DNUMWORKS
-   -DNSPIRE_NEWLIB -DTIMEOUT -DNO_STDEXCEPT -DGIAC_BINARY_ARCHIVE
-   -DNO_UNARY_FUNCTION_COMPOSE -DNO_TEMPLATE_MULTGCD -DSTATIC_BUILTIN_LEXER_FUNCTIONS`.
-6. Header vuoti per `gint.h`, `path.h`, `os.h`, `libndls.h` (con `typedef void* Gc;`),
-   `pari.cc.old` vuoto; dichiarazioni di `SHA256_CTX`, `BYTE`, `on_key_pressed`,
-   `read_nand`; `alloc_mp_div` = `mp_div`; `printf` di `kdisplay.h` neutralizzato.
-7. Funzioni finte per schermo, tastiera e tartaruga; ingresso:
-   `gen g(std::string(s), &ct); g = eval(g, 1, &ct); g.print(&ct)`.
+`tools/cas_probe/build.sh <cartella fuori dal repository>` scarica i sorgenti (SHA-256
+controllati), applica le modifiche, compila `libgiac.a` ed esegue i casi e le
+interruzioni con `qemu-arm`. Le modifiche ai sorgenti sono quattro, tutte nello script.
 
-Restano da provare: `-fno-rtti` (la prova aveva l'RTTI, il firmware no), i nomi in
-conflitto con il firmware, i tempi, il picco dello heap, `new` instradato alla PSRAM.
+Per la scheda: `cas_bench.cpp` e `cases.inc` tra i sorgenti della Plus, `libgiac.a` nel
+collegamento e `casBench()` in `main_pico.cpp` dopo `board::init()`, come la schermata di
+calibrazione. Mostra i millisecondi di ogni caso, poi pila e picchi, e avvia il firmware
+normale. È codice di prova: non va nel prodotto.
+
+Restano da provare: esecuzione dentro il firmware e tempi veri (solo sulla scheda), `new`
+instradato ai due pool, 40 B persi per interruzione.
 
 SymPy si usa **solo sul PC** come riferimento indipendente (`tools/cas_reference.py`).
 **Non è un oracolo**: `solveset(log(x-1)+log(x+1)-log(3), x, Reals)` di SymPy 1.13.3
@@ -265,8 +273,8 @@ Registrazione: `fxai_feature(MODE CAS BOARDS PICO_PLUS_2W SYMBOLS CasApp 2fx3cas
 
 ### 5.2 Memoria
 
-- Le allocazioni di Giac durante un calcolo vanno in PSRAM (`mem::PlacementScope`),
-  con un **tetto** (proposta: 3 MB). Oltre: Memory ERROR e la sessione resta com'era.
+- Le allocazioni piccole restano in SRAM finché c'è posto (regola di oggi), poi PSRAM; in tutto
+  con un **tetto** (proposta: 1 MB, contro i 155 KB del caso peggiore). Oltre: Memory ERROR e la sessione resta com'era.
 - Giac ha stato globale e tabelle proprie: **un solo contesto**, creato aprendo la
   modalità e distrutto uscendo; un test controlla che la memoria torni al punto di
   partenza dopo molte aperture.
@@ -276,10 +284,10 @@ Registrazione: `fxai_feature(MODE CAS BOARDS PICO_PLUS_2W SYMBOLS CasApp 2fx3cas
 ### 5.3 Pila e AC
 
 Giac è ricorsivo e la pila del core 0 è di 32 KB. Il calcolo gira in una
-`fx::coro::Coroutine` con pila propria (48 KB, da misurare con `stackUntouched()`),
+`fx::coro::Coroutine` con pila propria (48 KB; misurati fino a 14 KB),
 dentro uno `step::Task`. Giac controlla già spesso l'interruzione (`control_c`,
-`TIMEOUT`): lì si aggancia lo `yield()` a tempo scaduto. AC imposta `ctrl_c`; Giac
-risale da solo. La coroutine **deve finire** prima del distruttore e le eccezioni non la
+`TIMEOUT`): lì si aggancia lo `yield()` a tempo scaduto. AC fa lanciare
+un'eccezione dallo stesso punto (§2.2). La coroutine **deve finire** prima del distruttore e le eccezioni non la
 attraversano. I tratti senza controllo (libtommath su numeri enormi) vanno cercati e
 misurati. Attenzione al controllo di pila di `gen.cc`: i limiti vanno dati per la pila
 della coroutine.
@@ -336,8 +344,8 @@ Wi-Fi. `FXAI_MODE_CAS=OFF` costruisce un firmware senza CAS.
 
 ## 7. Budget
 
-Immagine della v1.32.0: 4 650 516 B, restano **9 490 514 B**. Con Giac: circa
-5 MB in più (§2.1), meno togliendo aiuto, tartaruga e grafici. Obiettivi: esercizio tipico sotto 1 s; AC sentito entro
+Immagine della v1.32.0: 4 650 516 B, restano **9 490 514 B**. Con Giac:
+9 628 780 B misurati (§2.1), meno togliendo aiuto, tartaruga e grafici. Obiettivi: esercizio tipico sotto 1 s; AC sentito entro
 100 ms; nessuna funzione oltre 4 KB di frame.
 
 ## 8. Prove
@@ -364,8 +372,8 @@ Immagine della v1.32.0: 4 650 516 B, restano **9 490 514 B**. Con Giac: circa
 | **A6** | fuzzing, misure, documenti, cancello → **v1.33.0, Base** | tutto verde |
 | **B** | CA-12 e CA-51…60 (Giac ne calcola già buona parte; STEPS e STUDY restano da scrivere) → **v1.34.0, Available** | tutto verde |
 
-**A1 è il punto di decisione**: se il firmware non si collega, non sta nel budget o
-l'esecuzione dalla flash è inutilizzabile, ci si ferma e si riferisce prima di scrivere
+**A1 è il punto di decisione**: il collegamento e il budget sono già provati (§2.1);
+se sulla scheda i tempi fossero inutilizzabili, ci si ferma e si riferisce prima di scrivere
 l'interfaccia. I tempi veri li dà solo la scheda: A1 lascia una voce di diagnostica che
 esegue X1–X30 e mostra i millisecondi.
 
