@@ -122,8 +122,8 @@ di host USB, che richiede i suoi buffer nella SRAM.
 | Fuzzing ≥ 300 s per harness nuovo o toccato, nessun artefatto | @@G2@@ |
 | Vecchie schermate identiche, nuove dalla 467 | sì, con 10 rifatte per un cambiamento voluto |
 | Plus sotto il 90 % della partizione | sì: 4 572 080 B su 14 141 030 B |
-| Pico 2 W congelato (immagine, simboli, schermate, 23 modalità) | @@G4@@ |
-| Record compatibile all'indietro | @@G5@@ |
+| Pico 2 W congelato (immagine, simboli, schermate, 23 modalità) | sì: 4 byte (la versione), 6 119 simboli uguali, 448 schermate su 449 identiche, la 295 solo nella cifra della versione |
+| Record compatibile all'indietro | sì: un record della v1.31.0 letto e riscritto dalla v1.30.0 torna uguale (38 voci, System e Link compresi) |
 | Relay | 15/15 |
 | «TESTED ON HARDWARE» | **no**: nessuna prova fisica (HW-551…HW-582 da fare) |
 

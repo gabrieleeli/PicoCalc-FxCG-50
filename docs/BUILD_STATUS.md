@@ -1,7 +1,35 @@
-# Build status — v1.30.0 (Picture Plot alla parità sulla Plus; Raspberry Pi Pico 2 W congelato)
+# Build status — v1.31.0 (Memory, System e Link alla parità sulla Plus; Raspberry Pi Pico 2 W congelato)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.30.0" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.31.0" descrivono le build delle versioni precedenti.
+
+## v1.31.0 — branch `claude/dreamy-volta-qo3jgl`
+
+Build con `scripts/build.sh --board <scheda>` (Release, `-O2` con gli elenchi
+`-Os` della v1.30.0), Pico SDK 2.2.0, `gcc-arm-none-eabi` 13.2.1. Novità solo
+sulla Plus ([reports/SVILUPPO_v1.31.0.md](reports/SVILUPPO_v1.31.0.md)): Memory,
+System e Link alla parità, disco USB, ruolo di host per due PicoCalc,
+Examination. **Nessuna prova su hardware.**
+
+> **Raspberry Pi Pico 2 W congelato**: 1 957 784 byte, **identico alla v1.30.0**
+> salvo la versione: **4 byte** diversi, la cifra «0» → «1» nelle quattro stringhe
+> della versione (build di riferimento da `b4b5bdf`); i **6 119 simboli di
+> `arm-none-eabi-nm` agli stessi indirizzi**; 449 schermate di tutti gli script
+> confrontate tra i due simulatori, diversa solo la 295 (la cifra della versione).
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (9 144 832 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 916 288 byte) |
+| Partizione | invariata (0x000000–0xEFBFFF, record 0xEFF000) | 2 MB, invariata |
+| Immagine flash | **4 572 080 byte** (`__flash_binary_end` = `0x1045C3B0`) = 29 % della partizione; budget 90 % = 14 141 030 B: restano **9 568 950 B**; **+266 120 byte** sulla v1.30.0 | **1 957 784 byte**, come la v1.30.0 |
+| RAM statica | `__end__` = `0x2004E9FC`, **+5 724 B** (buffer del disco e dell'host USB, servizi) | invariata |
+| Frame di stack | massimo invariato `conicmath::recognize` **4 576 B**; il più grande nuovo `encodeMemoryItem` 1 728 B | invariati |
+| Warning | **nessuno** del compilatore | nessuno |
+| SHA-256 dell'UF2 locale | `2898842b6ec7a77a941a15cb2a20997835045a55273895db9719bb851264e81e` | `86f07edc11a6fd0f7852700481dd6d687e3a18dcad95e0a8b98abe1a786887d4` |
+
+### Test
+
+@@TESTS@@
 
 ## v1.30.0 — branch `claude/wizardly-johnson-yinzzg`
 
