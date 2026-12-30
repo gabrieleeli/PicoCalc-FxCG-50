@@ -46,8 +46,8 @@ const Command kMulti[] = {                                    // v1.35.0
     {"tangent  piano tangente", "tangent(", false}, {"limit2  limite in 2 var.", "limit2(", false}, {"critical  punti critici", "critical(", true}, {"lagrange  con un vincolo", "lagrange(", false},
     {"int2  integrale doppio", "int2(", false}, {"int3  integrale triplo", "int3(", false}};
 const Command kSeries[] = {
-    {"converge  carattere", "converge(", true}, {"radius  serie di potenze", "radius(", true}, {"sum(f,k,a,\xE2\x88\x9E)  somma", "sum(", false}, {"fourier  serie di Fourier", "fourier(", true},
-    {"laplace  trasformata", "laplace(", true}, {"ilaplace  inversa", "ilaplace(", true}, {"lapsolve  eq. con Laplace", "lapsolve(", false}, {"ftransf  Fourier", "ftransf(", true}};
+    {"converge  carattere", "converge(", true}, {"radius  serie di potenze", "radius(", true}, {"sum(f,k,a,\xE2\x88\x9E)  somma", "sum(", false}, {"fourier  serie Fourier", "fourier(", true},
+    {"laplace  trasformata", "laplace(", true}, {"ilaplace  inversa", "ilaplace(", true}, {"lapsolve  eq. diff.", "lapsolve(", false}, {"ftransf  tr. di Fourier", "ftransf(", true}};
 const Command kStudy[] = {{"study  studio di f(x)", "study(", true}, {"steps  passaggi", "steps(", true}};
 const char* const kMath[] = {"\xE2\x96\xA1/\xE2\x96\xA1  frazione", "\xE2\x88\x9A\xE2\x96\xA1  radice", "\xE2\x81\xBF\xE2\x88\x9A\xE2\x96\xA1  radice n-esima", "\xE2\x96\xA1^\xE2\x96\xA1  potenza",
                              "|\xE2\x96\xA1|  valore assoluto", "e^\xE2\x96\xA1", "ln(", "\xCF\x80", "\xE2\x88\x9E  infinito", "=", "\xE2\x89\xA4", "\xE2\x89\xA5", "\xE2\x89\xA0", "\xE2\x86\x92  memorizza", "Ans",

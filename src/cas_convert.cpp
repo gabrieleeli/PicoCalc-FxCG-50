@@ -769,7 +769,7 @@ struct Drawer {
         NodePtr out = row();
         for (std::size_t i = 0; i < e->args.size(); ++i) {
             if (i) append(*out, token(word));
-            append(*out, e->op == Op::Or && e->args[i]->op == Op::Or ? joined(e->args[i], word) : wrap(e->args[i], 2));   // a o b o c, senza parentesi
+            append(*out, e->op == e->args[i]->op ? joined(e->args[i], word) : wrap(e->args[i], 2));   // a o b o c, a e b e c: senza parentesi
         }
         return out;
     }

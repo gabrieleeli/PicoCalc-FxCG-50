@@ -214,7 +214,7 @@ const FKeyMenu* menuOf(const V& v) {
     static const FKeyMenu catalogMenu{&catalog, 1, nullptr};
     if (v.page == Page::Catalog) return &catalogMenu;
     if (v.page == Page::Plot) return &plotMenu;
-    if (v.page == Page::Detail) return !v.blocks.empty() && v.blocks[0].link == cas::Detail::Link::Item ? &studyMenu : &stepsMenu;
+    if (v.page == Page::Detail) return !v.blocks.empty() && v.blocks[0].link == cas::Detail::Link::Item && !v.blocks[0].title.empty() && v.blocks[0].title[0] == "Funzione" ? &studyMenu : &stepsMenu;
     return v.page == Page::Vars ? &varsMenu : v.page == Page::Setup ? &setupMenu : &sheetMenu;
 }
 } // namespace casui
