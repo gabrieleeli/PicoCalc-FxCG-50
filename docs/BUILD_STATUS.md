@@ -1,7 +1,43 @@
-# Build status — v1.32.0 (Distribution alla parità sulla Plus; motore delle distribuzioni corretto sulle due schede)
+# Build status — v1.33.0 (CAS, fase A, sulla Plus; Pico 2 W invariato)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.32.0" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.33.0" descrivono le build delle versioni precedenti.
+
+## v1.33.0 — branch `claude/tender-albattani-7r2pmf`
+
+Build con `scripts/build.sh --board <scheda>` (Release, `-O2` con gli elenchi `-Os`; Giac e
+LibTomMath a `-Os`), Pico SDK 2.2.0, `gcc-arm-none-eabi` 13.2.1. Modalità CAS solo sulla
+Plus ([reports/SVILUPPO_v1.33.0.md](reports/SVILUPPO_v1.33.0.md)). **Nessuna prova su
+hardware**; i tempi del CAS non sono misurati.
+
+> **Raspberry Pi Pico 2 W congelato**: 1 965 784 byte, **identico alla v1.32.0** salvo
+> **6 byte**: la cifra della versione in quattro stringhe e il giorno della data di
+> compilazione (build di riferimento da `6629ac2`); i 6 146 simboli di `arm-none-eabi-nm`
+> hanno gli stessi indirizzi.
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (18 386 944 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 932 160 byte) |
+| Partizione | invariata (0x000000–0xEFBFFF, record 0xEFF000) | 2 MB, invariata |
+| Immagine flash | **9 193 008 byte** (`__flash_binary_end` = `0x108C4630`) = 58 % della partizione; budget 90 % = 14 141 030 B: restano **4 948 022 B**; **+4 542 492 byte** sulla v1.32.0, quasi tutti di Giac | **1 965 784 byte** (`0x101DFED8`); budget 2 064 384 B: restano **98 600 B** |
+| RAM statica | `__end__` = `0x20050F48`, **+9 028 B** | invariata (`0x2004A8CC`) |
+| Frame di stack | massimo invariato `conicmath::recognize` **4 576 B**; il più grande nuovo `cas::EvalTask::run` 752 B (Giac usa la pila della coroutine) | invariati |
+| Warning | **nessuno** del compilatore (compilazione da zero) | nessuno (da zero) |
+| SHA-256 dell'UF2 locale | `1953cc2e4116671951df93c531034ec49d69e07d88cc6bd6b9d4a3c98960a41c` | `f6b6455b2dac2c503b2def832158f68a4c3443a9f4212e52f65771486e4b8c91` |
+
+### Test
+
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | **123/123** (nuovi: `cas_port_test`, `cas_test`, `cas_reference_test`, `cas_flow_test`, `cas_reference_py`) | **56/56** |
+| AddressSanitizer + UBSan (`--sanitize`) | **123/123**, nessun rapporto | **56/56** |
+| ThreadSanitizer (`--tsan`) | superato (`mem_pools_tsan`) | superato |
+| Relay AI (Python, `unittest`) | 15/15 | — |
+| Riferimenti | `tools/cas_reference.py --check` (423 esercizi, SymPy 1.13.3 e mpmath) uguale alla fixture; `third_party/giac/update.sh --check`: sorgenti = originali più `fxai.patch` | — |
+| Fuzzing | `fuzz_cas` nuovo, codice finale: 35 053 calcoli e 3 755 sequenze di tasti (almeno 330 s per processo), nessun artefatto; altri sette harness nel [rapporto](reports/SVILUPPO_v1.33.0.md#7-test-fuzzing-simulatore) | — |
+| Oggetto ARM con qemu | `tools/cas_probe/run_arm.sh`: 49 comandi, 184 interruzioni, 587 arresti a un'allocazione qualsiasi, 0 calcoli successivi sbagliati; compilati per ARM Linux a 32 bit, `cas_test`, `cas_reference_test` e `cas_port_test` danno gli stessi risultati | — |
+| Compatibilità | record della v1.33.0 letto, modificato e riscritto dal codice di `6629ac2` e riletto: foglio del CAS identico | come prima |
+| Simulatore (`tools/sim_compare.py`) | **554 schermate**: 517 identiche alla v1.32.0, **31 nuove** (540–570, guardate una per una), 6 rifatte (128, 172, 295, 485, 501, 507) | 510 schermate: 508 identiche alla v1.32.0, due diverse solo nella cifra della versione |
 
 ## v1.32.0 — branch `claude/tender-planck-o9p9jt`
 

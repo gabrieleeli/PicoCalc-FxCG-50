@@ -20,7 +20,7 @@ Branch `claude/tender-albattani-7r2pmf`, base `main` = `6629ac2` (v1.32.0, PR #1
 |---|---|---|
 | A0–A4 | `e226d0b` | analisi e licenze, Giac e LibTomMath in `third_party`, porta, memoria, conversione, comandi, controllo dei risultati, DIAG › CAS |
 | A5 | `7004a5e` | interfaccia, record, file, MEMORY, Examination, `fuzz_cas` |
-| A6 | `b6fe683` e seguenti | errori trovati dal fuzzing, guida, documenti, cancello |
+| A6 | da `b6fe683` a `534e1d3` | errori trovati dal fuzzing, guida, documenti, cancello |
 
 ## 2. Che cosa cambia
 
@@ -73,8 +73,9 @@ la sola soluzione 2.
 | G3 | Giac, `usual.cc`, `sym2poly.cc` | un'ipotesi scritta dentro la lettera, che è una costante: crash; sulla scheda una scrittura in flash | senza contesto non si memorizza | `fuzz_cas`; `cas_test` |
 | G4 | Giac, `intg.cc` | ultimo elemento di un vettore vuoto (`int(√(sin(10/x)))`) | controllo; in più ogni indice fuori da un `imvector` ora ferma il calcolo | `fuzz_cas`; `cas_test` |
 | G5 | Giac, `poly.h` | ciclo **senza fine e senza domanda di arresto** con un 1/0 nascosto: AC non bastava | limite ai giri, e una domanda ogni 128 allocazioni | `fuzz_cas`; `cas_test` |
-| G7 | Giac, `vector.h`; porta | un arresto **durante un'allocazione** (AC o memoria finita) trovava un vettore a metà, o attraversava una `malloc` dichiarata `noexcept`: crash | allocare prima di cambiare lo stato; `malloc`, `exit`, `abort`, `assert` che possono lanciare, anche per LibTomMath | `fuzz_cas`; `cas_port_test` (arresto a un'allocazione qualsiasi), anche sull'oggetto ARM con qemu |
 | G6 | Giac, `gen.cc`, `input_lexer.ll` | `undef`, `+oo` o un'altra espressione al posto di numeri e testi troppo lunghi | Memory ERROR | `cas_port_test` |
+| G7 | Giac, `vector.h`; porta | un arresto **durante un'allocazione** (AC o memoria finita) trovava un vettore a metà, o attraversava una `malloc` dichiarata `noexcept`: crash | allocare prima di cambiare lo stato; `malloc`, `exit`, `abort`, `assert` che possono lanciare, anche per LibTomMath | `fuzz_cas`; `cas_port_test` (arresto a un'allocazione qualsiasi), anche sull'oggetto ARM con qemu |
+| G8 | Giac, limiti; LibTomMath | `2^300000`: il limite era di 80 milioni di bit e la conversione in decimale, quadratica, non chiede mai se fermarsi (1,7 s sul PC, un blocco sulla scheda); le cifre stavano sulla pila | limiti a 86 000 bit e 4 000 cifre, controllati dai bit | trovato rifacendo `cas_port_test` a 32 bit; `cas_port_test`, `cas_test` |
 | E1 | `cas_calculus` | `Σ(−1)^k` = 1 | «La serie non converge» | `cas_test` |
 | E2 | `cas_verify` | il campionamento delle oscillazioni cadeva sui multipli di 2π; un numero minuscolo valeva zero | punti irregolari; «troppo piccolo» non conclude | `cas_test` |
 | E3 | `cas_solve` | periodo infinito convertito in intero | controllo | `fuzz_cas` |
@@ -92,7 +93,57 @@ la sola soluzione 2.
 - In Giac restano circa 200 cicli `while (1)`: AC funziona dove il ciclo alloca memoria o
   chiede; un ciclo che non fa nessuna delle due cose lo bloccherebbe. Il fuzzing ne ha
   trovato uno (G5), corretto.
-- `cas_port_test` sotto qemu a 32 bit non è arrivato in fondo (oltre 280 s); `cas_test` e
-  `cas_reference_test` a 32 bit sì, prima dell'interfaccia.
 
-@@GATE@@
+## 7. Test, fuzzing, simulatore
+
+| Prova | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest | **123/123** | **56/56** |
+| ASan + UBSan | **123/123**, nessun rapporto (Giac si compila senza sanitizer, come MicroPython) | **56/56** |
+| TSan | superato (`mem_pools_tsan`) | superato |
+| Relay | 15/15 | — |
+
+Test nuovi (solo Plus): `cas_port_test` (2 397 controlli), `cas_test` (377),
+`cas_reference_test` (423), `cas_flow_test` (246), `cas_reference_py` (si salta se manca
+SymPy).
+
+**Fuzzing** (almeno 300 s per harness). `fuzz_cas` sul codice finale, quattro processi:
+35 053 calcoli (tre processi, 330–348 s) e 3 755 sequenze di tasti (341 s): **nessun crash,
+nessun timeout, nessun risultato falso**; una corsa uguale appena prima dell'ultima
+correzione (G8) ne aveva fatti 61 160 e 7 756, anch'essa pulita. Per ogni calcolo il fuzzer controlla da sé, con i
+numeri, il valore, le soluzioni, le derivate e le primitive. Gli altri harness toccati, prima
+delle ultime due correzioni (G7 e G8, che riguardano solo i file del CAS): `fuzz_expr` 287 599
+(309 s), `fuzz_ui` 18 390 (309 s), `fuzz_workspace` 1 421 916 (329 s), `fuzz_modes`
+5 341 186 (332 s), `fuzz_mainmem` 35 487 (318 s), `fuzz_typedfile` 62 640 931 (332 s),
+`fuzz_memsys` 4 738 (316 s): nessun artefatto.
+
+**Arresti**: 352 interruzioni con AC e 1 468 a un'allocazione qualsiasi nel test; fuori dal
+test altre 44 100 in tre serie. Sull'**oggetto del firmware** (Cortex-M33 con qemu-arm,
+`tools/cas_probe/run_arm.sh`): 184 interruzioni, 587 arresti a un'allocazione qualsiasi,
+nessun calcolo successivo sbagliato; picco di memoria del motore 153 176 B su 1 MB.
+Compilati per ARM Linux a 32 bit con la pila di 48 KB della scheda, `cas_test`,
+`cas_reference_test` e `cas_port_test` sono verdi. Su 80 comandi, anche pesanti, il tratto più
+lungo senza una domanda di arresto dura 0,66 ms sul PC.
+
+**Simulatore**: 554 schermate della Plus: 517 identiche alla v1.32.0, **31 nuove**
+(540–570, guardate una per una), 6 rifatte per un cambiamento voluto: 128, 172, 501 e 507
+(la barra di scorrimento del menu, una modalità in più), 295 e 485 (la versione).
+
+**Ritorno alla v1.32.0** (con il codice di `6629ac2` compilato per il PC): legge il record,
+conserva la sezione `0x0118` senza aprirla, riscrive; la v1.33.0 ritrova il foglio identico.
+
+## 8. Firmware e memoria
+
+| | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Immagine | **9 193 008 B** (+4 542 492) | **1 965 784 B**, come la v1.32.0 |
+| Margine al budget | 4 948 022 B (budget 14 141 030 B) | 98 600 B (budget 2 064 384 B) |
+| RAM statica | +9 028 B | invariata |
+| Memoria del CAS | 48 KB di SRAM, 1 MB di PSRAM e 48 KB di pila, solo con la modalità aperta | — |
+| Frame di stack nuovo più grande | `EvalTask::run` 752 B (senza quelli di Giac, che girano sulla pila della coroutine) | — |
+| Warning | **nessuno** (compilazione da zero) | nessuno (da zero) |
+
+**Raspberry Pi Pico 2 W**: rispetto alla build di riferimento di `6629ac2` cambiano **6
+byte**: la cifra della versione in quattro stringhe e il giorno della data di compilazione
+(«29» → «30»); i 6 146 simboli hanno gli stessi indirizzi. 510 schermate di tutti gli script
+confrontate tra i due simulatori: diverse solo la 295 e la 483, nella cifra della versione.

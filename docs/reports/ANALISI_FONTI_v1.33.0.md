@@ -67,8 +67,8 @@ risultati **sbagliati** o presentati male:
 | `limit(abs(x)/x,x,0)` | un **testo** di errore come risultato | limiti dai due lati |
 | `diff(sign(x),x)`, `diff(abs(x),x)` | senza i punti esclusi | condizioni scritte nella riga |
 | `domain(tan(x),x)` | `x≠π/2` (uno solo) | tutte le soluzioni |
-| numeri oltre 86 000 bit | `undef` | Memory ERROR |
-| numeri oltre 10 000 cifre | il testo `Integer_too_large_for_display` | Memory ERROR |
+| numeri oltre il limite di Giac (qui portato a 86 000 bit) | `undef` | Memory ERROR |
+| numeri con troppe cifre da scrivere (qui oltre 4 000) | il testo `Integer_too_large_for_display` | Memory ERROR |
 | testo oltre 4 096 caratteri | calcola la parola `Parse_string_too_large` | nessun limite (memoria permettendo) |
 | `int(sin(x^2),x)` | un'espressione complessa con `erf` | «nessuna primitiva elementare» |
 
