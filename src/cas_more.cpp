@@ -88,7 +88,7 @@ E Machine::basicDifferential(const E& equation, const std::string& x, const std:
     const E gx = var("w_x"), gy = var("w_y"), Yx = fn("w_y", {gx});
     E q = substitute(substitute(equation, y2, fn("diff", {Yx, gx, num(2)})), y1, fn("diff", {Yx, gx}));
     q = substitute(substitute(q, x, gx), y, Yx);
-    const E raw = ask(G::Desolve, {q, gx, gy});
+    const E raw = attempt(G::Desolve, {q, gx, gy});           // se non finisce c'e' il nostro metodo
     std::vector<E> found;
     if (raw) for (const E& s : raw->op == Op::List ? raw->args : std::vector<E>{raw}) if (readable(s) && !containsVar(s, "w_y")) found.push_back(substitute(s, "w_x", X));
     if (found.empty()) throw Refusal{"Nessuna forma chiusa trovata"};

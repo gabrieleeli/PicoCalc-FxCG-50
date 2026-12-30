@@ -21,6 +21,8 @@ E replaceAll(const E& e, const std::function<E(const E&)>& f) {
 }
 E bare(const E& e) { return replaceAll(e, [](const E& n) -> E { return isFn(n, "abs") ? bare(n->args[0]) : nullptr; }); }
 bool hasWave(const E& e) { return contains(e, Op::Fn, "sin") || contains(e, Op::Fn, "cos") || contains(e, Op::Fn, "tan"); }
+// Semplificare una somma con radici, onde ed esponenziali costa molto e non la accorcia: si lascia com'e'.
+bool light(const E& e) { return weight(e) < 70 && !(contains(e, Op::Fn, "sqrt") && hasWave(e)); }
 // Γ(n/2), n>0
 E gammaHalf(std::int64_t n) { E g = n % 2 ? fn("sqrt", {constant("pi")}) : num(1); for (std::int64_t k = n % 2 ? 1 : 2; k < n; k += 2) g = tidy(mul({g, mul({num(k), inv(num(2))})})); return g; }
 
@@ -216,7 +218,7 @@ std::vector<Segment> Machine::segments(const E& f, const std::string& x, const E
             for (const E& c : q->args) v.push_back(here(c));
             return std::make_shared<Expr>(q->op, q->text, std::move(v));
         };
-        out.push_back({ends[i].first, ends[i + 1].first, l, h, cuts.empty() && !contains(f, Op::Fn, "abs") && !contains(f, Op::Fn, "sign") && !contains(f, Op::Fn, "piecewise") ? f : simplest(here(f))});
+        out.push_back({ends[i].first, ends[i + 1].first, l, h, cuts.empty() && !contains(f, Op::Fn, "abs") && !contains(f, Op::Fn, "sign") && !contains(f, Op::Fn, "piecewise") ? f : [&] { const E g = tidy(here(f)); return light(g) ? simplest(g) : g; }()});
     }
     return out;
 }
@@ -374,7 +376,7 @@ E Machine::inverseRational(const E& R, const std::string& s, const std::string& 
     std::vector<E> kinds;
     for (const E& u : addends(tidy(whole))) { E e = num(0); for (const E& v : factors(u)) if (v->op == Op::Pow && isConst(v->args[0], "e")) e = v->args[1]; if (std::none_of(kinds.begin(), kinds.end(), [&](const E& o) { return same(o, e); })) kinds.push_back(e); }
     if (kinds.size() > 1) return tidy(whole);
-    const E short_ = simplest(whole);
+    const E short_ = light(tidy(whole)) ? simplest(whole) : tidy(whole);
     return readable(short_) && weight(short_) < weight(tidy(whole)) ? short_ : tidy(whole);
 }
 // f da F: la parte senza esponenziali e quelle con e^(−cs), che partono da t=c.
@@ -420,12 +422,12 @@ E Machine::inverseLaplaceOf(const E& F0, const std::string& s, const std::string
     for (const Delay& d : delays) {
         if (isNum(d.R, 0)) continue;
         proper(d.R);
-        const E g = inverseRational(d.R, s, t, tell), moved = tidy(substitute(g, t, tidy(sub(var(t), d.c)))), nicer = simplest(moved);
+        const E g = inverseRational(d.R, s, t, tell), moved = tidy(substitute(g, t, tidy(sub(var(t), d.c)))), nicer = light(moved) ? simplest(moved) : moved;
         const E late = readable(nicer) && weight(nicer) < weight(moved) ? nicer : moved;
         if (tell) told("e^(-cs) ritarda di c=" + human(d.c) + ": la parte comincia da l\xC3\xAC", late);
         pieces.push_back(rel("<", var(t), d.c));
         pieces.push_back(now);
-        const E sum = tidy(add({now, late})), shorter = simplest(sum);
+        const E sum = tidy(add({now, late})), shorter = light(sum) ? simplest(sum) : sum;
         now = readable(shorter) && weight(shorter) < weight(sum) ? shorter : sum;
     }
     pieces.push_back(now);
@@ -499,7 +501,8 @@ E Machine::laplaceSolve(const E& equation, const std::string& x, const std::stri
         sample(letters, k, e);
         const auto value = [&](const E& g, double at) { e.set(x, at); const Value v = evaluate(g, e); if (!v.ok()) throw kUnverified; return v.real(); };
         std::vector<E> d1, d2;
-        for (const Segment& p : parts) { d1.push_back(derivative(p.g, x, 1)); d2.push_back(order == 2 ? derivative(p.g, x, 2) : num(0)); }
+        const auto slope_ = [&](const E& g) { const E r = ask(G::Diff, {g, var(x)}); if (!r || !readable(r)) throw kUnverified; return tidy(r); };      // la prova e' l'equazione stessa
+        for (const Segment& p : parts) { d1.push_back(slope_(p.g)); d2.push_back(order == 2 ? slope_(d1.back()) : num(0)); }
         const auto near_ = [](double u, double v) { return std::abs(u - v) <= 1e-8 * (1 + std::abs(u) + std::abs(v)); };
         if (!near_(value(parts[0].g, 0), value(initial[0], 0)) || (order == 2 && !near_(value(d1[0], 0), value(initial[1], 0)))) throw kUnverified;
         for (std::size_t i = 0; i < parts.size(); ++i) {

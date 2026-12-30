@@ -87,6 +87,7 @@ Stop Job::ask() {
         coroutine_->yield();
         if (request_ == Stop::None && clock_ && timeMs_ && static_cast<std::uint32_t>(clock_() - started_) >= timeMs_) request_ = Stop::Time;
     }
+    if (request_ == Stop::None && allowance_ && !--allowance_) return Stop::TooBig;
     return request_;
 }
 
@@ -161,13 +162,15 @@ port::Reply Job::run(const std::string& command, const port::Settings& settings)
     return reply;
 }
 
-port::Reply Job::attempt(const std::string& command, const port::Settings& settings) {
+port::Reply Job::attempt(const std::string& command, const port::Settings& settings, std::uint32_t most) {
     if (g_dirty) {                                    // dopo un arresto: motore nuovo
         port::close();
         g_dirty = false;
     }
     if (!port::isOpen()) port::open(g_config);
+    if (g_job) g_job->allowance_ = most;
     port::Reply reply = port::eval(command.c_str(), settings);
+    if (g_job) g_job->allowance_ = 0;
     if (reply.stop == Stop::None) return reply;
     g_dirty = true;
     if (reply.stop == Stop::Break || reply.stop == Stop::Time) {
@@ -224,11 +227,14 @@ std::string commandText(const Command& c, const std::vector<E>& args) {
 }
 } // namespace
 
+// Oltre, una semplificazione facoltativa si lascia perdere: con questo tetto nessun risultato dei test cambia.
+constexpr std::uint32_t OptionalPolls = 60000;
+
 E Machine::attempt(G g, const std::vector<E>& args) {
     const Command& c = commandOf(g);
     port::Settings s = settings;
     s.squareRoots = !c.rationals;
-    const port::Reply r = Job::attempt(commandText(c, args), s);
+    const port::Reply r = Job::attempt(commandText(c, args), s, OptionalPolls);
     return r.ok ? fromGiac(r.text) : nullptr;
 }
 
