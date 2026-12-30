@@ -1,7 +1,40 @@
-# Build status — v1.34.0 (CAS, fase B, sulla Plus; Pico 2 W invariato)
+# Build status — v1.35.0 (CAS completo, sulla Plus; Pico 2 W invariato)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.34.0" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.35.0" descrivono le build delle versioni precedenti.
+
+## v1.35.0 — branch `claude/hopeful-noether-rvgjho`
+
+Build con `scripts/build.sh --board <scheda>` (Release, stesse opzioni della v1.34.0), Pico SDK
+2.2.0, `gcc-arm-none-eabi` 13.2.1 ([reports/SVILUPPO_v1.35.0.md](reports/SVILUPPO_v1.35.0.md)).
+**Nessuna prova su hardware**; i tempi del CAS non sono misurati.
+
+> **Raspberry Pi Pico 2 W congelato**: 1 965 784 byte, **identico alla v1.34.0** salvo **4 byte**,
+> la cifra della versione in quattro stringhe (build di riferimento da `7418488`); i 6 146 simboli
+> hanno gli stessi indirizzi.
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (21 276 160 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 932 160 byte) |
+| Partizione | invariata (0x000000–0xEFBFFF, record 0xEFF000) | 2 MB, invariata |
+| Immagine flash | **10 637 644 byte** (`__flash_binary_end` = `0x10A2514C`) = 68 % della partizione; budget 90 % = 14 141 030 B: restano **3 503 386 B**; **+849 340 byte** sulla v1.34.0 | **1 965 784 byte**; budget 2 064 384 B: restano **98 600 B** |
+| RAM statica | `__end__` = `0x20051024`, **+160 B** | invariata |
+| Pila del CAS | 44 604 B su 49 152 nel caso peggiore provato (fermata dal controllo) | — |
+| SHA-256 dell'UF2 locale | `22911d35bc2f5487fc2d9bcb0184b34515f9588eb9756f9d239cda9b39e05867` | `bf4c746e5a26facc979ae918dc0827c2734615b303282c442d6dd9b3f2eb84ec` |
+
+### Test
+
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | **133/133** (sei suite nuove del CAS) | **56/56** |
+| AddressSanitizer + UBSan (`--sanitize`) | **133/133**, nessun rapporto | **56/56** |
+| ThreadSanitizer (`--tsan`) | superato (`mem_pools_tsan`) | superato |
+| Relay AI (Python, `unittest`) | 15/15 | — |
+| Riferimenti | `tools/cas_reference.py --check` (653 esercizi): uguale; `third_party` identica alla v1.34.0 | — |
+| Fuzzing | `fuzz_cas` esteso: 7 374 prove in quattro corse da almeno 330 s; altri 12 harness toccati, almeno 300 s; nessun artefatto | — |
+| ARM con qemu | `run_arm.sh`: 184 interruzioni, 587 arresti, 0 calcoli sbagliati; undici suite del CAS verdi a 32 bit con la pila di 48 KB | — |
+| Compatibilità | foglio della v1.34.0 aperto uguale e riscritto con gli stessi byte; foglio della v1.35.0 letto dalla v1.34.0 | come prima |
+| Simulatore (`tools/sim_compare.py`) | **617 schermate**: 581 identiche alla v1.34.0, **30 nuove** (604–633, guardate una per una), 6 rifatte | immagine del firmware identica: non rifatto |
 
 ## v1.34.0 — branch `claude/optimistic-thompson-f7kczy`
 
