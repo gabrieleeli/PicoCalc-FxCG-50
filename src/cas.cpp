@@ -195,7 +195,8 @@ constexpr Command kGiac[] = {
     {G::Product, "product", false, ""}, {G::Solve, "solve", false, ""}, {G::LinSolve, "linsolve", false, ""}, {G::Determinant, "det", false, ""},
     {G::Resultant, "resultant", false, ""}, {G::Coefficients, "symb2poly", false, ""}, {G::Assume, "assume", false, ""}, {G::Purge, "purge", false, ""},
     {G::ExpandLn, "expexpand", false, ""}, {G::Inverse, "inv", false, ""}, {G::Rank, "rank", false, ""}, {G::Desolve, "desolve", false, ""},
-    {G::Real, "re", false, ""}, {G::Imaginary, "im", false, ""}};
+    {G::Real, "re", false, ""}, {G::Imaginary, "im", false, ""},
+    {G::DeterminantMinors, "det_minor", false, ""}};
 const Command& commandOf(G g) {
     for (const Command& c : kGiac) if (c.id == g) return c;
     return kGiac[0];
@@ -721,6 +722,15 @@ struct Interpreter {
                 std::vector<E> list_{tidy(e), m.attempt(G::Simplify, {e}), m.attempt(G::Normal, {e})};
                 if (contains(e, Op::Fn, "sin") || contains(e, Op::Fn, "cos") || contains(e, Op::Fn, "tan")) { list_.push_back(m.attempt(G::TrigCollect, {e})); list_.push_back(m.attempt(G::TrigLinear, {e})); }
                 if (contains(e, Op::Fn, "ln")) list_.push_back(m.attempt(G::LnCollect, {e}));
+                // v1.35.0: (x³−8)/(x²−4) ha un fattore comune: la forma di partenza, anche se corta, non e' semplificata
+                E top, bottom;
+                fraction(list_[0], top, bottom);
+                std::vector<std::string> names;
+                collectVars(bottom, names);
+                if (!names.empty() && std::all_of(names.begin(), names.end(), [&](const std::string& n) { return isPolynomial(top, n) && isPolynomial(bottom, n); })) {
+                    const E g = m.attempt(G::Gcd, {top, bottom});
+                    if (g && contains(g, Op::Var)) { list_.erase(list_.begin()); list_.push_back(m.attempt(G::Factor, {e})); }
+                }
                 const E out = m.best(e, list_);
                 if (!out) throw Refusal{"Risultato non verificato"};
                 m.noteLostConditions(e, out);
@@ -1061,18 +1071,42 @@ struct Interpreter {
         return plainEquations ? m.system(equations, x) : m.mixedSystem(equations, x);
     }
 
+    // v1.35.0: i comandi il cui procedimento sta in cas_steps_matrix.cpp e seguenti.
+    E explainedMore(const std::string& f, const E& c) {
+        std::vector<E> a;
+        for (const E& x : c->args) a.push_back(run(x));
+        E result;
+        std::string message;
+        std::optional<Message> said;
+        try { result = f == "matrix" ? m.matrices(run(c)) : command(fn(f, a)); } catch (const Message& w) { said = w; message = w.text; }
+        const auto notes = m.notes;
+        const auto matrix = [&] { return m.matrixArgument(a[0], false); };
+        if (f == "matrix") m.explain([&](Steps& s) { s.matrixProduct(run(c), result); });
+        if (f == "det") m.explain([&](Steps& s) { s.determinant(matrix(), result); });
+        if (f == "inverse") m.explain([&](Steps& s) { s.inverse(matrix(), result, message); });
+        while (a.size() > 1 && isCondition(a.back())) a.pop_back();
+        if (f == "simplify") { if (isRelation(a[0])) throw Failure{"Argument ERROR: serve un'espressione", c->pos, c->len}; m.explain([&](Steps& s) { s.simplification(a[0], result); }); }
+        if (f == "domain") m.explain([&](Steps& s) { s.domain(a[0], variableOf(a[0], a.size() > 1 ? &a[1] : nullptr), result, message); });
+        if (f == "rank") m.explain([&](Steps& s) { s.rank(matrix(), result, notes); });
+        if (said) throw *said;
+        return result;
+    }
     // steps(comando): il risultato e' quello del comando, i passaggi vanno in m.details.
     E explained(const E& call) {
         const E& c = call->args[0];
         const bool relation = isRelation(c), named = c->op == Op::Fn && (isCommandName(c->text) || c->text == "integral" || c->text == "derivative");
-        const std::string f = relation || c->op == Op::List ? "solve" : named ? c->text : "";
+        const bool product = !relation && !named && containsMatrix(c) && !isMatrix(c);
+        const std::string f = product ? "matrix" : relation || c->op == Op::List ? "solve" : named ? c->text : "";
+        static const char* const more[] = {"matrix", "det", "inverse", "rank", "simplify", "domain"};                // v1.35.0
+        const bool known = std::any_of(std::begin(more), std::end(more), [&](const char* k) { return f == k; });
+        if (known) return explainedMore(f, c);
         if (f != "factor" && f != "diff" && f != "derivative" && f != "int" && f != "integral" && f != "limit" && f != "solve" && f != "system")
-            throw Failure{"Argument ERROR: steps vuole factor, diff, int, limit, solve, system o un'equazione", c->pos, c->len};
+            throw Failure{"Argument ERROR: steps non vale per questo comando (CATALOG dice quali)", c->pos, c->len};
         std::vector<E> a;
         if (relation) a.push_back(c); else for (const E& x : c->args) a.push_back(run(x));
         if (relation) for (std::size_t i = 1; i < call->args.size(); ++i) a.push_back(call->args[i]);
         const E inner = relation ? fn("solve", a) : fn(f, a);
-        while (a.size() > 1 && isCondition(a.back())) a.pop_back();        // le ipotesi restano in m.conditions
+        while (f != "system" && a.size() > 1 && isCondition(a.back())) a.pop_back();        // le ipotesi restano in m.conditions
         const auto variable = [&](const E& e, std::size_t i) { return variableOf(e, i < a.size() && a[i]->op == Op::Var ? &a[i] : nullptr); };
         E result;
         std::string message;
@@ -1104,7 +1138,12 @@ struct Interpreter {
             std::vector<E> equations, unknowns;
             sorted(a, equations, unknowns);
             const std::vector<std::string> x = unknownsOf(equations, unknowns);
-            m.explain([&](Steps& s) { s.system(equations, x, result, message); });
+            const bool plainEquations = std::all_of(equations.begin(), equations.end(), [](const E& e) { return e->op == Op::Rel && e->text == "="; });
+            m.explain([&](Steps& s) {
+                if (!plainEquations) { if (x.size() != 1) throw NoSteps{}; s.inequalitySystem(equations, x[0], result, message); return; }
+                try { s.system(equations, x, result, message); }
+                catch (const NoSteps&) { s.out.clear(); s.nonlinearSystem(equations, x, result, message); }
+            });
         } else {
             const E eq = isRelation(a[0]) ? a[0] : rel("=", a[0], num(0));
             const std::string x = variable(eq, 1);

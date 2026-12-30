@@ -53,6 +53,7 @@ E Steps::resolved(const E& line) {
             if (!d || !Machine::readable(d)) throw NoSteps{};
             return d;
         }
+        if (isFn(e, "det")) return m.determinant(e->args[0]);
         if (isFn(e, "limit")) {
             std::int64_t s = 0, d;
             if (e->args.size() > 3 && !rational(e->args[3], s, d)) throw NoSteps{};

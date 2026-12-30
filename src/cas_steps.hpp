@@ -41,6 +41,19 @@ public:
     void system(const std::vector<E>& equations, const std::vector<std::string>& unknowns, const E& result, const std::string& message);
     void inequality(const E& relation, const std::string& x, const E& result, const std::string& message);
 
+    // ---- v1.35.0: matrici (cas_steps_matrix.cpp)
+    void determinant(const E& matrix, const E& result);
+    void inverse(const E& matrix, const E& result, const std::string& message);
+    void rank(const E& matrix, const E& result, const std::vector<std::string>& notes);
+    void matrixProduct(const E& e, const E& result);
+    std::vector<std::vector<E>> reduce(std::vector<std::vector<E>> a, std::size_t columns, bool full, std::vector<std::size_t>& pivots);
+
+    // ---- v1.35.0: cas_steps_more.cpp
+    void simplification(const E& e, const E& result);
+    void domain(const E& f, const std::string& x, const E& result, const std::string& message);
+    void inequalitySystem(const std::vector<E>& relations, const std::string& x, const E& result, const std::string& message);
+    void nonlinearSystem(const std::vector<E>& equations, const std::vector<std::string>& unknowns, const E& result, const std::string& message);
+
     // ---- controlli: lanciano NoSteps se una riga non e' vera
     void checkEqual(const E& result);                                                // espressioni con lo stesso valore
     void checkPrimitives(const E& f, const std::string& x, const std::vector<std::pair<std::string, E>>& changes);   // t = φ(x)

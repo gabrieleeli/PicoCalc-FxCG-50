@@ -18,7 +18,8 @@ enum class G : std::uint8_t {
     Eval, Simplify, Normal, Expand, Factor, FactorInteger, PartFrac, Collect, TrigExpand, TrigLinear, TrigCollect,
     LnExpand, LnCollect, Gcd, Lcm, Quo, Rem, Diff, Integrate, IntegrateBetween, Limit, LimitSide, Taylor, Sum, Product,
     Solve, LinSolve, Determinant, Resultant, Coefficients, Assume, Purge, ExpandLn,
-    Inverse, Rank, Desolve, Real, Imaginary             // v1.34.0
+    Inverse, Rank, Desolve, Real, Imaginary,            // v1.34.0
+    DeterminantMinors                                   // v1.35.0
 };
 
 // Esiti che non sono un risultato: chi li lancia ha gia' scritto il messaggio.

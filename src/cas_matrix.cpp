@@ -120,27 +120,32 @@ E Machine::matrices(const E& e) {
 
 E Machine::determinant(const E& matrix) {
     const E m = matrixArgument(matrix, true);
-    const E d = ask(G::Determinant, {m});
-    if (!d || !readable(d)) throw Refusal{"Nessuna forma chiusa trovata"};
-    const E out = simplest(d);
-    // il determinante con i numeri, in piu' punti: eliminazione scritta qui
+    if (m->args.size() == 1) return simplest(m->args[0]->args[0]);
     std::vector<std::string> names;
     collectVars(m, names);
-    int good = 0;
-    const int most = names.empty() ? 1 : 40;
-    for (int k = 0; k < most && good < 5; ++k) {
-        Env e = env;
-        samplePoint(names, k, e);
-        const Numbers n = numbersOf(rowsOf(m), e);
-        const Value v = evaluate(out, e);
-        if (n.empty() || !v.ok()) continue;
-        double size = 1;
-        for (const auto& r : n) { double s = 0; for (const auto& q : r) s += std::abs(q); size *= std::max(s, 1e-30); }
-        if (std::abs(determinantOf(n) - v.z) > 1e-9 * size + 16 * v.error) throw Refusal{"Risultato non verificato"};
-        ++good;
+    // Giac sbaglia il segno di certe matrici a blocchi ([[a,0,1][0,a,0][1,0,a]]): allora i minori
+    for (G method : {G::Determinant, G::DeterminantMinors}) {
+        const E d = ask(method, {m});
+        if (!d || !readable(d)) continue;
+        const E out = simplest(d);
+        // il determinante con i numeri, in piu' punti: eliminazione scritta qui
+        int good = 0;
+        bool wrong = false;
+        const int most = names.empty() ? 1 : 40;
+        for (int k = 0; k < most && good < 5 && !wrong; ++k) {
+            Env e = env;
+            samplePoint(names, k, e);
+            const Numbers n = numbersOf(rowsOf(m), e);
+            const Value v = evaluate(out, e);
+            if (n.empty() || !v.ok()) continue;
+            double size = 1;
+            for (const auto& r : n) { double s = 0; for (const auto& q : r) s += std::abs(q); size *= std::max(s, 1e-30); }
+            wrong = std::abs(determinantOf(n) - v.z) > 1e-9 * size + 16 * v.error;
+            ++good;
+        }
+        if (good && !wrong) return out;
     }
-    if (!good) throw Refusal{"Risultato non verificato"};
-    return out;
+    throw Refusal{"Risultato non verificato"};
 }
 E Machine::inverse(const E& matrix) {
     const E m = matrixArgument(matrix, true);
