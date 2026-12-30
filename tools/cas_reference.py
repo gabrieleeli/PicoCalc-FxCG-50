@@ -18,6 +18,10 @@ Tipi: E  stesso valore dell'espressione data
    v1.35.0:
       V  insieme in piu' lettere: «x=1,a=2:1|…»
       T  studio: massimi (M), minimi (m) e flessi (F) in una finestra, per valori del parametro
+      M  componenti di una matrice, di un vettore o di una formula, per valori delle lettere
+      Q  equazione differenziale con condizioni iniziali: punti della soluzione (mpmath.odefun)
+      Y  sistemi e punti critici: tutte le soluzioni reali
+      C  serie: 2 converge assolutamente, 1 converge, 0 diverge
 """
 import random
 import re
@@ -397,6 +401,187 @@ for q, values in [("x^3-a*x", (-2, 3)), ("x^4-2*a*x^2", (-1, 2)), ("a*x^2-2*x", 
     studies(q, "xa", values)
 for q in ["x+abs(x-1)*x", "abs(x^2-4)+x", "abs(x)*e^x", "x*abs(x-2)", "e^(-x)*sin(x)", "e^x*cos(x)", "e^(-x)*(sin(x)+cos(x))", "e^(-x/2)*cos(2*x)", "sin(x)/x", "x*sin(x)", "x*cos(x)", "cos(x)/x", "x^2+10*sin(x)", "e^x+sin(x)", "ln(x)*sin(x)"]:
     studies(q, "x", (0,))
+
+# ---------------------------------------------------------------- matrici, vettori, piu' variabili, trasformate
+z, t, s, w = sp.symbols("z t s w", real=True)
+LETTERS = {"x": x, "y": y, "z": z, "t": t, "s": s, "w": w, "a": a}
+
+
+def sym(q):
+    """La sintassi della PicoCalc letta da SymPy."""
+    q = re.sub(r"(?<=\d)(?=[a-zA-Z(])", "*", q.replace("^", "**"))
+    return sp.sympify(q, locals={**LETTERS, "e": sp.E, "abs": sp.Abs})
+
+
+def components(command, values, names=(), points=((0.7, 1.3, 0.6), (1.9, 0.4, 1.1), (2.6, 3.1, 0.3))):
+    """values: espressioni di SymPy, riga per riga."""
+    parts = []
+    for p in points if names else ((),):
+        at = {LETTERS[n]: mp.mpf(str(v)) for n, v in zip(names, p)}
+        out = []
+        for v in values:
+            r = sp.N(sp.sympify(v).subs(at), 20)
+            if not r.is_real or not r.is_finite:
+                raise SystemExit(f"{command}: componente {r}")
+            out.append(mp.nstr(mp.mpf(r), 14))
+        parts.append(",".join(f"{n}={v}" for n, v in zip(names, p)) + ":" + ",".join(out))
+    case("M", command, "|".join(parts))
+
+
+def rows(m):
+    return "[" + "".join("[" + ",".join(text(v) for v in m.row(i)) + "]" for i in range(m.rows)) + "]"
+
+
+def random_matrix(n, m=None, lo=-4, hi=4):
+    return sp.Matrix(n, m or n, lambda i, j: rng.randint(lo, hi))
+
+
+for size in (2, 3, 3, 4):                                   # punto 7: gli stessi conti con i passaggi
+    while True:
+        A = random_matrix(size)
+        if A.det():
+            break
+    components(f"steps(det({rows(A)}))", [A.det()])
+    components(f"steps(inverse({rows(A)}))", list(A.inv()))
+for size, letter in ((2, "a"), (3, "a")):
+    A = random_matrix(size)
+    A[0, 0] = a
+    components(f"steps(det({rows(A)}))", [A.det()], "a")
+for size, inner in ((2, 2), (2, 3), (3, 3)):
+    A, B_ = random_matrix(size, inner), random_matrix(inner, size)
+    components(f"steps({rows(A)}*{rows(B_)})", list(A * B_))
+for shape, r in (((3, 3), 2), ((3, 4), 2), ((3, 3), 3), ((4, 3), 1)):
+    while True:
+        A = random_matrix(shape[0], r, -2, 2) * random_matrix(r, shape[1], -2, 2)
+        if A.rank() == r:
+            break
+    components(f"steps(rank({rows(A)}))", [r])
+for q in ["(x^2-1)/(x-1)", "1/x+1/(x+1)", "sqrt(8)+sqrt(2)", "sin(x)^2+cos(x)^2+x", "(x^3-8)/(x^2-4)"]:
+    expression(f"steps(simplify({q}))", sp.simplify(sym(q)), sym(q))
+
+for shape in ((2, 3), (3, 3), (3, 4), (3, 5), (4, 4)):      # punto 9
+    A = random_matrix(*shape, -3, 3)
+    components(f"rref({rows(A)})", list(A.rref()[0]))
+for size in (2, 3, 3, 4):
+    A = random_matrix(size, lo=-3, hi=3)
+    P = sp.expand((x * sp.eye(size) - A).det())
+    components(f"charpoly({rows(A)})", [P], "x")
+for d in ([2, 2, 5], [1, 3], [-1, 0, 4], [3, 3, 3]):        # autovalori noti: la somma e il prodotto tornano
+    while True:
+        P = random_matrix(len(d), lo=-2, hi=2)
+        if abs(P.det()) == 1:
+            break
+    A = P * sp.diag(*d) * P.inv()
+    case("Y", f"eigenval({rows(A)})", "|".join(f"x={v}" for v in sorted(set(d))))
+
+VECTORS = [((1, 2, 3), (4, 5, 6)), ((1, 0, -2), (3, 1, 1)), ((2, -1, 2), (0, 3, -4)), ((1, 1, 1), (1, -1, 0))]
+for u, v in VECTORS:                                        # punto 10
+    U, V_ = sp.Matrix(u), sp.Matrix(v)
+    q = lambda k: "{" + ",".join(map(str, k)) + "}"
+    components(f"dot({q(u)},{q(v)})", [U.dot(V_)])
+    components(f"cross({q(u)},{q(v)})", list(U.cross(V_)))
+    components(f"norm({q(u)})", [U.norm()])
+    components(f"angle({q(u)},{q(v)})", [sp.acos(U.dot(V_) / U.norm() / V_.norm())])
+    components(f"proj({q(u)},{q(v)})", list(V_ * U.dot(V_) / V_.dot(V_)))
+
+for q, names in (("x^2*y+e^(x*y)", "xy"), ("sin(x)*cos(y)", "xy"), ("ln(x^2+y^2+1)", "xy"), ("x*y^2*z^3", "xyz"), ("x/(y+2)", "xy")):      # punto 11
+    f, v = sym(q), [LETTERS[c] for c in names]
+    components(f"gradient({q})", [sp.diff(f, c) for c in v], names)
+    components(f"hessian({q})", list(sp.hessian(f, v)), names)
+for F in (("x^2*y", "x*y^2"), ("x*z", "y*x", "z*y"), ("sin(y)", "cos(z)", "x")):
+    names = "xyz"[: len(F)]
+    v, G_ = [LETTERS[c] for c in names], [sym(q) for q in F]
+    q = "{" + ",".join(F) + "}," + "{" + ",".join(names) + "}"
+    components(f"jacobian({q})", list(sp.Matrix(G_).jacobian(v)), names)
+    components(f"diverg({q})", [sum(sp.diff(g, c) for g, c in zip(G_, v))], names)
+    if len(F) == 3:
+        components(f"curl({q})", [sp.diff(G_[2], y) - sp.diff(G_[1], z), sp.diff(G_[0], z) - sp.diff(G_[2], x), sp.diff(G_[1], x) - sp.diff(G_[0], y)], names)
+for q, r in (("x*y,y,0,x,x,0,1", None), ("x^2+y^2,y,0,1,x,0,2", None), ("e^(x+y),y,0,1,x,0,1", None), ("x*sin(y),y,0,x,x,0,2", None), ("1,y,x^2,x,x,0,1", None), ("x*y*z,z,0,x,y,0,1,x,0,2", None), ("x+y+z,z,0,1,y,0,x,x,0,1", None)):
+    p = q.split(",")
+    v = sym(p[0])
+    for i in range(1, len(p), 3):
+        v = sp.integrate(v, (LETTERS[p[i]], sym(p[i + 1]), sym(p[i + 2])))
+    components(f"int{(len(p) - 1) // 3}({q})", [v])
+
+
+def points_of(command, equations, names):
+    """Tutte le soluzioni reali, con SymPy e poi rimesse nelle equazioni."""
+    v = [LETTERS[c] for c in names]
+    eq = [sym(q.split("=")[0]) - sym(q.split("=")[1]) if "=" in q else sym(q) for q in equations]
+    found = set()
+    for r in sp.solve(eq, v, dict=True):
+        p = [sp.N(r[c], 25) for c in v]
+        if all(abs(sp.im(c)) < 1e-18 for c in p):
+            p = [mp.mpf(sp.re(c)) for c in p]
+            if any(abs(mp.mpf(sp.N(q.subs(dict(zip(v, p))), 25))) > 1e-15 for q in eq):
+                raise SystemExit(f"SymPy si contraddice: {command}")
+            found.add(",".join(f"{c}={mp.nstr(u, 13)}" for c, u in zip(names, p)))
+    case("Y", command, "|".join(sorted(found)))
+
+
+for q in ("x^2+y^2-2x", "x^3+y^3-3x*y", "x^4+y^4-4x*y", "x^2-y^2+x*y-3x", "x^3-3x+y^2"):
+    points_of(f"critical({q})", [sp.sstr(sp.diff(sym(q), c)).replace("**", "^") for c in (x, y)], "xy")
+for q in (("x+y+z=6", "x*y*z=6", "x+y=3"), ("x+y+z=0", "x^2+y^2+z^2=6", "x*y*z=2"), ("x*y=2", "y*z=6", "x*z=3"), ("x^2+y^2=5", "x+y=z", "z=3"), ("x+y=z", "x*y=z", "z=4"), ("x^2+y^2+z^2=1", "x=y", "y=z"), ("x*y+z=5", "x+y=4", "z=2"), ("x^2=y", "y^2=z", "z=x"), ("x+y+z=1", "x-y=2", "x*z=-2"), ("x^2+y=3", "y+z=1", "x=z"), ("x*y*z=8", "x=y", "y=z"), ("x^2+y^2=1", "z=x*y", "x=2y"), ("x+2y+3z=6", "x-y+z=1", "2x+y-z=2"), ("x^2-y=0", "y-z^2=0", "x+z=2"), ("x^2+z^2=2", "x+z=2", "y=x+z")):
+    points_of(f"system({','.join(q)})", q, "xyz")        # punto 12
+
+
+# ---------------------------------------------------------------- equazioni differenziali: Runge-Kutta di Taylor
+def initial(command, order, rhs, x0, y0, points):
+    """y^(order) = rhs(x, y, y'): la soluzione numerica di mpmath nei punti dati."""
+    f = eval("lambda x, y, d: " + rhs, {"sin": mp.sin, "cos": mp.cos, "exp": mp.exp, "ln": mp.log, "tan": mp.tan, "abs": abs, "sqrt": mp.sqrt})
+    mp.mp.dps = 20
+    g = (lambda u, v: [f(u, v[0], 0)]) if order == 1 else (lambda u, v: [v[1], f(u, v[0], v[1])])
+    solution = mp.odefun(g, mp.mpf(x0), [mp.mpf(str(v)) for v in y0])
+    values = [f"x={p},y={mp.nstr(solution(mp.mpf(str(p)))[0], 12)}" for p in points]
+    mp.mp.dps = 30
+    case("Q", command, "|".join(values))
+
+
+for q in (("y'=(x^2+y^2)/(x*y),1,2", 1, "(x*x+y*y)/(x*y)", 1, (2,), (1.5, 2.5)), ("y'+y=x*y^2,0,1/2", 1, "x*y*y-y", 0, (0.5,), (0.8, 2)), ("x^2*y''+x*y'-y=0,1,3,1", 2, "(y-x*d)/x**2", 1, (3, 1), (1.7, 3)), ("y''+y=tan(x),0,1,2", 2, "tan(x)-y", 0, (1, 2), (0.6, 1.2)),
+          ("y'+2x*y=x,0,1", 1, "x-2*x*y", 0, (1,), (0.7, 1.9)), ("y'=x*y^2,0,1", 1, "x*y*y", 0, (1,), (0.5, 1.1)), ("y''-3y'+2y=e^x,0,1,0", 2, "exp(x)+3*d-2*y", 0, (1, 0), (0.5, 1.5)), ("y''+4y=cos(2x),0,0,1", 2, "cos(2*x)-4*y", 0, (0, 1), (1, 2.5)), ("y'=(x+y)/x,1,2", 1, "(x+y)/x", 1, (2,), (1.6, 3)),
+          ("y''+2y'+y=x*e^(-x),0,0,1", 2, "x*exp(-x)-2*d-y", 0, (0, 1), (1, 3)), ("x^2*y''-2x*y'+2y=x^3,1,1,0", 2, "(x**3+2*x*d-2*y)/x**2", 1, (1, 0), (1.4, 2.2)), ("y'=e^(x-y),0,0", 1, "exp(x-y)", 0, (0,), (0.9, 2)), ("(2x*y+1)+(x^2+2y)*y'=0,1,1", 1, "-(2*x*y+1)/(x*x+2*y)", 1, (1,), (1.2, 1.4)), ("y'+y=e^x*y^3,0,1/2", 1, "exp(x)*y**3-y", 0, (0.5,), (0.6, 1)),
+          ("y''+y=1/cos(x),0,1,0", 2, "1/cos(x)-y", 0, (1, 0), (0.5, 1.1)), ("y'-y/x=x^2,1,1", 1, "x*x+y/x", 1, (1,), (1.5, 2.3))):
+    initial(f"dsolve({q[0]})", *q[1:])
+for q in (("y''+y=0,0,1", 2, "-y", 0, (0, 1), (1, 2)), ("y'+3y=2,0", 1, "2-3*y", 0, (0,), (0.4, 1.3)), ("y''+2y'+2y=1,0,0", 2, "1-2*d-2*y", 0, (0, 0), (0.9, 2.4)), ("y''-4y=x,1,0", 2, "x+4*y", 0, (1, 0), (0.5, 1.2)), ("y''+9y=sin(x),0,0", 2, "sin(x)-9*y", 0, (0, 0), (1.1, 2.9)), ("y''+y'=e^(-x),1,2", 2, "exp(-x)-d", 0, (1, 2), (0.7, 2.1))):
+    initial(f"lapsolve({q[0]})", *q[1:])
+
+# ---------------------------------------------------------------- serie
+K = sp.symbols("k", integer=True, positive=True)
+for q in ("1/k^2", "1/k", "(-1)^k/k", "k/2^k", "1/sqrt(k)", "(-1)^k/k^2", "2^k/k!", "(1/3)^k", "k^2/(k^3+1)", "3^k/k^2", "(-1)^k/sqrt(k)", "1/(k^2+k)", "k/(k+1)", "1/k^(3/2)", "(-1)^k*k/(k^2+1)"):
+    f = sp.sympify(q.replace("^", "**").replace("k!", "factorial(k)"), locals={"k": K, "sqrt": sp.sqrt})
+    S_ = sp.Sum(f, (K, 1, sp.oo))
+    case("C", f"converge({q})", 2 if bool(S_.is_absolutely_convergent()) else 1 if bool(S_.is_convergent()) else 0)
+for q, centre, radius_ in (("x^k/k", 0, 1), ("x^k/k^2", 0, 1), ("(x-2)^k/(3^k*k)", 2, 3), ("k*x^k", 0, 1), ("(x+1)^k/2^k", -1, 2), ("(-1)^k*x^k/sqrt(k)", 0, 1)):
+    f = sp.sympify(q.replace("^", "**"), locals={"k": K, "x": x, "sqrt": sp.sqrt})
+    out = [f"{centre + radius_ * m / 10:g}:{int(abs(m) < 10)}" for m in (-17, -13, -8, -3, 3, 8, 13, 17)]
+    out += [f"{centre + side * radius_}:{int(bool(sp.Sum(f.subs(x, centre + side * radius_), (K, 1, sp.oo)).is_convergent()))}" for side in (-1, 1)]
+    case("R", f"radius({q})", ",".join(out))
+for q, lo in (("x^k/k", 1), ("x^k", 0), ("k*x^k", 1), ("x^k/k!", 0), ("k^2*x^k", 1), ("(-1)^k*x^k", 0)):
+    g = eval("lambda x, k: " + q.replace("^", "**").replace("k!", "f(k)"), {"f": mp.factorial})
+    pts = (0.35, -0.6, 0.72)
+    case("M", f"sum({q},k,{lo},∞)", "|".join(f"x={p}:{mp.nstr(mp.nsum(lambda i: g(mp.mpf(str(p)), i), [lo, mp.inf]), 14)}" for p in pts))
+
+# ---------------------------------------------------------------- trasformate: integrali di mpmath
+def integral_table(command, f, letter, points, kernel, ends):
+    out = []
+    for p in points:
+        v = mp.quad(lambda u: f(u) * kernel(u, mp.mpf(str(p))), ends)
+        out.append(f"{letter}={p}:{mp.nstr(v, 13)}")
+    case("M", command, "|".join(out))
+
+
+E = {"sin": mp.sin, "cos": mp.cos, "exp": mp.exp, "sqrt": mp.sqrt, "abs": abs}
+for q, f in (("sin(t)", "sin(t)"), ("t^2*e^(-t)", "t*t*exp(-t)"), ("e^(-2t)*cos(t)", "exp(-2*t)*cos(t)"), ("t*cos(2t)", "t*cos(2*t)"), ("sqrt(t)", "sqrt(t)"), ("cos(t)^2", "cos(t)**2"), ("piecewise(t<1,t,1)", "min(t,1)"), ("abs(t-2)", "abs(t-2)")):
+    g = eval("lambda t: " + f, dict(E))
+    integral_table(f"laplace({q})", g, "s", (0.8, 1.5, 2.6), lambda u, p: mp.exp(-p * u), [0, 1, 2, 6, 15, 40, 90])
+for q in ("1/(s+2)", "1/(s^2+4)", "(s+1)/(s^2+4*s+13)", "1/(s*(s+1)^2)", "s/(s^2-4)", "2/(s-1)^3"):
+    F = sym(q)
+    t_ = sp.symbols("t", positive=True)
+    components(f"ilaplace({q})", [sp.inverse_laplace_transform(F.subs(s, sp.symbols("s")), sp.symbols("s"), t_).subs(t_, t).replace(sp.Heaviside, lambda *_: 1)], "t", ((0.4,), (1.7,), (2.9,)))
+for q, f, ends in (("e^(-x^2)", "exp(-x*x)", [-9, 0, 9]), ("e^(-abs(x))", "exp(-abs(x))", [-45, -9, 0, 9, 45]), ("piecewise(abs(x)<2,1,0)", "1", [-2, 0, 2]), ("piecewise(abs(x)<1,1-x^2,0)", "1-x*x", [-1, 0, 1]), ("e^(-3*abs(x))", "exp(-3*abs(x))", [-15, 0, 15]), ("x^2*e^(-x^2)", "x*x*exp(-x*x)", [-9, 0, 9])):
+    g = eval("lambda x: " + f, dict(E))
+    integral_table(f"ftransf({q})", g, "w", (0.4, 1.3, -2.2), lambda u, p: mp.cos(p * u), ends)
+
 
 lines = ["// Generato da tools/cas_reference.py (SymPy, mpmath): non modificare a mano.\n"]
 for kind, command, expected in cases:

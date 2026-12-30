@@ -129,8 +129,50 @@ std::string judge(const Exercise& x, const Result& r) {
         }
         return {};
     }
-    if (r.state != Result::State::Value) return r.message;
+    if (x.kind == 'C') {
+        const char* const want[] = {"La serie diverge", "La serie converge, ma non assolutamente", "La serie converge assolutamente"};
+        return r.message == want[expected[0] - '0'] ? "" : r.message;
+    }
+    if (r.state != Result::State::Value && !(x.kind == 'Y' && expected.empty())) return r.message;
+    if (x.kind == 'Y' && r.state != Result::State::Value) return {};
     const E got = parseStored(r.text);
+    const auto assign = [](const std::string& s) { Env env; for (const auto& a : split(s, ',')) env.set(a.substr(0, a.find('=')), std::atof(a.substr(a.find('=') + 1).c_str())); return env; };
+    if (x.kind == 'M') {                               // componenti, riga per riga
+        std::vector<E> parts;
+        const std::function<void(const E&)> walk = [&](const E& e) { if (e->op == Op::List) for (const E& a : e->args) walk(a); else parts.push_back(e); };
+        walk(got);
+        for (const auto& p : split(expected, '|')) {
+            const std::size_t c = p.find(':');
+            const Env env = assign(p.substr(0, c));
+            const auto want = split(p.substr(c + 1), ',');
+            if (want.size() != parts.size()) return "componenti: " + std::to_string(parts.size());
+            for (std::size_t i = 0; i < want.size(); ++i) { const Value v = evaluate(parts[i], env); if (!v.ok() || !close(v.real(), std::atof(want[i].c_str()), 1e-9)) return "componente " + std::to_string(i) + " in " + p.substr(0, c); }
+        }
+        return {};
+    }
+    if (x.kind == 'Q') {                               // ogni punto della soluzione numerica sta sulla nostra
+        for (const auto& p : split(expected, '|')) {
+            const Env env = assign(p);
+            const Value l = evaluate(got->args[0], env), q = evaluate(got->args[1], env);
+            if (!l.ok() || !q.ok() || !close(l.real(), q.real(), 1e-8)) return "non passa per " + p;
+        }
+        return {};
+    }
+    if (x.kind == 'Y') {                               // le soluzioni, tutte e solo quelle
+        std::vector<Env> points;
+        const std::function<void(const E&, Env&)> put = [&](const E& e, Env& env) { if (e->op == Op::And) { for (const E& a : e->args) put(a, env); return; } env.set(e->args[0]->text, evaluate(e->args[1], Env{}).real()); };
+        const E list = got->op == Op::List ? got : nullptr;      // autovalori: un elenco di valori
+        if (list) { const std::function<void(const E&)> each = [&](const E& e) { if (e->op == Op::List) for (const E& a : e->args) each(a); else { Env env; env.set("x", evaluate(e, Env{}).real()); points.push_back(env); } }; each(list); }
+        else { const std::function<void(const E&)> each = [&](const E& e) { if (e->op == Op::Or) { for (const E& a : e->args) each(a); return; } Env env; put(e, env); points.push_back(env); }; each(got); }
+        std::vector<bool> used(points.size(), false);
+        for (const auto& p : split(expected, '|')) {
+            const Env want = assign(p);
+            bool found = false;
+            for (std::size_t i = 0; i < points.size(); ++i) { bool all = true; for (const auto& [name, v] : want.values) { const double* u = points[i].find(name); if (!u) u = points[i].values.size() == 1 ? &points[i].values[0].second : nullptr; all = all && u && close(*u, v, 1e-7); } if (all) found = used[i] = true; }
+            if (!found) return "manca " + p;
+        }
+        return std::find(used.begin(), used.end(), false) == used.end() ? "" : "una soluzione in piu'";
+    }
     if (x.kind == 'N') return close(evaluate(got, Env{}).real(), std::atof(x.expected)) ? "" : "valore " + std::to_string(evaluate(got, Env{}).real());
     if (x.kind == 'P') {
         const double d = at(got, "x", 1.4) - at(got, "x", 0.3);
