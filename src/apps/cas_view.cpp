@@ -198,7 +198,7 @@ const FKeyMenu* menuOf(const V& v) {
         {{{"ALGEB", ActAlgebra}, {"CALC", ActCalculus}, {"SOLVE", ActSolve}, {"STUDY", ActStudy}, {"MATH", ActMath}, {}}},
         {{{"S\xE2\x87\x94" "D", ActDecimal}, {"COPY", ActCopy}, {"GRAPH", ActGraph}, {"VARS", ActVars}, {"DEL-ALL", ActDeleteAll}, {}}},
         {{{"OPEN", ActOpen}, {"SAVE\xC2\xB7" "AS", ActSave}, {"RECALL", ActRecall}, {"MATRIX", ActMatrix}, {"CATALOG", ActCatalog}, {}}},
-        {{{"TABLE", ActTable}, {"\xE2\x96\xB6MAT", ActMatrixOut}, {"MAT\xE2\x96\xB6", ActMatrixIn}, {}, {}, {}}}};
+        {{{"TABLE", ActTable}, {"\xE2\x96\xB6MAT", ActMatrixOut}, {"MAT\xE2\x96\xB6", ActMatrixIn}, {"MULTI", ActMulti}, {"SERIES", ActSeries}, {}}}};
     static const FKeyMenu sheetMenu{sheet, 4, nullptr};
     static const FKeyPage vars{{{"INSERT", ActInsert}, {"DELETE", ActDelete}, {"DEL-ALL", ActClear}, {"RECALL", ActRecall}, {}, {}}};
     static const FKeyMenu varsMenu{&vars, 1, nullptr};
@@ -214,7 +214,7 @@ const FKeyMenu* menuOf(const V& v) {
     static const FKeyMenu catalogMenu{&catalog, 1, nullptr};
     if (v.page == Page::Catalog) return &catalogMenu;
     if (v.page == Page::Plot) return &plotMenu;
-    if (v.page == Page::Detail) return !v.blocks.empty() && v.blocks[0].link == cas::Detail::Link::Item ? &studyMenu : &stepsMenu;
+    if (v.page == Page::Detail) return !v.blocks.empty() && v.blocks[0].link == cas::Detail::Link::Item && !v.blocks[0].title.empty() && v.blocks[0].title[0] == "Funzione" ? &studyMenu : &stepsMenu;
     return v.page == Page::Vars ? &varsMenu : v.page == Page::Setup ? &setupMenu : &sheetMenu;
 }
 } // namespace casui

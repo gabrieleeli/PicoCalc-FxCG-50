@@ -321,6 +321,32 @@ void samplePoint(const std::vector<std::string>& names, int k, Env& env) {
     }
 }
 
+void fitPoint(const std::vector<E>& conditions, Env& env) {
+    if (conditions.empty()) return;
+    struct Range { std::string name; double lo, hi; };
+    std::vector<Range> ranges;
+    const std::function<void(const E&)> walk = [&](const E& c) {
+        if (c->op == Op::And) { for (const E& a : c->args) walk(a); return; }
+        if (c->op != Op::Rel || c->text == "=" || c->text == "\xE2\x89\xA0") return;
+        const bool left = c->args[0]->op == Op::Var;
+        const E& v = c->args[left ? 0 : 1];
+        if (v->op != Op::Var) return;
+        const Value b = evaluate(c->args[left ? 1 : 0], env);
+        if (!b.ok() || b.z.imag() != 0) return;
+        const bool below = (c->text == "<" || c->text == "\xE2\x89\xA4") == left;
+        auto it = std::find_if(ranges.begin(), ranges.end(), [&](const Range& r) { return r.name == v->text; });
+        if (it == ranges.end()) { ranges.push_back({v->text, -Inf, Inf}); it = ranges.end() - 1; }
+        if (below) it->hi = std::min(it->hi, b.real()); else it->lo = std::max(it->lo, b.real());
+    };
+    for (const E& c : conditions) walk(c);
+    for (const Range& r : ranges) {
+        const double* v = env.find(r.name);
+        if (!v || (*v > r.lo && *v < r.hi) || !(r.lo < r.hi)) continue;
+        const double part = std::abs(*v) * 0.6180339887498949, f = 0.03 + 0.94 * (part - std::floor(part));
+        env.set(r.name, std::isinf(r.lo) ? r.hi - 5 * f : std::isinf(r.hi) ? r.lo + 5 * f : r.lo + (r.hi - r.lo) * f);
+    }
+}
+
 Check equalValues(const E& a, const E& b, const Env& base, const CheckOptions& o) {
     Check out;
     std::vector<std::string> names, extra;
@@ -335,6 +361,7 @@ Check equalValues(const E& a, const E& b, const Env& base, const CheckOptions& o
     for (int k = 0; k < most && out.agreed < wanted; ++k) {
         Job::checkpoint();
         samplePoint(names, k, env);
+        fitPoint(o.conditions, env);
         bool allowed = true;
         for (const E& c : o.conditions) allowed = allowed && holds(c, env).value_or(false);
         if (!allowed) continue;
@@ -355,6 +382,7 @@ Check equalValues(const E& a, const E& b, const Env& base, const CheckOptions& o
 }
 
 Value slope(const E& f, const std::string& x, double at, const Env& base) {
+    Job::checkpoint();                                       // AC e' pronto anche tra due comandi di Giac
     Env env = base;
     const auto value = [&](double v, double& out) { env.set(x, v); const Value r = evaluate(f, env); out = r.real(); return r.ok() && r.z.imag() == 0; };
     // Ridders: la stima migliore tra le estrapolazioni
@@ -455,12 +483,13 @@ std::vector<double> findRoots(const E& f, const std::string& x, double a, double
     bool ok0 = value(a, y0), ok1 = false;
     if (ok0 && y0 == 0) accept(a);
     for (int i = 1; i <= steps; ++i) {
-        if (i % 32 == 0) Job::checkpoint();
+        if (i % 8 == 0) Job::checkpoint();
         const double x2 = a + (b - a) * i / steps;
         double y2 = 0;
         const bool ok2 = value(x2, y2);
         if (ok2 && y2 == 0) accept(x2);
         if (ok0 && ok2 && (y0 < 0) != (y2 < 0) && y0 != 0 && y2 != 0) {
+            Job::checkpoint();
             double lo = x0, hi = x2, yl = y0;                      // bisezione: un polo non e' una radice
             for (int k = 0; k < 80; ++k) {
                 const double m = lo + (hi - lo) / 2;
@@ -475,6 +504,7 @@ std::vector<double> findRoots(const E& f, const std::string& x, double a, double
         }
         // un minimo di |f| che tocca zero (radice doppia)
         if (i >= 2 && ok0 && ok1 && ok2 && std::abs(y0) < std::abs(y1) && std::abs(y0) < std::abs(y2) && (y1 < 0) == (y2 < 0)) {
+            Job::checkpoint();
             double lo = x1, hi = x2;
             const double g = 0.6180339887498949;
             double p = hi - g * (hi - lo), q = lo + g * (hi - lo), yp, yq;

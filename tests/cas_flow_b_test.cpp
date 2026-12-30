@@ -122,7 +122,12 @@ void study(std::unique_ptr<Rig>& h) {
     if (h->error()) std::fprintf(stderr, "  %s %s\n", h->errorTitle().c_str(), h->errorDetail().c_str());
     h->key(pk::F1); CHECK(P(*h).screen == "plot"); h->key(pk::F6); CHECK(toast(*h).find("tratti") != std::string::npos);
     h->key(EXIT); h->key(EXIT);
-    calc(*h, "study(a x)"); CHECK(h->error()); h->closeError();
+    // v1.35.0: con un parametro chiede la variabile e mostra i casi; con due e' un errore
+    calc(*h, "study(a x)"); CHECK(P(*h).menu && !h->error());
+    h->key(pk::Down); h->key(EXE); finish(*h);
+    CHECK(P(*h).screen == "detail" && last(*h).variable == "x" && last(*h).result.details.size() > 20 && last(*h).result.plot.function.empty());
+    h->key(EXIT);
+    calc(*h, "study(a x+b,x)"); CHECK(h->error()); h->closeError();
 }
 void steps(Rig& r) {
     SECTION("CA-53: STEPS dai tasti: ultima riga, riga scelta, Ans, rifiuto");
@@ -178,6 +183,33 @@ void moreCommands(Rig& r) {
     CHECK(!r.error() && r.ws().matrices.matAns.rows == 2 && r.ws().matrices.matAns.cols == 2);
     r.home();
 }
+// v1.35.0 (CA-96): i menu MULTI e SERIES della quarta pagina e la coda di MATRIX
+void universityMenus(Rig& r) {
+    SECTION("CA-96: MULTI, SERIES, MATRIX e la striscia");
+    fresh(r);
+    const auto page = [&](int n) { while (P(r).fkeys[0] != (n == 3 ? "OPEN" : "TABLE")) r.key(pk::F6); };
+    const auto pick = [&](std::uint8_t f, int down) { r.key(f); CHECK(P(r).menu); for (int i = 0; i < down; ++i) r.key(pk::Down); r.key(EXE); finish(r); };
+    calc(r, "x^2*y"); page(4);
+    CHECK(same(P(r).fkeys[3], "MULTI") && same(P(r).fkeys[4], "SERIES"));
+    pick(pk::F4, 0); CHECK(same(last(r).input, "gradient(Ans)") && same(last(r).result.text, "[[2*x*y,x^2]]"));
+    calc(r, "x^3+y^3-3x*y"); page(4); pick(pk::F4, 7);
+    CHECK(same(last(r).input, "critical(Ans)") && last(r).result.text.find("x=1 and y=1") != std::string::npos && last(r).result.details.size() == 2 && P(r).screen == "detail"); r.key(EXIT);
+    calc(r, "1/k^2"); page(4); pick(pk::F5, 0); CHECK(same(last(r).input, "converge(Ans)") && same(last(r).result.message, "La serie converge assolutamente"));
+    calc(r, "sin(t)"); page(4); pick(pk::F5, 4); CHECK(same(last(r).result.text, "1/(s^2+1)"));
+    pick(pk::F5, 5); CHECK(same(last(r).result.text, "sin(t)"));
+    calc(r, "[[2,1][1,2]]"); page(3); pick(pk::F4, 10); CHECK(same(last(r).input, "rref(Ans)") && same(last(r).result.text, "[[1,0][0,1]]"));
+    calc(r, "[[2,1][1,2]]"); page(3); pick(pk::F4, 14); CHECK(same(last(r).input, "eigenvec(Ans)") && last(r).result.state == RS::Value && !last(r).result.details.empty()); r.key(EXIT);
+    page(4); r.key(pk::F4); for (int i = 0; i < 9; ++i) r.key(pk::Down); r.key(EXE);        // int2 non e' diretto: si scrive con Ans
+    CHECK(P(r).input.find("int2(") == 0);
+    r.key(pk::Break); CHECK(P(r).input.empty());
+    calc(r, "steps(lapsolve(y''+y=0,0,1))"); CHECK(P(r).screen == "detail" && same(last(r).result.text, "y=sin(x)") && last(r).result.details.size() > 4);
+    for (int i = 0; i < 5; ++i) r.key(pk::Down);
+    r.key(EXIT);
+    // la sessione si salva e si riapre com'era
+    auto back = std::make_unique<Workspace>();
+    const auto rec = serializeWorkspace(r.ws());
+    CHECK(!rec.empty() && deserializeWorkspace(rec.data(), rec.size(), *back) && back->cas == S(r));
+}
 // CA-58: la striscia tiene un foglio suo; quello della modalita' non cambia
 void strip(Rig& r) {
     SECTION("CA-58: striscia CAS di eActivity, documenti della v1.33.0");
@@ -199,6 +231,7 @@ void strip(Rig& r) {
     CHECK(ctx.inStrip(AppId::Cas) && S(r) == cas::State{} && cas::Engine::isOpen());      // un foglio vuoto
     calc(r, "factor(x^2-4)"); calc(r, "steps(diff(x^3))"); r.key(EXIT);
     CHECK(S(r).history.size() == 2);
+    calc(r, "diverg({x^2,y,z})"); CHECK(same(last(r).result.text, "2*x+2"));         // v1.35.0, anche dalla striscia
     // da una striscia i collegamenti che scrivono altrove non partono
     const auto lines = r.ws().functions;
     calc(r, "x+1"); r.key(pk::F6); r.key(pk::F3); CHECK(ctx.inStrip(AppId::Cas) && toast(r).find("Non da una striscia") == 0);
@@ -238,6 +271,29 @@ void strip(Rig& r) {
     CHECK(deserializeWorkspace(kRecordV1330, sizeof kRecordV1330, *old) && old->cas.history.size() == 1 && same(old->cas.history[0].result.text, "(x-1)*(x+1)") && old->cas.memory.find("f") && !old->cas.showConstant && old->cas.file == "prova");
 }
 
+// Il foglio della v1.34.0 (calcolato da quella versione): ogni riga com'era, anche le due che oggi
+// darebbero un altro risultato, e gli stessi byte quando si salva.
+void oldSheet(Rig& r) {
+#include "fixtures/cas_v1_34_0.inc"
+    SECTION("CA-96: il foglio e il .pccas della v1.34.0 si aprono uguali");
+    cas::State s;
+    CHECK(cas::decode(s, kCasSectionV1340, sizeof kCasSectionV1340));
+    const std::size_t rows = sizeof kCasRowsV1340 / sizeof kCasRowsV1340[0];
+    CHECK(s.history.size() == rows && s.file == "scuola" && s.memory.definitions.size() == 3 && same(s.memory.ans, "x=2 and y=3 or x=3 and y=2"));
+    for (std::size_t i = 0; i < rows && i < s.history.size(); ++i) CHECK(same(s.history[i].input, kCasRowsV1340[i][0]) && same(s.history[i].result.text, kCasRowsV1340[i][1]) && same(s.history[i].result.message, kCasRowsV1340[i][2]));
+    CHECK(s.history[7].result.details.size() > 15 && !s.history[7].result.plot.function.empty() && s.history[8].result.details.size() > 2);
+    std::vector<std::uint8_t> again;
+    cas::encode(s, again);
+    CHECK(again.size() == sizeof kCasSectionV1340 && std::equal(again.begin(), again.end(), kCasSectionV1340));
+    auto old = std::make_unique<Workspace>();
+    CHECK(deserializeWorkspace(kCasRecordV1340, sizeof kCasRecordV1340, *old) && old->cas == s);
+    // nella modalita': si vede, si studia di nuovo, e niente cambia senza EXE
+    fresh(r); r.home(); S(r) = s; r.type("p"); r.settle(20);
+    CHECK(P(r).screen == "sheet" && S(r) == s);
+    calc(r, "f(3)+a"); CHECK(same(last(r).result.text, "15"));
+    r.home();
+}
+
 // ---- Python e Program: gli script veri, con l'orologio del test
 std::string python(const std::string& source, int breakAfter = -1) {
     std::uint32_t now = 0;
@@ -273,6 +329,11 @@ void pythonModule() {
     std::string all = "import cas\n";
     for (std::size_t i = 0; i < n; ++i) all += "cas." + std::string(!std::strcmp(list[i].name, "int") ? "integrate" : list[i].name) + "\n";
     CHECK(same(python(all + "print('tutti')\n"), "tutti\n\n"));
+    // v1.35.0
+    CHECK(same(python("import cas\nprint(cas.rref([[1,2],[3,4]]), cas.dot([1,2,3],[4,5,6]), cas.cross([1,0,0],[0,1,0]))\nprint(cas.gradient('x^2*y'), cas.int2('x*y','y',0,'x','x',0,1))\nprint(cas.laplace('sin(t)'), cas.ilaplace('1/(s^2+1)'))\nprint(cas.converge('(-1)^k/k'), len(cas.notes())>0)\n"),
+               "[[1,0][0,1]] 32 [[0,0,1]]\n[[2*x*y,x^2]] 1/8\n1/(s^2+1) sin(t)\nLa serie converge, ma non assolutamente True\n\n"));
+    CHECK(same(python("import cas\nprint(cas.dsolve(\"y'+y=x*y^2\"), cas.notes())\nprint(cas.system('x+y+z=6','x*y*z=6','x+y=3'))\nprint(cas.sum('x^k/k','k',1,'\xE2\x88\x9E'))\nprint(len(cas.steps('laplace(t*sin(t))'))>2)\ntry:\n    cas.eval('laplce(x)')\nexcept cas.CasError as e:\n    print(e)\n"),
+               "y=1/(C_1*e^x+x+1) ['1\\xb0 ordine di Bernoulli', 'anche y=0', 'C_1 costante qualsiasi']\nx=1 and y=2 and z=3 or x=2 and y=1 and z=3\n-ln(1-x)\nTrue\nSyntax ERROR: laplce( sconosciuto: forse laplace(\n\n"));
 }
 std::string program(Rig& r, const std::string& source, prog::Dialect d) {
     prog::WorkspaceHost host{r.ws()};
@@ -290,6 +351,7 @@ void programs(Rig& r) {
     CHECK(same(program(r, "#include <iostream>\n#include <string>\n#include <fx>\nint main() { std::string s = fx::cas(\"solve(sqrt(x+3)=x+1)\"); std::cout << s << \"|\" << fx::casNotes(); }", prog::Dialect::Cpp), "x=1|scartata x=-2"));
     CHECK(same(program(r, "class P { static void Main() { Console.Write(Fx.Cas(\"diff(x^3)\") + \"|\" + Fx.CasValue(\"sqrt(16)\")); } }", prog::Dialect::CSharp), "3*x^2|4"));
     CHECK(same(program(r, "public class Main { public static void main(String[] a) { System.out.print(Fx.cas(\"limit(sin(x)/x,x,0)\") + \"|\" + Fx.casValue(\"2^10\")); } }", prog::Dialect::Java), "1|1024.0"));
+    CHECK(same(program(r, "int main() { printf(\"%s|\", fx_cas(\"laplace(sin(t))\")); printf(\"%s|\", fx_cas(\"converge(1/k^2)\")); printf(\"%.3f\", fx_cas_value(\"norm({3,4})\")); return 0; }", prog::Dialect::C), "1/(s^2+1)|La serie converge assolutamente|5.000"));
     // gli errori del CAS sono errori del programma, con il loro testo
     CHECK(program(r, "int main() { printf(\"%s\", fx_cas(\"int(1/x,x,-1,1)\")); return 0; }", prog::Dialect::C).find("L'integrale diverge") != std::string::npos);
     CHECK(program(r, "int main() { printf(\"%s\", fx_cas(\"2+*3\")); return 0; }", prog::Dialect::C).find("Syntax ERROR") != std::string::npos);
@@ -308,7 +370,7 @@ void catalog(Rig& r) {
     r.key(pk::F6); r.key(pk::F6); r.key(pk::F5); CHECK(P(r).screen == "catalog"); r.key(pk::Down); r.key(EXIT); CHECK(P(r).screen == "sheet");
     r.key(pk::F7); r.type("4");
     CHECK(P(r).screen == "catalog");
-    r.type("t"); r.key(EXE); CHECK(P(r).screen == "sheet" && P(r).input.find("taylor(") != std::string::npos);
+    r.type("t"); r.key(pk::Down); r.key(EXE); CHECK(P(r).screen == "sheet" && P(r).input.find("taylor(") != std::string::npos);     // prima c'e' tangent (v1.35.0)
 }
 // ---- collegamenti
 void optn(Rig& r, char choice) { r.key(pk::F8); r.type(std::string(1, choice)); r.settle(20); }
@@ -570,6 +632,10 @@ void examination(Rig& r) {
         {"class P { static void Main() { Console.Write(Fx.Cas(\"1+1\")); } }", prog::Dialect::CSharp},
         {"public class Main { public static void main(String[] a) { System.out.print(Fx.cas(\"1+1\")); } }", prog::Dialect::Java}};
     for (const auto& s : sources) CHECK(program(r, s.first, s.second).find("Examination") != std::string::npos && !cas::Engine::isOpen());
+    // i comandi della v1.35.0 passano dalle stesse strade
+    CHECK(python("import cas\nprint(cas.laplace('sin(t)'))\n").find("Examination") != std::string::npos && !cas::Engine::isOpen());
+    CHECK(program(r, "int main() { printf(\"%s\", fx_cas(\"gradient(x*y)\")); return 0; }", prog::Dialect::C).find("Examination") != std::string::npos && !cas::Engine::isOpen());
+    ctx.openCas("laplace(sin(t))", true); r.settle(20); CHECK(closed("openCas laplace")); r.closeError(); r.home();
     // e il nucleo stesso
     cas::EvalTask task("1+1", cas::Memory{}, cas::Options{}, [] { return 0u; });
     for (int k = 0; k < 100000; ++k) { step::Budget b(1000, 0, nullptr); if (task.step(b)) break; }
@@ -586,7 +652,9 @@ int main() {
     study(r);
     steps(*r);
     moreCommands(*r);
+    universityMenus(*r);
     strip(*r);
+    oldSheet(*r);
     pythonModule();
     programs(*r);
     catalog(*r);

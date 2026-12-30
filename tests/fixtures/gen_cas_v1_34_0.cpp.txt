@@ -1,0 +1,42 @@
+// Generatore di cas_v1_34_0.inc, compilato contro fxai_core della v1.34.0 (7418488): un foglio con righe
+// di ogni tipo calcolate da quella versione, come sezione 0x0118 (la stessa dei file .pccas) e come record.
+#include "cas.hpp"
+#include "cas_state.hpp"
+#include "typed_files.hpp"
+#include "workspace.hpp"
+#include <cstdio>
+#include <memory>
+using namespace fx;
+static void dump(const char* name, const std::vector<std::uint8_t>& b) {
+    std::printf("static const unsigned char %s[] = {\n", name);
+    for (std::size_t i = 0; i < b.size(); ++i) std::printf("%u,%s", b[i], i % 40 == 39 ? "\n" : "");
+    std::printf("};\n");
+}
+int main() {
+    auto ws = std::make_unique<Workspace>();
+    cas::State& s = ws->cas;
+    cas::Options o;
+    cas::Engine::open();
+    for (const char* text : {"factor(x^4-5x^2+4)", "0.1+0.2", "x^2-1\xE2\x86\x92" "f(x)", "7\xE2\x86\x92" "a", "f(3)+a", "solve(sqrt(x+3)=x+1)", "int(x*e^x)", "study(x^3-3x)", "steps(factor(x^3-6x^2+11x-6))",
+                             "dsolve(y'=2y,0,3)", "[[1,2][3,4]]\xE2\x86\x92" "M", "eigenval([[2,1][1,2]])", "int(1/x,x,-1,1)", "laplace(sin(x))", "grad(x*y)", "solve(2sin(x)=1)", "system(x+y=5,x*y=6)"}) {
+        cas::EvalTask task(text, s.memory, o);
+        step::Budget b;
+        while (!task.step(b)) {}
+        cas::Entry e;
+        e.input = text; e.result = task.result(); e.showApprox = e.result.decimal && !e.result.approx.empty();
+        if (!e.result.stored.name.empty()) s.memory.store(e.result.stored); else if (e.result.state == cas::Result::State::Value) s.memory.ans = e.result.text;
+        cas::addEntry(s, e);
+    }
+    cas::Engine::close();
+    s.file = "scuola";
+    std::vector<std::uint8_t> section;
+    cas::encode(s, section);
+    std::printf("// Generato da gen_cas_v1_34_0.cpp.txt con i sorgenti della v1.34.0: non modificare.\n");
+    dump("kCasSectionV1340", section);
+    dump("kCasRecordV1340", serializeWorkspace(*ws));
+    std::printf("static const char* const kCasRowsV1340[][3] = {\n");
+    const auto quoted = [](const std::string& t) { std::printf("\""); for (unsigned char c : t) if (c < 32 || c > 126 || c == '"' || c == '\\') std::printf("\\%03o", c); else std::printf("%c", c); std::printf("\""); };
+    for (const cas::Entry& e : s.history) { std::printf("    {"); quoted(e.input); std::printf(", "); quoted(e.result.text); std::printf(", "); quoted(e.result.message); std::printf("},\n"); }
+    std::printf("};\n");
+    return 0;
+}

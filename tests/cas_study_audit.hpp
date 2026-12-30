@@ -75,7 +75,12 @@ inline std::string audit(const std::string& text, const Result& r) {
     if (r.details.empty()) return "nessuna voce";
     const E f = parse(text);
     const auto slope = [&](double x) { const double h = 1e-5 * std::max(1.0, std::abs(x)); return (at(f, x + h) - at(f, x - h)) / (2 * h); };
-    const auto bend = [&](double x) { const double h = 1e-3 * std::max(1.0, std::abs(x)); return (at(f, x + h) - 2 * at(f, x) + at(f, x - h)) / (h * h); };
+    // uno spigolo dentro l'intervallo dei tre punti: la differenza seconda cresce come 1/h e non dice la concavita'
+    const auto bend = [&](double x) {
+        const auto second = [&](double h) { return (at(f, x + h) - 2 * at(f, x) + at(f, x - h)) / (h * h); };
+        const double h = 1e-3 * std::max(1.0, std::abs(x)), wide = second(h), narrow = second(h / 4);
+        return std::abs(wide - narrow) > 0.5 * (std::abs(wide) + std::abs(narrow)) + 1e-3 && std::abs(wide) > 5 ? Nan : wide;
+    };
     const auto region = [&](const char* title, const std::function<double(double)>& g, int sign, double tolerance) -> std::string {
         const Detail* d = find(r, title);
         if (!d || d->link == Link::Missing) return {};
@@ -99,6 +104,34 @@ inline std::string audit(const std::string& text, const Result& r) {
     for (const Detail& d : r.details) {
         if (d.text.empty()) continue;
         const E e = parseStored(d.text);
+        if ((d.title.find("Massimo") == 0 || d.title.find("Minimo") == 0) && d.note.find("in ogni punto") == 0) {
+            // v1.35.0: un tratto costante. Nel tratto f vale y; appena fuori e' tutta da una parte.
+            const bool high = d.title.find("Massimo") == 0;
+            const double y = evaluate(e->args.back()->args[1], Env{}).real();
+            const E where = logical(Op::And, std::vector<E>(e->args.begin(), e->args.end() - 1));
+            int in = 0;
+            bool before = inside(where, -30.0137);
+            for (int i = 0; i < 6000; ++i) {
+                const double x = -30.0137 + 0.01 * i, v = at(f, x);
+                const bool now = inside(where, x);
+                if (now && !std::isnan(v)) { ++in; if (!close(v, y, 1e-9)) return d.title + ": f(" + std::to_string(x) + ")=" + std::to_string(v); }
+                if (now != before || (d.title.find("assoluto") != std::string::npos && !now)) { if (!now && !std::isnan(v) && (high ? v > y + 1e-9 : v < y - 1e-9)) return d.title + " superato in x=" + std::to_string(x); }
+                before = now;
+            }
+            if (!in) return d.title + ": tratto vuoto";
+            ++extremes;
+            continue;
+        }
+        if (d.title.find("Costante per") == 0) {
+            const double y = evaluate(parse(d.note.substr(2)), Env{}).real();
+            for (int i = 0; i < 900; ++i) { const double x = -9.0031 + 0.02 * i, v = at(f, x); if (inside(e, x) && !close(v, y, 1e-9)) return "Costante per: f(" + std::to_string(x) + ")=" + std::to_string(v); }
+        }
+        if (d.title == "Punto angoloso" || d.title == "Cuspide") {
+            Env z; z.angle = g_options.angle; z.set("k", 0);
+            const double x = evaluate(e->args[0]->args[1], z).real(), y = evaluate(e->args[1]->args[1], z).real(), h = 1e-6;
+            const double left = (y - at(f, x - h)) / h, right = (at(f, x + h) - y) / h;
+            if (d.title == "Cuspide" ? !(left * right < 0 && std::abs(left) > 50 && std::abs(right) > 50) : close(left, right, 1e-3)) return d.title + " in x=" + std::to_string(x) + ": " + std::to_string(left) + ", " + std::to_string(right);
+        }
         const bool high = d.title.find("Massimo") == 0, low = d.title.find("Minimo") == 0, flex = d.title.find("Flesso") == 0;
         if (high || low || flex) {
             Env z;

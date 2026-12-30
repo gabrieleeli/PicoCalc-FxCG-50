@@ -14,8 +14,8 @@ namespace casui {
 enum class Page : std::uint8_t { Sheet, Setup, Vars, Files, Detail, Plot, Catalog };
 enum Act : int { ActAlgebra = 1, ActCalculus, ActSolve, ActMath, ActDecimal, ActCopy, ActGraph, ActVars, ActDeleteAll, ActOpen, ActSave, ActRecall,
                  ActInsert, ActDelete, ActClear, ActOk,
-                 ActMatrix, ActCatalog, ActExample, ActInsertCommand, ActTable, ActMatrixOut, ActMatrixIn, ActStudy, ActPlot, ActCopyItem, ActZoomIn, ActZoomOut, ActZoomOriginal, ActToGraph, ActMark };
-enum MenuTag : int { MenuAlgebra = 1, MenuCalculus, MenuSolve, MenuMath, MenuVariable, MenuCopy, MenuRecall, MenuStudy, MenuMatrix, MenuMatrixOut, MenuMatrixIn };
+                 ActMatrix, ActCatalog, ActExample, ActInsertCommand, ActTable, ActMatrixOut, ActMatrixIn, ActStudy, ActPlot, ActCopyItem, ActZoomIn, ActZoomOut, ActZoomOriginal, ActToGraph, ActMark, ActMulti, ActSeries };
+enum MenuTag : int { MenuAlgebra = 1, MenuCalculus, MenuSolve, MenuMath, MenuVariable, MenuCopy, MenuRecall, MenuStudy, MenuMatrix, MenuMatrixOut, MenuMatrixIn, MenuMulti, MenuSeries };
 enum ConfirmTag : int { ConfirmDeleteAll = 1, ConfirmClearVars, ConfirmOverwrite, ConfirmOpen, ConfirmDeleteEntry, ConfirmMatrix };
 
 // Una riga gia' impaginata: si rifa' quando cambia.

@@ -53,7 +53,9 @@ public:
     static port::Reply run(const std::string& command, const port::Settings& settings);
     // Come run, ma un arresto per pila, memoria o numero troppo grande torna in reply.stop e il
     // lavoro continua (il motore riparte da solo); AC e tempo scaduto lanciano sempre.
-    static port::Reply attempt(const std::string& command, const port::Settings& settings);
+    // most (v1.35.0): quante richieste di arresto lasciare al motore, 0 = senza tetto; finite,
+    // reply.stop e' TooBig. Certe semplificazioni facoltative di Giac non arrivano in fondo.
+    static port::Reply attempt(const std::string& command, const port::Settings& settings, std::uint32_t most = 0);
 private:
     static void entry(void* self);
     static Stop poll(void* self);
@@ -67,6 +69,7 @@ private:
     std::exception_ptr error_;
     Stop stop_{Stop::None}, request_{Stop::None};
     std::size_t stackPeak_{0};
+    std::uint32_t allowance_{0};                     // richieste rimaste al comando facoltativo in corso
     bool finished_{false};
 };
 

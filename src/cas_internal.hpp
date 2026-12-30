@@ -18,7 +18,8 @@ enum class G : std::uint8_t {
     Eval, Simplify, Normal, Expand, Factor, FactorInteger, PartFrac, Collect, TrigExpand, TrigLinear, TrigCollect,
     LnExpand, LnCollect, Gcd, Lcm, Quo, Rem, Diff, Integrate, IntegrateBetween, Limit, LimitSide, Taylor, Sum, Product,
     Solve, LinSolve, Determinant, Resultant, Coefficients, Assume, Purge, ExpandLn,
-    Inverse, Rank, Desolve, Real, Imaginary             // v1.34.0
+    Inverse, Rank, Desolve, Real, Imaginary,            // v1.34.0
+    DeterminantMinors, Groebner, Laplace, InverseLaplace                        // v1.35.0
 };
 
 // Esiti che non sono un risultato: chi li lancia ha gia' scritto il messaggio.
@@ -46,8 +47,23 @@ struct Roots {
     std::vector<E> rejected;           // candidate che non soddisfano l'equazione
     bool all{false};                   // ogni x dove l'equazione esiste
     bool numeric{false};               // trovate anche solo con il metodo numerico: possono mancarne
+    std::string restricted;            // v1.35.0: «k≠0», «solo per x>0»: sin(x)/x = 0
     E region;                          // |x|+|x−2| = 2: un intervallo intero di soluzioni
 };
+
+struct Segment { E from, to; double lo, hi; E g; };       // v1.35.0: un tratto con la sua formula
+struct IntegralRange { std::string x; E a, b; };     // v1.35.0 (CA-87)
+// v1.35.0 (CA-80): un autovalore con la base del suo spazio
+struct EigenSpace {
+    E value;
+    double at{0};
+    bool approximate{false};
+    int algebraic{0};                      // molteplicita'; quella geometrica e' vectors.size()
+    std::vector<std::vector<E>> vectors;
+    std::vector<E> guards;                 // espressioni con lettere supposte diverse da zero
+};
+// v1.35.0 (CA-72): f = Q·R, Q periodica (solo seni, coseni e tangenti di x), R senza funzioni periodiche.
+struct Wave { E Q, R, T; E rate; };        // rate: R = c·e^(rate·x+b); nullptr se non e' cosi'
 
 class Machine {
 public:
@@ -85,8 +101,11 @@ public:
     Roots solve(const E& lhs, const E& rhs, const std::string& x);
     E solutionSet(Roots roots, const std::string& x);
     E inequality(const E& relation, const std::string& x);
+    E parametricInequality(const E& relation, const std::string& x);     // v1.35.0: i casi vanno in details (cas_param.cpp)
+    E parametricLinear(const E& relation, const std::string& x, const E& joined);
     E domain(const E& f, const std::string& x);
     E system(const std::vector<E>& equations, std::vector<std::string> unknowns);
+    E mixedSystem(const std::vector<E>& relations, const std::vector<std::string>& unknowns);   // v1.35.0: con disequazioni (cas_more.cpp)
     E numericSolve(const E& lhs, const E& rhs, const std::string& x, const E* from, const E* to);
     static bool elementary(const E& e);               // nessuna funzione speciale, rootof o forma non calcolata
     static bool readable(const E& e);
@@ -108,8 +127,67 @@ public:
     E transposed(const E& m);
     E rank(const E& m);                               // con i valori del parametro in cui cala, nelle note
     E eigenvalues(const E& m);
+    // ---- v1.35.0: cas_linear.cpp
+    E rowReduced(const E& matrix, std::vector<std::size_t>& pivots, std::vector<E>& guards);
+    void noteGuards(const std::vector<E>& guards);
+    E rref(const E& m);
+    std::vector<std::vector<E>> nullBasis(const E& m, std::vector<E>& guards);
+    void noteRanks(const E& m, bool kernel_);
+    E kernel(const E& m);
+    E image(const E& m);
+    E characteristic(const E& m, const std::string& x);
+    std::vector<EigenSpace> eigenSpaces(const E& m, int& missing);      // missing: autovalori complessi non mostrati
+    E eigenvectors(const E& m);
+    E diagonalized(const E& m);
+    std::vector<E> vectorArgument(const E& e);
+    E dotProduct(const std::vector<E>& a, const std::vector<E>& b);
+    E crossProduct(const std::vector<E>& a, const std::vector<E>& b);
+    E vectorNorm(const std::vector<E>& a);
+    E vectorAngle(const std::vector<E>& a, const std::vector<E>& b);
+    E projection(const std::vector<E>& a, const std::vector<E>& b);
+    std::vector<Root> rankDrops(const E& matrix, const std::string& p);
+    void parametricSystem(const std::vector<E>& equations, const std::vector<E>& f, const std::vector<std::string>& unknowns, const std::string& p, const E& generic, bool free_);
+    // ---- v1.35.0: piu' variabili (cas_multi.cpp). I passaggi vanno in `trail`.
+    void told(const std::string& rule, const E& line, const std::string& note = {}, const E& also = nullptr);
+    void toldLast(const std::string& rule, const E& line, const std::string& note = {});
+    std::vector<std::string> variablesOf(const E& f, const E* given, std::size_t least = 0);
+    E partial(const E& f, const std::string& x);
+    E gradient(const E& f, const std::vector<std::string>& v);
+    E hessian(const E& f, const std::vector<std::string>& v);
+    E jacobian(const std::vector<E>& f, const std::vector<std::string>& v);
+    E divergence(const std::vector<E>& f, const std::vector<std::string>& v);
+    E curl(const std::vector<E>& f, const std::vector<std::string>& v);
+    E tangentPlane(const E& f, const std::vector<std::string>& v, const std::vector<E>& at);
+    E limitTwo(const E& f, const std::string& x, const std::string& y, const E& a, const E& b);
+    E polynomialPoints(const std::vector<E>& equations, const std::vector<std::string>& v, E* curve);
+    E criticalPoints(const E& f, const std::vector<std::string>& v);
+    E lagrange(const E& f, const E& constraint, const std::vector<std::string>& v);
+    E iterated(const E& f, const std::vector<IntegralRange>& ranges);
+    // ---- v1.35.0: serie (cas_series.cpp)
+    bool alternating(const E& a, const std::string& k, E& b);
+    E tail(const E& f, const std::string& k, bool* none = nullptr);
+    int character(const E& term, const std::string& k, std::string& why);
+    E converges(const E& term, const std::string& k);
+    E powerInterval(const E& term, const std::string& k, const std::string& x, bool& all, std::vector<std::string>& remarks);
+    E radius(const E& term, const std::string& k, const std::string& x);
+    E powerSum(const E& term, const std::string& k, const E& from, const std::string& x);
+    E fourierSeries(const E& f, const std::string& x, const E& a, const E& b);
+    // ---- v1.35.0: trasformate (cas_transform.cpp)
+    std::vector<Segment> segments(const E& f, const std::string& x, const E& a, const E& b, const char* what);
+    E laplaceOf(const E& f, const std::string& t, const std::string& s, std::vector<E>& rates, bool tell);
+    E laplace(const E& f, const std::string& t, const std::string& s);
+    E inverseRational(const E& R, const std::string& s, const std::string& t, bool tell);
+    E inverseLaplaceOf(const E& F, const std::string& s, const std::string& t, bool tell);
+    E inverseLaplace(const E& F, const std::string& s, const std::string& t);
+    E laplaceSolve(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial);
+    E fourierTransform(const E& f, const std::string& x, const std::string& w);
+    E polynomialSystem(const std::vector<E>& relations, const std::vector<std::string>& unknowns);    // v1.35.0 (cas_polysystem.cpp)
     E nonlinear(const std::vector<E>& equations, const std::vector<std::string>& unknowns);
     E differential(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial);
+    E basicDifferential(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial);
+    E differentialSystem(const E& first, const E& second, std::string t, const std::vector<E>& initial);   // v1.35.0 (cas_ode.cpp)
+    std::vector<Detail> trail;                        // passaggi dell'ultima equazione differenziale
+    bool explaining{false};                           // si calcola per steps(…)
     E rectangular(const E& z);                        // a+bi
     E polarForm(const E& z);                          // r·e^(iθ), θ in radianti
     E complexRoots(const E& z, int n);
@@ -117,11 +195,16 @@ public:
     std::vector<Detail> details;                      // STEPS e STUDY: vanno in Result::details
     Plot plot;
     void study(const E& f, const std::string& x);
+    void studyWithParameter(const E& f, const std::string& x, const std::string& p);   // v1.35.0 (cas_study_param.cpp)
     void explain(const std::function<void(class Steps&)>& write);   // STEPS (cas_steps.cpp): riempie details, o dice che non ci sono
     static E simplerInput(const E& f);                // forma canonica senza semplificare: x²/x resta con il suo dominio
     E region(const std::vector<Need>& needs, const E* relation, const std::string& x);
     // Periodo di f in x (una funzione di soli seni, coseni e tangenti di x); nullptr se non ce n'e' uno.
     E period(const E& f, const std::string& x);
+    std::optional<Wave> wave(const E& f, const std::string& x);        // cas_waves.cpp
+    // x→±∞ di Q·R: 1 il limite e' `out`, -1 non esiste (oscilla), 0 non si sa
+    int waveLimit(const E& f, const std::string& x, int side, E& out);
+    void waveRoots(const E& f, const std::string& x, Roots& out);
     // I valori di una famiglia a+kS dentro [0, T): esatti, in ordine.
     std::vector<Root> members(const Root& family, const E& T);
     bool definedNear(const E& f, const std::string& x, double at, int side);
@@ -131,7 +214,7 @@ private:
     E primitiveHere(const E& f, const std::string& x);   // nell'unita' angolare di adesso
     LimitState oneSided(const E& f, const std::string& x, const E& at, int side, E& out);
     int limitTrend(const E& f, const std::string& x, const E& at, int side, const E& value);
-    E flatRegion(const E& f, const std::string& x);
+    E flatRegion(const E& f, const std::string& x, const std::vector<Root>& known);
     std::vector<E> circular(const E& f, const std::string& x);   // equazioni in sin x e cos x (t = sin x, cos x, tan(x/2))
     std::vector<E> candidates(const E& lhs, const E& rhs, const std::string& x);
     int accepts(const E& lhs, const E& rhs, const std::string& x, const E& value);

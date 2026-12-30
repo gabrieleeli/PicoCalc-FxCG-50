@@ -302,7 +302,9 @@ E Machine::limit(const E& f, const std::string& x, const E& at, int side) {
             if (no > yes) throw Message{std::string("La funzione non esiste vicino a ") + (infinity(at) < 0 ? "-\xE2\x88\x9E" : "+\xE2\x88\x9E"), ""};
         }
         E v;
-        const LimitState s = oneSided(f, x, at, 0, v);
+        // v1.35.0: e^(-x)·sin(x)² per x→−∞ si azzera in ogni giro, anche se Giac dice ∞
+        const int w = waveLimit(f, x, infinity(at), v);
+        const LimitState s = w ? w > 0 ? LimitState::Value : LimitState::Oscillates : oneSided(f, x, at, 0, v);
         if (s == LimitState::Oscillates) throw Message{"Il limite non esiste: la funzione oscilla", ""};
         if (s == LimitState::Unknown) throw none;
         return v;
@@ -353,6 +355,7 @@ E Machine::definite(const E& f, const std::string& x, const E& a, const E& b) {
         int good = 0;
         for (int k = 0; k < 40 && good < 3; ++k) {
             samplePoint(names, k, e);
+            fitPoint(conditions, e);
             const double lo = infinity(a) ? infinity(a) * Inf : constantValue(a, e).value_or(std::nan("")), hi = infinity(b) ? infinity(b) * Inf : constantValue(b, e).value_or(std::nan(""));
             const auto value = constantValue(v, e);
             bool allowed = !std::isnan(lo) && !std::isnan(hi) && value;
@@ -553,6 +556,7 @@ E Machine::sum(const E& f, const std::string& k, const E& a, const E& b, bool pr
     };
     if (infinity(b) > 0) {
         if (!from) throw none;
+        if (others.size() == 1 && !product) { const auto keep = trail; const E v = powerSum(f, k, a, others[0]); if (explaining) toldLast("Somma", v); else trail = keep; return v; }      // v1.35.0
         if (!others.empty()) throw none;
         const auto s1 = partial(*from, *from + 401, env), s2 = partial(*from, *from + 802, env), s3 = partial(*from, *from + 1605, env);
         // il termine non tende a zero (a uno per un prodotto): non converge

@@ -1,13 +1,48 @@
 // CAS: equazioni differenziali e numeri complessi (v1.34.0, CA-56 e CA-57; vedi
 // cas_internal.hpp). Una soluzione si sostituisce nell'equazione, una radice si eleva a potenza.
 #include "cas_internal.hpp"
+#include "cas_ode.hpp"
 #include <algorithm>
 #include <cmath>
 
 namespace fx::cas {
 
 // ---------------------------------------------------------------- equazioni differenziali
+// Prima la strada della v1.34.0 (lineari, separabili, 2° ordine a coefficienti costanti, con i suoi
+// risultati), poi i metodi di cas_ode.cpp; con `explaining` si scrivono anche i passaggi.
 E Machine::differential(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial) {
+    trail.clear();
+    const std::string y1 = y + "'", y2 = y + "''";
+    const auto ode = [&](const E* known) {
+        Ode o(*this, x, y);
+        o.order = containsVar(equation, y2) ? 2 : 1;
+        o.shown = equation;
+        o.equation = tidy(substitute(substitute(sub(equation->args[0], equation->args[1]), y2, var("w_2")), y1, var("w_1")));
+        const auto saved = notes;
+        const E r = o.run(initial, known);
+        if (known) { notes = saved; trail = std::move(o.trail); return *known; }
+        trail = std::move(o.trail);
+        note(o.kind);
+        if (initial.empty()) note(o.order == 1 ? "C_1 costante qualsiasi" : "C_1 e C_2 costanti qualsiasi");
+        std::stable_partition(notes.begin(), notes.end(), [&](const std::string& s) { return s == o.kind; });
+        return r;
+    };
+    const auto saved = notes;
+    E known;
+    // un secondo membro a tratti con le condizioni in 0: la trasformata di Laplace
+    if (initial.size() > 1 && isNum(initial[0], 0) && (contains(equation, Op::Fn, "piecewise") || contains(equation, Op::Fn, "abs") || contains(equation, Op::Fn, "sign"))) {
+        try { const E r = laplaceSolve(equation, x, y, std::vector<E>(initial.begin() + 1, initial.end())); note("con la trasformata di Laplace"); return r; }
+        catch (const Refusal&) { notes = saved; trail.clear(); } catch (const Message&) { notes = saved; trail.clear(); }
+    }
+    try { known = basicDifferential(equation, x, y, initial); }
+    catch (const Refusal&) { notes = saved; }
+    // una soluzione con floor, sign, im… che l'equazione non ha: meglio il nostro metodo
+    for (const char* n : {"floor", "ceil", "sign", "im", "re", "arg", "conj"}) if (known && contains(known, Op::Fn, n) && !contains(equation, Op::Fn, n)) { known = nullptr; notes = saved; }
+    if (!known) return ode(nullptr);
+    if (explaining) { try { (void)ode(&known); } catch (const Refusal&) { trail.clear(); } catch (const Message&) { trail.clear(); } }
+    return known;
+}
+E Machine::basicDifferential(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial) {
     const std::string y1 = y + "'", y2 = y + "''";
     if (equation->op != Op::Rel || equation->text != "=") throw Failure{"Argument ERROR: dsolve vuole un'equazione con " + y1, equation->pos, equation->len};
     const int order = containsVar(equation, y2) ? 2 : containsVar(equation, y1) ? 1 : 0;
@@ -53,7 +88,7 @@ E Machine::differential(const E& equation, const std::string& x, const std::stri
     const E gx = var("w_x"), gy = var("w_y"), Yx = fn("w_y", {gx});
     E q = substitute(substitute(equation, y2, fn("diff", {Yx, gx, num(2)})), y1, fn("diff", {Yx, gx}));
     q = substitute(substitute(q, x, gx), y, Yx);
-    const E raw = ask(G::Desolve, {q, gx, gy});
+    const E raw = attempt(G::Desolve, {q, gx, gy});           // se non finisce c'e' il nostro metodo
     std::vector<E> found;
     if (raw) for (const E& s : raw->op == Op::List ? raw->args : std::vector<E>{raw}) if (readable(s) && !containsVar(s, "w_y")) found.push_back(substitute(s, "w_x", X));
     if (found.empty()) throw Refusal{"Nessuna forma chiusa trovata"};
@@ -75,6 +110,20 @@ E Machine::differential(const E& equation, const std::string& x, const std::stri
             for (E* e : {&l, &r}) { if (d2) *e = substitute(*e, y2, d2); *e = substitute(*e, y1, d1); *e = substitute(*e, y, g); }
             return verified(l, r, true);
         };
+        // ln(e^x−e^C) non da' le soluzioni con C>0: e^C diventa una costante qualsiasi (v1.35.0)
+        {
+            const std::function<E(const E&)> loose = [&](const E& e) -> E {
+                if (e->op == Op::Pow && isConst(e->args[0], "e") && e->args[1]->op == Op::Var && e->args[1]->text == "C_1") return var("C_1");
+                if (e->args.empty()) return e;
+                std::vector<E> a;
+                for (const E& c : e->args) a.push_back(loose(c));
+                if (e->op == Op::Mul && a.size() == 2 && isNum(a[0], -1) && a[1]->op == Op::Var && a[1]->text == "C_1") return a[1];
+                return std::make_shared<Expr>(e->op, e->text, std::move(a));
+            };
+            const std::function<bool(const E&)> outside = [&](const E& e) { return e->op == Op::Pow && isConst(e->args[0], "e") && e->args[1]->op == Op::Var ? false : (e->op == Op::Var && e->text == "C_1") || std::any_of(e->args.begin(), e->args.end(), outside); };
+            const E wide = outside(s) ? s : loose(s);
+            if (!same(wide, s) && residual(wide)) s = wide;
+        }
         if (constants.size() != static_cast<std::size_t>(order) || !residual(s)) continue;
         if (initial.empty()) { out.push_back(s); continue; }
         // condizioni iniziali: un sistema nelle costanti
@@ -119,6 +168,68 @@ E Machine::differential(const E& equation, const std::string& x, const std::stri
     std::vector<E> r;
     for (const E& s : out) r.push_back(rel("=", Y, s));
     return logical(Op::Or, r);
+}
+
+// ---------------------------------------------------------------- sistemi con disequazioni (v1.35.0, CA-69)
+// Una incognita: l'intersezione, con lo studio del segno di region(). Piu' incognite: le equazioni
+// devono dare un numero finito di punti, o lasciarne libera una sola.
+E Machine::mixedSystem(const std::vector<E>& relations, const std::vector<std::string>& unknowns) {
+    std::vector<E> equations, others;
+    for (const E& e : relations) {
+        if (e->op != Op::Rel && e->op != Op::And && e->op != Op::Or) throw Failure{"Argument ERROR: un sistema \xC3\xA8 fatto di equazioni e disequazioni", e->pos, e->len};
+        (e->op == Op::Rel && e->text == "=" ? equations : others).push_back(e);
+    }
+    std::vector<std::string> names;
+    for (const E& e : relations) collectVars(e, names);
+    if (unknowns.size() == 1) {
+        if (names.size() > 1) throw Refusal{"Sistema di disequazioni con parametri: non disponibile"};
+        return inequality(logical(Op::And, relations), unknowns[0]);
+    }
+    if (equations.empty()) throw Refusal{"Disequazioni in pi\xC3\xB9 incognite: non disponibile (la soluzione \xC3\xA8 una regione del piano)"};
+    const E all = system(equations, unknowns);
+    const Refusal uncertain{"Risultato non verificato"};
+    std::vector<E> kept;
+    std::size_t dropped = 0;
+    for (const E& branch : all->op == Op::Or ? all->args : std::vector<E>{all}) {
+        const std::vector<E> values = branch->op == Op::And ? branch->args : std::vector<E>{branch};
+        const E here = [&] { E r = logical(Op::And, others); for (const E& v : values) r = substitute(r, v->args[0]->text, v->args[1]); return r; }();
+        std::vector<std::string> left;
+        collectVars(here, left);
+        if (left.empty()) {
+            // il segno esatto di ogni confronto: 1 vero, 0 falso, -1 non si sa
+            const std::function<int(const E&)> truth = [&](const E& r) -> int {
+                if (r->op == Op::And || r->op == Op::Or) {
+                    const int stop = r->op == Op::Or;
+                    bool lost = false;
+                    for (const E& a : r->args) { const int t = truth(a); if (t == stop) return stop; lost = lost || t < 0; }
+                    return lost ? -1 : 1 - stop;
+                }
+                const Sign s = sign(sub(r->args[0], r->args[1]));
+                if (s == Sign::Undefined) return 0;
+                if (s == Sign::Unknown) return -1;
+                const int q = static_cast<int>(s);
+                return r->text == "=" ? q == 0 : r->text == NotEqual ? q != 0 : r->text == "<" ? q < 0 : r->text == ">" ? q > 0 : r->text == LessEqual ? q <= 0 : q >= 0;
+            };
+            const int t = truth(here);
+            if (t < 0) throw uncertain;
+            if (t) kept.push_back(branch); else ++dropped;
+            continue;
+        }
+        if (left.size() > 1 || std::find(unknowns.begin(), unknowns.end(), left[0]) == unknowns.end()) throw Refusal{"Sistema non disponibile: restano pi\xC3\xB9 incognite o parametri liberi"};
+        try {
+            const E where = inequality(here, left[0]);
+            std::vector<E> v = values;
+            if (where->op == Op::And) v.insert(v.end(), where->args.begin(), where->args.end()); else v.push_back(where);
+            kept.push_back(logical(Op::And, v));
+            // il valore libero ora e' limitato: la nota «qualsiasi» non vale piu'
+            notes.erase(std::remove_if(notes.begin(), notes.end(), [](const std::string& s) { return s.find("qualsiasi: infinite") != std::string::npos; }), notes.end());
+            note("infinite soluzioni");
+        } catch (const Message& w) { if (w.text.find("Vera") == 0) kept.push_back(branch); else ++dropped; }
+    }
+    notes.erase(std::remove_if(notes.begin(), notes.end(), [&](const std::string& s) { return s.find(" soluzioni") != std::string::npos && std::isdigit(static_cast<unsigned char>(s[0])); }), notes.end());
+    if (kept.empty()) throw Message{"Nessuna soluzione reale", ""};
+    if (dropped) note(std::to_string(dropped) + (dropped == 1 ? " soluzione delle equazioni scartata dalle disequazioni" : " soluzioni delle equazioni scartate dalle disequazioni"));
+    return logical(Op::Or, kept);
 }
 
 // ---------------------------------------------------------------- numeri complessi

@@ -14,20 +14,27 @@ usa MicroPython ([Licenze](#licenze)).
 
 ![Menu principale](docs/screenshots/01_main_menu.png) ![Run-Matrix](docs/screenshots/12_run_matrix_exact.png) ![Matrici](docs/screenshots/46_run_matrix_matrices.png) ![Comandi grafici](docs/screenshots/61_graph_commands.png) ![CATALOG](docs/screenshots/79_catalog.png) ![Base-N](docs/screenshots/60_base_n.png) ![Equation](docs/screenshots/70_equation_poly_complex.png) ![Graph](docs/screenshots/22_graph_multi.png) ![3D Graph](docs/screenshots/90_graph3d_sphere.png) ![3D Graph: INTSECT](docs/screenshots/93_graph3d_intsect.png) ![3D Graph: CROSS](docs/screenshots/97_graph3d_cross.png) ![eActivity](docs/screenshots/112_eact_calc_lines.png) ![eActivity: striscia](docs/screenshots/118_eact_doc_strip.png) ![Modalità Base](docs/screenshots/128_main_menu_base.png) ![Spreadsheet](docs/screenshots/129_spreadsheet_formulas.png) ![Python](docs/screenshots/146_python_shell.png) ![Python: turtle](docs/screenshots/253_python_turtle.png) ![Python: matplotl](docs/screenshots/254_python_matplotl.png) ![Geometry: costruzioni](docs/screenshots/185_geometry_construct_result.png) ![Geometry: omotetia](docs/screenshots/196_geometry_dilation_2.png) ![Conversion](docs/screenshots/256_conversion_menu.png) ![Conversion: fotone](docs/screenshots/261_conversion_photon.png) ![CONST](docs/screenshots/265_const_groups.png) ![Symbols: costanti](docs/screenshots/269_symbols_atomic_scroll.png) ![Graph: G+G](docs/screenshots/274_graph_gg_list.png) ![Graph to Table](docs/screenshots/277_graph_gtot_table.png) ![Table: T+G](docs/screenshots/282_table_tg.png) ![Recursion: tabella con Σ](docs/screenshots/302_recursion_table_sigma.png) ![Recursion: fase](docs/screenshots/305_recursion_phase.png) ![Recursion: ragnatela](docs/screenshots/307_recursion_web_verdict.png) ![Recursion: T+G](docs/screenshots/308_recursion_dual_screen.png) ![Conic Graphs: POL](docs/screenshots/355_conic_pol.png) ![Conic Graphs: MODIFY](docs/screenshots/362_conic_modify.png) ![Conic Graphs: FOCUS](docs/screenshots/365_conic_focus.png) ![Financial: Bond](docs/screenshots/396_financial_bond_prc.png) ![Financial: Depreciation](docs/screenshots/395_financial_depr_graph.png) ![Flash ≤ v1.22.1: avviso](docs/screenshots/296_storage_old_flash_notice.png) ![eActivity: FLASHOLD](docs/screenshots/293_storage_eact_flashold_doc.png)
 
-## Stato (v1.34.0)
+## Stato (v1.35.0)
+
+La **v1.35.0** completa il **CAS** (MENU › P, solo sulla **Pimoroni Pico Plus 2 W**): corregge i
+limiti della v1.34.0 (comandi sconosciuti, valori assoluti, parametri, sistemi di disequazioni,
+funzioni miste) e aggiunge **equazioni differenziali** di tutti i tipi del primo anno, **algebra
+lineare** e vettori, **più variabili**, **serie**, **trasformate** di Laplace e di Fourier, con i
+**passaggi** ([docs/CAS.md](docs/CAS.md)). Il **Raspberry Pi Pico 2 W** resta identico alla v1.34.0
+salvo la versione. **Nessuna prova su hardware**: i tempi sulla scheda non sono misurati. Rapporti:
+[docs/reports/ANALISI_FONTI_v1.35.0.md](docs/reports/ANALISI_FONTI_v1.35.0.md),
+[docs/reports/SVILUPPO_v1.35.0.md](docs/reports/SVILUPPO_v1.35.0.md).
+
+### Versioni precedenti
 
 La **v1.34.0** completa la modalità **CAS** (MENU › P, **Available**, solo sulla **Pimoroni
 Pico Plus 2 W**): **studio di funzione** con il grafico, **passaggi** di scomposizioni,
 derivate, integrali, limiti, equazioni e disequazioni, matrici con lettere, equazioni
 differenziali, sistemi non lineari, numeri complessi, CATALOG con gli esempi. Graph,
 Equation, Conic Graphs e Geometry aprono il CAS; il CAS scrive in Graph, Table e nelle Mat
-A–Z; c'è anche in eActivity, Python e Program ([docs/CAS.md](docs/CAS.md)). Il **Raspberry
-Pi Pico 2 W** resta identico alla v1.33.0 salvo la versione. **Nessuna prova su hardware**: i
-tempi sulla scheda non sono misurati. Rapporti:
+A–Z; c'è anche in eActivity, Python e Program ([docs/CAS.md](docs/CAS.md)). Rapporti:
 [docs/reports/ANALISI_FONTI_v1.34.0.md](docs/reports/ANALISI_FONTI_v1.34.0.md),
 [docs/reports/SVILUPPO_v1.34.0.md](docs/reports/SVILUPPO_v1.34.0.md).
-
-### Versioni precedenti
 
 La **v1.33.0** aggiunge la modalità **CAS** (MENU › P, stato **Base**, solo sulla
 **Pimoroni Pico Plus 2 W**): calcolo simbolico esatto con il motore **Giac** 2.1.0
@@ -415,7 +422,7 @@ interna (MEMORY › STRGMEM); le operazioni lunghe si interrompono con AC.
 | C | **Financial** | **parità con il capitolo 7 (v1.28.0)**: SIMPLE, COMPND, CASH, AMORTZN, CONVERT, COST, DAYS (365/360), DEPREC, BOND con GRAPH e TRACE, OPTN › FINANCE in Run-Matrix e Program, `.pcfin` — [docs/FINANCIAL.md](docs/FINANCIAL.md) |
 | E | **Link** | **parità con il capitolo 13 (v1.31.0)**: due PicoCalc con un cavo USB-C – USB-C, disco USB con `@MainMem`, schermo dal vivo e file dal PC con `tools/picocalc_link.py`, CAPTURE, Examination — [docs/LINK.md](docs/LINK.md) |
 | O | **Distribution** | **parità con il capitolo 18 (v1.32.0)**: Binomial, Normal, Poisson, Geometric, Hypergeometric, Student-t, χ², F con quattro Tail, grafico con la formula modificabile, calcolo inverso, colori, sfondo, PICTURE; LIMIT, tabella dei valori, striscia e le 24 funzioni con Data List — [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) |
-| P | **CAS** | **Available (v1.34.0)**: calcolo simbolico con Giac modificato, con ogni risultato ricontrollato: algebra, analisi, equazioni, disequazioni, sistemi, matrici, equazioni differenziali, complessi; **STUDY** con il grafico, **STEPS** con i passaggi, CATALOG; collegamenti con Graph, Equation, Table, Run-Matrix, Conic Graphs, Geometry, eActivity, Python, Program; `.pccas` — [docs/CAS.md](docs/CAS.md) |
+| P | **CAS** | **Available (v1.34.0, completata nella v1.35.0)**: calcolo simbolico con Giac modificato, con ogni risultato ricontrollato: algebra, analisi, equazioni e disequazioni anche con un parametro, sistemi, matrici, vettori, equazioni differenziali, più variabili, serie, trasformate, complessi; **STUDY** con il grafico, **STEPS** con i passaggi, CATALOG; collegamenti con Graph, Equation, Table, Run-Matrix, Conic Graphs, Geometry, eActivity, Python, Program; `.pccas` — [docs/CAS.md](docs/CAS.md) |
 | H | **Geometry** | **parità con il capitolo 14 (v1.19.0)**: Draw e Draw Spec, Construct e Transform legati ai genitori, casella di misura con blocchi, animazioni con traccia e tabella; **geometria analitica del piano (v1.25.0)**: punti notevoli, rette e circonferenze da equazione, tangenti, fasci, coniche, luoghi, Formule — [docs/GEOMETRY.md](docs/GEOMETRY.md) |
 | I | **Picture Plot** | **parità con il capitolo 15 (v1.30.0)**: punti su immagini e flipbook, PLAY, Plot List con il tempo T, AXTRANS, regressioni, Y=f(x) e MODIFY, funzioni di Graph sopra l'immagine, Fade I/O, file compagno `.pcplot`, `tools/pict_tool.py` — [docs/PICTURE_PLOT.md](docs/PICTURE_PLOT.md) |
 | L | **Python** | MicroPython v1.24.1 alla parità del capitolo 17 (v1.22.0): script `.py` sulla microSD, editor con i menu del manuale, CATALOG, SHELL con la storia, `casioplot`, `turtle`, `matplotl`, `random`, `import` dalle librerie — [docs/PYTHON.md](docs/PYTHON.md) |

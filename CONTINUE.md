@@ -2,9 +2,13 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
+> **v1.35.0 FATTA — «CAS completo», solo sulla Pimoroni Pico Plus 2 W.** Branch
+> `claude/hopeful-noether-rvgjho`, PR #21 aperta verso `main`: **unione e tag li decide il
+> proprietario**. Stato in §2.0c. **Manca la misura dei tempi sulla scheda** (HW-651).
+>
 > **v1.34.0 FATTA — modalità CAS, fase B (da Base ad Available), solo sulla Pimoroni Pico
-> Plus 2 W.** Branch `claude/optimistic-thompson-f7kczy`, PR #20 verso `main` **da unire dal
-> proprietario**; tag `v1.34.0` solo con la sua conferma. Stato in §2.0b. **Manca la misura dei
+> Plus 2 W.** Branch `claude/optimistic-thompson-f7kczy`, **unita in `main` con la PR #20**
+> (`7418488`). Stato in §2.0b. **Manca la misura dei
 > tempi sulla scheda** (HW-607, HW-626…HW-630).
 >
 > **v1.33.0 FATTA — modalità CAS, fase A (Base), solo sulla Pimoroni Pico Plus 2 W, con il
@@ -158,8 +162,9 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.31.0 | **Memory, System e Link** (cap. 11–13) alla parità → Available | **fatta** (PR #17 unita, `58a7eeb`, tag `v1.31.0`) |
 | v1.32.0 | **Distribution** (cap. 18 della guida 3.60) alla parità → Available | **fatta** (PR #18 unita, `6629ac2`; tag `v1.32.0` pubblicato) |
 | v1.33.0 | **CAS**, fase A: calcolo simbolico con Giac → **Base** | **fatta** (PR #19 unita, `b017130`; tag `v1.33.0` pubblicato); tempi sulla scheda da misurare |
-| v1.34.0 | **CAS**, fase B: STUDY, STEPS, matrici, equazioni differenziali, sistemi non lineari, complessi, CATALOG, eActivity, Python, collegamenti con le altre modalità → Available | **fatta** (PR #20 da unire; tag con la conferma del proprietario); tempi sulla scheda da misurare |
-| v1.35.0 | chiusura: revisione completa e recap | proposta in `docs/ROADMAP.md`, da confermare |
+| v1.34.0 | **CAS**, fase B: STUDY, STEPS, matrici, equazioni differenziali, sistemi non lineari, complessi, CATALOG, eActivity, Python, collegamenti con le altre modalità → Available | **fatta** (PR #20 unita, `7418488`); tempi sulla scheda da misurare |
+| v1.35.0 | **CAS completo**: correzioni, passaggi, parte universitaria | **fatta** (§2.0c), PR #21 da unire; tempi sulla scheda da misurare |
+| v1.36.0 | chiusura: revisione completa e recap | proposta in `docs/ROADMAP.md`, da confermare |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
 (niente codice, grafica o testi copiati da Casio); `ANALISI_FONTI_v<ver>.md`
@@ -494,6 +499,47 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
+### 2.0c Stato del branch `claude/hopeful-noether-rvgjho` (v1.35.0 fatta, PR #21 da unire) — «CAS completo»
+
+Obiettivo: 14 punti della richiesta del proprietario, voci CA-67…CA-96 in
+`docs/reports/ANALISI_FONTI_v1.35.0.md` (scritta prima del codice). Base `main` = `7418488`
+(v1.34.0, PR #20 unita). Build di riferimento della v1.34.0 nel worktree `/home/user/ref134`
+(Plus 9 788 304 B, Pico 2 W 1 965 784 B, come BUILD_STATUS). La revisione finale passa alla v1.36.0.
+
+| Punto | Che cosa | Stato |
+|---|---|---|
+| 1 | nomi sconosciuti (CA-67): `symbolicWord` in `src/expression.cpp`, `SymbolicNames::alias/similar`; `cas_c_test` | fatto |
+| 3 | sistemi di disequazioni e misti (CA-69): `Machine::mixedSystem` in `src/cas_more.cpp`; `cas_c_test` | fatto |
+| 2 | studio con valore assoluto, segno e tratti (CA-68): `Study::open` divide in tratti esatti (`Piece`, `cuts`, `smooth`); `needs()` tiene le condizioni nel loro tratto; `flatRegion` con estremi esatti; 19 studi nuovi in `cas_study_cases.inc` | fatto |
+| 4 | disequazioni con parametro (CA-70): `src/cas_param.cpp` (`Parameter`: valori critici, casi, unione; `parametricInequality`, `parametricLinear`); i casi sono voci di `details` con titolo «Se …»; `cas_c_test` | fatto |
+| 5 | studio con un parametro (CA-71): `src/cas_study_param.cpp` (`Discussion`); voci «k>0: Massimo»; senza la variabile la chiede; corretto `solve(√(x-k)=0,x)` che diceva «Nessuna soluzione reale»; 18 studi in `cas_study_test` | fatto |
+| 6 | studio di funzioni miste (CA-72): `src/cas_waves.cpp` (`Machine::wave` f=Q·R, limiti, zeri «k≠0»); `Study::mixed`: e^(ax)·Q esatto, altrimenti segno esatto e resto numerico in [-nT,nT] scritto; `tools/cas_reference.py` con 61 casi nuovi per la parte 1 (484 in tutto) | fatto |
+| 7 | passaggi (CA-73…CA-76): `src/cas_steps_matrix.cpp`, `src/cas_steps_more.cpp`; per `dsolve` i passaggi sono `Machine::trail`, scritti dal metodo stesso; giudici a parte in `tests/cas_steps_judge2.hpp`; 106 esercizi nuovi | fatto |
+| 8 | `dsolve` (CA-77, CA-78): `src/cas_ode.cpp` (omogenee, Bernoulli, esatte, Eulero, variazione delle costanti, sistemi 2×2); `cas_ode_test`: 78 equazioni con i passaggi, 19 sistemi | fatto |
+| 9 | matrici (CA-79, CA-80, CA-81): `src/cas_linear.cpp`, passaggi in `src/cas_steps_linear.cpp`; sistemi lineari con un parametro discussi per casi; corretto `solve((x-1)^3=0)` che aggiungeva 1.0000005; `cas_linear_test` | fatto |
+| 10 | vettori (CA-82): `dot cross norm angle proj`, scritti `{1,2,3}` o `[[1,2,3]]`; `cas_linear_test` | fatto |
+| 11 | più variabili (CA-83…CA-87): `src/cas_multi.cpp`; i passaggi stanno in `Machine::trail` (`told`, `toldLast`); `limit2` risponde solo con due cammini diversi o una maggiorazione in polari; `cas_multi_test` | fatto |
+| 12 | sistemi polinomiali con 3 o più equazioni (CA-88): `src/cas_polysystem.cpp` (sostituzione, fattori, base di Groebner, Newton per le mancanti); corretto un «Infinite soluzioni» falso di `system(x^2*y=1,x*y^2=1)` | fatto |
+| 13 | serie (CA-89…CA-91): `converge`, `radius`, `sum` con una lettera, `fourier`: `src/cas_series.cpp`; `cas_series_test` | fatto |
+| 14 | trasformate (CA-92…CA-94): `laplace`, `ilaplace`, `lapsolve`, `ftransf`: `src/cas_transform.cpp`, tabella nostra (Giac dà laplace(√t)=0), `Machine::segments` per i tratti; `dsolve` con un secondo membro a tratti e condizioni in 0 passa da qui; `cas_transform_test` | fatto |
+| CA-95, CA-96 | passaggi dei comandi nuovi; menu MULTI e SERIES, CATALOG, Python, Program, DIAG N1…N15; foglio della v1.34.0 uguale (`tests/fixtures/cas_v1_34_0.inc`) | fatto |
+| cancello | rapporto `docs/reports/SVILUPPO_v1.35.0.md` §7; collaudo `docs/HARDWARE_TEST_v1.35.0.md` (HW-651…HW-675) | fatto |
+
+**Che cosa resta**: la prova sulla scheda (nessuna fatta), l'unione della PR e il tag. Poi la
+v1.36.0 (§2.0fin).
+
+Da sapere per chi riprende:
+
+- Un comando nuovo si aggiunge in `kCommands` (`src/cas_convert.cpp`, `attached`), nel dispaccio e in
+  `more[]` di `src/cas.cpp`, in `src/cas_help.cpp`, nei menu di `src/apps/cas_app.cpp` e in
+  `src/python_modules/cas.py` (poi `tools/python_modules.py`). `cas_b_test` e `cas_flow_b_test` lo
+  pretendono.
+- `Machine::attempt` ha un tetto (`OptionalPolls`): serve ai passaggi facoltativi di Giac che non
+  finiscono. `Machine::ask` non lo ha.
+- Un file nuovo va in `cmake/fxai_sources.cmake`, un header nuovo anche in `src/app_registry.cpp`.
+- La pila su ARM si prova con le suite compilate per ARM Linux (§7 del rapporto): sul PC i numeri
+  sono altri.
+
 ### 2.0b Stato del branch `claude/optimistic-thompson-f7kczy` (v1.34.0 fatta) — CAS, fase B
 
 Obiettivo: CA-12 generale, CA-51…CA-60 e i collegamenti CA-61…CA-66
@@ -587,7 +633,7 @@ Utili dopo:
 - Con un orologio fermo (test, simulatore) i lavori a passi cedono solo per unità: per
   questo `CasApp` dà anche `unitsPerStep`.
 
-### 2.0fin Chiusura (v1.35.0, proposta, da confermare)
+### 2.0fin Chiusura (v1.36.0, proposta, da confermare)
 
 Obiettivo proposto: revisione completa e recap, nessuna modalità nuova.
 

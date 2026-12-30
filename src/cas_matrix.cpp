@@ -120,27 +120,32 @@ E Machine::matrices(const E& e) {
 
 E Machine::determinant(const E& matrix) {
     const E m = matrixArgument(matrix, true);
-    const E d = ask(G::Determinant, {m});
-    if (!d || !readable(d)) throw Refusal{"Nessuna forma chiusa trovata"};
-    const E out = simplest(d);
-    // il determinante con i numeri, in piu' punti: eliminazione scritta qui
+    if (m->args.size() == 1) return simplest(m->args[0]->args[0]);
     std::vector<std::string> names;
     collectVars(m, names);
-    int good = 0;
-    const int most = names.empty() ? 1 : 40;
-    for (int k = 0; k < most && good < 5; ++k) {
-        Env e = env;
-        samplePoint(names, k, e);
-        const Numbers n = numbersOf(rowsOf(m), e);
-        const Value v = evaluate(out, e);
-        if (n.empty() || !v.ok()) continue;
-        double size = 1;
-        for (const auto& r : n) { double s = 0; for (const auto& q : r) s += std::abs(q); size *= std::max(s, 1e-30); }
-        if (std::abs(determinantOf(n) - v.z) > 1e-9 * size + 16 * v.error) throw Refusal{"Risultato non verificato"};
-        ++good;
+    // Giac sbaglia il segno di certe matrici a blocchi ([[a,0,1][0,a,0][1,0,a]]): allora i minori
+    for (G method : {G::Determinant, G::DeterminantMinors}) {
+        const E d = ask(method, {m});
+        if (!d || !readable(d)) continue;
+        const E out = simplest(d);
+        // il determinante con i numeri, in piu' punti: eliminazione scritta qui
+        int good = 0;
+        bool wrong = false;
+        const int most = names.empty() ? 1 : 40;
+        for (int k = 0; k < most && good < 5 && !wrong; ++k) {
+            Env e = env;
+            samplePoint(names, k, e);
+            const Numbers n = numbersOf(rowsOf(m), e);
+            const Value v = evaluate(out, e);
+            if (n.empty() || !v.ok()) continue;
+            double size = 1;
+            for (const auto& r : n) { double s = 0; for (const auto& q : r) s += std::abs(q); size *= std::max(s, 1e-30); }
+            wrong = std::abs(determinantOf(n) - v.z) > 1e-9 * size + 16 * v.error;
+            ++good;
+        }
+        if (good && !wrong) return out;
     }
-    if (!good) throw Refusal{"Risultato non verificato"};
-    return out;
+    throw Refusal{"Risultato non verificato"};
 }
 E Machine::inverse(const E& matrix) {
     const E m = matrixArgument(matrix, true);
@@ -274,7 +279,7 @@ E Machine::eigenvalues(const E& matrix) {
 // ---------------------------------------------------------------- sistemi non lineari 2x2
 E Machine::nonlinear(const std::vector<E>& equations, const std::vector<std::string>& unknowns) {
     const Refusal none{"Sistema non lineare: servono due equazioni polinomiali o fratte in due incognite"};
-    if (equations.size() != 2 || unknowns.size() != 2) throw none;
+    if (unknowns.size() == 1 || equations.size() != 2 || unknowns.size() != 2) return polynomialSystem(equations, unknowns);     // v1.35.0
     const std::string &x = unknowns[0], &y = unknowns[1];
     const auto polynomial = [&](const E& q) {
         // il numeratore: i punti in cui un denominatore si annulla si scartano sostituendo
@@ -363,7 +368,10 @@ E Machine::nonlinear(const std::vector<E>& equations, const std::vector<std::str
             }
             continue;
         }
-        if (!offer(a, P) && !offer(a, Q)) throw Message{"Infinite soluzioni", ""};
+        if (offer(a, P) || offer(a, Q)) continue;
+        // y e' sparita da tutte e due: con x²y=1 e x=0 resta −1=0, che non e' una soluzione (v1.35.0)
+        const auto vanishes = [&](const E& f) { const E v = simplest(substitute(f, x, a.value)); return isNum(v, 0) || (contains(v, Op::Var) ? zero(v) : sign(v) == Sign::Zero); };
+        if (vanishes(P) && vanishes(Q)) throw Message{"Infinite soluzioni", ""};
     }
     if (pairs.empty()) throw Message{settings.complexNumbers ? "Nessuna soluzione" : "Nessuna soluzione reale", ""};
     std::stable_sort(pairs.begin(), pairs.end(), [](const Pair& a, const Pair& b) { return near(a.ax, b.ax) ? a.ay < b.ay : a.ax < b.ax; });

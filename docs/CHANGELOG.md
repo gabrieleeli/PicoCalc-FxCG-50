@@ -1,5 +1,43 @@
 # Changelog
 
+## v1.35.0 — CAS completo
+
+Base: `main` = `7418488` (v1.34.0, PR #20). Funzioni nuove **solo sulla Pimoroni Pico Plus 2 W**;
+il **Raspberry Pi Pico 2 W** è identico salvo la versione. Analisi e voci:
+[reports/ANALISI_FONTI_v1.35.0.md](reports/ANALISI_FONTI_v1.35.0.md) (CA-67…CA-96); rapporto:
+[reports/SVILUPPO_v1.35.0.md](reports/SVILUPPO_v1.35.0.md); guida: [CAS.md](CAS.md). **Nessuna
+prova su hardware fisico**, tempi compresi: procedura
+[HARDWARE_TEST_v1.35.0.md](HARDWARE_TEST_v1.35.0.md) (HW-651…HW-675).
+
+### Corretto (solo Pimoroni Pico Plus 2 W)
+- Un nome sconosciuto di 3 o più lettere attaccato a «(» è un errore, con il comando simile;
+  prima `laplace(sin(x))` dava `e*a^2*c*l^2*p*sin(x)`.
+- **STUDY**: valori assoluti e tratti (tratti costanti, punti angolosi, cuspidi), un parametro con
+  i casi, funzioni miste (e⁻ˣ·sin x esatta, sin x/x con segno esatto e il resto ≈ in un intervallo
+  dichiarato).
+- `system` con disequazioni; `solve` di disequazioni di 1º e 2º grado con un parametro, con i casi.
+- Errori della v1.34.0 trovati per strada: soluzioni perse o false in `solve(√(x−k)=0)`,
+  `solve(sign(x−1)·x²=0)`, `solve((x−1)³=0)`, `system(x²y=1,xy²=1)`, limiti di funzioni che
+  oscillano, soluzioni perse di `y'=e^(x−y)`, dominio di una funzione a tratti, segno di un
+  determinante con lettere (rifiutato dal controllo).
+
+### Nuovo (solo Pimoroni Pico Plus 2 W)
+- **STEPS** per prodotto di matrici, det, inverse, rank, simplify, domain, dsolve, sistemi non
+  lineari e di disequazioni, e per i comandi nuovi.
+- **dsolve**: omogenee, Bernoulli, esatte, Eulero, variazione delle costanti, sistemi 2×2.
+- **MATRIX**: rref, kernel, image, charpoly, eigenvec, diagonal, dot, cross, norm, angle, proj;
+  sistemi lineari con un parametro.
+- **MULTI**: gradient, hessian, jacobian, diverg, curl, tangent, limit2, critical, lagrange, int2,
+  int3; sistemi polinomiali con 3 o più equazioni.
+- **SERIES**: converge, radius, fourier, laplace, ilaplace, lapsolve, ftransf; `sum` di serie di
+  potenze con l'intervallo.
+- CATALOG, Python (`cas.laplace`…), Program (`fx_cas("laplace(…)")`), strisce di eActivity.
+- SYSTEM › DIAG › CAS: anche i tempi di quindici comandi interi (N1…N15).
+
+### Cambiato
+- F4 e F5 della quarta pagina del CAS, prima vuoti, aprono MULTI e SERIES.
+- Il formato del foglio e dei `.pccas` **non** cambia.
+
 ## v1.34.0 — CAS, fase B (Available)
 
 Base: `main` = `b017130` (v1.33.0, PR #19). Funzioni nuove **solo sulla Pimoroni Pico Plus

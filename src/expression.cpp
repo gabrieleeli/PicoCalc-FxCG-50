@@ -18,6 +18,7 @@
 #include "stat_engine.hpp"
 #endif
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -361,26 +362,34 @@ private:
         const std::size_t b=p_;
         while(p_<s_.size()&&(std::isalnum(static_cast<unsigned char>(s_[p_]))||s_[p_]=='_'))++p_;
         std::string raw=s_.substr(b,p_-b);
-        // L'editor scrive «Solve(» come in Run-Matrix (v1.34.0): davanti a una parentesi e' il comando.
-        if(!symbolic_->engine&&p_<s_.size()&&s_[p_]=='('&&!symbolic_->find(raw)){
-            const std::size_t k=raw.rfind("Solve");
-            if(k!=std::string::npos&&k+5==raw.size()&&symbolic_->find("solve"))raw[k]='s';
-        }
+        // L'editor scrive «Solve(» e «Norm(» come in Run-Matrix: davanti a una parentesi e' il comando.
+        const bool opened=!symbolic_->engine&&p_<s_.size()&&s_[p_]=='(';
+        if(opened&&!symbolic_->find(raw))
+            for(std::size_t k=0;k+3<=raw.size();++k){
+                std::string low=raw.substr(k);
+                for(char& c:low)c=static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                if(symbolic_->find(raw.substr(k)))break;
+                if(symbolic_->find(low)){raw.replace(k,low.size(),low);break;}
+            }
+        // Un nome «attached» vale solo alla fine della parola, con «(» subito dopo.
+        const auto known=[&](const std::string& piece,std::size_t end){const SymbolicNames::Name* n=symbolic_->find(piece);return n&&(!n->attached||(opened&&end==raw.size()));};
         const auto word=[&](std::size_t k,std::size_t len,const std::string& text){
             if(text=="and")out.push_back({TT::Op,{},'&',at(b+k),at(len)});
             else if(text=="or")out.push_back({TT::Op,{},'|',at(b+k),at(len)});
             else out.push_back({TT::Ident,text,0,at(b+k),at(len)});
         };
-        if(symbolic_->engine||raw=="and"||raw=="or"||symbolic_->find(raw)){word(0,raw.size(),raw);return;}
+        if(symbolic_->engine||raw=="and"||raw=="or"||known(raw,raw.size())){word(0,raw.size(),raw);return;}
+        std::size_t loose=0;                                    // lettere di fila fuori dall'elenco, fino alla fine della parola
         for(std::size_t k=0;k<raw.size();){
             std::size_t best=0;
             for(std::size_t len=raw.size()-k;len>=2;--len){
                 const std::string piece=raw.substr(k,len);
-                if(piece=="and"||piece=="or"||symbolic_->find(piece)){best=len;break;}
+                if(piece=="and"||piece=="or"||known(piece,k+len)){best=len;break;}
             }
-            if(best){word(k,best,raw.substr(k,best));k+=best;continue;}
+            if(best){loose=0;word(k,best,raw.substr(k,best));k+=best;continue;}
             if(std::isdigit(static_cast<unsigned char>(raw[k]))){
                 std::size_t e=k;while(e<raw.size()&&std::isdigit(static_cast<unsigned char>(raw[e])))++e;
+                loose=0;
                 out.push_back({TT::Num,raw.substr(k,e-k),0,at(b+k),at(e-k)});k=e;continue;
             }
             if(raw[k]=='_')throw SyntaxError("Syntax ERROR: _ fuori da un nome",static_cast<int>(b+k),1);
@@ -396,8 +405,28 @@ private:
                     if(n==0&&s_.compare(p_,3,"\xE2\x80\xB3")==0){p_+=3;name+="''";extra=static_cast<std::uint16_t>(extra+3);break;}
                 }
             }
+            loose=len==1&&!extra?loose+1:0;
             out.push_back({TT::Ident,name,0,at(b+k),static_cast<std::uint16_t>(len+extra)});k+=len;
         }
+        // v1.35.0: laplac( non e' l·a·p·l·a·c·(…): tre lettere attaccate a «(» sono un nome sbagliato.
+        // Restano prodotti xy(…), xsin(…), axf(…) con f definita dall'utente.
+        if(!opened||symbolic_->isFunction(raw.substr(raw.size()-1)))return;
+        std::size_t from=raw.size();
+        while(from>0&&std::isalpha(static_cast<unsigned char>(raw[from-1])))--from;
+        std::string name=raw.substr(from);
+        for(char& c:name)c=static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        const char* near=symbolic_->alias(name);
+        if(!near){
+            if(!loose)return;                                  // la parola finisce con una funzione
+            if(name.size()>=5)near=symbolic_->similar(name);   // simplfy( ha dentro «im»
+            if(!near){
+                if(loose<3)return;
+                from=raw.size()-loose;
+                near=symbolic_->similar(name.substr(name.size()-loose));
+            }
+        }
+        const std::string written=raw.substr(from);
+        throw SyntaxError("Syntax ERROR: "+written+"( sconosciuto"+(near?std::string(": forse ")+near+"(":"")+(near&&written.size()>4?"":near?" o un prodotto con *":"; un prodotto si scrive con *"),static_cast<int>(b+from),static_cast<int>(written.size()));
     }
 #endif
     static std::uint16_t at(std::size_t p){return static_cast<std::uint16_t>(p);}
@@ -3962,6 +3991,37 @@ ast::NodePtr parseExpression(const std::string& expression,const ParseOptions& o
 #if FXAI_MODE_CAS
 const SymbolicNames::Name* SymbolicNames::find(const std::string& word) const noexcept{
     for(std::size_t i=0;i<count;++i)if(word==names[i].name)return &names[i];
+    return nullptr;
+}
+const char* SymbolicNames::alias(const std::string& word) const noexcept{
+    for(std::size_t i=0;i<aliasCount;++i)if(word==aliases[i].word)return aliases[i].name;
+    return nullptr;
+}
+const char* SymbolicNames::similar(const std::string& word) const noexcept{
+    // distanza di Levenshtein: un errore di battitura, due per le parole lunghe
+    const char* best=nullptr;
+    std::size_t least=word.size()>=6?3:2;
+    std::array<std::size_t,24> row{};
+    if(word.size()+1>row.size())return nullptr;
+    for(std::size_t i=0;i<count;++i){
+        const std::size_t n=std::strlen(names[i].name);
+        if(n<3||names[i].maxArgs==0)continue;
+        for(std::size_t k=0;k<=word.size();++k)row[k]=k;
+        for(std::size_t j=1;j<=n;++j){
+            std::size_t corner=row[0];
+            row[0]=j;
+            for(std::size_t k=1;k<=word.size();++k){
+                const std::size_t up=row[k];
+                row[k]=std::min({up+1,row[k-1]+1,corner+(std::tolower(static_cast<unsigned char>(word[k-1]))==names[i].name[j-1]?0u:1u)});
+                corner=up;
+            }
+        }
+        const std::size_t d=row[word.size()];
+        if(d<least){least=d;best=names[i].name;}
+    }
+    if(best){const char* own=alias(best);return own?own:best;}         // integral e' il modello: si dice int
+    // l'inizio di un comando: simpl( -> simplify(
+    for(std::size_t i=0;i<count;++i)if(names[i].maxArgs&&word.size()<std::strlen(names[i].name)&&!std::strncmp(names[i].name,word.c_str(),word.size()))return names[i].name;
     return nullptr;
 }
 bool SymbolicNames::isFunction(const std::string& word) const{

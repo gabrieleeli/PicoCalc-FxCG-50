@@ -33,9 +33,23 @@ constexpr Name kCommands[] = {
     {"diff", 1, 8}, {"int", 1, 8}, {"limit", 2, 8}, {"taylor", 1, 8}, {"sum", 2, 8}, {"prod", 2, 8},
     {"solve", 1, 6}, {"system", 1, 12}, {"nsolve", 1, 4}, {"domain", 1, 2}, {"approx", 1, 1},
     // v1.34.0
-    {"study", 1, 2}, {"steps", 1, 3}, {"det", 1, 1}, {"inverse", 1, 1}, {"transpose", 1, 1}, {"rank", 1, 1}, {"eigenval", 1, 1},
-    {"dsolve", 1, 6}, {"cexpand", 1, 1}, {"polar", 1, 1}, {"croots", 2, 2}};
+    {"study", 1, 4}, {"steps", 1, 3}, {"det", 1, 1}, {"inverse", 1, 1}, {"transpose", 1, 1}, {"rank", 1, 1}, {"eigenval", 1, 1},
+    {"dsolve", 1, 7}, {"cexpand", 1, 1}, {"polar", 1, 1}, {"croots", 2, 2},
+    // v1.35.0: validi solo davanti a «(» (attached): un testo della v1.34.0 con le stesse lettere non cambia
+    {"rref", 1, 1, true}, {"kernel", 1, 1, true}, {"image", 1, 1, true}, {"charpoly", 1, 2, true}, {"eigenvec", 1, 1, true}, {"diagonal", 1, 1, true},
+    {"dot", 2, 2, true}, {"cross", 2, 2, true}, {"norm", 1, 1, true}, {"angle", 2, 2, true}, {"proj", 2, 2, true},
+    {"gradient", 1, 2, true}, {"hessian", 1, 2, true}, {"jacobian", 1, 2, true}, {"diverg", 1, 2, true}, {"curl", 1, 2, true}, {"tangent", 2, 3, true},
+    {"limit2", 5, 5, true}, {"critical", 1, 2, true}, {"lagrange", 2, 3, true}, {"int2", 7, 7, true}, {"int3", 10, 10, true},
+    {"converge", 1, 2, true}, {"radius", 1, 3, true}, {"fourier", 1, 4, true},
+    {"laplace", 1, 3, true}, {"ilaplace", 1, 3, true}, {"lapsolve", 2, 4, true}, {"ftransf", 1, 3, true}};
 constexpr std::size_t kNameCount = sizeof kNames / sizeof kNames[0], kCommandCount = sizeof kCommands / sizeof kCommands[0];
+// Nomi di altri programmi o in italiano, per «forse …(»
+constexpr SymbolicNames::Alias kAliases[] = {
+    {"integral", "int"}, {"derivative", "diff"}, {"derivative2", "diff"}, {"integrate", "int"}, {"integra", "int"}, {"integrale", "int"}, {"deriva", "diff"}, {"derivata", "diff"}, {"differentiate", "diff"}, {"lim", "limit"}, {"limite", "limit"},
+    {"risolvi", "solve"}, {"fattorizza", "factor"}, {"scomponi", "factor"}, {"semplifica", "simplify"}, {"sviluppa", "expand"}, {"normal", "together"}, {"partfrac", "apart"},
+    {"somma", "sum"}, {"product", "prod"}, {"serie", "taylor"}, {"series", "taylor"}, {"dominio", "domain"}, {"studio", "study"}, {"passaggi", "steps"}, {"sistema", "system"},
+    {"desolve", "dsolve"}, {"mcd", "gcd"}, {"mcm", "lcm"}, {"sen", "sin"}, {"seno", "sin"}, {"sinus", "sin"}, {"coseno", "cos"}, {"arcsin", "asin"}, {"arccos", "acos"}, {"arctan", "atan"}, {"arcsen", "asin"}, {"evalf", "approx"},
+    {"eigenvals", "eigenval"}, {"eigenvalues", "eigenval"}, {"autovalori", "eigenval"}, {"trasposta", "transpose"}, {"inversa", "inverse"}, {"rango", "rank"}, {"determinant", "det"}, {"determinante", "det"}, {"ker", "kernel"}, {"nucleo", "kernel"}, {"immagine", "image"}, {"eigenvects", "eigenvec"}, {"autovettori", "eigenvec"}, {"diagonalize", "diagonal"}, {"diag", "diagonal"}, {"dotp", "dot"}, {"crossp", "cross"}, {"scalare", "dot"}, {"vettoriale", "cross"}, {"norma", "norm"}, {"angolo", "angle"}, {"proiezione", "proj"}, {"grad", "gradient"}, {"gradiente", "gradient"}, {"nabla", "gradient"}, {"hess", "hessian"}, {"hessiana", "hessian"}, {"jacobiana", "jacobian"}, {"divergence", "diverg"}, {"divergenza", "diverg"}, {"div", "diverg"}, {"rot", "curl"}, {"rotore", "curl"}, {"piano", "tangent"}, {"tangente", "tangent"}, {"critici", "critical"}, {"extrema", "critical"}, {"converges", "converge"}, {"convergenza", "converge"}, {"raggio", "radius"}, {"antilaplace", "ilaplace"}, {"invlaplace", "ilaplace"}, {"fourtrans", "ftransf"}, {"trasformata", "laplace"}};
 struct Table {
     Name all[kNameCount + kCommandCount];
     constexpr Table() : all{} {
@@ -387,6 +401,8 @@ E parseText(const std::string& input, const Names& names, bool* decimal, std::si
     table.names = kTable.all;
     table.count = kNameCount + kCommandCount;
     table.functions = &names.functions;
+    table.aliases = kAliases;
+    table.aliasCount = sizeof kAliases / sizeof kAliases[0];
     table.maxTokens = tokens;
     ParseOptions options;
     options.symbolic = &table;
@@ -753,7 +769,7 @@ struct Drawer {
         NodePtr out = row();
         for (std::size_t i = 0; i < e->args.size(); ++i) {
             if (i) append(*out, token(word));
-            append(*out, e->op == Op::Or && e->args[i]->op == Op::Or ? joined(e->args[i], word) : wrap(e->args[i], 2));   // a o b o c, senza parentesi
+            append(*out, e->op == e->args[i]->op ? joined(e->args[i], word) : wrap(e->args[i], 2));   // a o b o c, a e b e c: senza parentesi
         }
         return out;
     }

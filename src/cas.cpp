@@ -87,6 +87,7 @@ Stop Job::ask() {
         coroutine_->yield();
         if (request_ == Stop::None && clock_ && timeMs_ && static_cast<std::uint32_t>(clock_() - started_) >= timeMs_) request_ = Stop::Time;
     }
+    if (request_ == Stop::None && allowance_ && !--allowance_) return Stop::TooBig;
     return request_;
 }
 
@@ -161,13 +162,15 @@ port::Reply Job::run(const std::string& command, const port::Settings& settings)
     return reply;
 }
 
-port::Reply Job::attempt(const std::string& command, const port::Settings& settings) {
+port::Reply Job::attempt(const std::string& command, const port::Settings& settings, std::uint32_t most) {
     if (g_dirty) {                                    // dopo un arresto: motore nuovo
         port::close();
         g_dirty = false;
     }
     if (!port::isOpen()) port::open(g_config);
+    if (g_job) g_job->allowance_ = most;
     port::Reply reply = port::eval(command.c_str(), settings);
+    if (g_job) g_job->allowance_ = 0;
     if (reply.stop == Stop::None) return reply;
     g_dirty = true;
     if (reply.stop == Stop::Break || reply.stop == Stop::Time) {
@@ -195,7 +198,8 @@ constexpr Command kGiac[] = {
     {G::Product, "product", false, ""}, {G::Solve, "solve", false, ""}, {G::LinSolve, "linsolve", false, ""}, {G::Determinant, "det", false, ""},
     {G::Resultant, "resultant", false, ""}, {G::Coefficients, "symb2poly", false, ""}, {G::Assume, "assume", false, ""}, {G::Purge, "purge", false, ""},
     {G::ExpandLn, "expexpand", false, ""}, {G::Inverse, "inv", false, ""}, {G::Rank, "rank", false, ""}, {G::Desolve, "desolve", false, ""},
-    {G::Real, "re", false, ""}, {G::Imaginary, "im", false, ""}};
+    {G::Real, "re", false, ""}, {G::Imaginary, "im", false, ""},
+    {G::DeterminantMinors, "det_minor", false, ""}, {G::Groebner, "gbasis", true, ",plex"}, {G::Laplace, "laplace", false, ""}, {G::InverseLaplace, "ilaplace", false, ""}};
 const Command& commandOf(G g) {
     for (const Command& c : kGiac) if (c.id == g) return c;
     return kGiac[0];
@@ -223,11 +227,14 @@ std::string commandText(const Command& c, const std::vector<E>& args) {
 }
 } // namespace
 
+// Oltre, una semplificazione facoltativa si lascia perdere: con questo tetto nessun risultato dei test cambia.
+constexpr std::uint32_t OptionalPolls = 60000;
+
 E Machine::attempt(G g, const std::vector<E>& args) {
     const Command& c = commandOf(g);
     port::Settings s = settings;
     s.squareRoots = !c.rationals;
-    const port::Reply r = Job::attempt(commandText(c, args), s);
+    const port::Reply r = Job::attempt(commandText(c, args), s, OptionalPolls);
     return r.ok ? fromGiac(r.text) : nullptr;
 }
 
@@ -338,12 +345,22 @@ Sign Machine::sign(const E& c) {
     return of(t);
 }
 
+namespace {
+bool cosineBelow(const E& e) {
+    std::int64_t n, d;
+    if (e->op == Op::Pow && rational(e->args[1], n, d) && n < 0 && contains(e->args[0], Op::Fn, "cos")) return true;
+    return std::any_of(e->args.begin(), e->args.end(), cosineBelow);
+}
+} // namespace
+
 E Machine::best(const E& original, const std::vector<E>& list_, bool mayShrink) {
     E out;
     for (const E& e : list_) {
         if (!e || !readable(e)) continue;
         if (!settings.complexNumbers && contains(e, Op::Const, "i") && !contains(original, Op::Const, "i")) continue;
         const E t = tidy(e);
+        // una tangente che prima non c'era toglie i punti π/2+kπ (v1.35.0)
+        if (contains(t, Op::Fn, "tan") && !contains(original, Op::Fn, "tan") && !cosineBelow(original)) continue;
         if (out && weight(t) >= weight(out)) continue;
         if (verified(original, t, mayShrink)) out = t;
     }
@@ -407,6 +424,23 @@ void Machine::needs(const E& e, std::vector<Need>& out) {
         if ((f == "asin" || f == "acos") && real) { put(K::NonNegative, sub(num(1), a[0])); put(K::NonNegative, add({a[0], num(1)})); }
         if (f == "acosh" && real) put(K::NonNegative, sub(a[0], num(1)));
         if (f == "atanh") { put(K::Positive, sub(num(1), a[0])); put(K::Positive, add({a[0], num(1)})); }
+    }
+    if (isFn(e, "piecewise")) {
+        // v1.35.0: ln(x) nel tratto x>2 chiede x>0 solo li': la condizione diventa piecewise(…,1), che
+        // fuori dal tratto e' sempre vera
+        for (std::size_t i = 0; i < e->args.size(); ++i) {
+            const bool last = i + 1 == e->args.size() && e->args.size() % 2;
+            if (i % 2 == 0 && !last) continue;
+            std::vector<Need> own;
+            needs(e->args[i], own);
+            for (const Need& n : own) {
+                std::vector<E> a;
+                for (std::size_t k = 0; k < (last ? i : i - 1); k += 2) { a.push_back(e->args[k]); a.push_back(num(1)); }
+                if (last) a.push_back(n.u); else { a.push_back(e->args[i - 1]); a.push_back(n.u); a.push_back(num(1)); }
+                out.push_back({n.kind, fn("piecewise", a)});
+            }
+        }
+        return;
     }
     for (const E& a : e->args) needs(a, out);
 }
@@ -559,6 +593,8 @@ struct Interpreter {
             const auto hold = [&](const E& a) { if (a->op == Op::Var) inner.push_back(a->text); };
             hold(e->args[1]);
             if (e->args[1]->op == Op::List) for (const E& a : e->args[1]->args) hold(a);
+            if (e->text == "limit2") hold(e->args[2]);
+            if (e->text == "int2" || e->text == "int3") for (std::size_t i = 4; i < e->args.size(); i += 3) hold(e->args[i]);
         }
         for (std::size_t i = 0; i < e->args.size(); ++i) args.push_back(expand(e->args[i], inner));
         if (e->op == Op::Fn) {
@@ -678,7 +714,7 @@ struct Interpreter {
         std::vector<E> a;
         for (const E& x : call->args) a.push_back(run(x));
         Assumptions scope{m, {}};
-        if (f != "domain" && !(a.size() == 2 && f == "solve" && a[1]->op == Op::List)) assume(a, scope);
+        if (f != "domain" && f != "system" && !(a.size() == 2 && f == "solve" && a[1]->op == Op::List)) assume(a, scope);
         const auto arg = [&](std::size_t i) -> const E* { return i < a.size() ? &a[i] : nullptr; };
         const auto tooMany = [&](std::size_t n) { if (a.size() > n) throw Failure{"Argument ERROR: " + f + " numero di argomenti errato", call->pos, call->len}; };
         const auto each = [&](const std::function<E(const E&)>& g) -> E {      // anche sui due lati di un'equazione
@@ -694,6 +730,15 @@ struct Interpreter {
                 std::vector<E> list_{tidy(e), m.attempt(G::Simplify, {e}), m.attempt(G::Normal, {e})};
                 if (contains(e, Op::Fn, "sin") || contains(e, Op::Fn, "cos") || contains(e, Op::Fn, "tan")) { list_.push_back(m.attempt(G::TrigCollect, {e})); list_.push_back(m.attempt(G::TrigLinear, {e})); }
                 if (contains(e, Op::Fn, "ln")) list_.push_back(m.attempt(G::LnCollect, {e}));
+                // v1.35.0: (x³−8)/(x²−4) ha un fattore comune: la forma di partenza, anche se corta, non e' semplificata
+                E top, bottom;
+                fraction(list_[0], top, bottom);
+                std::vector<std::string> names;
+                collectVars(bottom, names);
+                if (!names.empty() && std::all_of(names.begin(), names.end(), [&](const std::string& n) { return isPolynomial(top, n) && isPolynomial(bottom, n); })) {
+                    const E g = m.attempt(G::Gcd, {top, bottom});
+                    if (g && contains(g, Op::Var)) { list_.erase(list_.begin()); list_.push_back(m.attempt(G::Factor, {e})); }
+                }
                 const E out = m.best(e, list_);
                 if (!out) throw Refusal{"Risultato non verificato"};
                 m.noteLostConditions(e, out);
@@ -862,6 +907,113 @@ struct Interpreter {
         if (f == "transpose") { tooMany(1); return m.transposed(a[0]); }
         if (f == "rank") { tooMany(1); return m.rank(a[0]); }
         if (f == "eigenval") { tooMany(1); return m.eigenvalues(a[0]); }
+        // ---- v1.35.0: algebra lineare e vettori
+        if (f == "rref") { tooMany(1); return m.rref(a[0]); }
+        if (f == "kernel") { tooMany(1); return m.kernel(a[0]); }
+        if (f == "image") { tooMany(1); return m.image(a[0]); }
+        if (f == "eigenvec") { tooMany(1); return m.eigenvectors(a[0]); }
+        if (f == "diagonal") { tooMany(1); return m.diagonalized(a[0]); }
+        if (f == "charpoly") {
+            if (a.size() > 1 && a[1]->op != Op::Var) throw Failure{"Argument ERROR: serve una variabile", a[1]->pos, a[1]->len};
+            const std::string x = a.size() > 1 ? a[1]->text : containsVar(a[0], "x") ? "t" : "x";
+            const E r = m.characteristic(a[0], x);
+            m.note("det(" + x + "I-M)");
+            return r;
+        }
+        if (f == "norm") { tooMany(1); return m.vectorNorm(m.vectorArgument(a[0])); }
+        if (f == "dot" || f == "cross" || f == "angle" || f == "proj") {
+            if (a.size() != 2) throw Failure{"Argument ERROR: " + f + " vuole due vettori", call->pos, call->len};
+            const auto u = m.vectorArgument(a[0]), v = m.vectorArgument(a[1]);
+            if (u.size() != v.size()) throw Failure{"Dimension ERROR: vettori di dimensioni diverse", call->pos, call->len};
+            return f == "dot" ? m.dotProduct(u, v) : f == "cross" ? m.crossProduct(u, v) : f == "angle" ? m.vectorAngle(u, v) : m.projection(u, v);
+        }
+        // ---- v1.35.0: serie
+        if (f == "converge" || f == "radius") {
+            plain(a[0]);
+            std::vector<std::string> v;
+            collectVars(a[0], v);
+            const auto has = [&](const char* n) { return std::find(v.begin(), v.end(), n) != v.end(); };
+            const std::string k = a.size() > 1 ? variableOf(a[0], &a[1]) : has("k") ? "k" : has("n") ? "n" : variableOf(a[0], nullptr, "k");
+            if (f == "converge") { tooMany(2); return m.converges(a[0], k); }
+            tooMany(3);
+            v.erase(std::remove(v.begin(), v.end(), k), v.end());
+            if (a.size() < 3 && v.size() != 1) throw Failure{"Argument ERROR: radius(a,k,x)", call->pos, call->len};
+            return m.radius(a[0], k, a.size() > 2 ? variableOf(a[0], &a[2]) : v[0]);
+        }
+        if (f == "fourier") {
+            if (a.size() != 4 && a.size() != 1) throw Failure{"Argument ERROR: fourier(f,x,a,b)", call->pos, call->len};
+            plain(a[0]);
+            return m.fourierSeries(a[0], variableOf(a[0], arg(1)), a.size() > 2 ? a[2] : neg(constant("pi")), a.size() > 3 ? a[3] : constant("pi"));
+        }
+        if (f == "laplace" || f == "ilaplace" || f == "ftransf") {
+            tooMany(3); plain(a[0]);
+            const char* const from = f == "ilaplace" ? "s" : f == "laplace" ? "t" : "x";
+            std::vector<std::string> v;
+            collectVars(a[0], v);
+            std::string x = std::find(v.begin(), v.end(), from) != v.end() ? from : "x";
+            if (a.size() > 1 || (!v.empty() && std::find(v.begin(), v.end(), x) == v.end())) x = variableOf(a[0], arg(1));
+            else if (v.empty()) x = from;
+            std::string to = f == "ilaplace" ? "t" : f == "laplace" ? "s" : "w";
+            if (a.size() > 2) { if (a[2]->op != Op::Var) throw Failure{"Argument ERROR: la terza \xC3\xA8 la nuova variabile", a[2]->pos, a[2]->len}; to = a[2]->text; }
+            if (to == x || std::find(v.begin(), v.end(), to) != v.end()) throw Failure{"Argument ERROR: la lettera " + to + " \xC3\xA8 gi\xC3\xA0 usata: " + f + "(f," + x + ",z)", call->pos, call->len};
+            return f == "laplace" ? m.laplace(a[0], x, to) : f == "ilaplace" ? m.inverseLaplace(a[0], x, to) : m.fourierTransform(a[0], x, to);
+        }
+        if (f == "lapsolve") {
+            std::vector<std::string> v;
+            collectVars(a[0], v);
+            std::string y, x;
+            for (const auto& n : v) if (n.back() == '\'') { y = n.substr(0, n.find('\'')); break; }
+            if (y.empty()) throw Failure{"Argument ERROR: lapsolve vuole un'equazione con y'", a[0]->pos, a[0]->len};
+            std::size_t first = 1;
+            if (a.size() > 1 && a[1]->op == Op::Var && (a[1]->text == "x" || a[1]->text == "t")) { x = a[1]->text; first = 2; }
+            if (x.empty()) x = y == "x" || std::find(v.begin(), v.end(), "t") != v.end() ? "t" : "x";
+            return m.laplaceSolve(a[0], x, y, std::vector<E>(a.begin() + static_cast<std::ptrdiff_t>(first), a.end()));
+        }
+        // ---- v1.35.0: piu' variabili
+        const auto vectorArg = [&](const E& e) { return e->op == Op::List ? e->args : std::vector<E>{e}; };
+        if (f == "gradient" || f == "hessian") { tooMany(2); plain(a[0]); const auto v = m.variablesOf(a[0], arg(1)); if (v.empty()) throw Failure{"Argument ERROR: servono le variabili, come {x,y}", call->pos, call->len}; return f == "gradient" ? m.gradient(a[0], v) : m.hessian(a[0], v); }
+        if (f == "jacobian" || f == "diverg" || f == "curl") {
+            tooMany(2);
+            const std::vector<E> field = isMatrix(a[0]) ? m.vectorArgument(a[0]) : vectorArg(a[0]);
+            for (const E& c : field) plain(c);
+            const std::vector<std::string> v = m.variablesOf(a[0], arg(1), f == "jacobian" ? 0 : field.size());
+            if (f == "jacobian") { if (v.empty()) throw Failure{"Argument ERROR: servono le variabili, come {x,y}", call->pos, call->len}; return m.jacobian(field, v); }
+            if (field.size() != v.size() || (f == "curl" && field.size() != 2 && field.size() != 3)) throw Failure{"Dimension ERROR: " + f + " vuole tante componenti quante variabili", call->pos, call->len};
+            return f == "diverg" ? m.divergence(field, v) : m.curl(field, v);
+        }
+        if (f == "tangent") {
+            if (a.size() < 2) throw Failure{"Argument ERROR: tangent(f,{x,y},{a,b})", call->pos, call->len};
+            plain(a[0]);
+            const std::vector<E> at = vectorArg(a.back());
+            const auto v = m.variablesOf(a[0], a.size() > 2 ? &a[1] : nullptr, at.size());
+            if (v.size() != at.size()) throw Failure{"Dimension ERROR: un valore per ogni variabile", call->pos, call->len};
+            return m.tangentPlane(a[0], v, at);
+        }
+        if (f == "limit2") {
+            if (a.size() != 5 || a[1]->op != Op::Var || a[2]->op != Op::Var) throw Failure{"Argument ERROR: limit2(f,x,y,a,b)", call->pos, call->len};
+            plain(a[0]);
+            return m.limitTwo(a[0], a[1]->text, a[2]->text, a[3], a[4]);
+        }
+        if (f == "critical") { tooMany(2); plain(a[0]); return m.criticalPoints(a[0], m.variablesOf(a[0], arg(1), 2)); }
+        if (f == "lagrange") {
+            if (a.size() < 2) throw Failure{"Argument ERROR: lagrange(f,g=0,{x,y})", call->pos, call->len};
+            tooMany(3); plain(a[0]);
+            return m.lagrange(a[0], a[1], m.variablesOf(add({a[0], a[1]->op == Op::Rel ? sub(a[1]->args[0], a[1]->args[1]) : a[1]}), arg(2), 2));
+        }
+        if (f == "int2" || f == "int3") {
+            const std::size_t n = f == "int2" ? 2 : 3;
+            if (a.size() != 1 + 3 * n) throw Failure{f == "int2" ? "Argument ERROR: int2(f,y,c,d,x,a,b): prima l'integrale interno" : "Argument ERROR: int3(f,z,a,b,y,c,d,x,e,g): prima l'integrale interno", call->pos, call->len};
+            plain(a[0]);
+            std::vector<IntegralRange> ranges;
+            for (std::size_t i = 0; i < n; ++i) { const E& x = a[1 + 3 * i]; if (x->op != Op::Var) throw Failure{"Argument ERROR: serve una variabile", x->pos, x->len}; ranges.push_back({x->text, a[2 + 3 * i], a[3 + 3 * i]}); }
+            return m.iterated(a[0], ranges);
+        }
+        if (f == "dsolve" && a.size() > 1 && isRelation(a[0]) && isRelation(a[1])) {       // v1.35.0: due equazioni
+            std::string t;
+            std::vector<E> initial(a.begin() + 2, a.end());
+            if (!initial.empty() && initial.size() != 3 && initial[0]->op == Op::Var) { t = initial[0]->text; initial.erase(initial.begin()); }
+            return m.differentialSystem(a[0], a[1], t, initial);
+        }
         if (f == "dsolve") {
             std::string x, y;
             std::vector<E> initial;
@@ -881,8 +1033,11 @@ struct Interpreter {
         if (f == "croots") { if (a.size() != 2) throw Failure{"Argument ERROR: croots(z,n)", call->pos, call->len}; plain(a[0]); return m.complexRoots(a[0], integerOf(a[1], 1, 12, "indice")); }
         if (f == "study") {
             tooMany(2); plain(a[0]);
+            std::vector<std::string> v;
+            collectVars(a[0], v);
+            if (v.size() > 1 && a.size() == 1 && std::find(v.begin(), v.end(), chosen) == v.end()) { std::sort(v.begin(), v.end()); throw AskVariable{v}; }   // con un parametro la variabile si chiede
             m.study(a[0], variableOf(a[0], arg(1)));
-            throw Message{"Studio di funzione", ""};
+            throw Message{v.size() > 1 ? "Studio di funzione con i casi del parametro" : "Studio di funzione", ""};
         }
         if (f == "domain") { plain(a[0]); return m.domain(a[0], variableOf(a[0], arg(1))); }
         if (f == "approx") {
@@ -1020,25 +1175,72 @@ struct Interpreter {
             for (const E& e : equations) collectVars(e, x);
             // x, y, z per prime: 2x+a=5, x−a=1 da' x e a
             std::stable_sort(x.begin(), x.end(), [](const std::string& p, const std::string& q) { return (p >= "x") != (q >= "x") ? p >= "x" : p >= "x" && p < q; });
+            // v1.35.0: a x+y=1, x+a y=1: piu' lettere che equazioni, le incognite sono x, y, z, t; le altre parametri
+            if (x.size() > equations.size()) {
+                std::vector<std::string> main;
+                for (const auto& n : x) if (n == "x" || n == "y" || n == "z" || n == "t") main.push_back(n);
+                if (!main.empty() && main.size() < x.size()) x = main;
+            }
             if (x.size() > equations.size() && x.size() > 6) throw Failure{"Argument ERROR: indicare le incognite"};
         }
         if (x.empty()) throw Failure{"Argument ERROR: servono le incognite"};
         return x;
     }
-    E linearSystem(const std::vector<E>& equations, const std::vector<E>& given) const { return m.system(equations, unknownsOf(equations, given)); }
+    E linearSystem(const std::vector<E>& equations, const std::vector<E>& given) const {
+        const std::vector<std::string> x = unknownsOf(equations, given);
+        const bool plainEquations = std::all_of(equations.begin(), equations.end(), [](const E& e) { return e->op == Op::Rel && (e->text == "=" || e->text == Approx); });
+        return plainEquations ? m.system(equations, x) : m.mixedSystem(equations, x);
+    }
 
+    // v1.35.0: i comandi il cui procedimento sta in cas_steps_matrix.cpp e seguenti.
+    E explainedMore(const std::string& f, const E& c) {
+        std::vector<E> a;
+        for (const E& x : c->args) a.push_back(run(x));
+        E result;
+        std::string message;
+        std::optional<Message> said;
+        m.explaining = true;
+        try { result = f == "matrix" ? m.matrices(run(c)) : command(fn(f, a)); } catch (const Message& w) { said = w; message = w.text; }
+        const auto notes = m.notes;
+        const auto matrix = [&] { return m.matrixArgument(a[0], false); };
+        if (!m.trail.empty()) { m.details = m.trail; if (said) throw *said; return result; }
+        if (f == "dsolve") m.explain([&](Steps&) { throw NoSteps{}; });
+        if (f == "matrix") m.explain([&](Steps& s) { s.matrixProduct(run(c), result); });
+        if (f == "det") m.explain([&](Steps& s) { s.determinant(matrix(), result); });
+        if (f == "inverse") m.explain([&](Steps& s) { s.inverse(matrix(), result, message); });
+        while (a.size() > 1 && isCondition(a.back())) a.pop_back();
+        if (f == "simplify") { if (isRelation(a[0])) throw Failure{"Argument ERROR: serve un'espressione", c->pos, c->len}; m.explain([&](Steps& s) { s.simplification(a[0], result); }); }
+        if (f == "domain") m.explain([&](Steps& s) { s.domain(a[0], variableOf(a[0], a.size() > 1 ? &a[1] : nullptr), result, message); });
+        if (f == "rref") m.explain([&](Steps& s) { s.reducedForm(matrix(), result); });
+        if (f == "kernel") m.explain([&](Steps& s) { s.nullSpace(matrix(), result, message); });
+        if (f == "image") m.explain([&](Steps& s) { s.columnSpace(matrix(), result); });
+        if (f == "charpoly") m.explain([&](Steps& s) { s.characteristic(matrix(), a.size() > 1 ? a[1]->text : containsVar(a[0], "x") ? "t" : "x", result); });
+        if (f == "eigenvec" || f == "diagonal") m.explain([&](Steps& s) { s.eigen(matrix(), result, message, f == "diagonal"); });
+        if (f == "dot" || f == "cross" || f == "norm" || f == "angle" || f == "proj")
+            m.explain([&](Steps& s) { if (!result) throw NoSteps{}; const auto u = m.vectorArgument(a[0]); s.vectors(f, u, a.size() > 1 ? m.vectorArgument(a[1]) : u, fn(f, a), result); });
+        if (f == "rank") m.explain([&](Steps& s) { s.rank(matrix(), result, notes); });
+        if (said) throw *said;
+        return result;
+    }
     // steps(comando): il risultato e' quello del comando, i passaggi vanno in m.details.
     E explained(const E& call) {
         const E& c = call->args[0];
         const bool relation = isRelation(c), named = c->op == Op::Fn && (isCommandName(c->text) || c->text == "integral" || c->text == "derivative");
-        const std::string f = relation || c->op == Op::List ? "solve" : named ? c->text : "";
+        const bool product = !relation && !named && containsMatrix(c) && !isMatrix(c);
+        const std::string f = product ? "matrix" : relation || c->op == Op::List ? "solve" : named ? c->text : "";
+        static const char* const more[] = {"matrix", "det", "inverse", "rank", "simplify", "domain", "dsolve",
+                                             "rref", "kernel", "image", "charpoly", "eigenvec", "diagonal", "dot", "cross", "norm", "angle", "proj",
+                                             "gradient", "hessian", "jacobian", "diverg", "curl", "tangent", "limit2", "critical", "lagrange", "int2", "int3",
+                                             "converge", "radius", "sum", "fourier", "laplace", "ilaplace", "lapsolve", "ftransf"};   // v1.35.0
+        const bool known = std::any_of(std::begin(more), std::end(more), [&](const char* k) { return f == k; });
+        if (known) return explainedMore(f, c);
         if (f != "factor" && f != "diff" && f != "derivative" && f != "int" && f != "integral" && f != "limit" && f != "solve" && f != "system")
-            throw Failure{"Argument ERROR: steps vuole factor, diff, int, limit, solve, system o un'equazione", c->pos, c->len};
+            throw Failure{"Argument ERROR: steps non vale per questo comando (CATALOG dice quali)", c->pos, c->len};
         std::vector<E> a;
         if (relation) a.push_back(c); else for (const E& x : c->args) a.push_back(run(x));
         if (relation) for (std::size_t i = 1; i < call->args.size(); ++i) a.push_back(call->args[i]);
         const E inner = relation ? fn("solve", a) : fn(f, a);
-        while (a.size() > 1 && isCondition(a.back())) a.pop_back();        // le ipotesi restano in m.conditions
+        while (f != "system" && a.size() > 1 && isCondition(a.back())) a.pop_back();        // le ipotesi restano in m.conditions
         const auto variable = [&](const E& e, std::size_t i) { return variableOf(e, i < a.size() && a[i]->op == Op::Var ? &a[i] : nullptr); };
         E result;
         std::string message;
@@ -1070,7 +1272,14 @@ struct Interpreter {
             std::vector<E> equations, unknowns;
             sorted(a, equations, unknowns);
             const std::vector<std::string> x = unknownsOf(equations, unknowns);
-            m.explain([&](Steps& s) { s.system(equations, x, result, message); });
+            const bool plainEquations = std::all_of(equations.begin(), equations.end(), [](const E& e) { return e->op == Op::Rel && e->text == "="; });
+            const std::vector<Detail> cases = m.details;
+            m.explain([&](Steps& s) {
+                if (!cases.empty()) { s.parametricSystem(equations, x, cases, result, message); return; }
+                if (!plainEquations) { if (x.size() != 1) throw NoSteps{}; s.inequalitySystem(equations, x[0], result, message); return; }
+                try { s.system(equations, x, result, message); }
+                catch (const NoSteps&) { s.out.clear(); s.nonlinearSystem(equations, x, result, message); }
+            });
         } else {
             const E eq = isRelation(a[0]) ? a[0] : rel("=", a[0], num(0));
             const std::string x = variable(eq, 1);

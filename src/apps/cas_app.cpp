@@ -37,7 +37,17 @@ const Command kSolve[] = {
     {"dsolve  differenziale", "dsolve(", false}};
 const Command kMatrix[] = {
     {"[2\xC3\x97" "2]  matrice", "@matrix2", false}, {"[3\xC3\x97" "3]  matrice", "@matrix3", false}, {"det  determinante", "det(", true}, {"inverse  inversa", "inverse(", true}, {"transpose  trasposta", "transpose(", true},
-    {"rank  rango", "rank(", true}, {"eigenval  autovalori", "eigenval(", true}, {"cexpand  a+bi", "cexpand(", true}, {"polar  forma polare", "polar(", true}, {"croots  radici n-esime", "croots(", false}};
+    {"rank  rango", "rank(", true}, {"eigenval  autovalori", "eigenval(", true}, {"cexpand  a+bi", "cexpand(", true}, {"polar  forma polare", "polar(", true}, {"croots  radici n-esime", "croots(", false},
+    {"rref  ridotta a scalini", "rref(", true}, {"kernel  nucleo", "kernel(", true}, {"image  immagine", "image(", true}, {"charpoly  polin. caratt.", "charpoly(", true},
+    {"eigenvec  autovettori", "eigenvec(", true}, {"diagonal  diagonalizza", "diagonal(", true}, {"dot  prodotto scalare", "dot(", false}, {"cross  prod. vettoriale", "cross(", false},
+    {"norm  norma", "norm(", true}, {"angle  angolo", "angle(", false}, {"proj  proiezione", "proj(", false}};
+const Command kMulti[] = {                                    // v1.35.0
+    {"gradient  gradiente", "gradient(", true}, {"hessian  hessiana", "hessian(", true}, {"jacobian  jacobiana", "jacobian(", true}, {"diverg  divergenza", "diverg(", true}, {"curl  rotore", "curl(", true},
+    {"tangent  piano tangente", "tangent(", false}, {"limit2  limite in 2 var.", "limit2(", false}, {"critical  punti critici", "critical(", true}, {"lagrange  con un vincolo", "lagrange(", false},
+    {"int2  integrale doppio", "int2(", false}, {"int3  integrale triplo", "int3(", false}};
+const Command kSeries[] = {
+    {"converge  carattere", "converge(", true}, {"radius  serie di potenze", "radius(", true}, {"sum(f,k,a,\xE2\x88\x9E)  somma", "sum(", false}, {"fourier  serie Fourier", "fourier(", true},
+    {"laplace  trasformata", "laplace(", true}, {"ilaplace  inversa", "ilaplace(", true}, {"lapsolve  eq. diff.", "lapsolve(", false}, {"ftransf  tr. di Fourier", "ftransf(", true}};
 const Command kStudy[] = {{"study  studio di f(x)", "study(", true}, {"steps  passaggi", "steps(", true}};
 const char* const kMath[] = {"\xE2\x96\xA1/\xE2\x96\xA1  frazione", "\xE2\x88\x9A\xE2\x96\xA1  radice", "\xE2\x81\xBF\xE2\x88\x9A\xE2\x96\xA1  radice n-esima", "\xE2\x96\xA1^\xE2\x96\xA1  potenza",
                              "|\xE2\x96\xA1|  valore assoluto", "e^\xE2\x96\xA1", "ln(", "\xCF\x80", "\xE2\x88\x9E  infinito", "=", "\xE2\x89\xA4", "\xE2\x89\xA5", "\xE2\x89\xA0", "\xE2\x86\x92  memorizza", "Ans",
@@ -422,6 +432,8 @@ void action(Context& ctx, V& v, int a) {
         break;
     }
     case ActMatrix: menu(v, kMatrix, std::size(kMatrix), "MAT/CPLX", MenuMatrix); break;
+    case ActMulti: menu(v, kMulti, std::size(kMulti), "MULTI", MenuMulti); break;
+    case ActSeries: menu(v, kSeries, std::size(kSeries), "SERIES", MenuSeries); break;
     case ActStudy:
         // sulla riga scelta che ha gia' delle voci: si riaprono
         if (v.selected >= 0 && openDetail(ctx, v, v.selected)) { refreshBar(v); break; }
@@ -511,6 +523,8 @@ void chosen(Context& ctx, V& v, int tag, int i) {
     }
     if (tag == MenuMatrixIn && k < v.matrices.size()) { v.selected = -1; ed.insertText(cas::importMatrix(ctx.ws.matrices.mat[static_cast<std::size_t>(v.matrices[k] - 'A')])); }
     if (tag == MenuMatrix) applyCommand(ctx, v, kMatrix[k]);
+    if (tag == MenuMulti) applyCommand(ctx, v, kMulti[k]);
+    if (tag == MenuSeries) applyCommand(ctx, v, kSeries[k]);
     if (tag == MenuStudy) applyCommand(ctx, v, kStudy[k]);
     if (tag == MenuCopy && k < v.values.size()) copyText(ctx, v.values[k]);
     if (tag == MenuRecall && k < v.letters.size()) recall(ctx, v, v.letters[k]);
