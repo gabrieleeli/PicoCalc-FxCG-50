@@ -122,7 +122,12 @@ void study(std::unique_ptr<Rig>& h) {
     if (h->error()) std::fprintf(stderr, "  %s %s\n", h->errorTitle().c_str(), h->errorDetail().c_str());
     h->key(pk::F1); CHECK(P(*h).screen == "plot"); h->key(pk::F6); CHECK(toast(*h).find("tratti") != std::string::npos);
     h->key(EXIT); h->key(EXIT);
-    calc(*h, "study(a x)"); CHECK(h->error()); h->closeError();
+    // v1.35.0: con un parametro chiede la variabile e mostra i casi; con due e' un errore
+    calc(*h, "study(a x)"); CHECK(P(*h).menu && !h->error());
+    h->key(pk::Down); h->key(EXE); finish(*h);
+    CHECK(P(*h).screen == "detail" && last(*h).variable == "x" && last(*h).result.details.size() > 20 && last(*h).result.plot.function.empty());
+    h->key(EXIT);
+    calc(*h, "study(a x+b,x)"); CHECK(h->error()); h->closeError();
 }
 void steps(Rig& r) {
     SECTION("CA-53: STEPS dai tasti: ultima riga, riga scelta, Ans, rifiuto");
