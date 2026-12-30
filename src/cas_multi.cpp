@@ -153,7 +153,7 @@ int steady(const E& d, const Env& base) {
     double lo = 1e300, hi = -1e300;
     Env e = base;
     e.angle = AngleUnit::Radian;
-    for (int i = 0; i < 1440; ++i) { e.set("t", 2 * Pi * (i + 0.3137) / 1440); const Value v = evaluate(d, e); if (!v.ok()) return 0; lo = std::min(lo, v.real()); hi = std::max(hi, v.real()); }
+    for (int i = 0; i < 1440; ++i) { if (i % 128 == 0) Job::checkpoint(); e.set("t", 2 * Pi * (i + 0.3137) / 1440); const Value v = evaluate(d, e); if (!v.ok()) return 0; lo = std::min(lo, v.real()); hi = std::max(hi, v.real()); }
     const double size = std::max(std::abs(lo), std::abs(hi));
     return lo > 1e-3 * size ? 1 : hi < -1e-3 * size ? -1 : 0;
 }
@@ -520,6 +520,7 @@ E Machine::lagrange(const E& f, const E& constraint, const std::vector<std::stri
     for (const auto& x : v) closed = closed && isPolynomial(g, x);
     if (closed)
         for (int i = 0; i < 720 && closed; ++i) {
+            if (i % 64 == 0) Job::checkpoint();
             double before = 0, sign_ = 0;
             for (double r : {1e3, 1e5}) {
                 Env e = env;

@@ -199,7 +199,7 @@ E Machine::converges(const E& term, const std::string& k) {
     double s[3] = {0, 0, 0}, sum_ = 0;
     bool ok = true;
     Env e = env;
-    for (int i = 1, q = 0; i <= 800 && ok; ++i) { e.set(k, i + 2); const Value v = evaluate(term, e); if (v.ok()) sum_ += v.real(); else if (!v.tiny && i > 1 && v.state == Value::State::Undefined) ok = false; if (i == 200 << q) s[q++] = sum_; }
+    for (int i = 1, q = 0; i <= 800 && ok; ++i) { if (i % 64 == 0) Job::checkpoint(); e.set(k, i + 2); const Value v = evaluate(term, e); if (v.ok()) sum_ += v.real(); else if (!v.tiny && i > 1 && v.state == Value::State::Undefined) ok = false; if (i == 200 << q) s[q++] = sum_; }
     if (ok && std::isfinite(sum_) && c > 0 && std::abs(s[2] - s[1]) > 1.05 * std::abs(s[1] - s[0]) + 1e-6 * (1 + std::abs(s[2])) + 0.05) throw kUnverified;
     note(why);
     if (c > 0) {
@@ -295,7 +295,7 @@ E Machine::powerSum(const E& term, const std::string& k, const E& from, const st
         Env e = env;
         e.set(x, v);
         double s = 0, last = 1;
-        for (int i = 0; i < 900; ++i) { e.set(k, *start + i); const Value t = evaluate(term, e); if (!t.ok()) { if (i > 15 && std::abs(last) < 1e-12) break; if (t.tiny) continue; return false; } last = t.real(); s += last; if (i > 40 && std::abs(last) < 1e-18) break; }
+        for (int i = 0; i < 900; ++i) { if (i % 64 == 0) Job::checkpoint(); e.set(k, *start + i); const Value t = evaluate(term, e); if (!t.ok()) { if (i > 15 && std::abs(last) < 1e-12) break; if (t.tiny) continue; return false; } last = t.real(); s += last; if (i > 40 && std::abs(last) < 1e-18) break; }
         out = s;
         return std::abs(last) < 1e-12;
     };
@@ -470,7 +470,7 @@ E Machine::fourierSeries(const E& f, const std::string& x, const E& a, const E& 
             if (near_ || !want.ok()) continue;
             double s = 0;
             for (std::size_t i = 0; i + (body.empty() ? 0 : 1) < t.size(); ++i) s += evaluate(t[i], e).real();
-            for (int i = first; i <= 400 && !body.empty(); ++i) { e.set(n, i); const Value v = evaluate(add(body), e); if (!v.ok()) throw kUnverified; s += v.real(); }
+            for (int i = first; i <= 400 && !body.empty(); ++i) { if (i % 32 == 0) Job::checkpoint(); e.set(n, i); const Value v = evaluate(add(body), e); if (!v.ok()) throw kUnverified; s += v.real(); }
             if (std::abs(s - want.real()) > 0.03 * (1 + std::abs(want.real())) * (1 + std::abs(*v0))) throw kUnverified;
         }
     }

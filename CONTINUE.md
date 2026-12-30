@@ -2,8 +2,9 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
-> **v1.35.0 IN CORSO — «CAS completo», solo sulla Pimoroni Pico Plus 2 W.** Branch
-> `claude/hopeful-noether-rvgjho`; stato in §2.0c.
+> **v1.35.0 FATTA — «CAS completo», solo sulla Pimoroni Pico Plus 2 W.** Branch
+> `claude/hopeful-noether-rvgjho`, PR aperta verso `main`: **unione e tag li decide il
+> proprietario**. Stato in §2.0c. **Manca la misura dei tempi sulla scheda** (HW-651).
 >
 > **v1.34.0 FATTA — modalità CAS, fase B (da Base ad Available), solo sulla Pimoroni Pico
 > Plus 2 W.** Branch `claude/optimistic-thompson-f7kczy`, **unita in `main` con la PR #20**
@@ -162,7 +163,7 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.32.0 | **Distribution** (cap. 18 della guida 3.60) alla parità → Available | **fatta** (PR #18 unita, `6629ac2`; tag `v1.32.0` pubblicato) |
 | v1.33.0 | **CAS**, fase A: calcolo simbolico con Giac → **Base** | **fatta** (PR #19 unita, `b017130`; tag `v1.33.0` pubblicato); tempi sulla scheda da misurare |
 | v1.34.0 | **CAS**, fase B: STUDY, STEPS, matrici, equazioni differenziali, sistemi non lineari, complessi, CATALOG, eActivity, Python, collegamenti con le altre modalità → Available | **fatta** (PR #20 unita, `7418488`); tempi sulla scheda da misurare |
-| v1.35.0 | **CAS completo**: correzioni, passaggi, parte universitaria | in corso (§2.0c) |
+| v1.35.0 | **CAS completo**: correzioni, passaggi, parte universitaria | **fatta** (§2.0c), PR da unire; tempi sulla scheda da misurare |
 | v1.36.0 | chiusura: revisione completa e recap | proposta in `docs/ROADMAP.md`, da confermare |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
@@ -498,7 +499,7 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.0c Stato del branch `claude/hopeful-noether-rvgjho` (v1.35.0 in corso) — «CAS completo»
+### 2.0c Stato del branch `claude/hopeful-noether-rvgjho` (v1.35.0 fatta, PR da unire) — «CAS completo»
 
 Obiettivo: 14 punti della richiesta del proprietario, voci CA-67…CA-96 in
 `docs/reports/ANALISI_FONTI_v1.35.0.md` (scritta prima del codice). Base `main` = `7418488`
@@ -521,6 +522,23 @@ Obiettivo: 14 punti della richiesta del proprietario, voci CA-67…CA-96 in
 | 12 | sistemi polinomiali con 3 o più equazioni (CA-88): `src/cas_polysystem.cpp` (sostituzione, fattori, base di Groebner, Newton per le mancanti); corretto un «Infinite soluzioni» falso di `system(x^2*y=1,x*y^2=1)` | fatto |
 | 13 | serie (CA-89…CA-91): `converge`, `radius`, `sum` con una lettera, `fourier`: `src/cas_series.cpp`; `cas_series_test` | fatto |
 | 14 | trasformate (CA-92…CA-94): `laplace`, `ilaplace`, `lapsolve`, `ftransf`: `src/cas_transform.cpp`, tabella nostra (Giac dà laplace(√t)=0), `Machine::segments` per i tratti; `dsolve` con un secondo membro a tratti e condizioni in 0 passa da qui; `cas_transform_test` | fatto |
+| CA-95, CA-96 | passaggi dei comandi nuovi; menu MULTI e SERIES, CATALOG, Python, Program, DIAG N1…N15; foglio della v1.34.0 uguale (`tests/fixtures/cas_v1_34_0.inc`) | fatto |
+| cancello | rapporto `docs/reports/SVILUPPO_v1.35.0.md` §7; collaudo `docs/HARDWARE_TEST_v1.35.0.md` (HW-651…HW-675) | fatto |
+
+**Che cosa resta**: la prova sulla scheda (nessuna fatta), l'unione della PR e il tag. Poi la
+v1.36.0 (§2.0fin).
+
+Da sapere per chi riprende:
+
+- Un comando nuovo si aggiunge in `kCommands` (`src/cas_convert.cpp`, `attached`), nel dispaccio e in
+  `more[]` di `src/cas.cpp`, in `src/cas_help.cpp`, nei menu di `src/apps/cas_app.cpp` e in
+  `src/python_modules/cas.py` (poi `tools/python_modules.py`). `cas_b_test` e `cas_flow_b_test` lo
+  pretendono.
+- `Machine::attempt` ha un tetto (`OptionalPolls`): serve ai passaggi facoltativi di Giac che non
+  finiscono. `Machine::ask` non lo ha.
+- Un file nuovo va in `cmake/fxai_sources.cmake`, un header nuovo anche in `src/app_registry.cpp`.
+- La pila su ARM si prova con le suite compilate per ARM Linux (§7 del rapporto): sul PC i numeri
+  sono altri.
 
 ### 2.0b Stato del branch `claude/optimistic-thompson-f7kczy` (v1.34.0 fatta) — CAS, fase B
 

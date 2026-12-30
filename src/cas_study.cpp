@@ -457,6 +457,7 @@ struct Study {
         const E out = logical(Op::Or, parts);
         // con k tra −8 e 8 l'insieme deve dare il segno di g
         for (int i = 0; i < 240; ++i) {
+            if (i % 16 == 0) Job::checkpoint();
             const double v = from + (to - from) * (i + 0.377) / 240;
             const Value y = value(g, v);
             if (!y.ok() || std::abs(y.real()) <= 1e-9) continue;
@@ -958,7 +959,7 @@ struct Study {
         else if (lo > hi) { lo = -5; hi = 5; }
         else { const double pad = std::max(2.0, (hi - lo) * 0.8); lo -= pad; hi += pad; if (lo > 0 && lo < 0.5 * hi) lo = -0.1 * hi; if (hi < 0 && hi > 0.5 * lo) hi = -0.1 * lo; }
         std::vector<double> y;
-        for (int i = 0; i <= 240; ++i) { const Value v = value(f, lo + (hi - lo) * i / 240); if (v.ok()) y.push_back(v.real()); }
+        for (int i = 0; i <= 240; ++i) { if (i % 64 == 0) Job::checkpoint(); const Value v = value(f, lo + (hi - lo) * i / 240); if (v.ok()) y.push_back(v.real()); }
         double bottom = Inf, top = -Inf;
         for (const auto& k : p.marks) { bottom = std::min(bottom, k.y); top = std::max(top, k.y); }
         for (const auto& l : p.lines) if (l.m == 0) { bottom = std::min(bottom, l.q); top = std::max(top, l.q); }
