@@ -54,6 +54,15 @@ public:
     void inequalitySystem(const std::vector<E>& relations, const std::string& x, const E& result, const std::string& message);
     void nonlinearSystem(const std::vector<E>& equations, const std::vector<std::string>& unknowns, const E& result, const std::string& message);
 
+    // ---- v1.35.0: cas_steps_linear.cpp
+    void reducedForm(const E& matrix, const E& result);
+    void nullSpace(const E& matrix, const E& result, const std::string& message);
+    void columnSpace(const E& matrix, const E& result);
+    void characteristic(const E& matrix, const std::string& x, const E& result);
+    void eigen(const E& matrix, const E& result, const std::string& message, bool diagonal);
+    void vectors(const std::string& f, const std::vector<E>& a, const std::vector<E>& b, const E& call, const E& result);
+    void parametricSystem(const std::vector<E>& equations, const std::vector<std::string>& unknowns, const std::vector<Detail>& cases, const E& result, const std::string& message);
+
     // ---- controlli: lanciano NoSteps se una riga non e' vera
     void checkEqual(const E& result);                                                // espressioni con lo stesso valore
     void checkPrimitives(const E& f, const std::string& x, const std::vector<std::pair<std::string, E>>& changes);   // t = φ(x)

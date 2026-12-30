@@ -515,6 +515,8 @@ Obiettivo: 14 punti della richiesta del proprietario, voci CA-67…CA-96 in
 | 6 | studio di funzioni miste (CA-72): `src/cas_waves.cpp` (`Machine::wave` f=Q·R, limiti, zeri «k≠0»); `Study::mixed`: e^(ax)·Q esatto, altrimenti segno esatto e resto numerico in [-nT,nT] scritto; `tools/cas_reference.py` con 61 casi nuovi per la parte 1 (484 in tutto) | fatto |
 | 7 | passaggi (CA-73…CA-76): `src/cas_steps_matrix.cpp`, `src/cas_steps_more.cpp`; per `dsolve` i passaggi sono `Machine::trail`, scritti dal metodo stesso; giudici a parte in `tests/cas_steps_judge2.hpp`; 106 esercizi nuovi | fatto |
 | 8 | `dsolve` (CA-77, CA-78): `src/cas_ode.cpp` (omogenee, Bernoulli, esatte, Eulero, variazione delle costanti, sistemi 2×2); `cas_ode_test`: 78 equazioni con i passaggi, 19 sistemi | fatto |
+| 9 | matrici (CA-79, CA-80, CA-81): `src/cas_linear.cpp`, passaggi in `src/cas_steps_linear.cpp`; sistemi lineari con un parametro discussi per casi; corretto `solve((x-1)^3=0)` che aggiungeva 1.0000005; `cas_linear_test` | fatto |
+| 10 | vettori (CA-82): `dot cross norm angle proj`, scritti `{1,2,3}` o `[[1,2,3]]`; `cas_linear_test` | fatto |
 
 ### 2.0b Stato del branch `claude/optimistic-thompson-f7kczy` (v1.34.0 fatta) — CAS, fase B
 

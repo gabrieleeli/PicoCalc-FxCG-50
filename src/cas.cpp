@@ -899,6 +899,26 @@ struct Interpreter {
         if (f == "transpose") { tooMany(1); return m.transposed(a[0]); }
         if (f == "rank") { tooMany(1); return m.rank(a[0]); }
         if (f == "eigenval") { tooMany(1); return m.eigenvalues(a[0]); }
+        // ---- v1.35.0: algebra lineare e vettori
+        if (f == "rref") { tooMany(1); return m.rref(a[0]); }
+        if (f == "kernel") { tooMany(1); return m.kernel(a[0]); }
+        if (f == "image") { tooMany(1); return m.image(a[0]); }
+        if (f == "eigenvec") { tooMany(1); return m.eigenvectors(a[0]); }
+        if (f == "diagonal") { tooMany(1); return m.diagonalized(a[0]); }
+        if (f == "charpoly") {
+            if (a.size() > 1 && a[1]->op != Op::Var) throw Failure{"Argument ERROR: serve una variabile", a[1]->pos, a[1]->len};
+            const std::string x = a.size() > 1 ? a[1]->text : containsVar(a[0], "x") ? "t" : "x";
+            const E r = m.characteristic(a[0], x);
+            m.note("det(" + x + "I-M)");
+            return r;
+        }
+        if (f == "norm") { tooMany(1); return m.vectorNorm(m.vectorArgument(a[0])); }
+        if (f == "dot" || f == "cross" || f == "angle" || f == "proj") {
+            if (a.size() != 2) throw Failure{"Argument ERROR: " + f + " vuole due vettori", call->pos, call->len};
+            const auto u = m.vectorArgument(a[0]), v = m.vectorArgument(a[1]);
+            if (u.size() != v.size()) throw Failure{"Dimension ERROR: vettori di dimensioni diverse", call->pos, call->len};
+            return f == "dot" ? m.dotProduct(u, v) : f == "cross" ? m.crossProduct(u, v) : f == "angle" ? m.vectorAngle(u, v) : m.projection(u, v);
+        }
         if (f == "dsolve" && a.size() > 1 && isRelation(a[0]) && isRelation(a[1])) {       // v1.35.0: due equazioni
             std::string t;
             std::vector<E> initial(a.begin() + 2, a.end());
@@ -1066,6 +1086,12 @@ struct Interpreter {
             for (const E& e : equations) collectVars(e, x);
             // x, y, z per prime: 2x+a=5, x−a=1 da' x e a
             std::stable_sort(x.begin(), x.end(), [](const std::string& p, const std::string& q) { return (p >= "x") != (q >= "x") ? p >= "x" : p >= "x" && p < q; });
+            // v1.35.0: a x+y=1, x+a y=1: piu' lettere che equazioni, le incognite sono x, y, z, t; le altre parametri
+            if (x.size() > equations.size()) {
+                std::vector<std::string> main;
+                for (const auto& n : x) if (n == "x" || n == "y" || n == "z" || n == "t") main.push_back(n);
+                if (!main.empty() && main.size() < x.size()) x = main;
+            }
             if (x.size() > equations.size() && x.size() > 6) throw Failure{"Argument ERROR: indicare le incognite"};
         }
         if (x.empty()) throw Failure{"Argument ERROR: servono le incognite"};
@@ -1096,6 +1122,13 @@ struct Interpreter {
         while (a.size() > 1 && isCondition(a.back())) a.pop_back();
         if (f == "simplify") { if (isRelation(a[0])) throw Failure{"Argument ERROR: serve un'espressione", c->pos, c->len}; m.explain([&](Steps& s) { s.simplification(a[0], result); }); }
         if (f == "domain") m.explain([&](Steps& s) { s.domain(a[0], variableOf(a[0], a.size() > 1 ? &a[1] : nullptr), result, message); });
+        if (f == "rref") m.explain([&](Steps& s) { s.reducedForm(matrix(), result); });
+        if (f == "kernel") m.explain([&](Steps& s) { s.nullSpace(matrix(), result, message); });
+        if (f == "image") m.explain([&](Steps& s) { s.columnSpace(matrix(), result); });
+        if (f == "charpoly") m.explain([&](Steps& s) { s.characteristic(matrix(), a.size() > 1 ? a[1]->text : containsVar(a[0], "x") ? "t" : "x", result); });
+        if (f == "eigenvec" || f == "diagonal") m.explain([&](Steps& s) { s.eigen(matrix(), result, message, f == "diagonal"); });
+        if (f == "dot" || f == "cross" || f == "norm" || f == "angle" || f == "proj")
+            m.explain([&](Steps& s) { if (!result) throw NoSteps{}; const auto u = m.vectorArgument(a[0]); s.vectors(f, u, a.size() > 1 ? m.vectorArgument(a[1]) : u, fn(f, a), result); });
         if (f == "rank") m.explain([&](Steps& s) { s.rank(matrix(), result, notes); });
         if (said) throw *said;
         return result;
@@ -1106,7 +1139,8 @@ struct Interpreter {
         const bool relation = isRelation(c), named = c->op == Op::Fn && (isCommandName(c->text) || c->text == "integral" || c->text == "derivative");
         const bool product = !relation && !named && containsMatrix(c) && !isMatrix(c);
         const std::string f = product ? "matrix" : relation || c->op == Op::List ? "solve" : named ? c->text : "";
-        static const char* const more[] = {"matrix", "det", "inverse", "rank", "simplify", "domain", "dsolve"};                // v1.35.0
+        static const char* const more[] = {"matrix", "det", "inverse", "rank", "simplify", "domain", "dsolve",
+                                             "rref", "kernel", "image", "charpoly", "eigenvec", "diagonal", "dot", "cross", "norm", "angle", "proj"};                // v1.35.0
         const bool known = std::any_of(std::begin(more), std::end(more), [&](const char* k) { return f == k; });
         if (known) return explainedMore(f, c);
         if (f != "factor" && f != "diff" && f != "derivative" && f != "int" && f != "integral" && f != "limit" && f != "solve" && f != "system")
@@ -1148,7 +1182,9 @@ struct Interpreter {
             sorted(a, equations, unknowns);
             const std::vector<std::string> x = unknownsOf(equations, unknowns);
             const bool plainEquations = std::all_of(equations.begin(), equations.end(), [](const E& e) { return e->op == Op::Rel && e->text == "="; });
+            const std::vector<Detail> cases = m.details;
             m.explain([&](Steps& s) {
+                if (!cases.empty()) { s.parametricSystem(equations, x, cases, result, message); return; }
                 if (!plainEquations) { if (x.size() != 1) throw NoSteps{}; s.inequalitySystem(equations, x[0], result, message); return; }
                 try { s.system(equations, x, result, message); }
                 catch (const NoSteps&) { s.out.clear(); s.nonlinearSystem(equations, x, result, message); }

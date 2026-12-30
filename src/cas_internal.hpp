@@ -51,6 +51,15 @@ struct Roots {
     E region;                          // |x|+|x−2| = 2: un intervallo intero di soluzioni
 };
 
+// v1.35.0 (CA-80): un autovalore con la base del suo spazio
+struct EigenSpace {
+    E value;
+    double at{0};
+    bool approximate{false};
+    int algebraic{0};                      // molteplicita'; quella geometrica e' vectors.size()
+    std::vector<std::vector<E>> vectors;
+    std::vector<E> guards;                 // espressioni con lettere supposte diverse da zero
+};
 // v1.35.0 (CA-72): f = Q·R, Q periodica (solo seni, coseni e tangenti di x), R senza funzioni periodiche.
 struct Wave { E Q, R, T; E rate; };        // rate: R = c·e^(rate·x+b); nullptr se non e' cosi'
 
@@ -116,6 +125,26 @@ public:
     E transposed(const E& m);
     E rank(const E& m);                               // con i valori del parametro in cui cala, nelle note
     E eigenvalues(const E& m);
+    // ---- v1.35.0: cas_linear.cpp
+    E rowReduced(const E& matrix, std::vector<std::size_t>& pivots, std::vector<E>& guards);
+    void noteGuards(const std::vector<E>& guards);
+    E rref(const E& m);
+    std::vector<std::vector<E>> nullBasis(const E& m, std::vector<E>& guards);
+    void noteRanks(const E& m, bool kernel_);
+    E kernel(const E& m);
+    E image(const E& m);
+    E characteristic(const E& m, const std::string& x);
+    std::vector<EigenSpace> eigenSpaces(const E& m, int& missing);      // missing: autovalori complessi non mostrati
+    E eigenvectors(const E& m);
+    E diagonalized(const E& m);
+    std::vector<E> vectorArgument(const E& e);
+    E dotProduct(const std::vector<E>& a, const std::vector<E>& b);
+    E crossProduct(const std::vector<E>& a, const std::vector<E>& b);
+    E vectorNorm(const std::vector<E>& a);
+    E vectorAngle(const std::vector<E>& a, const std::vector<E>& b);
+    E projection(const std::vector<E>& a, const std::vector<E>& b);
+    std::vector<Root> rankDrops(const E& matrix, const std::string& p);
+    void parametricSystem(const std::vector<E>& equations, const std::vector<E>& f, const std::vector<std::string>& unknowns, const std::string& p, const E& generic, bool free_);
     E nonlinear(const std::vector<E>& equations, const std::vector<std::string>& unknowns);
     E differential(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial);
     E basicDifferential(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial);

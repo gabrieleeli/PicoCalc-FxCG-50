@@ -489,6 +489,21 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
     if (out.restricted.empty()) out.list.erase(std::remove_if(out.list.begin(), out.list.end(), [&](const Root& s) { return !s.family && !s.approximate && inFamily(s.at); }), out.list.end());
     const bool families = std::any_of(out.list.begin(), out.list.end(), [](const Root& r) { return r.family; });
     std::vector<double> missing;
+    // Uno zero multiplo esatto: le radici calcolate gli stanno intorno a meno di ε^(1/m), e non sono altre
+    // soluzioni (v1.35.0: (x−1)³ dava anche 1.0000005).
+    if (complete) {
+        for (const Root& s : out.list) {
+            if (s.family || s.approximate) continue;
+            int multiplicity = 0;
+            E d = f;
+            while (multiplicity < 12) { if (sign(substitute(d, x, s.value)) != Sign::Zero) break; ++multiplicity; d = ask(G::Diff, {d, var(x)}); if (!d) break; }
+            if (multiplicity < 2) continue;
+            const double radius = 4 * std::pow(1e-14, 1.0 / multiplicity) * std::max(1.0, std::abs(s.at));
+            int around = 0;
+            for (double r : found) around += std::abs(r - s.at) <= radius;
+            if (around <= multiplicity) found.erase(std::remove_if(found.begin(), found.end(), [&](double r) { return std::abs(r - s.at) <= radius; }), found.end());
+        }
+    }
     for (double r : found) {
         if (inFamily(r)) continue;
         bool have = false;
@@ -1110,6 +1125,7 @@ E Machine::system(const std::vector<E>& equations, std::vector<std::string> unkn
     const std::size_t r = rank(n), full = rank(n + 1);
     if (r < full) {
         if (!parameters.empty()) note("per valori generici dei parametri");
+        if (parameters.size() == 1) { try { parametricSystem(equations, f, unknowns, parameters[0], nullptr, false); } catch (const Refusal&) {} }
         throw Message{"Sistema impossibile", ""};
     }
     std::vector<E> eqs, vars;
@@ -1157,7 +1173,9 @@ E Machine::system(const std::vector<E>& equations, std::vector<std::string> unkn
         noteParameters(inv(det), "");
     } else if (!parameters.empty()) note("per valori generici dei parametri");
     if (out.empty()) throw Message{"Infinite soluzioni", ""};
-    return logical(Op::And, std::move(out));
+    const E answer_ = logical(Op::And, std::move(out));
+    if (parameters.size() == 1) { try { parametricSystem(equations, f, unknowns, parameters[0], answer_, open > 0); } catch (const Refusal&) {} }
+    return answer_;
 }
 
 } // namespace fx::cas

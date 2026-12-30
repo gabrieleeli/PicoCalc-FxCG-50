@@ -3,6 +3,7 @@
 // parametro in intervalli e punti; in un intervallo la risposta ha una sola forma, e due vicini con la
 // stessa forma si uniscono.
 #include "cas_internal.hpp"
+#include <numeric>
 
 namespace fx::cas {
 
