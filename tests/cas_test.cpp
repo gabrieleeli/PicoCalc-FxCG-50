@@ -393,7 +393,7 @@ void equations() {
     form("CA-42", "solve(x^3-3x+1>0)", "-1.879385242<x and x<0.3472963553 or x>1.532088886", "estremi \xE2\x89\x88");
     says("CA-42", "solve(x^2+1>0)", "Vera per ogni x reale");
     says("CA-42", "solve(x^2+1<0)", "Nessuna soluzione reale");
-    says("CA-42", "solve(a*x>1,x)", "Disequazione con parametri: non disponibile", Refused);
+    form("CA-42", "solve(a*x>1,x)", "a>0 and x>1/a or a<0 and x<1/a", "nessuna soluzione per a=0");   // v1.35.0 (CA-70): prima era rifiutata
     // CA-43
     form("CA-43", "domain(sqrt(x-1)/(x-2))", "1\xE2\x89\xA4x and x<2 or x>2");
     form("CA-43", "domain(ln(x^2-4))", "x<-2 or x>2");

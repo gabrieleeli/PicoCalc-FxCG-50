@@ -85,6 +85,8 @@ public:
     Roots solve(const E& lhs, const E& rhs, const std::string& x);
     E solutionSet(Roots roots, const std::string& x);
     E inequality(const E& relation, const std::string& x);
+    E parametricInequality(const E& relation, const std::string& x);     // v1.35.0: i casi vanno in details (cas_param.cpp)
+    E parametricLinear(const E& relation, const std::string& x, const E& joined);
     E domain(const E& f, const std::string& x);
     E system(const std::vector<E>& equations, std::vector<std::string> unknowns);
     E mixedSystem(const std::vector<E>& relations, const std::vector<std::string>& unknowns);   // v1.35.0: con disequazioni (cas_more.cpp)

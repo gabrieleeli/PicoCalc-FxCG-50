@@ -106,7 +106,7 @@ void drawDetail(Context& ctx, V& v, gfx::Canvas& c) {
     const cas::Result* r = detailResult(ctx, v);
     char head[64];
     const bool study = r && !r->details.empty() && r->details[0].link == Link::Item;
-    std::snprintf(head, sizeof head, "%s  %d/%d", study ? "Studio di funzione" : "Passaggi", v.focus + 1, static_cast<int>(v.blocks.size()));
+    std::snprintf(head, sizeof head, "%s  %d/%d", study ? r->details[0].title == "Funzione" ? "Studio di funzione" : r->details[0].title.compare(0, 3, "Se ") == 0 ? "Casi" : "Risultati" : "Passaggi", v.focus + 1, static_cast<int>(v.blocks.size()));
     drawModeHeader(c, head);
     // la voce scelta resta in vista
     int total = 0, before = 0;

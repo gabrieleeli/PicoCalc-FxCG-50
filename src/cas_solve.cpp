@@ -960,6 +960,12 @@ E Machine::inequality(const E& relation, const std::string& x) {
         else for (const E& a : e->args) walk(a);
     };
     walk(relation);
+    std::vector<std::string> names;                    // v1.35.0: con un parametro, i casi
+    collectVars(relation, names);
+    if (std::any_of(names.begin(), names.end(), [&](const std::string& n) { return n != x; })) {
+        if (!containsVar(relation, x)) throw Refusal{"Nella disequazione manca " + x};
+        return parametricInequality(relation, x);
+    }
     return region(list, &relation, x);
 }
 
