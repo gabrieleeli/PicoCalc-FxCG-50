@@ -22,8 +22,8 @@ Branch `claude/optimistic-thompson-f7kczy`, base `main` = `b017130` (v1.33.0, PR
 | 1 | `8ce941b` | STUDY (CA-54) con il grafico del motore di Graph |
 | 2 | `80fbfca` | STEPS (CA-53) |
 | 3 | `a77a10c` | CA-12, CA-51, CA-52, CA-55, CA-56, CA-57 |
-| 4, 5 | @C45@ | CA-58, CA-59, CA-60; CA-61…CA-66 (un commit solo: i test stanno nello stesso file) |
-| chiusura | @CFINE@ | errori trovati dal fuzzing, documenti, cancello |
+| 4, 5 | `febbce8` | CA-58, CA-59, CA-60; CA-61…CA-66 (un commit solo: i test stanno nello stesso file) |
+| chiusura | da `dc7127a` | errori trovati dal fuzzing, documenti, cancello |
 
 ## 2. Copertura
 
@@ -107,8 +107,8 @@ derivate, limiti e integrali numerici; li usa anche il fuzzer.
 | Prova | Pico Plus 2 W | Pico 2 W |
 |---|---|---|
 | CTest | **127/127** | **56/56** |
-| ASan + UBSan | @ASANP@ | @ASAN2@ |
-| TSan | @TSANP@ | @TSAN2@ |
+| ASan + UBSan | **127/127**, nessun rapporto | **56/56** |
+| TSan | superato (`mem_pools_tsan`) | superato |
 | Relay | 15/15 | — |
 
 Test nuovi (solo Plus): `cas_study_test` (65 controlli), `cas_steps_test` (278), `cas_b_test`
@@ -143,8 +143,8 @@ sezione e la riscrive; in tutti e due i casi la v1.34.0 ritrova il foglio identi
 
 | | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
 |---|---|---|
-| Immagine | **9 788 208 B** (+595 200) | **1 965 784 B**, come la v1.33.0 |
-| Margine al budget | 4 352 822 B (budget 14 141 030 B) | 98 600 B (budget 2 064 384 B) |
+| Immagine | **9 788 304 B** (+595 296) | **1 965 784 B**, come la v1.33.0 |
+| Margine al budget | 4 352 726 B (budget 14 141 030 B) | 98 600 B (budget 2 064 384 B) |
 | RAM statica | +60 B | invariata |
 | Memoria del CAS | invariata: 48 KB di SRAM, 1 MB di PSRAM, 48 KB di pila, solo mentre serve | — |
 | Frame di stack nuovo più grande | `cas::EvalTask::run` 1 080 B | — |

@@ -18,19 +18,19 @@ tempi del CAS non sono misurati.
 |---|---|---|
 | Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (19 577 344 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 932 160 byte) |
 | Partizione | invariata (0x000000–0xEFBFFF, record 0xEFF000) | 2 MB, invariata |
-| Immagine flash | **9 788 208 byte** (`__flash_binary_end` = `0x10955B30`) = 62 % della partizione; budget 90 % = 14 141 030 B: restano **4 352 822 B**; **+595 200 byte** sulla v1.33.0 | **1 965 784 byte**; budget 2 064 384 B: restano **98 600 B** |
+| Immagine flash | **9 788 304 byte** (`__flash_binary_end` = `0x10955B90`) = 62 % della partizione; budget 90 % = 14 141 030 B: restano **4 352 726 B**; **+595 296 byte** sulla v1.33.0 | **1 965 784 byte**; budget 2 064 384 B: restano **98 600 B** |
 | RAM statica | `__end__` = `0x20050F84`, **+60 B** | invariata |
 | Frame di stack | massimo invariato `conicmath::recognize` **4 576 B**; `cas::EvalTask::run` 1 080 B; pila del CAS: 17 828 B su 49 152 nel caso peggiore provato | invariati |
 | Warning | **nessuno** (compilazione da zero) | nessuno (da zero) |
-| SHA-256 dell'UF2 locale | `@SHAP@` | `@SHA2@` |
+| SHA-256 dell'UF2 locale | `c0417743945735fd41e76e81ae03d8133a14e8e644b5cb925d11623becce6744` | `84d294ee1a949c6629e16ba492e7dc6a30cce71792c457aa17b108d7e54f1fef` |
 
 ### Test
 
 | Suite | Pico Plus 2 W | Pico 2 W |
 |---|---|---|
 | CTest (`tests/run_host_tests.sh`) | **127/127** (nuovi: `cas_study_test`, `cas_steps_test`, `cas_b_test`, `cas_flow_b_test`) | **56/56** |
-| AddressSanitizer + UBSan (`--sanitize`) | @ASANP@ | @ASAN2@ |
-| ThreadSanitizer (`--tsan`) | @TSANP@ | @TSAN2@ |
+| AddressSanitizer + UBSan (`--sanitize`) | **127/127**, nessun rapporto | **56/56** |
+| ThreadSanitizer (`--tsan`) | superato (`mem_pools_tsan`) | superato |
 | Relay AI (Python, `unittest`) | 15/15 | — |
 | Riferimenti | `tools/cas_reference.py --check` (423 esercizi) e `third_party/giac/update.sh --check`: uguali | — |
 | Fuzzing | @FUZZB@; dettagli nel [rapporto](reports/SVILUPPO_v1.34.0.md#7-test-fuzzing-simulatore) | — |

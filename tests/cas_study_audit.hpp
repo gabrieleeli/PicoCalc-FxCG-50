@@ -123,7 +123,11 @@ inline std::string audit(const std::string& text, const Result& r) {
             // nessuno zero dimenticato: un cambio di segno di f sta accanto a uno zero scritto
             for (int i = 0; i < 400; ++i) {
                 const double a = -10.0137 + 0.05 * i, b = a + 0.05, p = at(f, a), q = at(f, b);
-                if (std::isnan(p) || std::isnan(q) || p * q >= 0 || std::abs(p) > 2 || std::abs(q) > 2) continue;
+                if (std::isnan(p) || std::isnan(q) || p * q >= 0) continue;
+                // bisezione: vicino a uno zero f diventa piccola, vicino a un polo o a un salto no
+                double lo = a, hi = b, flo = p, mid = a, fm = p;
+                for (int s = 0; s < 45 && !std::isnan(fm); ++s) { mid = (lo + hi) / 2; fm = at(f, mid); if (fm * flo > 0) { lo = mid; flo = fm; } else hi = mid; }
+                if (std::isnan(fm) || std::abs(fm) > 1e-6) continue;
                 bool found = false;
                 for (int k = -9; k <= 9 && !found; ++k) {
                     const std::function<void(const E&)> look = [&](const E& w) {
