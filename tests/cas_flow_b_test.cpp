@@ -271,6 +271,29 @@ void strip(Rig& r) {
     CHECK(deserializeWorkspace(kRecordV1330, sizeof kRecordV1330, *old) && old->cas.history.size() == 1 && same(old->cas.history[0].result.text, "(x-1)*(x+1)") && old->cas.memory.find("f") && !old->cas.showConstant && old->cas.file == "prova");
 }
 
+// Il foglio della v1.34.0 (calcolato da quella versione): ogni riga com'era, anche le due che oggi
+// darebbero un altro risultato, e gli stessi byte quando si salva.
+void oldSheet(Rig& r) {
+#include "fixtures/cas_v1_34_0.inc"
+    SECTION("CA-96: il foglio e il .pccas della v1.34.0 si aprono uguali");
+    cas::State s;
+    CHECK(cas::decode(s, kCasSectionV1340, sizeof kCasSectionV1340));
+    const std::size_t rows = sizeof kCasRowsV1340 / sizeof kCasRowsV1340[0];
+    CHECK(s.history.size() == rows && s.file == "scuola" && s.memory.definitions.size() == 3 && same(s.memory.ans, "x=2 and y=3 or x=3 and y=2"));
+    for (std::size_t i = 0; i < rows && i < s.history.size(); ++i) CHECK(same(s.history[i].input, kCasRowsV1340[i][0]) && same(s.history[i].result.text, kCasRowsV1340[i][1]) && same(s.history[i].result.message, kCasRowsV1340[i][2]));
+    CHECK(s.history[7].result.details.size() > 15 && !s.history[7].result.plot.function.empty() && s.history[8].result.details.size() > 2);
+    std::vector<std::uint8_t> again;
+    cas::encode(s, again);
+    CHECK(again.size() == sizeof kCasSectionV1340 && std::equal(again.begin(), again.end(), kCasSectionV1340));
+    auto old = std::make_unique<Workspace>();
+    CHECK(deserializeWorkspace(kCasRecordV1340, sizeof kCasRecordV1340, *old) && old->cas == s);
+    // nella modalita': si vede, si studia di nuovo, e niente cambia senza EXE
+    fresh(r); r.home(); S(r) = s; r.type("p"); r.settle(20);
+    CHECK(P(r).screen == "sheet" && S(r) == s);
+    calc(r, "f(3)+a"); CHECK(same(last(r).result.text, "15"));
+    r.home();
+}
+
 // ---- Python e Program: gli script veri, con l'orologio del test
 std::string python(const std::string& source, int breakAfter = -1) {
     std::uint32_t now = 0;
@@ -631,6 +654,7 @@ int main() {
     moreCommands(*r);
     universityMenus(*r);
     strip(*r);
+    oldSheet(*r);
     pythonModule();
     programs(*r);
     catalog(*r);

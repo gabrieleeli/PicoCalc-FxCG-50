@@ -60,7 +60,7 @@ constexpr HelpItem kHelp[] = {
     {"rref", "MAT", "rref(M)", "Matrice ridotta a gradini, con i perni uguali a 1.", "rref([[1,2,3][4,5,6]])", "[[1,0,-1][0,1,2]]"},
     {"simplify", "ALGEB", "simplify(f) simplify(f,x>0)", "Semplifica; in fondo si aggiungono le ipotesi.", "simplify((x^2-1)/(x-1))", "x+1"},
     {"solve", "SOLVE", "solve(eq) solve(eq,x)", "Equazione o disequazione, anche con un parametro; le soluzioni estranee si scartano.", "solve(x^2-5x+6=0)", "x=2 or x=3"},
-    {"steps", "STUDY", "steps(comando) steps(eq)", "Il risultato con i passaggi: algebra, analisi, equazioni, matrici, equazioni differenziali.", "steps(factor(x^2-9))", "(x-3)*(x+3)"},
+    {"steps", "STUDY", "steps(comando) steps(eq)", "Il risultato con i passaggi: algebra, analisi, equazioni, matrici, pi\xC3\xB9 variabili, serie, trasformate.", "steps(factor(x^2-9))", "(x-3)*(x+3)"},
     {"study", "STUDY", "study(f) study(f,x)", "Studio di funzione, anche con un parametro: dominio, segno, limiti, asintoti, y\xE2\x80\xB2, massimi e minimi, flessi, grafico.", "study(x^3-3x)", "Studio di funzione"},
     {"subst", "ALGEB", "subst(f,x=v)", "Mette un valore al posto di una lettera.", "subst(x^2+1,x=3)", "10"},
     {"sum", "CALC", "sum(f,k,a,b)", "Somma per k da a a b.", "sum(k,k,1,n)", "n*(n+1)/2"},
