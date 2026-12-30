@@ -1,5 +1,37 @@
 # Changelog
 
+## v1.34.0 — CAS, fase B (Available)
+
+Base: `main` = `b017130` (v1.33.0, PR #19). Funzioni nuove **solo sulla Pimoroni Pico Plus
+2 W**; il **Raspberry Pi Pico 2 W** è identico salvo la versione. Analisi e voci:
+[reports/ANALISI_FONTI_v1.34.0.md](reports/ANALISI_FONTI_v1.34.0.md) (CA-12, CA-51…CA-66);
+rapporto: [reports/SVILUPPO_v1.34.0.md](reports/SVILUPPO_v1.34.0.md); guida:
+[CAS.md](CAS.md). **Nessuna prova su hardware fisico**, tempi compresi: procedura
+[HARDWARE_TEST_v1.34.0.md](HARDWARE_TEST_v1.34.0.md) (HW-626…HW-650).
+
+### Nuovo (solo Pimoroni Pico Plus 2 W)
+- **STUDY**: studio di funzione completo con il grafico; una voce che non si trova si dichiara.
+- **STEPS**: i passaggi di scomposizioni (con il nome del metodo), derivate, integrali,
+  limiti, equazioni, disequazioni e sistemi lineari; ogni riga è controllata.
+- Scomposizioni in più lettere; due equazioni non lineari; disequazioni irrazionali,
+  esponenziali, logaritmiche e goniometriche; matrici con lettere (det, inverse, transpose,
+  rank, eigenval); dsolve; numeri complessi (cexpand, polar, croots).
+- **CATALOG** con un esempio per comando.
+- Collegamenti: Graph, Equation, Conic Graphs e Geometry → CAS; CAS → Graph, Table;
+  CAS ↔ Mat A–Z. EXIT torna alla modalità di partenza; niente si sovrascrive senza conferma.
+- Striscia CAS in eActivity, modulo `cas` in Python, funzioni CAS nella libreria `fx` di
+  Program per C, C++, C# e Java.
+- In Examination il CAS è bloccato da ognuna di queste strade.
+
+### Cambiato
+- F4 della prima pagina del CAS, prima vuoto, apre STUDY; CATALOG e MATRIX nella terza,
+  una quarta pagina con TABLE, ▶MAT e MAT▶.
+- La sezione `0x0118` e i `.pccas` passano alla versione 2 **solo se il foglio ha passaggi o
+  studi**; la v1.33.0 legge gli altri.
+
+### Corretto
+- `solve((x²−1)/(x−1)=2)` dava x≈1, che è fuori dal dominio.
+
 ## v1.33.0 — CAS, fase A (Base)
 
 Base: `main` = `6629ac2` (v1.32.0, PR #18). Funzioni nuove **solo sulla Pimoroni Pico Plus

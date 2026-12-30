@@ -255,6 +255,7 @@ solo sulla Pimoroni Pico Plus 2 W. Il Raspberry Pi Pico 2 W resta alla v1.16.0
 | Esportazione BMP | TESTED ON HOST | graph_app_test |
 | ZOOM TRIG/STANDRD/INITIAL dal grafico; SKETCH › Elementi | TESTED ON HOST | graph_app_test |
 | Campionamento adattivo (poli, domini, salti), clipping, disegno incrementale, budget dei punti per scheda, layer in PSRAM | TESTED ON HOST | graph_engine_test, graph_verify_test, graphics_memory_test |
+| OPTN › → CAS e → CAS: STUDY (v1.34.0): la riga scelta si apre nel CAS ([CAS.md](CAS.md#collegamenti)); EXIT torna qui | TESTED ON SIMULATOR | cas_flow_b_test, scr. 594, 595 |
 | OPTN › → TABLE; persistenza di tabella e Dual Screen nel workspace (sezioni 0x0104/0x0106) e nelle strisce di eActivity (parte Dual) | TESTED ON HOST | table_test, workspace_v118_test |
 
 ## 12. Fuzzing

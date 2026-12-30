@@ -51,6 +51,13 @@ definite dall'utente allo stesso lexer.
   PSRAM presi aprendo la modalità e restituiti chiudendola; pila di 48 KB. AC, memoria,
   pila, tempo e numeri troppo grandi escono con un'eccezione dal punto in cui Giac chiede
   se continuare; il motore riparte da nuovo al calcolo seguente.
+- **STUDY** (`cas_study.cpp`, v1.34.0) mette insieme domain, solve, limit e diff già
+  controllati; una voce che manca resta nell'elenco con il motivo.
+- **STEPS** (`cas_steps*.cpp`) è tutto codice nostro. Ogni riga ha un legame con la
+  precedente (=, ⇔, ⇒) e un controllo che non usa la regola che l'ha scritta; l'ultima è il
+  risultato del comando. Una riga che non passa butta via tutti i passaggi.
+- Matrici (`cas_matrix.cpp`): elenchi di righe, con i conti fatti da noi; equazioni
+  differenziali (`cas_more.cpp`): la soluzione si sostituisce nell'equazione.
 
 ## Costanti (v1.22.1, solo Pimoroni Pico Plus 2 W)
 

@@ -363,7 +363,10 @@ dei tasti.
 rifà (un livello, come la fx-CG50). Clear All, la vista e il SET UP non si
 annullano. **Select All**, **Deselect All** (anche AC), **Select Figure**
 (anche `x`), **Delete** (anche DEL: cancella anche ciò che dipende dagli oggetti
-scelti), **Clear All** (conferma).
+scelti), **Clear All** (conferma). **→ CAS** (v1.34.0): con un solo oggetto scelto apre
+nel CAS la sua equazione: retta (anche di un segmento), circonferenza (anche di un arco),
+conica, luogo riconosciuto o f(x). f(x) usa i radianti: con un altro angolo nel SET UP, se
+il valore cambia, un messaggio lo dice ([CAS.md](CAS.md#collegamenti)).
 
 ## 9. Animate
 

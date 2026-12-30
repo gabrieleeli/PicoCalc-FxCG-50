@@ -249,6 +249,10 @@ inserito con ROW-OP toglie le forme esatte della memoria (restano i valori);
 un numero decimale digitato in una cella si conserva come il suo valore
 esatto (`0.25` → `1/4`).
 
+**CAS (v1.34.0, solo Pimoroni Pico Plus 2 W).** Nel CAS **▶MAT** scrive una matrice di
+numeri reali in Mat A–Z, con le forme esatte, e chiede conferma se la memoria è già usata;
+**MAT▶** porta una memoria nel CAS ([CAS.md](CAS.md#collegamenti)).
+
 **CSV (v1.11.0, manuale 2-48).** F4 **CSV** nell'elenco: **LOAD** carica un
 file nella memoria selezionata (righe del file = righe della matrice; un
 vettore deve avere una riga o una colonna), **SAVE·AS** salva la memoria

@@ -3,9 +3,7 @@
 // e si confrontano con i valori della funzione (segno, crescenza, limiti, asintoti, massimi...).
 // Con "-" legge funzioni da stdin.
 #include "cas.hpp"
-#include "cas_expr.hpp"
-#include "math_engine.hpp"
-#include "font_renderer.hpp"
+#include "cas_study_audit.hpp"
 #include "test_util.hpp"
 #include <algorithm>
 #include <cmath>
@@ -15,136 +13,8 @@
 
 using namespace fx;
 using namespace fx::cas;
-using Link = Detail::Link;
-
+using namespace casaudit;
 namespace {
-Options g_options;
-Result calc(const std::string& input) {
-    static const Memory memory;
-    EvalTask task(input, memory, g_options);
-    step::Budget budget;
-    while (!task.step(budget)) {}
-    return task.result();
-}
-std::string line(const Detail& d) { return std::string(d.link == Link::Missing ? "? " : "") + d.title + ": " + d.text + (d.note.empty() ? "" : " [" + d.note + "]"); }
-std::string show(const Result& r) {
-    std::string s = r.message + r.text;
-    for (const auto& d : r.details) s += "\n      " + line(d);
-    return s;
-}
-// Ogni carattere dei titoli e delle note esiste nel font piccolo dello schermo.
-std::string missingGlyph(const Result& r) {
-    for (const Detail& d : r.details)
-        for (const std::string& s : {d.title, d.note})
-            for (std::size_t i = 0; i < s.size();) {
-                const unsigned char c = static_cast<unsigned char>(s[i]);
-                const int n = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
-                std::uint32_t u = n == 1 ? c : c & (0xFFu >> (n + 1));
-                for (int k = 1; k < n; ++k) u = u << 6 | (static_cast<unsigned char>(s[i + static_cast<std::size_t>(k)]) & 0x3F);
-                if (!font::hasGlyph(font::Face::Small, u)) return "carattere senza glifo in: " + s;
-                i += static_cast<std::size_t>(n);
-            }
-    return {};
-}
-struct Want { const char* title; const char* text; };        // text: inizio di "testo [nota]"
-struct Case { const char* f; std::vector<Want> want; int missing{0}; };
-
-const Detail* find(const Result& r, const std::string& title, std::size_t nth = 0) {
-    for (const Detail& d : r.details) if (d.title.compare(0, title.size(), title) == 0 && nth-- == 0) return &d;
-    return nullptr;
-}
-constexpr double Nan = std::numeric_limits<double>::quiet_NaN();
-double at(const E& f, double x) {
-    Env e;
-    e.angle = g_options.angle;
-    e.set("x", x);
-    const Value v = evaluate(f, e);
-    return v.ok() && v.z.imag() == 0 ? v.real() : Nan;
-}
-// L'insieme scritto in una voce, con k al posto dell'intero.
-bool inside(const E& set, double x) {
-    for (int k = -9; k <= 9; ++k) {
-        Env e;
-        e.angle = g_options.angle;
-        e.set("x", x);
-        e.set("k", k);
-        if (set->op == Op::And || contains(set, Op::Rel, "\xE2\x89\xA0")) { if (!contains(set, Op::Var, "k") || set->op != Op::And || !contains(set, Op::Rel, "\xE2\x89\xA0")) { if (holds(set, e).value_or(false)) return true; } }
-        else if (holds(set, e).value_or(false)) return true;
-    }
-    return false;
-}
-// Controllo indipendente: quello che lo studio dice, provato con i valori di f.
-std::string audit(const std::string& text, const Result& r) {
-    if (r.details.empty()) return "nessuna voce";
-    const E f = parse(text);
-    const auto slope = [&](double x) { const double h = 1e-5 * std::max(1.0, std::abs(x)); return (at(f, x + h) - at(f, x - h)) / (2 * h); };
-    const auto bend = [&](double x) { const double h = 1e-3 * std::max(1.0, std::abs(x)); return (at(f, x + h) - 2 * at(f, x) + at(f, x - h)) / (h * h); };
-    const auto region = [&](const char* title, const std::function<double(double)>& g, int sign, double tolerance) -> std::string {
-        const Detail* d = find(r, title);
-        if (!d || d->link == Link::Missing) return {};
-        const bool all = d->text.empty() && (d->note.find("tutto il dominio") != std::string::npos);
-        const E set = d->text.empty() ? nullptr : parseStored(d->text);
-        if (set && contains(set, Op::Rel, "\xE2\x89\xA0") && contains(set, Op::Var, "k")) return {};
-        for (int i = 0; i < 160; ++i) {
-            const double x = -9.7131 + 0.1223 * i, v = g(x);
-            if (std::isnan(v) || std::abs(v) < tolerance) continue;
-            const bool in = set ? inside(set, x) : all;
-            if (in != (sign * v > 0)) return std::string(title) + " sbagliato in x=" + std::to_string(x) + " (valore " + std::to_string(v) + ")";
-        }
-        return {};
-    };
-    for (const std::string& s : {region("Segno: f>0", [&](double x) { return at(f, x); }, 1, 1e-9), region("Segno: f<0", [&](double x) { return at(f, x); }, -1, 1e-9),
-                                 region("Crescente per", slope, 1, 1e-4), region("Decrescente per", slope, -1, 1e-4),
-                                 region("Concava verso l'alto", bend, 1, 1e-2), region("Concava verso il basso", bend, -1, 1e-2)})
-        if (!s.empty()) return s;
-    const auto close = [](double a, double b, double t) { return std::abs(a - b) <= t * std::max({1.0, std::abs(a), std::abs(b)}); };
-    int extremes = 0;
-    for (const Detail& d : r.details) {
-        if (d.text.empty()) continue;
-        const E e = parseStored(d.text);
-        const bool high = d.title.find("Massimo") == 0, low = d.title.find("Minimo") == 0, flex = d.title.find("Flesso") == 0;
-        if (high || low || flex) {
-            Env z;
-            z.angle = g_options.angle;
-            z.set("k", 0);
-            const double x = evaluate(e->args[0]->args[1], z).real(), y = evaluate(e->args[1]->args[1], z).real(), here = at(f, x);
-            if (!close(y, here, 1e-6) && !std::isnan(here)) return d.title + ": f(" + std::to_string(x) + ")=" + std::to_string(here) + ", non " + std::to_string(y);
-            if (!flex) {
-                ++extremes;
-                for (double h : {1e-2, 1e-3}) for (int s : {-1, 1}) { const double v = at(f, x + s * h); if (!std::isnan(v) && (high ? v > y + 1e-9 : v < y - 1e-9)) return d.title + " non lo e' in x=" + std::to_string(x); }
-                if (d.title.find("assoluto") != std::string::npos)
-                    for (int i = 0; i < 900; ++i) { const double v = at(f, -45.03 + 0.1 * i); if (!std::isnan(v) && (high ? v > y + 1e-7 * (1 + std::abs(y)) : v < y - 1e-7 * (1 + std::abs(y)))) return d.title + " superato in x=" + std::to_string(-45.03 + 0.1 * i); }
-            }
-        }
-        if (d.title.find("Asintoto per") == 0) {
-            const double far = d.title.find("-\xE2\x88\x9E") != std::string::npos ? -1 : 1;
-            const E line_ = e->args[1];
-            double before = std::abs(at(f, far * 40) - at(line_, far * 40)), after = std::abs(at(f, far * 4000) - at(line_, far * 4000));
-            if (!std::isnan(after) && !(after < 1e-2 * std::max(1.0, std::abs(at(line_, far * 4000)) * 1e-3) || after < 0.6 * before)) return d.title + ": distanza " + std::to_string(after);
-        }
-        if (d.title.find("Zeri") == 0 && d.note.empty()) {
-            // nessuno zero dimenticato: un cambio di segno di f sta accanto a uno zero scritto
-            for (int i = 0; i < 400; ++i) {
-                const double a = -10.0137 + 0.05 * i, b = a + 0.05, p = at(f, a), q = at(f, b);
-                if (std::isnan(p) || std::isnan(q) || p * q >= 0 || std::abs(p) > 2 || std::abs(q) > 2) continue;
-                bool found = false;
-                for (int k = -9; k <= 9 && !found; ++k) {
-                    const std::function<void(const E&)> look = [&](const E& w) {
-                        if (w->op != Op::Rel) { for (const E& c : w->args) look(c); return; }
-                        Env z; z.angle = g_options.angle; z.set("k", k);
-                        const double v = evaluate(w->args[1], z).real();
-                        found = found || (v > a - 1e-6 && v < b + 1e-6);
-                    };
-                    look(e);
-                }
-                if (!found) return "zero mancante tra " + std::to_string(a) + " e " + std::to_string(b);
-            }
-        }
-    }
-    // il grafico contiene i punti trovati
-    if (!r.plot.function.empty()) for (const auto& k : r.plot.marks) if (k.y < r.plot.ymin || k.y > r.plot.ymax || k.x < r.plot.xmin - 1e-9 || k.x > r.plot.xmax + 1e-9) return "punto fuori dal grafico";
-    return {};
-}
 
 #define LE "\xE2\x89\xA4"
 #define GE "\xE2\x89\xA5"

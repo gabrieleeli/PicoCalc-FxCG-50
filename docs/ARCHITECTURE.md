@@ -119,6 +119,12 @@ Motore a parte, con Giac modificato dietro una porta che scambia solo testo:
 [MATH_ENGINE.md](MATH_ENGINE.md#il-cas-v1330-solo-pimoroni-pico-plus-2-w) e
 [reports/ANALISI_FONTI_v1.33.0.md](reports/ANALISI_FONTI_v1.33.0.md) §3.
 
+Dalla v1.34.0 le altre modalità lo usano solo attraverso `cas.hpp`, dichiarato con il servizio
+`service::Cas` del registro: `Context::openCas(testo, calcola)` apre il CAS da un'altra
+modalità e `returnTo` ci torna; `cas::runCommand` calcola un comando fuori dalla modalità
+(Python, Program). Il blocco di Examination sta in un solo punto, `cas::EvalTask::run`
+(`cas::allowed`), oltre che in `AppManager::open`.
+
 ### Matrici, vettori e liste (v1.10.0)
 
 ```

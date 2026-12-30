@@ -127,6 +127,8 @@ const Case kSteps[] = {
     {'L', "limit((x-sin(x))/x^3,x,0)", ""},
     {'L', "limit(e^(1/x),x,0,-1)", ""},
     {'L', "limit(abs(x)/x,x,0)", ""},
+    {'L', "limit(x*e^x/ln(x+4),x,inf)", "De l'Hospital"},
+    {'L', "limit(x*e^x/(x^2+1),x,inf)", "De l'Hospital"},
     {'I', "int(3x^2-2x+1)", ""},
     {'I', "int(1/x+e^x)", ""},
     {'I', "int(sin(3x+1))", ""},

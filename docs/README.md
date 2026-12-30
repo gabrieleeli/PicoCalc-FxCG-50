@@ -1,10 +1,14 @@
 # Documentazione
 
-## Documenti attuali (v1.33.0)
+## Documenti attuali (v1.34.0)
 
 | Documento | Contenuto |
 |---|---|
-| [CAS.md](CAS.md) | v1.33.0 (Plus): guida della modalità CAS |
+| [CAS.md](CAS.md) | v1.34.0 (Plus): guida della modalità CAS |
+| [reports/ANALISI_FONTI_v1.34.0.md](reports/ANALISI_FONTI_v1.34.0.md) | v1.34.0: voci CA-12 e CA-51…CA-66, che cosa si considera completo, controlli di STUDY e STEPS, decisioni |
+| [reports/SVILUPPO_v1.34.0.md](reports/SVILUPPO_v1.34.0.md) | v1.34.0: copertura, errori trovati, che cosa non fa, firmware e memoria, cancello |
+| [HARDWARE_TEST_v1.34.0.md](HARDWARE_TEST_v1.34.0.md) | collaudo della v1.34.0: tempi di STUDY e STEPS, collegamenti, Examination (HW-626…HW-650) |
+| [releases/v1.34.0.md](releases/v1.34.0.md) | note di rilascio della v1.34.0 |
 | [reports/SVILUPPO_v1.33.0.md](reports/SVILUPPO_v1.33.0.md) | v1.33.0: che cosa cambia e dove, copertura, errori trovati (anche in Giac), firmware e memoria, cancello |
 | [HARDWARE_TEST_v1.33.0.md](HARDWARE_TEST_v1.33.0.md) | collaudo della v1.33.0: tempi del CAS, AC, memoria, leggibilità, Pico 2 W invariato (HW-607…HW-625) |
 | [releases/v1.33.0.md](releases/v1.33.0.md) | note di rilascio della v1.33.0 |

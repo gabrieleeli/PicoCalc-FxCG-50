@@ -74,10 +74,8 @@ const char* const kSrcDistribution[] = {"src/apps/distribution_app.cpp", "src/ap
 // v1.33.0: CAS (calcolo simbolico): Giac, cas_port.cpp e cas_memory.cpp stanno sotto cas.cpp (cmake/fxai_giac.cmake).
 const char* const kSrcCas[] = {"src/apps/cas_app.cpp", "src/apps/cas_view.cpp", "src/apps/cas_detail.cpp", "src/cas.cpp", "src/cas_state.cpp", "src/cas_convert.cpp",
                                "src/cas_solve.cpp", "src/cas_calculus.cpp", "src/cas_help.cpp", "src/cas_link.cpp", "src/cas_matrix.cpp", "src/cas_more.cpp", "src/cas_study.cpp", "src/cas_steps.cpp", "src/cas_steps_factor.cpp", "src/cas_steps_integral.cpp", "src/cas_steps_solve.cpp", "src/cas_steps_system.cpp", "src/cas_verify.cpp", nullptr};
-constexpr AppStatus BaseStatus = AppStatus::Base;
 #else
 #define FXAI_SRC(name) nullptr
-constexpr AppStatus BaseStatus = AppStatus::Planned;   // Pico 2 W: risolte comunque in Planned (fuori scheda)
 #endif
 constexpr std::uint32_t Core = s::ModeCore;
 #if FXAI_MODE_RECURSION
@@ -361,9 +359,11 @@ constexpr AppInfo kApps[AppCount] = {
      nullptr,
      s::Expression | Ui | s::Stats | s::Storage | s::GraphCore | s::Files | Shell | s::StepTask | Core, d::Settings | d::Memory | d::Lists | d::Graph | d::Distribution, 0, FXAI_SRC(Distribution), Plus},
     // v1.33.0: estensione (la fx-CG50 non ha un CAS), fase A di docs/reports/PROGETTO_CAS.md.
-    {AppId::Cas, "CAS", "P", rgb888To565(120, 40, 60), BaseStatus,
-     "Calcolo simbolico esatto con il motore Giac: semplificare, scomporre, derivate, limiti, integrali, sviluppi, equazioni, disequazioni e sistemi, con il controllo automatico dei risultati",
-     "Fase B (v1.34.0): passaggi, studio di funzione, sistemi non lineari, matrici simboliche, equazioni differenziali, striscia di eActivity e modulo Python.",
+    {AppId::Cas, "CAS", "P", rgb888To565(120, 40, 60), AppStatus::Available,
+     "Calcolo simbolico esatto con il motore Giac: semplificare, scomporre anche con piu' lettere, derivate, limiti, integrali, sviluppi, equazioni, disequazioni, sistemi, matrici con lettere, "
+     "equazioni differenziali, numeri complessi; STUDY (studio di funzione con il grafico), STEPS (passaggi), CATALOG con gli esempi; collegamenti con Graph, Equation, Table, Run-Matrix, Conic Graphs, "
+     "Geometry, eActivity, Python e Program; controllo automatico dei risultati",
+     nullptr,
      s::Expression | Ui | s::Storage | s::Files | Shell | s::StepTask | s::GraphCore | s::MathCore | Core, d::Settings | d::Memory | d::Functions | d::Matrices | d::Cas,
      linkTo(AppId::Graph) | linkTo(AppId::Table), FXAI_SRC(Cas), Plus},
 #endif

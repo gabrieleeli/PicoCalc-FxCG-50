@@ -10,24 +10,40 @@
 
 namespace fx::cas {
 namespace {
+// A 64 bit con il controllo dell'overflow: __int128 non c'e' sull'ARM a 32 bit.
+std::int64_t times(std::int64_t a, std::int64_t b) {
+    std::int64_t r = 0;
+    if (__builtin_mul_overflow(a, b, &r) || r == INT64_MIN) throw NoSteps{};
+    return r;
+}
+std::int64_t sum(std::int64_t a, std::int64_t b) {
+    std::int64_t r = 0;
+    if (__builtin_add_overflow(a, b, &r) || r == INT64_MIN) throw NoSteps{};
+    return r;
+}
 struct Q {                                         // razionale a 64 bit: oltre, niente passaggi
     std::int64_t n{0}, d{1};
-    static Q make(__int128 n, __int128 d) {
+    static Q make(std::int64_t n, std::int64_t d) {
         if (d == 0) throw NoSteps{};
         if (d < 0) { n = -n; d = -d; }
-        __int128 a = n < 0 ? -n : n, b = d;
-        while (b) { const __int128 t = a % b; a = b; b = t; }
-        if (a > 1) { n /= a; d /= a; }
-        constexpr __int128 Max = INT64_MAX;
-        if (n > Max || n < -Max || d > Max) throw NoSteps{};
-        return {static_cast<std::int64_t>(n), static_cast<std::int64_t>(d)};
+        const std::int64_t g = std::gcd(n, d);
+        return {n / g, d / g};
     }
     bool zero() const { return n == 0; }
     bool operator==(const Q&) const = default;
 };
-Q operator*(const Q& a, const Q& b) { return Q::make(static_cast<__int128>(a.n) * b.n, static_cast<__int128>(a.d) * b.d); }
-Q operator/(const Q& a, const Q& b) { return Q::make(static_cast<__int128>(a.n) * b.d, static_cast<__int128>(a.d) * b.n); }
-Q operator+(const Q& a, const Q& b) { return Q::make(static_cast<__int128>(a.n) * b.d + static_cast<__int128>(b.n) * a.d, static_cast<__int128>(a.d) * b.d); }
+Q operator*(const Q& a, const Q& b) {                 // prima si semplifica in croce
+    const std::int64_t g = std::max<std::int64_t>(1, std::gcd(a.n, b.d)), h = std::max<std::int64_t>(1, std::gcd(b.n, a.d));
+    return Q::make(times(a.n / g, b.n / h), times(a.d / h, b.d / g));
+}
+Q operator/(const Q& a, const Q& b) {
+    if (b.n == 0) throw NoSteps{};
+    return a * Q::make(b.d, b.n);
+}
+Q operator+(const Q& a, const Q& b) {
+    const std::int64_t g = std::gcd(a.d, b.d);
+    return Q::make(sum(times(a.n, b.d / g), times(b.n, a.d / g)), times(a.d / g, b.d));
+}
 Q negated(const Q& a) { return {-a.n, a.d}; }
 E numberOf(const Q& q) { return q.d == 1 ? num(q.n) : q.n == 1 ? inv(num(q.d)) : mul({num(q.n), inv(num(q.d))}); }
 
@@ -83,9 +99,9 @@ bool rootOf(std::int64_t v, int n, std::int64_t& r) {
     if (negative && n % 2 == 0) return false;
     const double x = std::pow(static_cast<double>(negative ? -v : v), 1.0 / n);
     r = std::llround(x);
-    __int128 p = 1;
-    for (int i = 0; i < n; ++i) p *= r;
-    if (p != (negative ? -static_cast<__int128>(v) : static_cast<__int128>(v))) return false;
+    std::int64_t p = 1;
+    for (int i = 0; i < n; ++i) if (__builtin_mul_overflow(p, r, &p)) return false;
+    if (p != (negative ? -v : v)) return false;
     if (negative) r = -r;
     return true;
 }
@@ -163,7 +179,7 @@ struct Factoring {
     // contenuto numerico e segno: P = c · primitivo con coefficienti interi primi tra loro e testa positiva
     static Q content(const Poly& p) {
         std::int64_t g = 0, l = 1;
-        for (const auto& [k, c] : p.t) { g = std::gcd(g, c.n); const __int128 m = static_cast<__int128>(l) / std::gcd(l, c.d) * c.d; if (m > INT64_MAX) throw NoSteps{}; l = static_cast<std::int64_t>(m); }
+        for (const auto& [k, c] : p.t) { g = std::gcd(g, c.n); l = times(l / std::gcd(l, c.d), c.d); }
         Q q = Q::make(g, l);
         // il segno di testa e' quello del termine che si scrive per primo
         return q;

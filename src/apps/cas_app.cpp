@@ -34,7 +34,7 @@ const Command kCalculus[] = {
     {"\xCE\xA3  sum(f,k,a,b)", "sum(", false}, {"\xCE\xA0  prod(f,k,a,b)", "prod(", false}};
 const Command kSolve[] = {
     {"solve  equaz. e diseq.", "solve(", true}, {"system  sistema", "system(", false}, {"nsolve  con i numeri", "nsolve(", true}, {"domain  dominio", "domain(", true},
-    {"dsolve  eq. differenziale", "dsolve(", false}};
+    {"dsolve  differenziale", "dsolve(", false}};
 const Command kMatrix[] = {
     {"[2\xC3\x97" "2]  matrice", "@matrix2", false}, {"[3\xC3\x97" "3]  matrice", "@matrix3", false}, {"det  determinante", "det(", true}, {"inverse  inversa", "inverse(", true}, {"transpose  trasposta", "transpose(", true},
     {"rank  rango", "rank(", true}, {"eigenval  autovalori", "eigenval(", true}, {"cexpand  a+bi", "cexpand(", true}, {"polar  forma polare", "polar(", true}, {"croots  radici n-esime", "croots(", false}};
