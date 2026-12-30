@@ -3,7 +3,7 @@
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
 > **v1.33.0 FATTA — modalità CAS, fase A (Base), solo sulla Pimoroni Pico Plus 2 W, con il
-> motore Giac modificato.** Branch `claude/tender-albattani-7r2pmf`, **PR da unire**; tag
+> motore Giac modificato.** Branch `claude/tender-albattani-7r2pmf`, **PR #19 da unire**; tag
 > `v1.33.0` con la conferma del proprietario. **Manca la misura dei tempi sulla scheda**
 > (SYSTEM › DIAG › F3 CAS, HW-607). Prossima: **v1.34.0, CAS fase B** (§2.0).
 >
@@ -152,7 +152,7 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.30.0 | **Picture Plot** (cap. 15) alla parità → Available | **fatta** (PR #15 unita, `b4b5bdf`, tag `v1.30.0`) |
 | v1.31.0 | **Memory, System e Link** (cap. 11–13) alla parità → Available | **fatta** (PR #17 unita, `58a7eeb`, tag `v1.31.0`) |
 | v1.32.0 | **Distribution** (cap. 18 della guida 3.60) alla parità → Available | **fatta** (PR #18 unita, `6629ac2`; tag `v1.32.0` pubblicato) |
-| v1.33.0 | **CAS**, fase A: calcolo simbolico con Giac → **Base** | **fatta** (PR da unire; tag con la conferma del proprietario); tempi sulla scheda da misurare |
+| v1.33.0 | **CAS**, fase A: calcolo simbolico con Giac → **Base** | **fatta** (PR #19 da unire; tag con la conferma del proprietario); tempi sulla scheda da misurare |
 | v1.34.0 | **CAS**, fase B: passaggi, studio di funzione, matrici, equazioni differenziali, eActivity, Python → Available | da fare |
 | v1.35.0 | chiusura: revisione completa e recap | proposta in `docs/ROADMAP.md`, da confermare |
 
