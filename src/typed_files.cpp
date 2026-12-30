@@ -78,7 +78,7 @@ constexpr FileTypeInfo kTypes[FileTypeCount] = {
     // v1.31.0: voci della memoria principale o BACKUP (main_memory.hpp), in qualsiasi cartella.
     {FileType::Memory, "Memory", "PICOCALC/MEM", kMemoryExt, true, fourcc('P', 'C', 'M', 'M'), 1, 8, 1024u * 1024u, b::PicoPlus2W},
     // v1.33.0: una sessione del CAS (gli stessi dati della sezione 0x0118).
-    {FileType::Cas, "CAS", "PICOCALC/CAS", kCasExt, true, fourcc('P', 'C', 'C', 'A'), 1, 8, 256u * 1024u, b::PicoPlus2W},
+    {FileType::Cas, "CAS", "PICOCALC/CAS", kCasExt, true, fourcc('P', 'C', 'C', 'A'), 2, 8, 256u * 1024u, b::PicoPlus2W},
 };
 #else   // Pico 2 W congelato: la tabella della v1.16.0
 const char* const kEactExt[] = {".pceact", nullptr};
@@ -183,7 +183,13 @@ std::vector<std::uint8_t> encodeTypedFile(FileType type, const std::vector<std::
     if (!t.binary) return payload;
     std::vector<std::uint8_t> out;
     out.reserve(HeaderBytes + payload.size());
+#if FXAI_MODE_CAS
+    // v1.34.0: un foglio del CAS senza passaggi ne' studi resta nella versione 1 (il primo byte lo dice).
+    const std::uint16_t written = type == FileType::Cas && !payload.empty() ? payload[0] : t.formatVersion;
+    put32(out, t.magic); put16(out, written); put16(out, 0);
+#else
     put32(out, t.magic); put16(out, t.formatVersion); put16(out, 0);
+#endif
     put32(out, static_cast<std::uint32_t>(payload.size()));
     put32(out, storage::crc32(payload.data(), payload.size()));
     out.insert(out.end(), payload.begin(), payload.end());

@@ -60,6 +60,24 @@ void Context::beginStrip(AppId owner, AppId target, std::uint8_t entry) {
         throw;
     }
 }
+#if FXAI_MODE_CAS
+void Context::openCas(const std::string& input, bool run) {
+    if (strip_.active) { toast("CAS: non da una striscia di eActivity"); return; }
+    // Si apre quando la modalita' ha finito con il tasto: leave() libera la sua schermata.
+    casRequest = CasRequest{input, run, manager_.activeId_, true};
+}
+void Context::openPendingCas() {
+    if (!casRequest.pending) return;
+    casRequest.pending = false;
+    try { manager_.open(AppId::Cas); } catch (...) { casRequest = CasRequest{}; throw; }
+    casRequest = CasRequest{};                                       // presa in enter(), o rifiutata (Examination)
+}
+void Context::returnTo(AppId id) {
+    resuming_ = true;
+    try { manager_.open(id); } catch (...) { resuming_ = false; throw; }
+    resuming_ = false;
+}
+#endif
 void Context::leaveSetup() {
     const AppId back = manager_.setupReturn_;
     manager_.setupReturn_ = AppId::MainMenu;
@@ -248,17 +266,27 @@ void AppManager::key(const KeyEvent& ev) {
     const bool shiftBefore = ctx_.shift_;
     try {
         active_->key(ctx_, ev);
+#if FXAI_MODE_CAS
+        ctx_.openPendingCas();
+#endif
     } catch (const std::bad_alloc&) {
         showError("Memory ERROR: memoria insufficiente");
     } catch (const std::exception& e) {
         showError(e.what());
     }
+#if FXAI_MODE_CAS
+    ctx_.casRequest.pending = false;                                     // un errore dopo la richiesta: non si apre piu' tardi
+#endif
     if (shiftBefore) ctx_.shift_ = false;   // SHIFT is one-shot, like the CG50
 }
 bool AppManager::tick() {
     bool redraw = false;
     if (active_) {
         try {
+#if FXAI_MODE_CAS
+            if (ctx_.casRequest.pending) { ctx_.openPendingCas(); redraw = true; }
+            else
+#endif
             redraw = active_->tick(ctx_);
         } catch (const std::bad_alloc&) {
             showError("Memory ERROR: memoria insufficiente"); redraw = true;

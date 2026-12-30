@@ -74,6 +74,7 @@ Row layoutRow(const Context& ctx, const cas::Entry& e, int width) {
     };
     if (r.state == State::Empty) wrap("da calcolare: EXE", 0);
     if (r.state == State::Message) wrap(r.message, 0);
+    if (!r.details.empty()) wrap((r.details[0].link == cas::Detail::Link::Item ? std::to_string(r.details.size()) + " voci" : std::to_string(r.details.size()) + " passaggi") + ": F4 le mostra", 1);
     if (r.state == State::Refused || r.state == State::Error) wrap(r.message, 2);
     for (const auto& n : r.notes) wrap(n, 1);
     row.height = 5 + row.in.height + (row.output ? row.out.height + 4 : 0) + static_cast<int>(row.lines.size()) * 13 + 3;
@@ -165,7 +166,7 @@ void drawSheet(Context& ctx, V& v, gfx::Canvas& c) {
     if (total > room) ui::scrollBar(c, ui::ScreenW - 3, areaTop, room, total, room, areaTop - first);
     if (v.rows.empty() && v.field.empty() && !running) {
         ui::text(c, RowLeft, areaTop + 14, "Calcolo simbolico esatto.", Ink);
-        const char* const help[] = {"Scrivi un'espressione e premi EXE:", "  x^4-5x\xC2\xB2+4   poi F1 factor", "  diff(x\xC2\xB2sin(x))   int(x e^x)", "  solve(x\xC2\xB2=2)   limit(sin(x)/x,x,0)", "Ogni lettera \xC3\xA8 una variabile: xy = x per y."};
+        const char* const help[] = {"Scrivi un'espressione e premi EXE:", "  x^4-5x\xC2\xB2+4   poi F1 factor", "  diff(x\xC2\xB2sin(x))   int(x e^x)", "  solve(x\xC2\xB2=2)   limit(sin(x)/x,x,0)", "F4: studio di funzione e passaggi.", "Ogni lettera \xC3\xA8 una variabile: xy = x per y."};
         int ty = areaTop + 40;
         for (const char* s : help) { ui::text(c, RowLeft, ty, s, Muted, font::Face::Small); ty += 16; }
     }
@@ -194,14 +195,26 @@ void drawSheet(Context& ctx, V& v, gfx::Canvas& c) {
 
 const FKeyMenu* menuOf(const V& v) {
     static const FKeyPage sheet[] = {
-        {{{"ALGEB", ActAlgebra}, {"CALC", ActCalculus}, {"SOLVE", ActSolve}, {}, {"MATH", ActMath}, {}}},
+        {{{"ALGEB", ActAlgebra}, {"CALC", ActCalculus}, {"SOLVE", ActSolve}, {"STUDY", ActStudy}, {"MATH", ActMath}, {}}},
         {{{"S\xE2\x87\x94" "D", ActDecimal}, {"COPY", ActCopy}, {"GRAPH", ActGraph}, {"VARS", ActVars}, {"DEL-ALL", ActDeleteAll}, {}}},
-        {{{"OPEN", ActOpen}, {"SAVE\xC2\xB7" "AS", ActSave}, {"RECALL", ActRecall}, {}, {}, {}}}};
-    static const FKeyMenu sheetMenu{sheet, 3, nullptr};
+        {{{"OPEN", ActOpen}, {"SAVE\xC2\xB7" "AS", ActSave}, {"RECALL", ActRecall}, {"MATRIX", ActMatrix}, {"CATALOG", ActCatalog}, {}}},
+        {{{"TABLE", ActTable}, {"\xE2\x96\xB6MAT", ActMatrixOut}, {"MAT\xE2\x96\xB6", ActMatrixIn}, {}, {}, {}}}};
+    static const FKeyMenu sheetMenu{sheet, 4, nullptr};
     static const FKeyPage vars{{{"INSERT", ActInsert}, {"DELETE", ActDelete}, {"DEL-ALL", ActClear}, {"RECALL", ActRecall}, {}, {}}};
     static const FKeyMenu varsMenu{&vars, 1, nullptr};
     static const FKeyPage setup{{{}, {}, {}, {}, {}, {"OK", ActOk}}};
     static const FKeyMenu setupMenu{&setup, 1, nullptr};
+    static const FKeyPage study{{{"GRAPH", ActPlot}, {"COPY", ActCopyItem}, {}, {}, {}, {}}};
+    static const FKeyMenu studyMenu{&study, 1, nullptr};
+    static const FKeyPage steps{{{}, {"COPY", ActCopyItem}, {}, {}, {}, {}}};
+    static const FKeyMenu stepsMenu{&steps, 1, nullptr};
+    static const FKeyPage plot{{{"IN", ActZoomIn}, {"OUT", ActZoomOut}, {"ORIG", ActZoomOriginal}, {"POINT", ActMark}, {}, {"\xE2\x96\xB6GRAPH", ActToGraph}}};
+    static const FKeyMenu plotMenu{&plot, 1, nullptr};
+    static const FKeyPage catalog{{{"INSERT", ActInsertCommand}, {"EXAMPLE", ActExample}, {}, {}, {}, {}}};
+    static const FKeyMenu catalogMenu{&catalog, 1, nullptr};
+    if (v.page == Page::Catalog) return &catalogMenu;
+    if (v.page == Page::Plot) return &plotMenu;
+    if (v.page == Page::Detail) return !v.blocks.empty() && v.blocks[0].link == cas::Detail::Link::Item ? &studyMenu : &stepsMenu;
     return v.page == Page::Vars ? &varsMenu : v.page == Page::Setup ? &setupMenu : &sheetMenu;
 }
 } // namespace casui
@@ -224,7 +237,10 @@ void CasApp::draw(Context& ctx, gfx::Canvas& c) {
             ui::text(c, 10, 84, "3\xE2\x86\x92" "a definisce un valore, x^2-1\xE2\x86\x92" "f(x) una funzione.", Muted, font::Face::Small);
             ui::text(c, 10, 100, "Le variabili A-Z di Run-Matrix restano separate: F4 le copia.", Muted, font::Face::Small);
         } else v.names.draw(c, {4, 42, 312, ui::ContentBottom - 46}, 20);
-    } else drawSheet(ctx, v, c);
+    } else if (v.page == Page::Catalog) drawCatalog(v, c);
+    else if (v.page == Page::Plot) drawPlot(v, c);
+    else if (v.page == Page::Detail) drawDetail(ctx, v, c);
+    else drawSheet(ctx, v, c);
     v.shell.fkeys.draw(c, ctx.shift());
     if (v.files.active()) v.files.draw(c);
     v.shell.drawModals(c);

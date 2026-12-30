@@ -44,6 +44,9 @@ enum class StripKind : std::uint8_t {
 #if FXAI_MODE_DISTRIBUTION
     Distribution,                                          // v1.32.0 (solo Plus): estensione, il manuale (10-17) non ha questa striscia
 #endif
+#if FXAI_MODE_CAS
+    Cas,                                                   // v1.34.0 (solo Plus): estensione, il foglio del CAS nel documento
+#endif
     Count
 };
 constexpr std::size_t StripKindCount = static_cast<std::size_t>(StripKind::Count);

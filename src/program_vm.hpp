@@ -271,6 +271,10 @@ public:
     std::size_t quota{0};
     coro::Coroutine* coroutine{nullptr};
     bool abortRequested{false};
+#if FXAI_MODE_CAS
+    std::shared_ptr<void> cas;                       // v1.34.0: il motore del CAS (cas::Lease), dal primo uso alla fine
+    std::string casNotes;
+#endif
     bool waitingInput{false};
     bool paused{false};
     std::string inputBuffer;                     // righe digitate (cin, scanf)

@@ -129,6 +129,9 @@ Il menu dipende dal **tipo della curva**, anche per i modelli POL e PARAM
   nove valori, Step, colore); i file della v1.17.0–v1.26.0 (versione 1) si
   aprono (il modello «(Y−K)²/B²−(X−H)²/A²=1» della Base diventa R9 con A e B
   scambiati: stessa curva). Link li porta come file tipizzati.
+- **OPTN › → CAS** (v1.34.0), nella lista e sul grafico: l'equazione cartesiana della
+  conica con i valori di adesso, a coefficienti interi se si può
+  ([CAS.md](CAS.md#collegamenti)).
 - Record: sezione **`0x0108` v2** ([STORAGE.md](STORAGE.md)); la v1 si legge.
   Tornando alla v1.26.0 la sezione v2 resta conservata e isolata (Conic riparte
   dai valori iniziali), ritornando alla v1.27.0 si rilegge intatta.

@@ -21,6 +21,8 @@
     (licenza MIT, Damien P. George) con il controllo dell'UTF-8 del sorgente come
     in CPython (un letterale con byte non validi creerebbe una `str` non valida
     che MicroPython leggerebbe oltre la fine);
+  - `modcas.c` (scritto per il progetto, v1.34.0): `_cas.run(testo, complesso)`, la porta
+    verso il CAS usata dal modulo `cas` (`src/python_modules/cas.py`);
   - `modrandom.c`: `extmod/modrandom.c` di MicroPython v1.24.1 copiato **senza
     modifiche** (la porta embed copia solo `py/`).
 

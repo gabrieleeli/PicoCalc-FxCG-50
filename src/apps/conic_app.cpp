@@ -14,6 +14,7 @@
 //    curva, ← → tra i risultati, EXE scrive le coordinate), OPTN PAN,
 //    SHIFT 5 FORMAT (colore), SHIFT MENU SET UP (voci di Graph condivise).
 #include "apps.hpp"
+#include "cas.hpp"
 #include "conic.hpp"
 #include "graph2d.hpp"
 #include "graph_view.hpp"
@@ -114,6 +115,15 @@ double angleScale(const Context& ctx) {
     }
 }
 std::string num(double v) { return formNumber(std::abs(v) < 1e-13 ? 0.0 : v); }
+// v1.34.0 (CA-65): la conica scelta, con i valori di adesso.
+void openCas(Context& ctx) {
+    conicmath::Quadric q;
+    const std::string wrong = conic::check(st(ctx));
+    if (!wrong.empty()) throw MathError(wrong);
+    if (!conic::quadricOf(st(ctx), angleScale(ctx), q)) throw MathError("Math ERROR: conica non definita");
+    const double k[6] = {q.A, q.B, q.C, q.D, q.E, q.F};
+    ctx.openCas(cas::curveText(k), false);
+}
 void barFor(V& v) {
     switch (screen(v)) {
     case List: v.shell.fkeys.set(&kListMenu); break;
@@ -642,12 +652,17 @@ void ConicGraphsApp::key(Context& ctx, const KeyEvent& ev) {
         [&](int tag, int choice) {
             if (choice < 0) return;
             switch (tag) {
-            case MenuFile: if (choice == 0) v.files.openList(ctx); else v.files.openSaveAs(ctx, ""); return;
+            case MenuFile:
+                if (choice == 2) { openCas(ctx); return; }
+                if (choice == 0) v.files.openList(ctx); else v.files.openSaveAs(ctx, "");
+                return;
             case MenuColor: st(ctx).color = static_cast<std::uint8_t>(choice % GraphColorCount); ctx.markDirty(); return;
             case MenuZoom: zoomChoice(ctx, v, choice); return;
             case MenuSketch: sketchChoice(ctx, v, choice); return;
             case MenuSolve: solveChoice(ctx, v, choice); return;
-            case MenuOptn: v.mode = Mode::Pan; v.grabbed = false; v.pointer = Pointer::None; v.trace.reset();
+            case MenuOptn:
+                           if (choice == 1) { openCas(ctx); return; }
+                           v.mode = Mode::Pan; v.grabbed = false; v.pointer = Pointer::None; v.trace.reset();
                            v.px = (ctx.ws.view.xmin + ctx.ws.view.xmax) / 2; v.py = (ctx.ws.view.ymin + ctx.ws.view.ymax) / 2; return;
             case MenuModifyOptn: {
                 std::vector<std::string> items;
@@ -691,7 +706,7 @@ void ConicGraphsApp::key(Context& ctx, const KeyEvent& ev) {
         case Key::Up: row = static_cast<std::uint8_t>((row + n - 1) % n); ctx.markDirty(); return;
         case Key::Down: row = static_cast<std::uint8_t>((row + 1) % n); ctx.markDirty(); return;
         case Key::Exe: v.coefRow = 0; show(v, Coef); return;
-        case Key::Optn: v.shell.showMenu("FILE", {"OPEN", "SAVE\xC2\xB7" "AS"}, MenuFile); return;
+        case Key::Optn: v.shell.showMenu("OPTN", {"OPEN", "SAVE\xC2\xB7" "AS", "\xE2\x86\x92 CAS"}, MenuFile); return;
         case Key::Exit: ctx.home(); return;
         default: return;
         }
@@ -887,7 +902,7 @@ void ConicGraphsApp::key(Context& ctx, const KeyEvent& ev) {
         setView(ctx, v, n);
         return;
     }
-    case Key::Optn: v.shell.showMenu("OPTN", {"PAN"}, MenuOptn); return;
+    case Key::Optn: v.shell.showMenu("OPTN", {"PAN", "\xE2\x86\x92 CAS"}, MenuOptn); return;
     case Key::Char: {
         const GraphSettings& gs = ctx.ws.graph.settings;
         const double cx = (w.xmin + w.xmax) / 2, cy = (w.ymin + w.ymax) / 2;

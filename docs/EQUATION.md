@@ -136,6 +136,11 @@ l'immissione i tasti funzione diventano: F1 frazione (SHIFT: mista), F2 √
   nella stessa espressione (nota *4 del manuale 1-33).
 - Il Solver scrive la soluzione nella variabile risolta (A–Z), usabile in
   Run-Matrix, GRAPH, TABLE.
+- **OPTN › → CAS** e **→ CAS: passaggi** (v1.34.0, solo Pimoroni Pico Plus 2 W): il
+  sistema, l'equazione, la disequazione o quella del Solver si apre nel CAS con i
+  coefficienti esatti; oltre 3 incognite X1, X2… diventano x, y, z, t, u, v; nel Solver le
+  variabili diverse da quella scelta diventano il loro valore. EXIT torna qui
+  ([CAS.md](CAS.md#collegamenti)).
 - Coefficienti, equazione, limiti, ultima variabile risolta e ultime
   soluzioni restano nel record del workspace (**v8**).
 

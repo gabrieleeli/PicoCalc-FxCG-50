@@ -94,6 +94,11 @@ nuova. Screenshot 159, 160.
 
 Le colonne delle funzioni non si modificano direttamente (manuale 5-34).
 
+## Dal CAS (v1.34.0, solo Pimoroni Pico Plus 2 W)
+
+Il tasto **TABLE** del CAS scrive una funzione di una variabile nella prima riga Y libera e
+apre Table ([CAS.md](CAS.md#collegamenti)). Le righe già usate non cambiano mai.
+
 ## Persistenza
 
 - Workspace in flash, **versione 4**: variabile, lista, tipo, righe generate

@@ -360,7 +360,12 @@ private:
     void symbolicWord(std::vector<Tok>& out){
         const std::size_t b=p_;
         while(p_<s_.size()&&(std::isalnum(static_cast<unsigned char>(s_[p_]))||s_[p_]=='_'))++p_;
-        const std::string raw=s_.substr(b,p_-b);
+        std::string raw=s_.substr(b,p_-b);
+        // L'editor scrive «Solve(» come in Run-Matrix (v1.34.0): davanti a una parentesi e' il comando.
+        if(!symbolic_->engine&&p_<s_.size()&&s_[p_]=='('&&!symbolic_->find(raw)){
+            const std::size_t k=raw.rfind("Solve");
+            if(k!=std::string::npos&&k+5==raw.size()&&symbolic_->find("solve"))raw[k]='s';
+        }
         const auto word=[&](std::size_t k,std::size_t len,const std::string& text){
             if(text=="and")out.push_back({TT::Op,{},'&',at(b+k),at(len)});
             else if(text=="or")out.push_back({TT::Op,{},'|',at(b+k),at(len)});
@@ -379,7 +384,19 @@ private:
                 out.push_back({TT::Num,raw.substr(k,e-k),0,at(b+k),at(e-k)});k=e;continue;
             }
             if(raw[k]=='_')throw SyntaxError("Syntax ERROR: _ fuori da un nome",static_cast<int>(b+k),1);
-            out.push_back({TT::Ident,raw.substr(k,1),0,at(b+k),1});++k;
+            // v1.34.0: C_1 e' un nome solo; y' e y'' (derivate, per dsolve) anche
+            std::size_t len=1;
+            if(k+2<raw.size()&&raw[k+1]=='_'&&std::isdigit(static_cast<unsigned char>(raw[k+2]))){len=3;while(k+len<raw.size()&&std::isdigit(static_cast<unsigned char>(raw[k+len])))++len;}
+            std::string name=raw.substr(k,len);
+            std::uint16_t extra=0;
+            if(k+len==raw.size()){
+                for(int n=0;n<2;++n){
+                    if(p_<s_.size()&&s_[p_]=='\''){++p_;name+='\'';++extra;continue;}
+                    if(s_.compare(p_,3,"\xE2\x80\xB2")==0){p_+=3;name+='\'';extra=static_cast<std::uint16_t>(extra+3);continue;}
+                    if(n==0&&s_.compare(p_,3,"\xE2\x80\xB3")==0){p_+=3;name+="''";extra=static_cast<std::uint16_t>(extra+3);break;}
+                }
+            }
+            out.push_back({TT::Ident,name,0,at(b+k),static_cast<std::uint16_t>(len+extra)});k+=len;
         }
     }
 #endif

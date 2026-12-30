@@ -483,6 +483,10 @@ private:
     void openSolver(Context& ctx);
     void solverKey(Context& ctx, const KeyEvent& ev);
     void solve(Context& ctx);
+#if FXAI_MODE_CAS
+    void openCas(Context& ctx, bool steps);                              // v1.34.0 (CA-62)
+    PopupMenu casMenu_;
+#endif
     void solveSolver(Context& ctx);
     // coefficienti
     int gridRows(const Context& ctx) const;
@@ -832,6 +836,9 @@ private:
     GraphType lineType(Context& ctx, int fn) const;
     void listKey(Context& ctx, const KeyEvent& ev);
     void editKey(Context& ctx, const KeyEvent& ev);
+#if FXAI_MODE_CAS
+    void openCas(Context& ctx, const GraphFunction& f, bool study);     // v1.34.0 (CA-61)
+#endif
     void storeEdit(Context& ctx);
     void beginEdit(Context& ctx, bool keep, char first = 0);
     void windowKey(Context& ctx, const KeyEvent& ev);
@@ -1921,9 +1928,12 @@ public:
         std::string input;                              // testo della riga di input
         int selected{-1};                               // riga scelta (-1: l'input)
         int editing{-1};                                // riga in modifica
-        bool running{false}, menu{false};
+        bool running{false}, menu{false}, confirm{false};
         int scrollX{0}, scrollY{0};
         std::array<std::string, 6> fkeys;
+        int items{0}, focus{0};                         // v1.34.0: voci di STUDY o passaggi (screen: detail)
+        bool drawn{false};                              // grafico dello studio completo (screen: plot)
+        std::string caption;                            // punto scelto sul grafico
     };
     Probe probe(Context& ctx) const;
     struct View;

@@ -45,6 +45,9 @@ constexpr StripInfo kStrips[StripKindCount] = {
 #if FXAI_MODE_DISTRIBUTION
     {StripKind::Distribution, "Distribution", AppId::Distribution, ModePart},
 #endif
+#if FXAI_MODE_CAS
+    {StripKind::Cas, "CAS", AppId::Cas, ModePart},
+#endif
 };
 
 struct Out {

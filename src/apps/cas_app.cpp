@@ -2,6 +2,7 @@
 // lavoro a passi (cas::EvalTask) che AC interrompe; la cronologia cambia solo quando il calcolo
 // e' finito, quindi un errore, un AC o la memoria finita lasciano tutto com'era.
 #include "cas_ui.hpp"
+#include "cas_help.hpp"
 #include "expression.hpp"
 #include <algorithm>
 #include <cctype>
@@ -32,10 +33,15 @@ const Command kCalculus[] = {
     {"\xE2\x88\xAB  int(f,x,a,b)", "int(", false}, {"lim  limite", "limit(", false}, {"taylor  sviluppo", "taylor(", false},
     {"\xCE\xA3  sum(f,k,a,b)", "sum(", false}, {"\xCE\xA0  prod(f,k,a,b)", "prod(", false}};
 const Command kSolve[] = {
-    {"solve  equaz. e diseq.", "solve(", true}, {"system  sistema lineare", "system(", false}, {"nsolve  con i numeri", "nsolve(", true}, {"domain  dominio", "domain(", true}};
+    {"solve  equaz. e diseq.", "solve(", true}, {"system  sistema", "system(", false}, {"nsolve  con i numeri", "nsolve(", true}, {"domain  dominio", "domain(", true},
+    {"dsolve  differenziale", "dsolve(", false}};
+const Command kMatrix[] = {
+    {"[2\xC3\x97" "2]  matrice", "@matrix2", false}, {"[3\xC3\x97" "3]  matrice", "@matrix3", false}, {"det  determinante", "det(", true}, {"inverse  inversa", "inverse(", true}, {"transpose  trasposta", "transpose(", true},
+    {"rank  rango", "rank(", true}, {"eigenval  autovalori", "eigenval(", true}, {"cexpand  a+bi", "cexpand(", true}, {"polar  forma polare", "polar(", true}, {"croots  radici n-esime", "croots(", false}};
+const Command kStudy[] = {{"study  studio di f(x)", "study(", true}, {"steps  passaggi", "steps(", true}};
 const char* const kMath[] = {"\xE2\x96\xA1/\xE2\x96\xA1  frazione", "\xE2\x88\x9A\xE2\x96\xA1  radice", "\xE2\x81\xBF\xE2\x88\x9A\xE2\x96\xA1  radice n-esima", "\xE2\x96\xA1^\xE2\x96\xA1  potenza",
                              "|\xE2\x96\xA1|  valore assoluto", "e^\xE2\x96\xA1", "ln(", "\xCF\x80", "\xE2\x88\x9E  infinito", "=", "\xE2\x89\xA4", "\xE2\x89\xA5", "\xE2\x89\xA0", "\xE2\x86\x92  memorizza", "Ans",
-                             "i  unit\xC3\xA0 immaginaria", "piecewise(  a tratti"};
+                             "i  unit\xC3\xA0 immaginaria", "piecewise(  a tratti", "\xE2\x80\xB2  derivata (y\xE2\x80\xB2, per dsolve)"};
 
 cas::State& st(Context& ctx) { return ctx.ws.cas; }
 cas::Options optionsOf(const Context& ctx) {
@@ -148,6 +154,9 @@ void finish(Context& ctx, V& v) {
         v.editing = -1;
         v.selected = -1;
         v.field.start(ctx, "");
+        // uno studio o dei passaggi appena calcolati si aprono subito
+        const int row = v.target < 0 ? static_cast<int>(st(ctx).history.size()) - 1 : v.target;
+        if (v.queue.empty() && !r.details.empty() && openDetail(ctx, v, row)) refreshBar(v);
     }
     nextQueued(ctx, v);
 }
@@ -158,7 +167,27 @@ void execute(Context& ctx, V& v) {
     launch(ctx, v, text, "", v.editing);
 }
 
+// steps( su una riga del foglio: il comando della riga com'era, con Ans scritto per esteso.
+void explainRow(Context& ctx, V& v, int row) {
+    const auto& h = st(ctx).history;
+    std::string text = h[static_cast<std::size_t>(row)].input;
+    if (text.find("\xE2\x86\x92") != std::string::npos) { ctx.toast("STEPS: non per una riga che memorizza"); return; }
+    std::string ans;
+    for (int i = row - 1; i >= 0 && ans.empty(); --i) { const cas::Result& r = h[static_cast<std::size_t>(i)].result; if (r.state == ResultState::Value && r.stored.name.empty()) ans = r.text; }
+    for (std::size_t i = 0; (i = text.find("Ans", i)) != std::string::npos;) {
+        const std::string with = "(" + cas::linear(ans) + ")";
+        text.replace(i, 3, with);
+        i += with.size();
+    }
+    if (text.compare(0, 6, "steps(") != 0) text = "steps(" + text + ")";
+    launch(ctx, v, text, h[static_cast<std::size_t>(row)].variable, -1);
+}
 void applyCommand(Context& ctx, V& v, const Command& c) {
+    if (!std::strcmp(c.insert, "steps(") && v.field.empty() && !st(ctx).history.empty()) {
+        explainRow(ctx, v, v.selected >= 0 ? v.selected : static_cast<int>(st(ctx).history.size()) - 1);
+        return;
+    }
+    if (!std::strncmp(c.insert, "@matrix", 7)) { const auto n = static_cast<std::size_t>(c.insert[7] - '0'); v.selected = -1; v.field.editor().insertMatrix(n, n); return; }
     if (!std::strcmp(c.insert, "@integral")) { v.field.editor().insertIntegral(); return; }
     if (!v.field.empty() || st(ctx).memory.ans.empty()) { v.field.editor().insertText(c.insert); return; }
     if (c.direct) { launch(ctx, v, std::string(c.insert) + "Ans)", "", -1); return; }
@@ -171,23 +200,10 @@ int chosenRow(Context& ctx, const V& v) {
     const int i = v.selected >= 0 ? v.selected : static_cast<int>(h.size()) - 1;
     return i >= 0 && i < static_cast<int>(h.size()) ? i : -1;
 }
-// 3*x^2 -> 3x^2: come lo si scrive; davanti a e resta il segno (3e2 e' un numero).
-std::string tidyProducts(const std::string& s) {
-    std::string out;
-    for (std::size_t i = 0; i < s.size(); ++i) {
-        if (s[i] == '*' && i > 0 && i + 1 < s.size() && s[i + 1] != 'e' && s[i + 1] != 'E' && std::isalpha(static_cast<unsigned char>(s[i + 1]))) {
-            std::size_t k = i;
-            while (k > 0 && std::isdigit(static_cast<unsigned char>(s[k - 1]))) --k;
-            if (k < i && (k == 0 || std::strchr("+-(,={", s[k - 1]))) continue;
-        }
-        out += s[i];
-    }
-    return out;
-}
 void copyText(Context& ctx, const std::string& text) {
     NaturalEditor tmp;
     try {
-        tmp.setExpression(tidyProducts(text));
+        tmp.setExpression(cas::linear(text));
     } catch (const std::exception&) {
         ctx.toast("Risultato troppo lungo da copiare");
         return;
@@ -197,6 +213,7 @@ void copyText(Context& ctx, const std::string& text) {
 }
 // Le espressioni di un risultato: x=1 or x=2 -> 1, 2.
 void collectValues(const cas::E& e, std::vector<std::string>& out) {
+    if (cas::matrix(e)) { out.push_back(cas::text(e)); return; }
     if (e->op == cas::Op::And || e->op == cas::Op::Or || e->op == cas::Op::List) { for (const auto& a : e->args) collectValues(a, out); return; }
     if (e->op == cas::Op::Rel && (e->text == "=" || e->text == "\xE2\x89\x88")) { out.push_back(cas::text(e->args[1])); return; }
     if (e->op != cas::Op::Rel) out.push_back(cas::text(e));
@@ -213,36 +230,9 @@ void copyResult(Context& ctx, V& v) {
     if (v.values.size() == 1) { copyText(ctx, v.values[0]); return; }
     v.shell.showMenu("COPY", v.values, MenuCopy);
 }
-// In una riga Y libera: solo se Graph la legge con gli stessi valori.
-void graphResult(Context& ctx, V& v) {
-    const int i = chosenRow(ctx, v);
-    const Entry* e = i < 0 ? nullptr : &st(ctx).history[static_cast<std::size_t>(i)];
-    if (!e || e->result.state != ResultState::Value) { ctx.toast("Nessun risultato da disegnare"); return; }
-    cas::E f = cas::parseStored(e->result.text);
-    std::vector<std::string> names;
-    cas::collectVars(f, names);
-    const bool plain = f->op != cas::Op::Rel && f->op != cas::Op::And && f->op != cas::Op::Or && f->op != cas::Op::List;
-    if (!plain || names.size() > 1) { ctx.toast("GRAPH: serve una funzione di una variabile"); return; }
-    if (!names.empty()) f = cas::substitute(f, names[0], cas::var("x"));
-    const std::string text = tidyProducts(cas::text(f));
-    cas::Env env;
-    env.angle = optionsOf(ctx).angle;
-    int same = 0;
-    try {
-        const ast::NodePtr parsed = parseExpression(text);
-        for (double x : {0.7364, 1.8171, -0.4271, 2.4142, 3.7129, -1.3187, 5.2311}) {
-            EvalContext c;
-            c.memory = &ctx.ws.memory;
-            c.bind("x", x);
-            env.set("x", x);
-            const cas::Value want = cas::evaluate(f, env);
-            if (!want.ok()) continue;
-            const double got = evaluateReal(*parsed, c);
-            if (std::abs(got - want.real()) > 1e-8 * (1 + std::abs(got))) { same = -1; break; }
-            ++same;
-        }
-    } catch (const std::exception&) { same = -1; }
-    if (same <= 0) { ctx.toast("GRAPH: Graph non sa disegnare questa funzione"); return; }
+// In una riga Y libera (mai sopra un'altra): solo se Graph la legge con gli stessi valori.
+void writeFunction(Context& ctx, const std::string& text, AppId target) {
+    if (ctx.strip().active) { ctx.toast("Non da una striscia di eActivity"); return; }
     for (std::size_t k = 0; k < ctx.ws.functions.size(); ++k) {
         if (!ctx.ws.functions[k].empty()) continue;
         GraphFunction g = emptyGraphFunction(k);
@@ -250,10 +240,64 @@ void graphResult(Context& ctx, V& v) {
         ctx.ws.functions[k] = std::move(g);
         ctx.markDirty();
         ctx.toast(("Y" + std::to_string(k + 1) + " memorizzata").c_str());
-        ctx.open(AppId::Graph);
+        ctx.open(target);
         return;
     }
     ctx.toast("Nessuna riga Y libera in Graph");
+}
+// GRAPH e TABLE: la funzione della riga scelta (o quella di uno studio).
+void sendFunction(Context& ctx, V& v, AppId target) {
+    const std::string name = target == AppId::Graph ? "GRAPH" : "TABLE";
+    const int i = chosenRow(ctx, v);
+    const Entry* e = i < 0 ? nullptr : &st(ctx).history[static_cast<std::size_t>(i)];
+    if (e && !e->result.plot.function.empty() && e->result.plot.function.find('\n') == std::string::npos) { writeFunction(ctx, e->result.plot.function, target); return; }
+    if (!e || e->result.state != ResultState::Value) { ctx.toast(target == AppId::Graph ? "Nessun risultato da disegnare" : "Nessun risultato per la tabella"); return; }
+    cas::E f = cas::parseStored(e->result.text);
+    // y=C e^x: di un'equazione y = … va la parte destra
+    if (f->op == cas::Op::Rel && f->text == "=" && f->args[0]->op == cas::Op::Var && f->args[0]->text == "y") f = f->args[1];
+    std::vector<std::string> names;
+    cas::collectVars(f, names);
+    const bool plain = f->op != cas::Op::Rel && f->op != cas::Op::And && f->op != cas::Op::Or && f->op != cas::Op::List;
+    if (!plain || names.size() > 1) { ctx.toast(name + ": serve una funzione di una variabile"); return; }
+    cas::Env env;
+    env.angle = optionsOf(ctx).angle;
+    const std::string text = cas::graphText(f, names.empty() ? "x" : names[0], env);
+    if (text.empty()) { ctx.toast(name + ": Graph non sa disegnare questa funzione"); return; }
+    writeFunction(ctx, text, target);
+}
+
+// ---------------------------------------------------------------- matrici di Run-Matrix (CA-64)
+void matrixOut(Context& ctx, V& v) {
+    if (ctx.strip().active) { ctx.toast("Non da una striscia di eActivity"); return; }
+    const int i = chosenRow(ctx, v);
+    const Entry* e = i < 0 ? nullptr : &st(ctx).history[static_cast<std::size_t>(i)];
+    if (!e || e->result.state != ResultState::Value) { ctx.toast("Nessuna matrice"); return; }
+    std::string why;
+    if (!cas::exportMatrix(e->result.text, v.outgoing, why)) { ctx.toast(why, 2600); return; }
+    std::vector<std::string> items;
+    for (char c = 'A'; c <= 'Z'; ++c) {
+        const CalcValue& m = ctx.ws.matrices.mat[static_cast<std::size_t>(c - 'A')];
+        items.push_back(std::string("Mat ") + c + (m.empty() ? "" : "  " + std::to_string(m.rows) + "\xC3\x97" + std::to_string(m.cols) + " usata"));
+    }
+    v.shell.showMenu("Verso Run-Matrix", std::move(items), MenuMatrixOut);
+}
+void storeMatrix(Context& ctx, V& v) {
+    ctx.ws.matrices.mat[static_cast<std::size_t>(v.letter - 'A')] = v.outgoing;
+    v.outgoing = CalcValue{};
+    ctx.markDirty();
+    ctx.toast(std::string("Mat ") + v.letter + " memorizzata");
+}
+void matrixIn(Context& ctx, V& v) {
+    v.matrices.clear();
+    std::vector<std::string> items;
+    for (char c = 'A'; c <= 'Z'; ++c) {
+        const CalcValue& m = ctx.ws.matrices.mat[static_cast<std::size_t>(c - 'A')];
+        if (m.empty()) continue;
+        v.matrices.push_back(c);
+        items.push_back(std::string("Mat ") + c + "  " + std::to_string(m.rows) + "\xC3\x97" + std::to_string(m.cols));
+    }
+    if (items.empty()) { ctx.toast("Nessuna matrice in Run-Matrix"); return; }
+    v.shell.showMenu("Da Run-Matrix", std::move(items), MenuMatrixIn);
 }
 
 // ---------------------------------------------------------------- variabili, SET UP
@@ -368,6 +412,38 @@ void action(Context& ctx, V& v, int a) {
     case ActAlgebra: menu(v, kAlgebra, std::size(kAlgebra), "ALGEB", MenuAlgebra); break;
     case ActCalculus: menu(v, kCalculus, std::size(kCalculus), "CALC", MenuCalculus); break;
     case ActSolve: menu(v, kSolve, std::size(kSolve), "SOLVE", MenuSolve); break;
+    case ActCatalog: v.page = Page::Catalog; refreshBar(v); break;
+    case ActInsertCommand: case ActExample: {
+        std::size_t n = 0;
+        const cas::HelpItem& h = cas::helpItems(n)[v.catalog];
+        v.page = Page::Sheet; v.selected = -1; refreshBar(v);
+        if (a == ActExample) launch(ctx, v, h.example, "", -1);           // la riga che si sta scrivendo resta com'e'
+        else v.field.editor().insertText(std::string(h.name) + "(");
+        break;
+    }
+    case ActMatrix: menu(v, kMatrix, std::size(kMatrix), "MAT/CPLX", MenuMatrix); break;
+    case ActStudy:
+        // sulla riga scelta che ha gia' delle voci: si riaprono
+        if (v.selected >= 0 && openDetail(ctx, v, v.selected)) { refreshBar(v); break; }
+        menu(v, kStudy, std::size(kStudy), "STUDY", MenuStudy);
+        break;
+    case ActPlot: if (openPlot(ctx, v)) refreshBar(v); else ctx.toast("Grafico non disponibile"); break;
+    case ActCopyItem: {
+        const cas::Result* r = detailResult(ctx, v);
+        if (r && v.focus < static_cast<int>(r->details.size()) && !r->details[static_cast<std::size_t>(v.focus)].text.empty()) copyText(ctx, r->details[static_cast<std::size_t>(v.focus)].text);
+        else ctx.toast("Niente da copiare in questa voce");
+        break;
+    }
+    case ActZoomIn: plotZoom(v, 2); break;
+    case ActZoomOut: plotZoom(v, 0.5); break;
+    case ActZoomOriginal: plotZoom(v, 0); break;
+    case ActMark: nextMark(v); break;
+    case ActToGraph: {
+        const cas::Result* r = detailResult(ctx, v);
+        if (r && r->plot.function.find('\n') != std::string::npos) ctx.toast("Una funzione a tratti non sta in una riga Y");
+        else if (r) writeFunction(ctx, r->plot.function, AppId::Graph);
+        break;
+    }
     case ActMath: v.shell.showMenu("MATH", std::vector<std::string>(std::begin(kMath), std::end(kMath)), MenuMath); break;
     case ActDecimal: {
         const int i = chosenRow(ctx, v);
@@ -381,7 +457,10 @@ void action(Context& ctx, V& v, int a) {
         break;
     }
     case ActCopy: copyResult(ctx, v); break;
-    case ActGraph: graphResult(ctx, v); break;
+    case ActGraph: sendFunction(ctx, v, AppId::Graph); break;
+    case ActTable: sendFunction(ctx, v, AppId::Table); break;
+    case ActMatrixOut: matrixOut(ctx, v); break;
+    case ActMatrixIn: matrixIn(ctx, v); break;
     case ActVars: openVars(ctx, v); break;
     case ActDeleteAll:
         if (st(ctx).history.empty()) ctx.toast("Cronologia vuota");
@@ -416,6 +495,7 @@ void confirmed(Context& ctx, V& v, int tag, bool yes) {
     if (tag == ConfirmDeleteAll) { st(ctx).history.clear(); st(ctx).memory.ans.clear(); v.rows.clear(); v.selected = v.editing = -1; ctx.markDirty(); }
     if (tag == ConfirmClearVars) { st(ctx).memory.definitions.clear(); refreshNames(ctx, v); ctx.markDirty(); }
     if (tag == ConfirmOpen) openFile(ctx, v, v.pendingFile);
+    if (tag == ConfirmMatrix) storeMatrix(ctx, v);
 }
 void chosen(Context& ctx, V& v, int tag, int i) {
     if (i < 0) return;
@@ -424,6 +504,14 @@ void chosen(Context& ctx, V& v, int tag, int i) {
     if (tag == MenuAlgebra) applyCommand(ctx, v, kAlgebra[k]);
     if (tag == MenuCalculus) applyCommand(ctx, v, kCalculus[k]);
     if (tag == MenuSolve) applyCommand(ctx, v, kSolve[k]);
+    if (tag == MenuMatrixOut) {
+        v.letter = static_cast<char>('A' + i);
+        if (ctx.ws.matrices.mat[k].empty()) storeMatrix(ctx, v);
+        else v.shell.confirm.open(std::string("Sostituire Mat ") + v.letter + "?", ConfirmMatrix);
+    }
+    if (tag == MenuMatrixIn && k < v.matrices.size()) { v.selected = -1; ed.insertText(cas::importMatrix(ctx.ws.matrices.mat[static_cast<std::size_t>(v.matrices[k] - 'A')])); }
+    if (tag == MenuMatrix) applyCommand(ctx, v, kMatrix[k]);
+    if (tag == MenuStudy) applyCommand(ctx, v, kStudy[k]);
     if (tag == MenuCopy && k < v.values.size()) copyText(ctx, v.values[k]);
     if (tag == MenuRecall && k < v.letters.size()) recall(ctx, v, v.letters[k]);
     if (tag == MenuVariable && k < v.shell.menu.items.size()) launch(ctx, v, v.input, v.shell.menu.items[k], v.target);
@@ -446,7 +534,8 @@ void chosen(Context& ctx, V& v, int tag, int i) {
         case 13: ed.insertSymbol("\xE2\x86\x92"); break;
         case 14: ed.insertText("Ans"); break;
         case 15: ed.insert('i'); break;
-        default: ed.insertText("piecewise("); break;
+        case 16: ed.insertText("piecewise("); break;
+        default: ed.insertSymbol("\xE2\x80\xB2"); break;
         }
     }
 }
@@ -503,11 +592,13 @@ CasApp::~CasApp() { if (v_) stop(*v_); }
 void CasApp::enter(Context& ctx) {
     setAngleMode(ctx.ws.settings.angle);
     v_ = std::make_unique<View>();
-    v_->field.start(ctx, "");
+    v_->field.start(ctx, ctx.casRequest.input);               // "" oppure cio' che manda un'altra modalita'
+    v_->origin = ctx.casRequest.input.empty() ? AppId::MainMenu : ctx.casRequest.from;
     refreshBar(*v_);
     // La memoria del motore torna tutta in leave(). Se ora manca, si entra lo stesso (la
     // cronologia si legge) e lo riprova, o lo dice, il primo calcolo.
     try { cas::Engine::open(); } catch (const std::bad_alloc&) {}
+    if (!ctx.casRequest.input.empty() && ctx.casRequest.run) launch(ctx, *v_, ctx.casRequest.input, "", -1);
 }
 void CasApp::leave(Context&) {
     if (v_) stop(*v_);
@@ -516,8 +607,9 @@ void CasApp::leave(Context&) {
 }
 
 bool CasApp::tick(Context& ctx) {
-    if (!v_ || !v_->runner.running()) return false;
+    if (!v_) return false;
     View& v = *v_;
+    if (!v.runner.running()) return plotTick(v);
     try {
         v.runner.tick([&ctx] { return ctx.now(); });
     } catch (...) {                                           // un'eccezione del nostro codice: il calcolo si perde, la sessione no
@@ -547,6 +639,23 @@ void CasApp::key(Context& ctx, const KeyEvent& ev) {
     const int a = v.shell.fkeys.key(ev, ctx.shift());
     if (a >= 0) { action(ctx, v, a); return; }
     if (a == FKeyBar::Handled) return;
+    if (v.page == Page::Catalog) {
+        if (ev.is(Key::Exit)) { v.page = Page::Sheet; refreshBar(v); return; }
+        if (ev.is(Key::Exe)) { action(ctx, v, ActInsertCommand); return; }
+        (void)catalogKey(v, ev);
+        return;
+    }
+    if (v.page == Page::Plot) {
+        if (ev.is(Key::Exit)) { v.plot.reset(); v.page = Page::Detail; refreshBar(v); return; }
+        (void)plotKey(v, ev);
+        return;
+    }
+    if (v.page == Page::Detail) {
+        if (ev.is(Key::Exit)) { v.page = Page::Sheet; v.blocks.clear(); v.scrollX = v.scrollY = 0; v.detailRow = -1; refreshBar(v); return; }
+        if (ev.is(Key::Char) && ev.ctrl && (ev.ch == 'c' || ev.ch == 'C')) { action(ctx, v, ActCopyItem); return; }
+        (void)detailKey(v, ev);
+        return;
+    }
     if (ev.is(Key::Setup)) { openSetup(ctx, v); return; }
     if (v.page == Page::Vars) {
         if (ev.is(Key::Exit) || ev.is(Key::Vars)) { v.page = Page::Sheet; refreshBar(v); return; }
@@ -555,15 +664,18 @@ void CasApp::key(Context& ctx, const KeyEvent& ev) {
         (void)v.names.key(ev);
         return;
     }
+    if (ev.is(Key::Char) && ev.ch == '4' && ctx.shift()) { action(ctx, v, ActCatalog); return; }     // SHIFT 4: CATALOG, come in Run-Matrix
     if (ev.is(Key::Vars)) { openVars(ctx, v); return; }
     if (ev.is(Key::Optn)) { action(ctx, v, ActMath); return; }
     if (v.selected >= 0 && rowKey(ctx, v, ev)) return;
     if (ev.is(Key::Exe)) { execute(ctx, v); return; }
     if (ev.is(Key::Exit)) {
         if (v.editing >= 0) { v.editing = -1; v.field.start(ctx, ""); return; }
+        if (v.origin != AppId::MainMenu) { ctx.returnTo(v.origin); return; }
         ctx.home();
         return;
     }
+    if (ev.is(Key::Char) && ev.ch == '\'' && !ev.ctrl) { v.field.editor().clearErrorMark(); v.field.editor().insertSymbol("\xE2\x80\xB2"); return; }   // y' di dsolve
     if (ev.is(Key::Up) && !v.field.key(ctx, ev)) {
         if (!st(ctx).history.empty()) selectRow(v, static_cast<int>(st(ctx).history.size()) - 1);
         return;
@@ -576,12 +688,17 @@ CasApp::Probe CasApp::probe(Context& ctx) const {
     Probe p;
     if (!v_) return p;
     const View& v = *v_;
-    p.screen = v.page == Page::Setup ? "setup" : v.page == Page::Vars ? "vars" : v.files.active() ? "files" : "sheet";
+    p.screen = v.page == Page::Setup ? "setup" : v.page == Page::Vars ? "vars" : v.files.active() ? "files" : v.page == Page::Detail ? "detail" : v.page == Page::Plot ? "plot" : v.page == Page::Catalog ? "catalog" : "sheet";
+    p.items = static_cast<int>(v.blocks.size());
+    p.focus = v.page == Page::Catalog ? v.catalog : v.focus;
+    p.drawn = v.page == Page::Plot && plotDone(v);
+    p.caption = plotCaption(v);
     p.input = v.field.text();
     p.selected = v.selected;
     p.editing = v.editing;
     p.running = v.runner.running();
     p.menu = v.shell.modalOpen();
+    p.confirm = v.shell.confirm.active();
     p.scrollX = v.scrollX;
     p.scrollY = v.scrollY;
     const char* labels[6];

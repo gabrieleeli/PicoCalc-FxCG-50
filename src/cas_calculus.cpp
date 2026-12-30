@@ -294,6 +294,13 @@ E Machine::limit(const E& f, const std::string& x, const E& at, int side) {
     const Refusal none{"Nessun limite trovato"};
     if (containsVar(at, x)) throw Failure{"Argument ERROR: il punto non puo' contenere " + x, at->pos, at->len};
     if (infinity(at)) {
+        std::vector<std::string> names_;
+        collectVars(f, names_);
+        if (names_.size() == 1 && names_[0] == x) {      // √(x) per x→−∞, x^x per x→−∞
+            int yes = 0, no = 0;
+            for (double far : {1.70037e3, 2.300041e4, 3.10000713e5, 4.70000037e6, 5.900000171e7}) { Env e = env; e.set(x, infinity(at) * far); if (evaluate(f, e).state == Value::State::Undefined) ++no; else ++yes; }
+            if (no > yes) throw Message{std::string("La funzione non esiste vicino a ") + (infinity(at) < 0 ? "-\xE2\x88\x9E" : "+\xE2\x88\x9E"), ""};
+        }
         E v;
         const LimitState s = oneSided(f, x, at, 0, v);
         if (s == LimitState::Oscillates) throw Message{"Il limite non esiste: la funzione oscilla", ""};

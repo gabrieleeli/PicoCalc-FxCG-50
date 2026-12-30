@@ -1,4 +1,10 @@
-# Feature matrix — v1.33.0
+# Feature matrix — v1.34.0
+
+La v1.34.0 completa la modalità **CAS** (da Base ad **Available**), solo sulla **Pimoroni
+Pico Plus 2 W**: STUDY, STEPS, i comandi rimasti e i collegamenti, voci CA-12 e CA-51…CA-66
+([reports/ANALISI_FONTI_v1.34.0.md](reports/ANALISI_FONTI_v1.34.0.md),
+[reports/SVILUPPO_v1.34.0.md](reports/SVILUPPO_v1.34.0.md), [CAS.md](CAS.md)). Il **Raspberry
+Pi Pico 2 W** è identico alla v1.33.0 salvo la versione. Nessuna voce è provata su hardware.
 
 La v1.33.0 aggiunge la modalità **CAS** (stato **Base**, fase A), solo sulla **Pimoroni
 Pico Plus 2 W**: calcolo simbolico con il motore Giac modificato, voci CA-01…CA-50
@@ -560,11 +566,16 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Python (v1.22.0): SHELL con la storia di 200 righe, righe del risultato fino a 509 caratteri, evidenziazione e copia, «SHELL Initialized», `input()`, AC; errori in rosso con file e riga, EXIT alla riga dell'errore nell'editor (PY-40…PY-47, PY-70, PY-71) | TESTED ON SIMULATOR | `python_flow_test`, `python_test`; screenshot 249–251, 255 |
 | Python (v1.22.0): casioplot sulla tela di 384 × 192 punti ridotta di 5/6, tre dimensioni del testo, colori controllati; turtle (geometria = `turtle.TNavigator` di CPython) e matplotl (`plot`, `scatter`, `bar`, `hist`, `boxplot`, `text`, `arrow`, assi e tacche automatici; alias `matplotlib.pyplot`) (PY-50…PY-56, PY-66, PY-67) | TESTED ON SIMULATOR | `python_test` (tabella di CPython), `python_flow_test`; screenshot 147, 252–254 |
 | Python (v1.22.0): MicroPython a livello EXTRA_FEATURES (f-string, testo unicode, complessi, `collections`, `random` con il seme dall'orologio), `import` dalla cartella dello script e da `PICOCALC/LIB/PY` con le maiuscole come CPython, sorgenti UTF-8 controllati (anche `exec`/`eval`/`compile`), librerie `frazioni` e `statistica`; sezione `0x0114` v2 (PY-60…PY-68, PY-80) | TESTED ON HOST | `python_test` (corpus di 6 programmi = CPython 3.13), `libraries_test`, `base_modes_test`, `fuzz_python`; differenze DP1–DP14 in [reports/SVILUPPO_v1.22.0.md](reports/SVILUPPO_v1.22.0.md) |
-| CAS (v1.33.0, **Base**, solo Plus): numeri esatti, forma canonica, algebra, logaritmi, trigonometria (CA-01…CA-20; CA-12 solo fattor comune, prodotti notevoli e quadratiche) | TESTED ON SIMULATOR | `cas_test`, `cas_reference_test` (423 esercizi contro SymPy e mpmath); screenshot 540–544; [CAS.md](CAS.md) |
+| CAS (v1.33.0, **Available** dalla v1.34.0, solo Plus): numeri esatti, forma canonica, algebra, logaritmi, trigonometria (CA-01…CA-20; CA-12 completa dalla v1.34.0) | TESTED ON SIMULATOR | `cas_test`, `cas_reference_test` (423 esercizi contro SymPy e mpmath); screenshot 540–544; [CAS.md](CAS.md) |
 | CAS: derivate, limiti, sviluppi, integrali, somme (CA-21…CA-34) | TESTED ON SIMULATOR | `cas_test`, `cas_reference_test`, `fuzz_cas`; screenshot 545–552 |
 | CAS: equazioni, disequazioni, sistemi lineari, dominio (CA-35…CA-43) | TESTED ON SIMULATOR | `cas_test`, `cas_reference_test`, `fuzz_cas`; screenshot 548, 566, 569 |
 | CAS: AC, memoria, pila e tempo con un tetto, memoria restituita uscendo (CA-44, CA-45) | TESTED ON HOST | `cas_port_test` (352 interruzioni, 1 468 arresti a un'allocazione qualsiasi), `cas_flow_test`, `apps_init_test`; screenshot 557–558 |
 | CAS: foglio, ricalcolo, scorrimento, record `0x0118`, `.pccas`, MEMORY, COPY, GRAPH, VARS, SET UP, Examination (CA-46…CA-50) | TESTED ON SIMULATOR | `cas_flow_test`, `memory_manager_test`, `typed_files_test`; screenshot 551–570 |
+| CAS (v1.34.0): STUDY, studio di funzione con il grafico (CA-54) | TESTED ON SIMULATOR | `cas_study_test` (59 studi, con un controllo indipendente), `cas_flow_b_test`, `fuzz_cas`; screenshot 571–579, 595 |
+| CAS (v1.34.0): STEPS, passaggi (CA-53) | TESTED ON SIMULATOR | `cas_steps_test` (271 esercizi, 62 scomposizioni, giudice scritto a parte), `fuzz_cas`; screenshot 580–586, 597 |
+| CAS (v1.34.0): più lettere, sistemi non lineari, disequazioni trascendenti, matrici, dsolve, complessi (CA-12, CA-51, CA-52, CA-55…CA-57) | TESTED ON SIMULATOR | `cas_b_test`, `fuzz_cas`; screenshot 587–589 |
+| CAS (v1.34.0): striscia di eActivity, modulo `cas` di Python, CATALOG (CA-58…CA-60) | TESTED ON SIMULATOR | `cas_flow_b_test`, `cas_b_test`, `eactivity_test`; screenshot 590, 591, 602, 603 |
+| CAS (v1.34.0): collegamenti con Graph, Equation, Table, Mat A–Z, Conic Graphs, Geometry, Program (CA-61…CA-66); blocco in Examination da ogni strada | TESTED ON SIMULATOR | `cas_flow_b_test`, `fuzz_cas`; screenshot 592–601 |
 | SYSTEM › DIAG › CAS: X1…X30 con millisecondi, pila e memoria | TESTED ON HOST | `system_diag_test`; i tempi sulla scheda **non sono misurati** |
 | Distribution (v1.32.0, Available, solo Plus): otto distribuzioni, Tail X≤ ≤X≤ X≥ X=, DETAIL, valori per distribuzione (DS-01…DS-25) | TESTED ON SIMULATOR | `distribution_test`, `distribution_flow_test`; screenshot 509–511; [DISTRIBUTION.md](DISTRIBUTION.md) |
 | Distribution: p, code, calcolo inverso di ogni Tail (DS-26…DS-37) | TESTED ON SIMULATOR | `distribution_test`, `dist_math_test` contro mpmath; screenshot 519 |

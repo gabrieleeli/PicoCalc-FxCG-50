@@ -9,6 +9,9 @@
 // La coroutine resta viva per tutta la sessione (le variabili della SHELL
 // restano tra una riga e l'altra); l'ultimo lavoro e' mp_deinit.
 #include "python_port.hpp"
+#if FXAI_MODE_CAS
+#include "cas.hpp"
+#endif
 #include "board_config.hpp"
 #include "font_renderer.hpp"
 #include "mem_pools.hpp"
@@ -70,6 +73,10 @@ struct Session::Impl {
     bool breakInput{false};
     std::string line;
     step::Budget* budget{nullptr};
+#if FXAI_MODE_CAS
+    std::unique_ptr<cas::Lease> cas;                 // v1.34.0: il motore, dal primo uso alla fine della sessione
+    bool casBreak{false};                            // AC mentre calcola il CAS
+#endif
 #if FXAI_ON_DEVICE
     void* mainSp{nullptr};
     void* coroSp{nullptr};
@@ -306,6 +313,9 @@ void Session::provideInput(const std::string& line) {
 }
 void Session::interrupt() noexcept {
     if (state_ == State::WaitingInput) { impl_->breakInput = true; state_ = State::Running; return; }
+#if FXAI_MODE_CAS
+    impl_->casBreak = state_ == State::Running;
+#endif
     if (state_ == State::Running) pc_py_glue_interrupt();
 }
 bool Session::step(step::Budget& budget) {
@@ -570,6 +580,45 @@ int pc_py_file_stat(const char* p) {
         default: return 0;
         }
     } catch (...) { return 0; }
+}
+// v1.34.0: _cas.run(). 0: `out` e' il risultato; -1 non disponibile, -2 AC, -3 memoria finita.
+int pc_py_cas_run(const char* text, std::size_t len, int flags, const char** out, std::size_t* outLen) {
+#if FXAI_MODE_CAS
+    static std::string reply;
+    if (!g_impl) return -1;
+    try {
+        if (!g_impl->cas && fx::cas::allowed()) g_impl->cas = std::make_unique<fx::cas::Lease>();
+        fx::cas::Options options;                        // radianti, come math
+        options.complexNumbers = flags & 1;
+        bool broken = false;
+        const fx::cas::Result r = fx::cas::runCommand(std::string(text, len), options, {}, [&broken] {
+            if (g_impl->budget && !g_impl->budget->consume(400)) g_impl->toMain();
+            broken = g_impl->casBreak;
+            return broken;
+        }, [] { return g_impl->owner.clockNow(); });
+        g_impl->casBreak = false;
+        if (broken || r.state == fx::cas::Result::State::Broken) return -2;
+        using S = fx::cas::Result::State;
+        reply = r.state == S::Value ? "V" : r.state == S::Message ? "M" : "E";
+        reply += '\x1f' + r.text + '\x1f' + r.approx + '\x1f' + (r.state == S::Ask ? std::string("indicare la variabile") : r.message) + '\x1f';
+        for (std::size_t i = 0; i < r.notes.size(); ++i) reply += (i ? "\x1e" : "") + r.notes[i];
+        reply += '\x1f';
+        for (std::size_t i = 0; i < r.details.size(); ++i) {
+            const fx::cas::Detail& d = r.details[i];
+            reply += (i ? "\x1e" : "") + d.title + '\x1d' + d.text + (d.also.empty() ? "" : " <=> " + d.also) + '\x1d' + d.note;
+        }
+        *out = reply.data();
+        *outLen = reply.size();
+        return 0;
+    } catch (const std::bad_alloc&) {
+        return -3;
+    } catch (const std::exception&) {
+        return -1;
+    }
+#else
+    (void)text; (void)len; (void)flags; (void)out; (void)outLen;
+    return -1;
+#endif
 }
 long pc_py_file_size(const char* p) {
     try {

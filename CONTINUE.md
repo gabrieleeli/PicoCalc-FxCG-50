@@ -2,10 +2,15 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
+> **v1.34.0 FATTA — modalità CAS, fase B (da Base ad Available), solo sulla Pimoroni Pico
+> Plus 2 W.** Branch `claude/optimistic-thompson-f7kczy`, PR #20 verso `main` **da unire dal
+> proprietario**; tag `v1.34.0` solo con la sua conferma. Stato in §2.0b. **Manca la misura dei
+> tempi sulla scheda** (HW-607, HW-626…HW-630).
+>
 > **v1.33.0 FATTA — modalità CAS, fase A (Base), solo sulla Pimoroni Pico Plus 2 W, con il
-> motore Giac modificato.** Branch `claude/tender-albattani-7r2pmf`, **PR #19 da unire**; tag
-> `v1.33.0` con la conferma del proprietario. **Manca la misura dei tempi sulla scheda**
-> (SYSTEM › DIAG › F3 CAS, HW-607). Prossima: **v1.34.0, CAS fase B** (§2.0).
+> motore Giac modificato.** Branch `claude/tender-albattani-7r2pmf`, **unita in `main` con la
+> PR #19** (`b017130`); tag `v1.33.0` pubblicato. **Manca la misura dei
+> tempi sulla scheda** (SYSTEM › DIAG › F3 CAS, HW-607).
 >
 > **v1.32.0 FATTA — Distribution alla parità (capitolo 18 della guida 3.60),
 > Available, solo sulla Pimoroni Pico Plus 2 W; motore delle distribuzioni
@@ -152,8 +157,8 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.30.0 | **Picture Plot** (cap. 15) alla parità → Available | **fatta** (PR #15 unita, `b4b5bdf`, tag `v1.30.0`) |
 | v1.31.0 | **Memory, System e Link** (cap. 11–13) alla parità → Available | **fatta** (PR #17 unita, `58a7eeb`, tag `v1.31.0`) |
 | v1.32.0 | **Distribution** (cap. 18 della guida 3.60) alla parità → Available | **fatta** (PR #18 unita, `6629ac2`; tag `v1.32.0` pubblicato) |
-| v1.33.0 | **CAS**, fase A: calcolo simbolico con Giac → **Base** | **fatta** (PR #19 da unire; tag con la conferma del proprietario); tempi sulla scheda da misurare |
-| v1.34.0 | **CAS**, fase B: passaggi, studio di funzione, matrici, equazioni differenziali, eActivity, Python → Available | da fare |
+| v1.33.0 | **CAS**, fase A: calcolo simbolico con Giac → **Base** | **fatta** (PR #19 unita, `b017130`; tag `v1.33.0` pubblicato); tempi sulla scheda da misurare |
+| v1.34.0 | **CAS**, fase B: STUDY, STEPS, matrici, equazioni differenziali, sistemi non lineari, complessi, CATALOG, eActivity, Python, collegamenti con le altre modalità → Available | **fatta** (PR #20 da unire; tag con la conferma del proprietario); tempi sulla scheda da misurare |
 | v1.35.0 | chiusura: revisione completa e recap | proposta in `docs/ROADMAP.md`, da confermare |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
@@ -489,7 +494,47 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.0 Stato del branch `claude/tender-albattani-7r2pmf` (v1.33.0 fatta, PR da unire) — modalità CAS, fase A
+### 2.0b Stato del branch `claude/optimistic-thompson-f7kczy` (v1.34.0 fatta) — CAS, fase B
+
+Obiettivo: CA-12 generale, CA-51…CA-60 e i collegamenti CA-61…CA-66
+(`docs/reports/ANALISI_FONTI_v1.34.0.md`, scritta prima del codice) → **Available** solo con la
+tabella completa. Base `main` = `b017130`; build di riferimento della v1.33.0 nel worktree
+`/home/user/ref133`. Se il tempo non basta si rimanda per primo CA-66.
+
+| Punto | Che cosa | Stato |
+|---|---|---|
+| 0 | analisi delle fonti e tabella delle voci | fatto |
+| 1 | **STUDY** (CA-54): `src/cas_study.cpp`, `src/apps/cas_detail.cpp`; `cas_study_test` (58 studi con le voci attese e un controllo indipendente), `cas_flow_b_test`; schermate 571–579 | fatto |
+| 2 | **STEPS** (CA-53): `src/cas_steps*.cpp` (scomposizioni, derivate, integrali, limiti, equazioni, disequazioni, sistemi lineari); `cas_steps_test`: 269 esercizi con passaggi, di cui 62 scomposizioni, con un controllo scritto a parte; schermate 580–586 | fatto |
+| 3 | CA-12, 51, 52, 55, 56, 57: `src/cas_matrix.cpp`, `src/cas_more.cpp`; `cas_b_test`; schermate 587–589 | fatto |
+| 4 | CA-58 (striscia `StripKind::Cas` = 25, fino a 56 modalità in `decodeParts`, fixture `eactivity_v1_33_0.inc` generata con i sorgenti della v1.33.0), CA-59 (`import cas`: `modcas.c`, `src/python_modules/cas.py`), CA-60 (CATALOG con un esempio calcolato per comando: `src/cas_help.cpp`); schermate 590, 591, 602, 603 | fatto |
+| 5 | CA-61…CA-65 (`src/cas_link.cpp`, `Context::openCas`/`returnTo`, OPTN di Graph, Equation, Conic Graphs; Edit di Geometry; quarta pagina dei tasti F del CAS) e CA-66 (`fx_cas`, `fx::cas`, `Fx.Cas`, `Fx.cas` in Program); prova di Examination per ogni strada in `cas_flow_b_test`; schermate 592–601 | fatto |
+| 6 | chiusura: `fuzz_cas` esteso e 18 harness toccati, cancello completo, documenti, PR | fatta: numeri in `docs/reports/SVILUPPO_v1.34.0.md` §7–§8 |
+
+Come funziona STUDY e STEPS: le righe stanno in `cas::Result::details` (testo canonico) e il
+grafico in `Result::plot`; la sezione `0x0118` e i `.pccas` passano alla **versione 2 solo se una
+riga ha voci o un grafico** (`cas::needsVersion2`), altrimenti si scrive ancora la 1. Il grafico
+ha una V-Window sua. `picocalc_sim` ha il comando `run N` (passi del ciclo) per i calcoli lunghi.
+
+Collegamenti: una modalità chiama `ctx.openCas(testo, calcola)`; il CAS si apre **finito il
+tasto** (`AppManager::key` → `openPendingCas`), perché `leave()` libera la schermata di chi
+chiama. EXIT dal foglio usa `returnTo`. Un testo della calcolatrice entra solo da
+`cas::importFunction`, che confronta i valori. Il blocco di Examination è in `cas::EvalTask::run`.
+
+```bash
+build/host-pico_plus_2w/cas_steps_test -              # comandi da stdin, con passaggi e studi per esteso
+tools/fuzz/run_fuzz.sh build/fuzz 300                 # FUZZ_ONLY="fuzz_cas"; primo byte da 200: casi nuovi
+```
+
+Utili dopo:
+
+- `VERSION` si legge quando CMake configura: dopo averla cambiata rifare `cmake build/…`.
+- `__int128` non c'è sull'ARM: il PC non se ne accorge, lo dice solo la build del firmware.
+- Le build con ASan e i test occupano oltre 25 GB: `strip -g` sugli eseguibili già provati.
+- Da fare se si vuole: passaggi per i sistemi non lineari, `dsolve` omogenee e di Bernoulli,
+  studi di funzioni miste come `sin(x)/x` senza metodo numerico.
+
+### 2.0 Stato del branch `claude/tender-albattani-7r2pmf` (v1.33.0 fatta, unita con la PR #19) — modalità CAS, fase A
 
 Obiettivo: la modalità **CAS** (calcolo simbolico con **Giac modificato**), fase A →
 stato **Base**, solo sulla Pimoroni Pico Plus 2 W; voci CA-01…CA-50 ed esempi X1…X30 di
@@ -541,9 +586,6 @@ Utili dopo:
 - Modificare Giac: `src/`, segno `FXAI`, `update.sh --patch`, tabella del README, poi `--check`.
 - Con un orologio fermo (test, simulatore) i lavori a passi cedono solo per unità: per
   questo `CasApp` dà anche `unitsPerStep`.
-- **Fase B (v1.34.0)**: CA-12 e CA-51…CA-60. F4 della prima pagina è libero per STUDY;
-  CA-58 chiede un `u64` in `decodeParts` (24 strisce in un `u32`); il bit 31 di `service::`
-  si tiene per quando altre modalità useranno `cas.hpp`.
 
 ### 2.0fin Chiusura (v1.35.0, proposta, da confermare)
 

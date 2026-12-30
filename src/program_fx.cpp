@@ -15,8 +15,13 @@
 #if FXAI_SERVICE_STATFULL
 #include "stat_engine.hpp"
 #endif
+#if FXAI_MODE_CAS
+#include "cas.hpp"
+#include "math_engine.hpp"
+#endif
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <stdexcept>
 
 namespace fx::prog {
@@ -425,6 +430,40 @@ void fxWaitKey(Vm& vm, NativeCall& c) {
     }
 }
 
+#if FXAI_MODE_CAS
+// ---------------------------------------------------------------- CAS (v1.34.0, CA-66)
+// Un comando della modalita' CAS: cas("factor(x^2-1)") -> "(x-1)*(x+1)"; casValue(...) il valore
+// decimale; casNotes() le note dell'ultimo calcolo. L'angolo e' quello del SET UP. Il motore si
+// apre al primo uso e si chiude con il programma; AC ferma il calcolo e il programma.
+cas::Result casRun(Vm& vm, const std::string& text) {
+    if (!vm.cas) {
+        if (!cas::allowed()) serviceError(vm, cas::BlockedText);
+        try { vm.cas = std::make_shared<cas::Lease>(); } catch (const std::bad_alloc&) { serviceError(vm, "Memory ERROR: manca la memoria per il CAS"); }
+    }
+    cas::Options o;
+    o.angle = angleMode() == AngleMode::Degrees ? cas::AngleUnit::Degree : angleMode() == AngleMode::Gradians ? cas::AngleUnit::Gradian : cas::AngleUnit::Radian;
+    const cas::Result r = cas::runCommand(text, o, {}, [&vm] { vm.yieldNow(); return vm.abortRequested; }, [&vm] { return vm.host().millis(); });
+    if (vm.abortRequested) throw ProgramAbort{};
+    vm.casNotes.clear();
+    for (const auto& n : r.notes) vm.casNotes += (vm.casNotes.empty() ? "" : "; ") + n;
+    if (r.state != cas::Result::State::Value) {
+        const std::string why = r.state == cas::Result::State::Ask ? std::string("Argument ERROR: indicare la variabile") : r.message;
+        serviceError(vm, why.find("ERROR") == std::string::npos ? "CAS: " + why : why);
+    }
+    return r;
+}
+void fxCas(Vm& vm, NativeCall& c) { const std::string e = textArg(vm, c, 0); c.ret = str(vm, casRun(vm, e).text); }
+void fxCasValue(Vm& vm, NativeCall& c) {
+    const cas::Result r = casRun(vm, textArg(vm, c, 0));
+    const std::string& t = r.approx.empty() ? r.text : r.approx;
+    char* end = nullptr;
+    const double v = std::strtod(t.c_str(), &end);
+    if (end == t.c_str() || *end) serviceError(vm, "CAS: il risultato non \xC3\xA8 un numero: " + r.text);
+    c.ret = real(v);
+}
+void fxCasNotes(Vm& vm, NativeCall& c) { c.ret = str(vm, vm.casNotes); }
+#endif
+
 constexpr std::uint8_t St = NF::Static;
 #define FXC(name, sig, fn) {L::C, "", "", "fx_" name, sig, fn, St}
 #define FXP(name, sig, fn) {L::Cpp, "", "", "fx::" name, sig, fn, St}
@@ -432,6 +471,9 @@ constexpr std::uint8_t St = NF::Static;
 #define FXJ(name, sig, fn) {L::Java, "Fx", "Fx", name, sig, fn, St}
 const NativeEntry kFx[] = {
     // C
+#if FXAI_MODE_CAS
+    FXC("cas", "charptr(cstr)", fxCas), FXC("cas_value", "double(cstr)", fxCasValue), FXC("cas_notes", "charptr()", fxCasNotes),
+#endif
     FXC("calc", "double(cstr)", fxCalc), FXC("calc_exact", "charptr(cstr)", fxCalcExact),
     FXC("getvar", "double(int)", fxGetVar), FXC("getvar", "double(cstr)", fxGetVar), FXC("setvar", "void(int,double)", fxSetVar), FXC("setvar", "void(cstr,double)", fxSetVar),
     FXC("getlist", "double(int,int)", fxGetList), FXC("setlist", "void(int,int,double)", fxSetList), FXC("listsize", "int(int)", fxListSize),
@@ -470,6 +512,9 @@ const NativeEntry kFx[] = {
     FXC("bond_prc", "double(double,double,double,double,double,double,double,double,double)", fxBond<false>), FXC("bond_yld", "double(double,double,double,double,double,double,double,double,double)", fxBond<true>),
 #endif
     // C++
+#if FXAI_MODE_CAS
+    FXP("cas", "string(string)", fxCas), FXP("casValue", "double(string)", fxCasValue), FXP("casNotes", "string()", fxCasNotes),
+#endif
     FXP("calc", "double(string)", fxCalc), FXP("calcExact", "string(string)", fxCalcExact),
     FXP("getVar", "double(char)", fxGetVar), FXP("getVar", "double(string)", fxGetVar), FXP("setVar", "void(char,double)", fxSetVar), FXP("setVar", "void(string,double)", fxSetVar),
     FXP("getList", "double(int,int)", fxGetList), FXP("getList", "vector<double>(int)", fxGetListVec), FXP("setList", "void(int,int,double)", fxSetList),
@@ -512,6 +557,9 @@ const NativeEntry kFx[] = {
     FXP("bondPrc", "double(double,double,double,double,double,double,double,double,double)", fxBond<false>), FXP("bondYld", "double(double,double,double,double,double,double,double,double,double)", fxBond<true>),
 #endif
     // C#
+#if FXAI_MODE_CAS
+    FXS("Cas", "string(string)", fxCas), FXS("CasValue", "double(string)", fxCasValue), FXS("CasNotes", "string()", fxCasNotes),
+#endif
     FXS("Calc", "double(string)", fxCalc), FXS("CalcExact", "string(string)", fxCalcExact),
     FXS("GetVar", "double(char)", fxGetVar), FXS("GetVar", "double(string)", fxGetVar), FXS("SetVar", "void(char,double)", fxSetVar), FXS("SetVar", "void(string,double)", fxSetVar),
     FXS("GetList", "double(int,int)", fxGetList), FXS("GetList", "array<double>(int)", fxGetListArr), FXS("SetList", "void(int,int,double)", fxSetList),
@@ -554,6 +602,9 @@ const NativeEntry kFx[] = {
     FXS("BondPrc", "double(double,double,double,double,double,double,double,double,double)", fxBond<false>), FXS("BondYld", "double(double,double,double,double,double,double,double,double,double)", fxBond<true>),
 #endif
     // Java (v1.21.0)
+#if FXAI_MODE_CAS
+    FXJ("cas", "string(string)", fxCas), FXJ("casValue", "double(string)", fxCasValue), FXJ("casNotes", "string()", fxCasNotes),
+#endif
     FXJ("calc", "double(string)", fxCalc), FXJ("calcExact", "string(string)", fxCalcExact),
     FXJ("getVar", "double(char)", fxGetVar), FXJ("getVar", "double(string)", fxGetVar), FXJ("setVar", "void(char,double)", fxSetVar), FXJ("setVar", "void(string,double)", fxSetVar),
     FXJ("getList", "double(int,int)", fxGetList), FXJ("getList", "array<double>(int)", fxGetListArr), FXJ("setList", "void(int,int,double)", fxSetList),

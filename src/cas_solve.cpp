@@ -18,6 +18,7 @@ const char* const Approx = "\xE2\x89\x88";
 
 namespace {
 constexpr double Inf = std::numeric_limits<double>::infinity();
+constexpr std::complex<double> C0{};
 
 bool near(double a, double b) { return std::abs(a - b) <= 1e-7 * std::max({1.0, std::abs(a), std::abs(b)}); }
 
@@ -113,6 +114,22 @@ int Machine::accepts(const E& lhs, const E& rhs, const std::string& x, const E& 
 std::vector<E> Machine::candidates(const E& lhs, const E& rhs, const std::string& x) {
     std::vector<E> out;
     E f = tidy(sub(lhs, rhs));
+    if (contains(f, Op::Fn, "piecewise")) {              // ogni tratto per conto suo: accepts() sceglie
+        const std::function<E(const E&, std::size_t)> branch = [&](const E& e, std::size_t k) -> E {
+            if (isFn(e, "piecewise")) { const std::size_t n = e->args.size(), i = std::min(2 * k + 1, n - 1); return branch(e->args[i], k); }
+            if (e->args.empty()) return e;
+            std::vector<E> a;
+            for (const E& c : e->args) a.push_back(branch(c, k));
+            return std::make_shared<Expr>(e->op, e->text, std::move(a));
+        };
+        for (std::size_t k = 0; k < 6; ++k) {
+            const E g = tidy(branch(f, k));
+            if (!containsVar(g, x)) continue;
+            const E s = ask(G::Solve, {rel("=", g, num(0)), var(x)});
+            if (s && s->op == Op::List) for (const E& v : s->args) if (elementary(v) && !containsVar(v, x)) out.push_back(tidy(v));
+        }
+        return out;
+    }
     const auto add_ = [&](const E& list_) {
         if (!list_ || list_->op != Op::List) return;
         for (const E& s : list_->args) if (elementary(s) && !containsVar(s, x)) out.push_back(tidy(s));
@@ -174,6 +191,68 @@ std::vector<E> Machine::candidates(const E& lhs, const E& rhs, const std::string
     return out;
 }
 
+// f = 0 con dentro solo seni, coseni e tangenti di multipli di x: si riporta a un polinomio in
+// sin x, in cos x o in tan(x/2). Giac spesso non lo fa. Le famiglie usano n_0.
+std::vector<E> Machine::circular(const E& f, const std::string& x) {
+    std::vector<E> out;
+    const E wide = attempt(G::TrigExpand, {f}), S = var("w_s"), C = var("w_c"), t = var("w_t");
+    if (!wide) return out;
+    bool pure = true;
+    const std::function<E(const E&)> replace = [&](const E& e) -> E {
+        if (!containsVar(e, x)) return e;
+        if (e->op == Op::Fn && (e->text == "sin" || e->text == "cos" || e->text == "tan") && same(e->args[0], var(x))) return e->text == "sin" ? S : e->text == "cos" ? C : mul({S, inv(C)});
+        if (e->op == Op::Var || (e->op == Op::Fn && !isFn(e, "sqrt"))) { pure = false; return e; }
+        std::vector<E> a;
+        for (const E& c : e->args) a.push_back(replace(c));
+        return std::make_shared<Expr>(e->op, e->text, std::move(a));
+    };
+    E p = replace(wide);
+    if (!pure || contains(p, Op::Fn, "sqrt")) return out;
+    p = attempt(G::Normal, {p});
+    if (!p) return out;
+    // il numeratore: via i denominatori
+    std::vector<E> top{p};
+    const std::function<void(const E&)> bottoms = [&](const E& e) {
+        std::int64_t n, d;
+        if (e->op == Op::Pow && rational(e->args[1], n, d) && n < 0 && (containsVar(e->args[0], "w_s") || containsVar(e->args[0], "w_c")) && top.size() < 5) top.push_back(power(e->args[0], num(-n)));
+        for (const E& a : e->args) bottoms(a);
+    };
+    bottoms(p);
+    p = attempt(G::Normal, {mul(top)});
+    if (!p || !isPolynomial(p, "w_s") || !isPolynomial(p, "w_c")) return out;
+    const E circle = sub(add({power(S, num(2)), power(C, num(2))}), num(1)), whole = env.angle == AngleUnit::Radian ? mul({num(2), constant("pi")}) : num(env.angle == AngleUnit::Degree ? 360 : 400);
+    const E turns = mul({whole, var("n_0")}), half = simplest(mul({whole, inv(num(2))}));
+    const auto values = [&](const E& q, const E& v) {
+        std::vector<E> r;
+        if (!containsVar(q, v->text)) return r;
+        const E s = attempt(G::Solve, {rel("=", q, num(0)), v});
+        if (s && s->op == Op::List) for (const E& a : s->args) if (elementary(a) && constantValue(a, env)) r.push_back(tidy(a));
+        return r;
+    };
+    const auto put = [&](const E& start) { out.push_back(add({start, turns})); };
+    const auto sines = [&](const E& q) { for (const E& v : values(q, S)) if (std::abs(*constantValue(v, env)) <= 1 + 1e-12) { const E a = fn("asin", {v}); put(a); put(sub(half, a)); } };
+    const auto cosines = [&](const E& q) { for (const E& v : values(q, C)) if (std::abs(*constantValue(v, env)) <= 1 + 1e-12) { const E a = fn("acos", {v}); put(a); put(neg(a)); } };
+    const E inS = attempt(G::Rem, {p, circle, C}), inC = attempt(G::Rem, {p, circle, S});
+    if (inS && !containsVar(tidy(inS), "w_c")) { sines(inS); return out; }
+    if (inC && !containsVar(tidy(inC), "w_s")) { cosines(inC); return out; }
+    const E bottom = add({num(1), power(t, num(2))});
+    const E q = attempt(G::Normal, {substitute(substitute(p, "w_s", mul({num(2), t, inv(bottom)})), "w_c", mul({sub(num(1), power(t, num(2))), inv(bottom)}))});
+    if (!q) return out;
+    E numerator = q;
+    std::vector<E> f_{q};
+    const std::function<void(const E&)> denominators = [&](const E& e) {
+        std::int64_t n, d;
+        if (e->op == Op::Pow && rational(e->args[1], n, d) && n < 0 && containsVar(e->args[0], "w_t") && f_.size() < 4) f_.push_back(power(e->args[0], num(-n)));
+        for (const E& a : e->args) denominators(a);
+    };
+    denominators(q);
+    numerator = attempt(G::Normal, {mul(f_)});
+    if (!numerator || !isPolynomial(numerator, "w_t")) return out;
+    put(half);                                          // tan(x/2) non arriva a x = π
+    for (const E& v : values(numerator, t)) put(mul({num(2), fn("atan", {v})}));
+    return out;
+}
+
 Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
     Roots out;
     const E f = sub(lhs, rhs);
@@ -229,7 +308,12 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
             std::vector<E> sum_ = isNum(start, 0) ? std::vector<E>{} : start->op == Op::Add ? start->args : std::vector<E>{start};
             sum_.push_back(mul(turn));
             const E family = add(sum_);
-            for (const Root& r : out.list) if (r.family && same(r.value, family)) return;
+            for (const Root& r : out.list)
+                if (r.family && (same(r.value, family) || (s && a && near(r.at, constantValue(start, env).value_or(1e300)) && [&] {
+                        Env e1 = env; e1.set(letter, 1);
+                        const Value o = evaluate(r.value, e1), w = evaluate(family, e1);
+                        return o.ok() && w.ok() && near(o.real(), w.real());
+                    }()))) return;
             Root r;
             r.value = family;
             r.family = true;
@@ -266,6 +350,36 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
         }
     const bool polynomial = isPolynomial(tidy(f), x);
     if (!polynomial) for (const E& s : candidates(lhs, rhs, x)) consider(s);
+    if (!polynomial && numeric && (contains(f, Op::Fn, "sin") || contains(f, Op::Fn, "cos") || contains(f, Op::Fn, "tan")) &&
+        std::none_of(out.list.begin(), out.list.end(), [](const Root& r) { return r.family; }))
+        for (const E& s : circular(f, x)) {
+            const std::size_t before = out.list.size();
+            consider(s);
+            if (out.list.size() > before) special = false;       // la ricerca numerica qui sotto controlla che ci siano tutte
+        }
+    // |sin x| = 1/2: ogni valore assoluto aperto con i due segni
+    if (!polynomial && numeric && contains(f, Op::Fn, "abs") && (contains(f, Op::Fn, "sin") || contains(f, Op::Fn, "cos") || contains(f, Op::Fn, "tan")) &&
+        std::none_of(out.list.begin(), out.list.end(), [](const Root& r) { return r.family; })) {
+        for (int sign_ : {1, -1}) {
+            const std::function<E(const E&)> open_ = [&](const E& e) -> E {
+                std::vector<E> a;
+                for (const E& c : e->args) a.push_back(open_(c));
+                if (isFn(e, "abs") && containsVar(e, x)) return sign_ > 0 ? a[0] : neg(a[0]);
+                return e->args.empty() ? e : std::make_shared<Expr>(e->op, e->text, std::move(a));
+            };
+            const std::vector<std::string> saved = notes;
+            try {
+                for (const Root& r : solve(tidy(open_(f)), num(0), x).list) {
+                    const std::size_t before = out.list.size();
+                    std::vector<std::string> k;
+                    collectVars(r.value, k);
+                    consider(r.family && !k.empty() ? substitute(r.value, k[0], var("n_0")) : r.value);
+                    if (out.list.size() > before) special = false;
+                }
+            } catch (const Refusal&) {}
+            notes = saved;
+        }
+    }
     for (const E& c : validity) {
         // |a| = a: a≥0
         E l = c->args[0], r = c->args[1];
@@ -339,7 +453,13 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
             const double a = evaluate(s.value, at).real();
             at.set(k[0], 1);
             const double step = evaluate(s.value, at).real() - a, turns = std::round((r - a) / step);
-            if (near(a + turns * step, r)) return true;
+            const double member = a + turns * step;
+            if (near(member, r)) return true;
+            // una radice multipla (1+sin x)²: la ricerca la trova con poche cifre, e in mezzo f e' nulla
+            if (std::abs(member - r) > 1e-2) continue;
+            at.set(x, member + (r - member) / 2);
+            const Value middle = evaluate(f, at);
+            if (middle.ok() && std::abs(middle.z) <= 1e-10) return true;
         }
         return false;
     };
@@ -359,14 +479,39 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
     if (families && !missing.empty()) throw Refusal{"Soluzioni trovate incomplete: nessuna forma chiusa affidabile"};
     if (!polynomial && missing.size() > 24 && (out.region = flatRegion(f, x))) return out;
     if (!polynomial && missing.size() > 24) throw Refusal{"Troppe soluzioni: usare nsolve con un intervallo"};
+    bool skipped = false;
     for (double r : missing) {
         Root s;
         s.value = dec(r);
         s.at = r;
         s.approximate = true;
+        bool jump = false;
+        // 0, un razionale semplice o una frazione di π trovati con i numeri: se soddisfano
+        // l'equazione in modo esatto sono la soluzione esatta
+        const double half = env.angle == AngleUnit::Radian ? std::acos(-1.0) : 0;
+        for (int d = 1; d <= 12 && s.approximate; ++d)
+            for (const double unit : {1.0, half}) {
+                if (unit == 0 || !s.approximate) continue;
+                const double k = std::round(r / unit * d);
+                if (std::abs(k) > 1e6 || std::abs(k * unit / d - r) > 1e-7 * std::max(1.0, std::abs(r)) || (k == 0 && unit != 1.0)) continue;
+                const E v = tidy(mul({num(static_cast<long long>(k)), inv(num(d)), unit == 1.0 ? num(1) : constant("pi")}));
+                const int ok = accepts(lhs, rhs, x, v);
+                if (ok == 1) { s.value = v; s.at = k * unit / d; s.approximate = false; }
+                else if (ok == 0) {
+                    // (x²−1)/(x−1) = 2: il cambio di segno e' proprio nel punto che l'equazione
+                    // esclude (o in un salto), quindi non e' una radice
+                    const double point = k * unit / d, h = 1e-5 * std::max(1.0, std::abs(point));
+                    Env side = env;
+                    const auto at = [&](double v_) { side.set(x, v_); const Value y = evaluate(f, side); return y.ok() ? y.real() : std::nan(""); };
+                    const double a_ = at(point - h), b_ = at(point + h);
+                    const double zero_ = point - h * (a_ + b_) / (b_ - a_);              // dove la retta tra i due valori fa zero
+                    if (std::abs(point - r) < 1e-12 || (((a_ < 0 && b_ > 0) || (a_ > 0 && b_ < 0)) && std::abs(zero_ - point) < 1e-8 * std::max(1.0, std::abs(point)))) jump = true;
+                }
+            }
+        if (jump) { skipped = true; continue; }
         out.list.push_back(s);
     }
-    if (!missing.empty() && !complete) out.numeric = true;
+    if (!missing.empty() && !complete && !(skipped && missing.size() == 1)) out.numeric = true;
     if (!missing.empty() && waves) note(env.angle == AngleUnit::Radian ? "cercate solo tra -12 e 12" : "cercate solo in due giri");
     if (special && !complete) out.numeric = true;
     std::stable_sort(out.list.begin(), out.list.end(), [](const Root& a, const Root& b) { return a.at < b.at; });
@@ -379,6 +524,14 @@ E Machine::flatRegion(const E& f, const std::string& x) {
     std::vector<E> edges;
     const std::function<void(const E&)> walk = [&](const E& e) {
         if ((isFn(e, "abs") || isFn(e, "sign")) && containsVar(e->args[0], x)) edges.push_back(e->args[0]);
+        if (isFn(e, "piecewise"))
+            for (std::size_t i = 0; i + 1 < e->args.size(); i += 2) {
+                const std::function<void(const E&)> relations = [&](const E& c) {
+                    if (c->op == Op::Rel) edges.push_back(sub(c->args[0], c->args[1]));
+                    else for (const E& a : c->args) relations(a);
+                };
+                relations(e->args[i]);
+            }
         for (const E& a : e->args) walk(a);
     };
     walk(f);
@@ -446,6 +599,62 @@ struct Critical { E value; double at; bool approximate; std::vector<std::size_t>
 struct Interval { double from, to; int fromIndex, toIndex; };
 } // namespace
 
+E Machine::period(const E& f, const std::string& x) {
+    // x solo dentro sin, cos, tan con un argomento lineare ax+b
+    std::vector<E> turns;
+    bool plain = true;
+    const E full = env.angle == AngleUnit::Radian ? mul({num(2), constant("pi")}) : num(env.angle == AngleUnit::Degree ? 360 : 400);
+    const std::function<void(const E&)> walk = [&](const E& e) {
+        if (!plain || !containsVar(e, x)) return;
+        if (e->op == Op::Var) { plain = false; return; }
+        if (e->op == Op::Fn && (e->text == "sin" || e->text == "cos" || e->text == "tan")) {
+            const E& u = e->args[0];
+            const E b = tidy(substitute(u, x, num(0))), a = tidy(sub(simplest(substitute(u, x, num(1))), b));
+            if (isPolynomial(u, x) && !containsVar(a, x) && constantValue(a, env).value_or(0) != 0 && zero(sub(u, add({mul({a, var(x)}), b})))) {
+                turns.push_back(simplest(mul({e->text == "tan" ? simplest(mul({full, inv(num(2))})) : full, inv(fn("abs", {a}))})));
+                return;
+            }
+            plain = false;
+            return;
+        }
+        for (const E& a : e->args) walk(a);
+    };
+    walk(f);
+    if (!plain || turns.empty()) return nullptr;
+    // minimo comune multiplo: i rapporti devono essere razionali
+    E T = turns[0];
+    for (std::size_t i = 1; i < turns.size(); ++i) {
+        std::int64_t n, d;
+        if (!rational(simplest(mul({T, inv(turns[i])})), n, d) || n > 1000 || d > 1000) return nullptr;
+        T = simplest(mul({T, num(d)}));                 // T/t = n/d: d·T = n·t
+    }
+    const auto repeats = [&](const E& t) { CheckOptions o; o.points = 12; return equalValues(f, substitute(f, x, add({var(x), t})), env, o).ok; };
+    if (!repeats(T)) return nullptr;
+    for (int k : {2, 2, 2, 3, 3}) {                      // sin² ha meta' periodo
+        const E t = simplest(mul({T, inv(num(k))}));
+        if (repeats(t)) T = t;
+    }
+    return T;
+}
+
+std::vector<Root> Machine::members(const Root& family, const E& T) {
+    std::vector<std::string> k;
+    collectVars(family.value, k);
+    std::vector<Root> out;
+    if (k.empty()) return out;
+    const E start = simplest(substitute(family.value, k[0], num(0))), step = simplest(sub(substitute(family.value, k[0], num(1)), start));
+    const auto a = constantValue(start, env), s = constantValue(step, env), t = constantValue(T, env);
+    if (!a || !s || !t || *s <= 0 || *t / *s > 200) return out;
+    for (double i = std::ceil(-*a / *s - 1e-9); *a + i * *s < *t * (1 - 1e-9); i += 1) {
+        Root r;
+        r.value = simplest(add({start, mul({num(static_cast<long long>(i)), step})}));
+        r.at = constantValue(r.value, env).value_or(*a + i * *s);
+        if (std::abs(r.at) < 1e-12) r.at = 0;
+        out.push_back(r);
+    }
+    return out;
+}
+
 // L'insieme degli x reali dove le condizioni di esistenza valgono e, se c'e', la relazione
 // (con and/or) e' vera. Studio del segno: zeri esatti di ogni g, poi un valore per intervallo
 // e il segno esatto in ogni punto.
@@ -482,10 +691,26 @@ E Machine::region(const std::vector<Need>& list, const E* relation, const std::s
         collectVars(g[i], names);
         names.erase(std::remove(names.begin(), names.end(), x), names.end());
         if (!names.empty()) throw Refusal{"Disequazione con parametri: non disponibile"};
-        if (contains(g[i], Op::Fn, "floor") || contains(g[i], Op::Fn, "ceil") || contains(g[i], Op::Fn, "piecewise")) throw Refusal{"Nessuna forma chiusa trovata"};
+        if (contains(g[i], Op::Fn, "floor") || contains(g[i], Op::Fn, "ceil")) throw Refusal{"Nessuna forma chiusa trovata"};
         if (!containsVar(g[i], x)) continue;
+        // i confini tra i tratti: punti in cui il segno puo' cambiare senza uno zero
+        const std::function<void(const E&)> edges = [&](const E& e) {
+            if (isFn(e, "piecewise"))
+                for (std::size_t k = 0; k + 1 < e->args.size(); k += 2) {
+                    const std::function<void(const E&)> relations = [&](const E& c) {
+                        if (c->op != Op::Rel) { for (const E& a : c->args) relations(a); return; }
+                        for (const Root& s : solve(c->args[0], c->args[1], x).list) {
+                            if (s.family) throw Refusal{"Nessuna forma chiusa trovata: soluzioni periodiche"};
+                            if (std::none_of(points.begin(), points.end(), [&](const Critical& p) { return near(p.at, s.at); })) points.push_back({s.value, s.at, s.approximate, {}});
+                        }
+                    };
+                    relations(e->args[k]);
+                }
+            for (const E& a : e->args) edges(a);
+        };
+        edges(g[i]);
         const Roots r = solve(g[i], num(0), x);
-        if (r.all) continue;
+        if (r.all || r.region) continue;                 // zero in un tratto intero: i confini ci sono gia'
         for (const Root& s : r.list) {
             if (s.family) { periodic.push_back(s.value); continue; }
             bool merged = false;
@@ -499,10 +724,27 @@ E Machine::region(const std::vector<Need>& list, const E* relation, const std::s
         }
         if (r.numeric) approximate = true;
     }
-    if (!periodic.empty()) {
-        // Solo «x diverso da una famiglia»: ogni altra condizione deve valere dappertutto.
-        const bool plain = !relation && points.empty() && std::all_of(needed.begin(), needed.end(), [](const Condition& c) { return c.kind == Need::Kind::NonZero; });
-        if (!plain) throw Refusal{"Nessuna forma chiusa trovata: soluzioni periodiche"};
+    E T;                                               // periodo: lo studio del segno si fa su un giro solo
+    if (!periodic.empty() && (relation || !points.empty() || std::any_of(needed.begin(), needed.end(), [](const Condition& c) { return c.kind != Need::Kind::NonZero; }))) {
+        std::vector<E> all;
+        for (const E& e : g) if (containsVar(e, x)) all.push_back(e);
+        T = points.empty() && !approximate ? period(add(all), x) : nullptr;
+        // ogni funzione, non solo la loro somma, deve ripetersi
+        for (const E& e : all) if (T) { CheckOptions o; if (!equalValues(e, substitute(e, x, add({var(x), T})), env, o).ok) T = nullptr; }
+        if (!T) throw Refusal{"Nessuna forma chiusa trovata: soluzioni periodiche"};
+        for (std::size_t i = 0; i < g.size(); ++i) {
+            if (!containsVar(g[i], x)) continue;
+            const Roots r = solve(g[i], num(0), x);
+            for (const Root& s : r.list)
+                for (const Root& q : members(s, T)) {
+                    bool merged = false;
+                    for (Critical& c : points) if (near(c.at, q.at)) { c.zeros.push_back(i); merged = true; }
+                    if (!merged) points.push_back({q.value, q.at, false, {i}});
+                }
+        }
+        if (points.empty() || points.size() > 24) throw Refusal{"Nessuna forma chiusa trovata: soluzioni periodiche"};
+    } else if (!periodic.empty()) {
+        // Solo «x diverso da una famiglia»: ogni altra condizione vale dappertutto.
         std::vector<E> v;
         for (const E& p : periodic) {
             const E r = rel(NotEqual, var(x), p);
@@ -548,15 +790,17 @@ E Machine::region(const std::vector<Need>& list, const E* relation, const std::s
         Signs s;
         for (const E& e : g) {
             const Value y = evaluate(e, at);
-            s.push_back(y.state == Value::State::Undefined ? Sign::Undefined : !y.ok() || std::abs(y.real()) <= 8 * y.error ? Sign::Unknown : y.real() > 0 ? Sign::Positive : Sign::Negative);
+            s.push_back(y.ok() && y.z == C0 && y.error == 0 ? Sign::Zero : y.state == Value::State::Undefined ? Sign::Undefined : !y.ok() || std::abs(y.real()) <= 8 * y.error ? Sign::Unknown : y.real() > 0 ? Sign::Positive : Sign::Negative);
         }
         return s;
     };
     const auto fail = [] { throw Refusal{"Nessuna forma chiusa trovata"}; };
-    const std::size_t n = points.size();
+    std::size_t n = points.size();
     std::vector<int> inside(n + 1), on(n);
+    double turn = T ? *constantValue(T, env) : 0;
     for (std::size_t i = 0; i <= n; ++i) {
-        const double a = i ? points[i - 1].at : -Inf, b = i < n ? points[i].at : Inf;
+        // su un giro: prima del primo punto c'e' il tratto dopo l'ultimo
+        const double a = i ? points[i - 1].at : T ? points[n - 1].at - turn : -Inf, b = i < n ? points[i].at : T ? points[0].at + turn : Inf;
         // piu' punti per intervallo: il segno non deve cambiare, o manca uno zero
         int value = -1;
         for (int k = 1; k <= 9; ++k) {
@@ -585,6 +829,57 @@ E Machine::region(const std::vector<Need>& list, const E* relation, const std::s
 
     // Intervalli massimali
     const E X = var(x);
+    if (T) {
+        // lo stesso disegno due (o tre) volte in un giro: il periodo vero e' piu' corto
+        for (std::size_t d : {2u, 2u, 3u}) {
+            const std::size_t part = n / d;
+            bool again = n % d == 0 && part > 0;
+            for (std::size_t i = 0; again && i < n; ++i) {
+                const std::size_t j = (i + part) % n;
+                const double there = points[j].at + (i + part >= n ? turn : 0);
+                again = near(there, points[i].at + turn / static_cast<double>(d)) && on[i] == on[j] && inside[i] == inside[j];
+            }
+            if (!again) continue;
+            n = part;
+            turn /= static_cast<double>(d);
+            T = simplest(mul({T, inv(num(static_cast<long long>(d)))}));
+        }
+        const std::string letter = freeLetter(add(g), relation ? *relation : num(0));
+        const auto shifted = [&](const E& v, int turns) {
+            const E at = turns ? simplest(add({v, mul({num(turns), T})})) : v;
+            std::vector<E> period_, rest;
+            for (const E& p : T->op == Op::Mul ? T->args : std::vector<E>{T}) { std::int64_t a_, b_; (rational(p, a_, b_) ? period_ : rest).push_back(p); }
+            period_.push_back(var(letter));
+            period_.insert(period_.end(), rest.begin(), rest.end());
+            std::vector<E> s = isNum(at, 0) ? std::vector<E>{} : at->op == Op::Add ? at->args : std::vector<E>{at};
+            s.push_back(mul(period_));
+            return add(s);
+        };
+        // tratto i (tra il punto i-1 e il punto i, in cerchio) e punto i
+        const auto arc = [&](std::size_t i) { return inside[i % n] == 1; };
+        const auto at = [&](std::size_t i) { return on[i % n] == 1; };
+        bool all = true, none = true;
+        for (std::size_t i = 0; i < n; ++i) { all = all && arc(i) && at(i); none = none && !arc(i) && !at(i); }
+        if (all) throw Message{relation ? "Vera per ogni " + x + " reale" : "Ogni " + x + " reale", ""};
+        if (none) throw Message{relation ? "Nessuna soluzione reale" : "Nessun valore reale", ""};
+        note(letter + " intero qualsiasi");
+        std::vector<E> parts;
+        bool arcs = true;
+        for (std::size_t i = 0; i < n; ++i) arcs = arcs && arc(i);
+        if (arcs) {                                    // tutto tranne dei punti
+            for (std::size_t i = 0; i < n; ++i) if (!at(i)) parts.push_back(rel(NotEqual, X, shifted(points[i].value, 0)));
+            return logical(Op::And, std::move(parts));
+        }
+        for (std::size_t i = 0; i < n; ++i) {
+            if (at(i) && !arc(i) && !arc(i + 1)) { parts.push_back(rel("=", X, shifted(points[i].value, 0))); continue; }
+            if (!arc(i + 1) || (at(i) && arc(i))) continue;             // un tratto comincia nel punto i
+            std::size_t j = i + 1;
+            while (at(j) && arc(j + 1)) ++j;
+            const int back = j >= n && points[i].at > turn / 2 ? 1 : 0;     // -π/2 < x < π/2 invece di 3π/2 < x < 5π/2
+            parts.push_back(logical(Op::And, {rel(at(i) ? LessEqual : "<", shifted(points[i].value, -back), X), rel(at(j) ? LessEqual : "<", X, shifted(points[j % n].value, static_cast<int>(j / n) - back))}));
+        }
+        return logical(Op::Or, std::move(parts));
+    }
     const bool everywhere = std::all_of(inside.begin(), inside.end(), [](int v) { return v == 1; });
     if (everywhere) {
         std::vector<E> holes;
@@ -689,15 +984,17 @@ E Machine::system(const std::vector<E>& equations, std::vector<std::string> unkn
 
     // Coefficienti presi dalle equazioni, con i parametri in un punto generico: e' lineare?
     // quante soluzioni ha? (rango, senza Giac)
+    struct Curved {};
     Env at = env;
     std::vector<std::vector<double>> rows;
     const auto value = [&](const E& e, const std::vector<double>& p) {
         for (std::size_t j = 0; j < n; ++j) at.set(unknowns[j], p[j]);
         const Value v = evaluate(e, at);
-        if (!v.ok() || v.z.imag() != 0) throw Refusal{"Sistema non lineare: non disponibile in questa versione"};
+        if (!v.ok() || v.z.imag() != 0) throw Curved{};
         return v.real();
     };
     samplePoint(parameters, 2, at);
+    try {
     for (const E& e : f) {
         const double c = value(e, std::vector<double>(n, 0));
         std::vector<double> row;
@@ -707,10 +1004,11 @@ E Machine::system(const std::vector<E>& equations, std::vector<std::string> unkn
             std::vector<double> p;
             double expected = c;
             for (std::size_t j = 0; j < n; ++j) { p.push_back(1.7 * std::sin(3.1 * static_cast<double>(j + 1) * (t + 1)) - 0.3 * t); expected += row[j] * p.back(); }
-            if (std::abs(value(e, p) - expected) > 1e-8 * (1 + std::abs(expected) + std::abs(c))) throw Refusal{"Sistema non lineare: non disponibile in questa versione"};
+            if (std::abs(value(e, p) - expected) > 1e-8 * (1 + std::abs(expected) + std::abs(c))) throw Curved{};
         }
         rows.push_back(std::move(row));
     }
+    } catch (const Curved&) { return nonlinear(equations, unknowns); }     // v1.34.0
     const auto rank = [&](std::size_t columns) {
         auto a = rows;
         std::size_t r = 0;

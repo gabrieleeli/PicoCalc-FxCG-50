@@ -154,6 +154,8 @@ int main(int argc, char** argv) {
             board::host::pushKey(press(static_cast<std::uint8_t>(arg[0])));
             board::host::pushKey(press(fx::pckey::ModCtrl, 3));
             pump();
+        } else if (cmd == "run") {                       // v1.34.0: N passi del ciclo principale (un calcolo lungo del CAS)
+            for (int i = std::stoi(arg); i > 0; --i) { board::host::advance(5); if (fwp->step()) { fwp->draw(board::graphics()); board::present(); } }
         } else if (cmd == "wait") { board::host::advance(static_cast<std::uint32_t>(std::stoul(arg))); pump(); }
         else if (cmd == "sdcopy") {
             std::istringstream as(arg);

@@ -62,6 +62,7 @@ bool isNum(const E& e, long long v);
 bool isConst(const E& e, const char* name);
 bool isFn(const E& e, const char* name);
 bool isMinusInf(const E& e);
+bool matrix(const E& e);               // elenco di righe della stessa lunghezza: [[a,b][c,d]]
 bool isInfinite(const E& e);           // ∞, −∞ o infinito senza segno
 bool contains(const E& e, Op op, const char* text = nullptr);
 bool containsVar(const E& e, const std::string& name);
@@ -92,6 +93,8 @@ bool isCommandName(const std::string& word);     // factor, solve... (per l'edit
 std::string text(const E& e);                    // testo canonico, si rilegge con parse()
 std::string giac(const E& e);                    // testo per Giac
 std::string human(const E& e);                   // testo per le note: x≠π/2+kπ
+std::string linear(const std::string& canonical);   // 3*x^2 -> 3x^2, come lo si scrive (si rilegge)
+std::string linear(const E& e);
 std::string sortedKey(const E& e);               // uguale per due scritture con i termini in ordine diverso
 ast::NodePtr tree(const E& e, const std::string& variable = {});   // albero dell'editor 2D; variable: quella di ∫ f e d/dx f
 

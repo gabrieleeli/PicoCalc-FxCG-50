@@ -5,6 +5,9 @@
 // projects and pictures in graph_files.cpp.
 #include "apps.hpp"
 #include "math_renderer.hpp"
+#if FXAI_MODE_CAS
+#include "cas.hpp"
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -201,6 +204,28 @@ void GraphApp::beginEdit(Context& ctx, bool keep, char first) {
     screen_ = Screen::Edit;
 }
 
+#if FXAI_MODE_CAS
+// v1.34.0 (CA-61): la riga scelta nel CAS, con il valore attuale delle memorie A-Z.
+void GraphApp::openCas(Context& ctx, const GraphFunction& f, bool study) {
+    if (f.empty()) { ctx.toast("La riga \xC3\xA8 vuota"); return; }
+    if (f.type == GraphType::Param) { ctx.toast("CAS: le parametriche non si aprono", 2600); return; }
+    if (study && f.type != GraphType::Y) { ctx.toast("STUDY: serve una riga Y=", 2600); return; }
+    const graph::FunctionText t = graph::splitFunctionText(f.expr);
+    if (t.overwrite) { ctx.toast("CAS: togliere prima [A=\xE2\x80\xA6]", 2600); return; }
+    const char* variable = graphVariable(f.type);
+    const cas::Imported in = cas::importFunction(t.body, variable, ctx.ws.memory);
+    if (in.text.empty()) { ctx.toast("CAS: " + in.why, 2600); return; }
+    std::string text = in.text;
+    // Y>f(x), X<=f(y): la disequazione intera
+    const std::string label = graphTypeLabel(f.type);
+    if (f.type != GraphType::Y && f.type != GraphType::X && f.type != GraphType::Polar) text = std::string(isXType(f.type) ? "x" : "y") + label.substr(1) + text;
+    if (study) text = "study(" + text + ",x)";
+    ctx.openCas(text, study);
+    if (!in.replaced.empty()) ctx.toast(in.replaced, 2600);
+    else if (t.hasRange) ctx.toast("L'intervallo [a,b] resta in Graph", 2600);
+}
+#endif
+
 void GraphApp::storeEdit(Context& ctx) {
     GraphFunction& f = ctx.ws.functions[static_cast<std::size_t>(editFn_)];
     const GraphType wanted = ctx.ws.graph.settings.funcType;
@@ -294,7 +319,13 @@ void GraphApp::listKey(Context& ctx, const KeyEvent& ev) {
     case Key::F6: case Key::Exe:
         if (!kParity && ev.is(Key::Exe)) { beginEdit(ctx, true); return; }   // Pico 2 W (v1.16.0): EXE modifica
         showPlot(); haveOriginal_ = false; marks_.clear(); return;   // DRAW or EXE (manual 5-2, 5-18, E5)
-    case Key::Optn: showMenu(Menu::ListOptn, "OPTN", {"FORMAT", "FILE \xE2\x96\xB6", "V-WIN", "\xE2\x86\x92 TABLE"}); return;
+    case Key::Optn:
+        showMenu(Menu::ListOptn, "OPTN", {"FORMAT", "FILE \xE2\x96\xB6", "V-WIN", "\xE2\x86\x92 TABLE",
+#if FXAI_MODE_CAS
+                                          "\xE2\x86\x92 CAS", "\xE2\x86\x92 CAS: STUDY",
+#endif
+                                         });
+        return;
     case Key::Right: beginEdit(ctx, true); return;                       // -> shows the cursor in the expression (manual 5-17)
     case Key::Char:
         if (ev.ctrl) {
@@ -752,6 +783,9 @@ void GraphApp::menuChoice(Context& ctx, Menu menu, int c) {
         case 0: openFormat(ctx, line.fn, -1); return;
         case 1: showMenu(Menu::File, "FILE (progetto)", {"NEW", "OPEN", "SAVE", "SAVE AS", "RENAME", "DELETE"}); return;
         case 2: returnScreen_ = screen_; openWindow(ctx); return;
+#if FXAI_MODE_CAS
+        case 4: case 5: openCas(ctx, f, c == 5); return;
+#endif
         default: ctx.open(AppId::Table); return;
         }
     case Menu::Style: f.style = static_cast<LineStyle>(c); changed(ctx); return;

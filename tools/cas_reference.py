@@ -199,6 +199,10 @@ def roots(f, lo, hi, steps=6000):
                 else:
                     u, fu = m, fm
             r = (u + w) / 2
+            # v1.34.0: (x²-4)/(x-2)=4 cambia segno in 2, dove non esiste: non e' una soluzione
+            near = mp.nint(r * 5040) / 5040
+            if abs(r - near) < mp.mpf("1e-9") and value(near) is None:
+                continue
             if value(r) is not None and abs(value(r)) < 1e-12:
                 out.append(r)
         if i > 1 and None not in (vals[i - 2], p, q) and abs(p) < abs(vals[i - 2]) and abs(p) < abs(q) and vals[i - 2] * q > 0 and abs(p) < 1e-3:

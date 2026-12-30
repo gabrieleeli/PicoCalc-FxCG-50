@@ -95,6 +95,9 @@ i=0; for t in 'factor(x^4-5x^2+4)' 'simplify((x^2-1)/(x-1))' 'diff(x^2sin(x),x)'
 for c in 0 1 2 3 4 5 6 7 8 9 10 11 12 14 16 19 20 21 22 23; do printf "\\002\\002\\000\\$(printf %03o $c)\\144\\011\\003\\160\\002\\225\\001\\005" > "$C/cas/c$c"; done
 printf '\010\001\014\005\010\006\047\023\041\047\037\047\047\030\023\024\053' > "$C/cas/k1"; printf '\011\024\047\000\017\047\035\041\043\053\034\053\060' > "$C/cas/k2"
 for f in "$ROOT"/tests/fixtures/fuzz/fuzz_cas_*; do if [ -f "$f" ]; then cp "$f" "$C/cas/"; fi; done   # casi gia' trovati
+# v1.34.0: passaggi (200-229), studi (230-239), matrici, sistemi e complessi (240-249), collegamenti (250-255)
+i=0; for c in 200 204 208 212 216 220 224 228 230 233 236 239 240 243 246 249 250 253; do for k in 0 1 2 3 4 5 6 7 8 9 10 11; do
+  printf "\\$(printf %03o $c)\\000\\$(printf %03o $k)\\$(printf %03o $(((i * 37 + 11) % 256)))\\$(printf %03o $(((i * 91 + 5) % 256)))\\$(printf %03o $(((i * 13 + 7) % 256)))\\$(printf %03o $(((i * 57 + 3) % 256)))\\$(printf %03o $(((i * 23 + 1) % 256)))\\$(printf %03o $(((i * 71 + 9) % 256)))" > "$C/cas/n$i"; i=$((i+1)); done; done
 [ -x "$B/fuzz_cas" ] && run fuzz_cas cas 200
 [ -x "$B/fuzz_cas" ] && FXAI_FUZZ_CAS_CORE=1 run fuzz_cas cas 200 fuzz_cas_core   # solo calcoli e sezione
 # v1.19.0 (solo Pico Plus 2 W): sezione e file .pcgeo (v1 della v1.17.0 e v2), sequenze di comandi

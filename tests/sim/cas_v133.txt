@@ -85,6 +85,7 @@ shot 552_cas_decimale.png
 key F6
 shot 553_cas_pagina3.png
 key F6
+key F6
 # ---- piu' variabili
 type diff(p q^2
 key RIGHT
@@ -164,6 +165,7 @@ key F1
 shot 565_cas_open.png
 key EXIT
 # ---- COPY di una soluzione, GRAPH
+key F6
 key F6
 type solve(x^2
 key RIGHT

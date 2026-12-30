@@ -383,7 +383,11 @@ int main() {
                                "v1.32.0 Distribution e' Available", "Distribution", 0, "Plus");
             // v1.33.0: solo cas_port.cpp include Giac; la porta la conoscono solo cas.hpp (cas.cpp), la sua
             // memoria e la voce CAS di DIAG. exact e Run-Matrix non sanno nulla del CAS.
-            CHECK(appInfo(AppId::Cas).status == AppStatus::Base || !modeCompiled(AppId::Cas));
+            // v1.34.0: fase B, Available; chi apre il CAS o lo usa lo dichiara (servizio e collegamento).
+            CHECK((appInfo(AppId::Cas).status == AppStatus::Available && appInfo(AppId::Cas).missing == nullptr) || !modeCompiled(AppId::Cas));
+            for (AppId id : {AppId::Graph, AppId::Equation, AppId::ConicGraphs, AppId::Geometry})
+                CHECK(((appInfo(id).services & service::Cas) && (appInfo(id).links & linkTo(AppId::Cas))) || !modeCompiled(AppId::Cas));
+            for (AppId id : {AppId::Python, AppId::Program}) CHECK((appInfo(id).services & service::Cas) || !modeCompiled(AppId::Cas));
             CHECK(std::string(appInfo(AppId::Cas).key) == "P");
             for (const char* dir : {"src", "include", "src/apps"})
                 for (const auto& f : std::filesystem::directory_iterator(kRoot + "/" + dir)) {

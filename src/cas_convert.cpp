@@ -1,6 +1,7 @@
 // Espressioni del CAS: lettura dal parser unico, testo per Giac, testo canonico, albero per
 // il disegno e forma canonica (vedi cas_expr.hpp). Non include Giac.
 #include "cas_expr.hpp"
+#include "cas_help.hpp"
 #include "exact.hpp"
 #include <algorithm>
 #include <cmath>
@@ -30,7 +31,10 @@ constexpr Name kCommands[] = {
     {"subst", 2, 8}, {"trigexp", 1, 8}, {"trigred", 1, 8}, {"lnexp", 1, 8}, {"lncol", 1, 8},
     {"gcd", 2, 9}, {"lcm", 2, 9}, {"quo", 2, 3}, {"rem", 2, 3},
     {"diff", 1, 8}, {"int", 1, 8}, {"limit", 2, 8}, {"taylor", 1, 8}, {"sum", 2, 8}, {"prod", 2, 8},
-    {"solve", 1, 6}, {"system", 1, 12}, {"nsolve", 1, 4}, {"domain", 1, 2}, {"approx", 1, 1}};
+    {"solve", 1, 6}, {"system", 1, 12}, {"nsolve", 1, 4}, {"domain", 1, 2}, {"approx", 1, 1},
+    // v1.34.0
+    {"study", 1, 2}, {"steps", 1, 3}, {"det", 1, 1}, {"inverse", 1, 1}, {"transpose", 1, 1}, {"rank", 1, 1}, {"eigenval", 1, 1},
+    {"dsolve", 1, 6}, {"cexpand", 1, 1}, {"polar", 1, 1}, {"croots", 2, 2}};
 constexpr std::size_t kNameCount = sizeof kNames / sizeof kNames[0], kCommandCount = sizeof kCommands / sizeof kCommands[0];
 struct Table {
     Name all[kNameCount + kCommandCount];
@@ -169,6 +173,9 @@ bool isNum(const E& e, long long v) { return e->op == Op::Num && e->text == std:
 bool isConst(const E& e, const char* name) { return e->op == Op::Const && e->text == name; }
 bool isFn(const E& e, const char* name) { return e->op == Op::Fn && e->text == name; }
 bool isMinusInf(const E& e) { return e->op == Op::Mul && e->args.size() == 2 && isNum(e->args[0], -1) && isConst(e->args[1], "inf"); }
+bool matrix(const E& e) {
+    return e->op == Op::List && !e->args.empty() && std::all_of(e->args.begin(), e->args.end(), [&](const E& r) { return r->op == Op::List && !r->args.empty() && r->args.size() == e->args[0]->args.size(); });
+}
 bool isInfinite(const E& e) { return isConst(e, "inf") || isConst(e, "uinf") || isMinusInf(e); }
 bool contains(const E& e, Op op, const char* t) {
     if (e->op == op && (!t || e->text == t)) return true;
@@ -208,6 +215,8 @@ bool rational(const E& e, std::int64_t& n, std::int64_t& d) {
 }
 
 // ---------------------------------------------------------------- lettura
+std::size_t commandCount() noexcept { return kCommandCount; }
+const char* commandName(std::size_t i) noexcept { return i < kCommandCount ? kCommands[i].name : ""; }
 bool isCommandName(const std::string& word) {
     for (const Name& n : kCommands) if (word == n.name) return true;
     return false;
@@ -357,7 +366,14 @@ struct Reader {
             for (const auto& c : n.children) a.push_back(read(*c));
             return at(n, list(std::move(a)));
         }
-        default: fail(n, "matrici e modelli non disponibili nel CAS");
+        case ast::Kind::Matrix: {                          // v1.34.0: un elenco di righe
+            const std::size_t columns = ast::matrixColumns(n);
+            if (!columns || n.children.size() % columns) fail(n, "matrice incompleta");
+            std::vector<E> rows, row;
+            for (const auto& c : n.children) { row.push_back(read(*c)); if (row.size() == columns) { rows.push_back(list(std::move(row))); row.clear(); } }
+            return at(n, list(std::move(rows)));
+        }
+        default: fail(n, "modello non disponibile nel CAS");
         }
     }
 };
@@ -421,6 +437,7 @@ E fromGiac(const std::string& reply) {
 // ---------------------------------------------------------------- scrittura
 namespace {
 // Precedenze: 0 or, 1 and, 2 confronto, 3 somma, 4 prodotto, 5 potenza, 6 atomo.
+bool table(const E& e) { return matrix(e); }
 int level(const E& e) {
     switch (e->op) {
     case Op::Or: return 0;
@@ -453,7 +470,7 @@ Parts partsOf(const E& e) {
             Rat r;
             E rest;
             split(f->args[1], r, rest);
-            if (r.n < 0 && !isConst(f->args[0], "e")) {
+            if (r.n < 0 && (!isConst(f->args[0], "e") || (r.n == -1 && r.d == 1 && !rest))) {
                 const E flipped = scaled(Rat{-r.n, r.d}, rest);
                 p.bottom.push_back(isNum(flipped, 1) ? f->args[0] : power(f->args[0], flipped));
                 return;
@@ -563,7 +580,13 @@ struct Writer {
             for (std::size_t i = 0; i < e->args.size(); ++i) s += (i ? (e->op == Op::And ? " and " : " or ") : "") + wrap(e->args[i], e->op == Op::And ? 2 : 1);
             return s;
         }
-        case Op::List: return (engine ? "[" : "{") + args(e->args) + (engine ? "]" : "}");
+        case Op::List:
+            if (!engine && table(e)) {                     // [[a,b][c,d]], come in Run-Matrix
+                std::string s = "[";
+                for (const E& r : e->args) s += "[" + args(r->args) + "]";
+                return s + "]";
+            }
+            return (engine ? "[" : "{") + args(e->args) + (engine ? "]" : "}");
         }
         return {};
     }
@@ -601,12 +624,27 @@ std::string human(const E& e) {
         if (std::isdigit(static_cast<unsigned char>(after))) { out += "\xC2\xB7"; continue; }
         std::size_t k = i;
         while (k > 0 && std::isdigit(static_cast<unsigned char>(s[k - 1]))) --k;
-        const bool number = k < i && (k == 0 || (!alnum(s[k - 1]) && s[k - 1] != '^'));
+        const bool sign = k >= 3 && static_cast<unsigned char>(s[k - 3]) == 0xE2 && static_cast<unsigned char>(s[k - 2]) == 0x89;   // ≠ ≤ ≥ ≈
+        const bool number = k < i && (k == 0 || sign || (!alnum(s[k - 1]) && s[k - 1] != '^'));
         const bool word = std::isalpha(static_cast<unsigned char>(after)) && i + 2 < s.size() && std::isalpha(static_cast<unsigned char>(s[i + 2]));
         if (!number && i > 0 && alnum(s[i - 1]) && (word || (k < i && alnum(after)))) out += ' ';
     }
     return out;
 }
+// 3*x^2 -> 3x^2: come lo si scrive; davanti a e resta il segno (3e2 e' un numero).
+std::string linear(const std::string& s) {
+    std::string out;
+    for (std::size_t i = 0; i < s.size(); ++i) {
+        if (s[i] == '*' && i > 0 && i + 1 < s.size() && s[i + 1] != 'e' && s[i + 1] != 'E' && std::isalpha(static_cast<unsigned char>(s[i + 1]))) {
+            std::size_t k = i;
+            while (k > 0 && std::isdigit(static_cast<unsigned char>(s[k - 1]))) --k;
+            if (k < i && (k == 0 || std::strchr("+-(,={", s[k - 1]))) continue;
+        }
+        out += s[i];
+    }
+    return out;
+}
+std::string linear(const E& e) { return linear(text(e)); }
 // La stessa espressione con i termini in un ordine fisso: per confrontare due scritture.
 std::string sortedKey(const E& e) {
     if (e->args.empty()) return e->text;
@@ -715,7 +753,7 @@ struct Drawer {
         NodePtr out = row();
         for (std::size_t i = 0; i < e->args.size(); ++i) {
             if (i) append(*out, token(word));
-            append(*out, wrap(e->args[i], 2));
+            append(*out, e->op == Op::Or && e->args[i]->op == Op::Or ? joined(e->args[i], word) : wrap(e->args[i], 2));   // a o b o c, senza parentesi
         }
         return out;
     }
@@ -727,6 +765,11 @@ struct Drawer {
         }
         case Op::Var: {
             // k_1: indice in basso
+            if (e->text.back() == '\'') {                   // y'
+                std::string s;
+                for (char c : e->text) s += c == '\'' ? std::string("\xE2\x80\xB2") : std::string(1, c);
+                return token(s);
+            }
             const std::size_t u = e->text.find('_');
             if (u == std::string::npos || u == 0 || u + 1 >= e->text.size()) return token(e->text);
             auto s = ast::make(Kind::Subscript);
@@ -773,6 +816,11 @@ struct Drawer {
         }
         case Op::Or: return joined(e, " o ");
         case Op::List: {
+            if (table(e)) {
+                auto m = ast::make(Kind::Matrix, std::to_string(e->args[0]->args.size()));
+                for (const E& r : e->args) for (const E& c : r->args) m->children.push_back(rowOf(draw(c)));
+                return m;
+            }
             NodePtr out = row({token("{")});
             for (std::size_t i = 0; i < e->args.size(); ++i) {
                 if (i) append(*out, token(", "));

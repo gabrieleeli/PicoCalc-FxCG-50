@@ -96,6 +96,7 @@ catalogo.
 | `casioplot` | `show_screen clear_screen set_pixel get_pixel draw_string` (§7) |
 | `turtle` | sottoinsieme di quello di CPython (§8) |
 | `matplotl` | sottoinsieme di `matplotlib.pyplot` (§9); `import matplotlib.pyplot as plt` funziona |
+| `cas` (v1.34.0) | calcolo simbolico: una funzione per comando (`factor`, `solve`, `diff`, `integrate`, `limit`, `det`…: [CAS.md](CAS.md#comandi)), `eval(testo)`, `value(testo)` (float o complex), `notes()`, `steps(testo)`, `study(testo)`, `solutions(equazione)`, `complex_mode()`; espressioni e risultati sono testi, le matrici anche liste; `cas.CasError` se un risultato manca; bloccato in Examination |
 | `collections` | `OrderedDict deque namedtuple` |
 | `sys`, `gc` | `sys.exit`, `sys.path`, `sys.modules`, `sys.version`; `gc.collect`, `gc.mem_free` |
 
