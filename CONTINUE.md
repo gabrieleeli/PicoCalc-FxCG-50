@@ -3,7 +3,7 @@
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
 > **v1.34.0 FATTA — modalità CAS, fase B (da Base ad Available), solo sulla Pimoroni Pico
-> Plus 2 W.** Branch `claude/optimistic-thompson-f7kczy`, PR @PR@ verso `main` **da unire dal
+> Plus 2 W.** Branch `claude/optimistic-thompson-f7kczy`, PR #20 verso `main` **da unire dal
 > proprietario**; tag `v1.34.0` solo con la sua conferma. Stato in §2.0b. **Manca la misura dei
 > tempi sulla scheda** (HW-607, HW-626…HW-630).
 >
@@ -158,7 +158,7 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.31.0 | **Memory, System e Link** (cap. 11–13) alla parità → Available | **fatta** (PR #17 unita, `58a7eeb`, tag `v1.31.0`) |
 | v1.32.0 | **Distribution** (cap. 18 della guida 3.60) alla parità → Available | **fatta** (PR #18 unita, `6629ac2`; tag `v1.32.0` pubblicato) |
 | v1.33.0 | **CAS**, fase A: calcolo simbolico con Giac → **Base** | **fatta** (PR #19 unita, `b017130`; tag `v1.33.0` pubblicato); tempi sulla scheda da misurare |
-| v1.34.0 | **CAS**, fase B: STUDY, STEPS, matrici, equazioni differenziali, sistemi non lineari, complessi, CATALOG, eActivity, Python, collegamenti con le altre modalità → Available | **fatta** (PR @PR@ da unire; tag con la conferma del proprietario); tempi sulla scheda da misurare |
+| v1.34.0 | **CAS**, fase B: STUDY, STEPS, matrici, equazioni differenziali, sistemi non lineari, complessi, CATALOG, eActivity, Python, collegamenti con le altre modalità → Available | **fatta** (PR #20 da unire; tag con la conferma del proprietario); tempi sulla scheda da misurare |
 | v1.35.0 | chiusura: revisione completa e recap | proposta in `docs/ROADMAP.md`, da confermare |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
