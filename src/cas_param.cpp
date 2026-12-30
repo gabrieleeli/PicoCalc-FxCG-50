@@ -92,6 +92,49 @@ void Parameter::arrange(std::vector<ParamCase>& cases, const std::vector<Root>& 
     });
 }
 
+void quadraticRoots(Machine& m, const E& a, const E& b, const E& c, E& delta, E out[2]) {
+    delta = m.simplest(sub(power(b, num(2)), mul({num(4), a, c})));
+    std::vector<E> outside, inside;
+    const E f = m.attempt(G::Factor, {delta}), t = f && Machine::readable(f) && m.verified(delta, tidy(f)) ? tidy(f) : delta;
+    for (const E& q : t->op == Op::Mul ? t->args : std::vector<E>{t}) {
+        std::int64_t n, d;
+        if (q->op == Op::Pow && rational(q->args[1], n, d) && d == 1 && n > 1) {
+            outside.push_back(power(q->args[0], num(n / 2)));
+            if (n % 2) inside.push_back(q->args[0]);
+        } else inside.push_back(q);
+    }
+    E root = tidy(fn("sqrt", {mul(inside)}));
+    // √(12k) = 2√(3k): il quadrato del coefficiente esce
+    const E in = tidy(mul(inside));
+    if (in->op == Op::Mul) {
+        std::int64_t n = 1, d = 1;
+        std::vector<E> rest;
+        bool number_ = true;
+        for (const E& q : in->args) { std::int64_t u, w; if (rational(q, u, w)) { number_ = number_ && !__builtin_mul_overflow(n, u, &n) && !__builtin_mul_overflow(d, w, &d); } else rest.push_back(q); }
+        if (number_ && !rest.empty() && n != 0) {
+            const bool minus = n < 0;
+            const E square = tidy(fn("sqrt", {tidy(mul({num(minus ? -n : n), inv(num(d))}))}));      // c·√m
+            std::vector<E> out_, in_;
+            for (const E& q : square->op == Op::Mul ? square->args : std::vector<E>{square}) (isFn(q, "sqrt") ? in_ : out_).push_back(isFn(q, "sqrt") ? q->args[0] : q);
+            if (minus) in_.push_back(num(-1));
+            in_.insert(in_.end(), rest.begin(), rest.end());
+            root = mul({mul(out_), fn("sqrt", {tidy(mul(in_))})});
+        }
+    }
+    outside.push_back(root);
+    const E s = mul(outside), below = inv(mul({num(2), a}));
+    for (int k : {0, 1}) {
+        const E top = add({neg(b), k ? s : neg(s)}), v = mul({top, below});
+        E best_ = tidy(v);
+        for (const E& t_ : {m.simplest(v), tidy(mul({m.simplest(top), below})), m.attempt(G::Normal, {v}), tidy(add({m.simplest(mul({neg(b), below})), mul({k ? s : neg(s), below})}))}) {
+            if (!t_ || !Machine::readable(t_)) continue;
+            const E u = tidy(t_);
+            if (contains(u, Op::Fn, "abs") || rootBelow(u) || weight(u) >= weight(best_) || !m.verified(v, u)) continue;
+            best_ = u;
+        }
+        out[k] = best_;
+    }
+}
 E substituted(Machine& m, const E& set, const std::string& name, const E& value) {
     if (set->op == Op::Rel) {
         std::vector<E> a;
@@ -185,19 +228,9 @@ E Machine::parametricInequality(const E& relation, const std::string& x) {
     for (std::size_t i = 0; i < factors.size(); ++i) {
         const Factor& q = factors[i];
         if (q.degree == 1) { formulas.push_back({simplest(mul({num(-1), q.b, inv(q.a)})), i}); continue; }
-        const E s = fn("sqrt", {q.delta});
-        for (int sign_ : {-1, 1}) {
-            const E top = add({neg(q.b), sign_ < 0 ? neg(s) : s}), v = mul({top, inv(mul({num(2), q.a}))});
-            // la forma piu' corta senza radici sotto la linea di frazione
-            E best_ = tidy(v);
-            for (const E& t : {simplest(v), tidy(mul({simplest(top), inv(mul({num(2), q.a}))})), attempt(G::Normal, {v})}) {
-                if (!t || !readable(t)) continue;
-                const E u = tidy(t);
-                if (contains(u, Op::Fn, "abs") || rootBelow(u) || weight(u) >= weight(best_) || !verified(v, u)) continue;
-                best_ = u;
-            }
-            formulas.push_back({best_, i});
-        }
+        E delta, two[2];
+        quadraticRoots(*this, q.a, q.b, q.c, delta, two);
+        for (const E& v : two) formulas.push_back({v, i});
     }
 
     const auto exact = [&](const E& value) -> XSet {        // la disequazione con il parametro sostituito

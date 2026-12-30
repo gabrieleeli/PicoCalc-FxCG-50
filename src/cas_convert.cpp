@@ -33,7 +33,7 @@ constexpr Name kCommands[] = {
     {"diff", 1, 8}, {"int", 1, 8}, {"limit", 2, 8}, {"taylor", 1, 8}, {"sum", 2, 8}, {"prod", 2, 8},
     {"solve", 1, 6}, {"system", 1, 12}, {"nsolve", 1, 4}, {"domain", 1, 2}, {"approx", 1, 1},
     // v1.34.0
-    {"study", 1, 2}, {"steps", 1, 3}, {"det", 1, 1}, {"inverse", 1, 1}, {"transpose", 1, 1}, {"rank", 1, 1}, {"eigenval", 1, 1},
+    {"study", 1, 4}, {"steps", 1, 3}, {"det", 1, 1}, {"inverse", 1, 1}, {"transpose", 1, 1}, {"rank", 1, 1}, {"eigenval", 1, 1},
     {"dsolve", 1, 6}, {"cexpand", 1, 1}, {"polar", 1, 1}, {"croots", 2, 2}};
 constexpr std::size_t kNameCount = sizeof kNames / sizeof kNames[0], kCommandCount = sizeof kCommands / sizeof kCommands[0];
 // Nomi di altri programmi o in italiano, per «forse …(»

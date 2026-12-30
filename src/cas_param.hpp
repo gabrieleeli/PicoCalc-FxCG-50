@@ -33,6 +33,9 @@ public:
 };
 // x>1/a con a=2: ogni estremo semplificato.
 E substituted(Machine& m, const E& set, const std::string& name, const E& value);
+// Le due radici di a·x²+b·x+c come formule, senza radici sotto la linea di frazione e senza |q|: √(q²r)
+// si scrive q√r, e i due segni coprono tutti i casi. delta: il discriminante.
+void quadraticRoots(Machine& m, const E& a, const E& b, const E& c, E& delta, E out[2]);
 // I due insiemi di x (relazioni; nullptr: vuoto o tutto, secondo `all`) sono lo stesso?
 struct XSet { E set; bool all{false}; bool none() const noexcept { return !set && !all; } };
 bool sameSet(Machine& m, const XSet& a, const XSet& b, const std::string& x);

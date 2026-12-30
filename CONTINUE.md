@@ -511,6 +511,7 @@ Obiettivo: 14 punti della richiesta del proprietario, voci CA-67…CA-96 in
 | 3 | sistemi di disequazioni e misti (CA-69): `Machine::mixedSystem` in `src/cas_more.cpp`; `cas_c_test` | fatto |
 | 2 | studio con valore assoluto, segno e tratti (CA-68): `Study::open` divide in tratti esatti (`Piece`, `cuts`, `smooth`); `needs()` tiene le condizioni nel loro tratto; `flatRegion` con estremi esatti; 19 studi nuovi in `cas_study_cases.inc` | fatto |
 | 4 | disequazioni con parametro (CA-70): `src/cas_param.cpp` (`Parameter`: valori critici, casi, unione; `parametricInequality`, `parametricLinear`); i casi sono voci di `details` con titolo «Se …»; `cas_c_test` | fatto |
+| 5 | studio con un parametro (CA-71): `src/cas_study_param.cpp` (`Discussion`); voci «k>0: Massimo»; senza la variabile la chiede; corretto `solve(√(x-k)=0,x)` che diceva «Nessuna soluzione reale»; 18 studi in `cas_study_test` | fatto |
 
 ### 2.0b Stato del branch `claude/optimistic-thompson-f7kczy` (v1.34.0 fatta) — CAS, fase B
 

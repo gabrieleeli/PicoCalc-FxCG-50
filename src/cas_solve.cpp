@@ -94,13 +94,17 @@ int Machine::accepts(const E& lhs, const E& rhs, const std::string& x, const E& 
     }
     int good = 0, bad = 0;
     Env at = env;
+    // √(k−k): con i numeri non si decide, semplificata vale zero (v1.35.0)
+    const E l2 = tidy(l), r2 = tidy(r);
     for (int k = 0; k < 80 && good + bad < 16; ++k) {
         Job::checkpoint();
         samplePoint(names, k, at);
         const Value v = evaluate(value, at);
         if (!v.ok()) continue;                         // la soluzione stessa non e' reale li'
-        const Value a = evaluate(l, at), b = evaluate(r, at);
+        Value a = evaluate(l, at), b = evaluate(r, at);
         if (a.state == Value::State::Undefined || b.state == Value::State::Undefined) { ++bad; continue; }
+        if (!a.ok()) a = evaluate(l2, at);
+        if (!b.ok()) b = evaluate(r2, at);
         const Match m = compare(a, b);
         if (m == Match::Same) ++good;
         else if (m == Match::Different) ++bad;
@@ -277,6 +281,7 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
         out.rejected.push_back(v);
     };
     std::vector<E> validity;
+    bool undecided = false;                            // una candidata su cui non si decide: mai «nessuna soluzione»
     const auto consider = [&](E v) {
         v = tidy(v);
         std::vector<std::string> ks;
@@ -327,7 +332,7 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
         E shorter = !numeric && contains(v, Op::Fn, "sqrt") ? v : simplest(v);
         const int ok = accepts(lhs, rhs, x, shorter);
         if (ok == 0) { reject(shorter); return; }
-        if (ok < 0) return;
+        if (ok < 0) { undecided = true; return; }
         const auto at = constantValue(shorter, env);
         if (known(shorter, at.value_or(0), at.has_value())) return;
         if (ok == 2) {
@@ -420,7 +425,7 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
         return out;
     }
     if (!numeric) {
-        if (special && out.list.empty()) throw Refusal{"Nessuna forma chiusa trovata"};
+        if ((special || undecided) && out.list.empty()) throw Refusal{"Nessuna forma chiusa trovata"};
         if (special) note("possono esserci altre soluzioni senza forma chiusa");
         return out;
     }

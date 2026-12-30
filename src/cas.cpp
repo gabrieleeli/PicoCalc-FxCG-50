@@ -898,8 +898,11 @@ struct Interpreter {
         if (f == "croots") { if (a.size() != 2) throw Failure{"Argument ERROR: croots(z,n)", call->pos, call->len}; plain(a[0]); return m.complexRoots(a[0], integerOf(a[1], 1, 12, "indice")); }
         if (f == "study") {
             tooMany(2); plain(a[0]);
+            std::vector<std::string> v;
+            collectVars(a[0], v);
+            if (v.size() > 1 && a.size() == 1 && std::find(v.begin(), v.end(), chosen) == v.end()) { std::sort(v.begin(), v.end()); throw AskVariable{v}; }   // con un parametro la variabile si chiede
             m.study(a[0], variableOf(a[0], arg(1)));
-            throw Message{"Studio di funzione", ""};
+            throw Message{v.size() > 1 ? "Studio di funzione con i casi del parametro" : "Studio di funzione", ""};
         }
         if (f == "domain") { plain(a[0]); return m.domain(a[0], variableOf(a[0], arg(1))); }
         if (f == "approx") {

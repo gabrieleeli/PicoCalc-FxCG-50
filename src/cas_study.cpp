@@ -908,7 +908,9 @@ void Machine::study(const E& f, const std::string& x) {
     std::vector<std::string> names;
     collectVars(f, names);
     names.erase(std::remove(names.begin(), names.end(), x), names.end());
-    if (!names.empty()) throw Failure{"Argument ERROR: study vuole una sola variabile (c'\xC3\xA8 anche " + names[0] + ")"};
+    if (names.size() > 1) throw Failure{"Argument ERROR: study: al massimo un parametro (ci sono " + names[0] + ", " + names[1] + ")"};
+    if (settings.complexNumbers) settings.complexNumbers = env.complexNumbers = false;
+    if (!names.empty()) { studyWithParameter(f, x, names[0]); return; }
     if (settings.complexNumbers) settings.complexNumbers = env.complexNumbers = false;   // lo studio e' tra i reali
     details.clear();
     plot = Plot{};
