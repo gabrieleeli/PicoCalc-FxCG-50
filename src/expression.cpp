@@ -384,7 +384,19 @@ private:
                 out.push_back({TT::Num,raw.substr(k,e-k),0,at(b+k),at(e-k)});k=e;continue;
             }
             if(raw[k]=='_')throw SyntaxError("Syntax ERROR: _ fuori da un nome",static_cast<int>(b+k),1);
-            out.push_back({TT::Ident,raw.substr(k,1),0,at(b+k),1});++k;
+            // v1.34.0: C_1 e' un nome solo; y' e y'' (derivate, per dsolve) anche
+            std::size_t len=1;
+            if(k+2<raw.size()&&raw[k+1]=='_'&&std::isdigit(static_cast<unsigned char>(raw[k+2]))){len=3;while(k+len<raw.size()&&std::isdigit(static_cast<unsigned char>(raw[k+len])))++len;}
+            std::string name=raw.substr(k,len);
+            std::uint16_t extra=0;
+            if(k+len==raw.size()){
+                for(int n=0;n<2;++n){
+                    if(p_<s_.size()&&s_[p_]=='\''){++p_;name+='\'';++extra;continue;}
+                    if(s_.compare(p_,3,"\xE2\x80\xB2")==0){p_+=3;name+='\'';extra=static_cast<std::uint16_t>(extra+3);continue;}
+                    if(n==0&&s_.compare(p_,3,"\xE2\x80\xB3")==0){p_+=3;name+="''";extra=static_cast<std::uint16_t>(extra+3);break;}
+                }
+            }
+            out.push_back({TT::Ident,name,0,at(b+k),static_cast<std::uint16_t>(len+extra)});k+=len;
         }
     }
 #endif

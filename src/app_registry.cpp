@@ -73,7 +73,7 @@ const char* const kSrcPython[] = {"src/apps/python_app.cpp", "src/python_port.cp
 const char* const kSrcDistribution[] = {"src/apps/distribution_app.cpp", "src/apps/distribution_view.cpp", "src/apps/distribution_functions.cpp", "src/apps/graph_pictures.cpp", "src/distribution.cpp", nullptr};
 // v1.33.0: CAS (calcolo simbolico): Giac, cas_port.cpp e cas_memory.cpp stanno sotto cas.cpp (cmake/fxai_giac.cmake).
 const char* const kSrcCas[] = {"src/apps/cas_app.cpp", "src/apps/cas_view.cpp", "src/apps/cas_detail.cpp", "src/cas.cpp", "src/cas_state.cpp", "src/cas_convert.cpp",
-                               "src/cas_solve.cpp", "src/cas_calculus.cpp", "src/cas_study.cpp", "src/cas_steps.cpp", "src/cas_steps_factor.cpp", "src/cas_steps_integral.cpp", "src/cas_steps_solve.cpp", "src/cas_steps_system.cpp", "src/cas_verify.cpp", nullptr};
+                               "src/cas_solve.cpp", "src/cas_calculus.cpp", "src/cas_matrix.cpp", "src/cas_more.cpp", "src/cas_study.cpp", "src/cas_steps.cpp", "src/cas_steps_factor.cpp", "src/cas_steps_integral.cpp", "src/cas_steps_solve.cpp", "src/cas_steps_system.cpp", "src/cas_verify.cpp", nullptr};
 constexpr AppStatus BaseStatus = AppStatus::Base;
 #else
 #define FXAI_SRC(name) nullptr

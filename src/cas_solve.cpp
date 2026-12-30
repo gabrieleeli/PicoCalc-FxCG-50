@@ -357,6 +357,29 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
             consider(s);
             if (out.list.size() > before) special = false;       // la ricerca numerica qui sotto controlla che ci siano tutte
         }
+    // |sin x| = 1/2: ogni valore assoluto aperto con i due segni
+    if (!polynomial && numeric && contains(f, Op::Fn, "abs") && (contains(f, Op::Fn, "sin") || contains(f, Op::Fn, "cos") || contains(f, Op::Fn, "tan")) &&
+        std::none_of(out.list.begin(), out.list.end(), [](const Root& r) { return r.family; })) {
+        for (int sign_ : {1, -1}) {
+            const std::function<E(const E&)> open_ = [&](const E& e) -> E {
+                std::vector<E> a;
+                for (const E& c : e->args) a.push_back(open_(c));
+                if (isFn(e, "abs") && containsVar(e, x)) return sign_ > 0 ? a[0] : neg(a[0]);
+                return e->args.empty() ? e : std::make_shared<Expr>(e->op, e->text, std::move(a));
+            };
+            const std::vector<std::string> saved = notes;
+            try {
+                for (const Root& r : solve(tidy(open_(f)), num(0), x).list) {
+                    const std::size_t before = out.list.size();
+                    std::vector<std::string> k;
+                    collectVars(r.value, k);
+                    consider(r.family && !k.empty() ? substitute(r.value, k[0], var("n_0")) : r.value);
+                    if (out.list.size() > before) special = false;
+                }
+            } catch (const Refusal&) {}
+            notes = saved;
+        }
+    }
     for (const E& c : validity) {
         // |a| = a: a≥0
         E l = c->args[0], r = c->args[1];
@@ -961,15 +984,17 @@ E Machine::system(const std::vector<E>& equations, std::vector<std::string> unkn
 
     // Coefficienti presi dalle equazioni, con i parametri in un punto generico: e' lineare?
     // quante soluzioni ha? (rango, senza Giac)
+    struct Curved {};
     Env at = env;
     std::vector<std::vector<double>> rows;
     const auto value = [&](const E& e, const std::vector<double>& p) {
         for (std::size_t j = 0; j < n; ++j) at.set(unknowns[j], p[j]);
         const Value v = evaluate(e, at);
-        if (!v.ok() || v.z.imag() != 0) throw Refusal{"Sistema non lineare: non disponibile in questa versione"};
+        if (!v.ok() || v.z.imag() != 0) throw Curved{};
         return v.real();
     };
     samplePoint(parameters, 2, at);
+    try {
     for (const E& e : f) {
         const double c = value(e, std::vector<double>(n, 0));
         std::vector<double> row;
@@ -979,10 +1004,11 @@ E Machine::system(const std::vector<E>& equations, std::vector<std::string> unkn
             std::vector<double> p;
             double expected = c;
             for (std::size_t j = 0; j < n; ++j) { p.push_back(1.7 * std::sin(3.1 * static_cast<double>(j + 1) * (t + 1)) - 0.3 * t); expected += row[j] * p.back(); }
-            if (std::abs(value(e, p) - expected) > 1e-8 * (1 + std::abs(expected) + std::abs(c))) throw Refusal{"Sistema non lineare: non disponibile in questa versione"};
+            if (std::abs(value(e, p) - expected) > 1e-8 * (1 + std::abs(expected) + std::abs(c))) throw Curved{};
         }
         rows.push_back(std::move(row));
     }
+    } catch (const Curved&) { return nonlinear(equations, unknowns); }     // v1.34.0
     const auto rank = [&](std::size_t columns) {
         auto a = rows;
         std::size_t r = 0;

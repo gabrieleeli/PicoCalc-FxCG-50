@@ -140,11 +140,39 @@ void steps(Rig& r) {
     calc(r, "x^2\xE2\x86\x92" "f(x)");
     r.key(pk::F4); r.key(pk::Down); r.key(EXE); CHECK(toast(r).find("STEPS") == 0);
 }
+void moreCommands(Rig& r) {
+    SECTION("CA-51, CA-55...CA-57 dai menu: matrici, complessi, sistemi, equazioni differenziali");
+    fresh(r);
+    r.key(pk::F6); r.key(pk::F6);
+    CHECK(same(P(r).fkeys[0], "OPEN") && same(P(r).fkeys[3], "MATRIX"));
+    r.key(pk::F4); CHECK(P(r).menu); r.key(EXE);                              // modello 2x2
+    r.type("1"); r.key(pk::Right); r.type("2"); r.key(pk::Right); r.type("3"); r.key(pk::Right); r.type("a"); r.key(pk::Right);
+    r.key(EXE); finish(r);
+    CHECK(last(r).result.state == RS::Value && same(last(r).result.text, "[[1,2][3,a]]"));
+    r.key(pk::F4); r.key(pk::Down); r.key(pk::Down); r.key(EXE); finish(r);   // det(Ans)
+    CHECK(same(last(r).input, "det(Ans)") && same(last(r).result.text, "a-6"));
+    r.key(pk::F4); for (int i = 0; i < 8; ++i) r.key(pk::Down); r.key(EXE); finish(r);
+    CHECK(r.error()); r.closeError();                                        // polar(a-6): serve un numero
+    calc(r, "croots(1,3)"); CHECK(last(r).result.text.find("sqrt(3)") != std::string::npos);
+    calc(r, "system(x+y=5,x*y=6)"); CHECK(same(last(r).result.text, "x=2 and y=3 or x=3 and y=2"));
+    r.type("dsolve(y'=2y,0,3)"); r.key(EXE); finish(r);                      // l'apostrofo dalla tastiera
+    CHECK(!r.error() && same(last(r).result.text, "y=3*e^(2*x)"));
+    calc(r, "[[1,2][3,4]]\xE2\x86\x92" "M"); CHECK(S(r).memory.find("M") && same(S(r).memory.find("M")->text, "[[1,2][3,4]]"));
+    calc(r, "M^2"); CHECK(same(last(r).result.text, "[[7,10][15,22]]"));
+    // COPY: la matrice si incolla in Run-Matrix com'e'
+    while (P(r).fkeys[1] != "COPY") r.key(pk::F6);
+    r.key(pk::F2); CHECK(!P(r).menu && same(toast(r), "Copiato: CTRL V per incollare"));
+    r.home(); r.fw.apps().open(AppId::RunMatrix); r.settle(20);
+    ctrl(r, 'v'); r.key(EXE); r.settle(50);
+    CHECK(!r.error() && r.ws().matrices.matAns.rows == 2 && r.ws().matrices.matAns.cols == 2);
+    r.home();
+}
 } // namespace
 
 int main() {
     auto r = std::make_unique<Rig>();
     study(r);
     steps(*r);
+    moreCommands(*r);
     return testutil::finish("cas_flow_b_test");
 }

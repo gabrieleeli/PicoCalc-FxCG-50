@@ -32,7 +32,8 @@ constexpr Name kCommands[] = {
     {"diff", 1, 8}, {"int", 1, 8}, {"limit", 2, 8}, {"taylor", 1, 8}, {"sum", 2, 8}, {"prod", 2, 8},
     {"solve", 1, 6}, {"system", 1, 12}, {"nsolve", 1, 4}, {"domain", 1, 2}, {"approx", 1, 1},
     // v1.34.0
-    {"study", 1, 2}, {"steps", 1, 3}};
+    {"study", 1, 2}, {"steps", 1, 3}, {"det", 1, 1}, {"inverse", 1, 1}, {"transpose", 1, 1}, {"rank", 1, 1}, {"eigenval", 1, 1},
+    {"dsolve", 1, 6}, {"cexpand", 1, 1}, {"polar", 1, 1}, {"croots", 2, 2}};
 constexpr std::size_t kNameCount = sizeof kNames / sizeof kNames[0], kCommandCount = sizeof kCommands / sizeof kCommands[0];
 struct Table {
     Name all[kNameCount + kCommandCount];
@@ -171,6 +172,9 @@ bool isNum(const E& e, long long v) { return e->op == Op::Num && e->text == std:
 bool isConst(const E& e, const char* name) { return e->op == Op::Const && e->text == name; }
 bool isFn(const E& e, const char* name) { return e->op == Op::Fn && e->text == name; }
 bool isMinusInf(const E& e) { return e->op == Op::Mul && e->args.size() == 2 && isNum(e->args[0], -1) && isConst(e->args[1], "inf"); }
+bool matrix(const E& e) {
+    return e->op == Op::List && !e->args.empty() && std::all_of(e->args.begin(), e->args.end(), [&](const E& r) { return r->op == Op::List && !r->args.empty() && r->args.size() == e->args[0]->args.size(); });
+}
 bool isInfinite(const E& e) { return isConst(e, "inf") || isConst(e, "uinf") || isMinusInf(e); }
 bool contains(const E& e, Op op, const char* t) {
     if (e->op == op && (!t || e->text == t)) return true;
@@ -359,7 +363,14 @@ struct Reader {
             for (const auto& c : n.children) a.push_back(read(*c));
             return at(n, list(std::move(a)));
         }
-        default: fail(n, "matrici e modelli non disponibili nel CAS");
+        case ast::Kind::Matrix: {                          // v1.34.0: un elenco di righe
+            const std::size_t columns = ast::matrixColumns(n);
+            if (!columns || n.children.size() % columns) fail(n, "matrice incompleta");
+            std::vector<E> rows, row;
+            for (const auto& c : n.children) { row.push_back(read(*c)); if (row.size() == columns) { rows.push_back(list(std::move(row))); row.clear(); } }
+            return at(n, list(std::move(rows)));
+        }
+        default: fail(n, "modello non disponibile nel CAS");
         }
     }
 };
@@ -423,6 +434,7 @@ E fromGiac(const std::string& reply) {
 // ---------------------------------------------------------------- scrittura
 namespace {
 // Precedenze: 0 or, 1 and, 2 confronto, 3 somma, 4 prodotto, 5 potenza, 6 atomo.
+bool table(const E& e) { return matrix(e); }
 int level(const E& e) {
     switch (e->op) {
     case Op::Or: return 0;
@@ -565,7 +577,13 @@ struct Writer {
             for (std::size_t i = 0; i < e->args.size(); ++i) s += (i ? (e->op == Op::And ? " and " : " or ") : "") + wrap(e->args[i], e->op == Op::And ? 2 : 1);
             return s;
         }
-        case Op::List: return (engine ? "[" : "{") + args(e->args) + (engine ? "]" : "}");
+        case Op::List:
+            if (!engine && table(e)) {                     // [[a,b][c,d]], come in Run-Matrix
+                std::string s = "[";
+                for (const E& r : e->args) s += "[" + args(r->args) + "]";
+                return s + "]";
+            }
+            return (engine ? "[" : "{") + args(e->args) + (engine ? "]" : "}");
         }
         return {};
     }
@@ -744,6 +762,11 @@ struct Drawer {
         }
         case Op::Var: {
             // k_1: indice in basso
+            if (e->text.back() == '\'') {                   // y'
+                std::string s;
+                for (char c : e->text) s += c == '\'' ? std::string("\xE2\x80\xB2") : std::string(1, c);
+                return token(s);
+            }
             const std::size_t u = e->text.find('_');
             if (u == std::string::npos || u == 0 || u + 1 >= e->text.size()) return token(e->text);
             auto s = ast::make(Kind::Subscript);
@@ -790,6 +813,11 @@ struct Drawer {
         }
         case Op::Or: return joined(e, " o ");
         case Op::List: {
+            if (table(e)) {
+                auto m = ast::make(Kind::Matrix, std::to_string(e->args[0]->args.size()));
+                for (const E& r : e->args) for (const E& c : r->args) m->children.push_back(rowOf(draw(c)));
+                return m;
+            }
             NodePtr out = row({token("{")});
             for (std::size_t i = 0; i < e->args.size(); ++i) {
                 if (i) append(*out, token(", "));

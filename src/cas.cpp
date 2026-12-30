@@ -177,7 +177,8 @@ constexpr Command kGiac[] = {
     {G::Limit, "limit", false, ""}, {G::LimitSide, "limit", false, ""}, {G::Taylor, "series", false, ",polynom"}, {G::Sum, "sum", false, ""},
     {G::Product, "product", false, ""}, {G::Solve, "solve", false, ""}, {G::LinSolve, "linsolve", false, ""}, {G::Determinant, "det", false, ""},
     {G::Resultant, "resultant", false, ""}, {G::Coefficients, "symb2poly", false, ""}, {G::Assume, "assume", false, ""}, {G::Purge, "purge", false, ""},
-    {G::ExpandLn, "expexpand", false, ""}};
+    {G::ExpandLn, "expexpand", false, ""}, {G::Inverse, "inv", false, ""}, {G::Rank, "rank", false, ""}, {G::Desolve, "desolve", false, ""},
+    {G::Real, "re", false, ""}, {G::Imaginary, "im", false, ""}};
 const Command& commandOf(G g) {
     for (const Command& c : kGiac) if (c.id == g) return c;
     return kGiac[0];
@@ -838,6 +839,29 @@ struct Interpreter {
             const std::size_t k = named ? 2 : 1;
             return m.numericSolve(eq->args[0], eq->args[1], x, arg(k), arg(k + 1));
         }
+        // ---- v1.34.0: matrici, equazioni differenziali, complessi
+        if (f == "det") { tooMany(1); return m.determinant(a[0]); }
+        if (f == "inverse") { tooMany(1); return m.inverse(a[0]); }
+        if (f == "transpose") { tooMany(1); return m.transposed(a[0]); }
+        if (f == "rank") { tooMany(1); return m.rank(a[0]); }
+        if (f == "eigenval") { tooMany(1); return m.eigenvalues(a[0]); }
+        if (f == "dsolve") {
+            std::string x, y;
+            std::vector<E> initial;
+            for (std::size_t i = 1; i < a.size(); ++i) {
+                if (a[i]->op == Op::Var && initial.empty() && y.empty()) (x.empty() ? x : y) = a[i]->text;
+                else initial.push_back(a[i]);
+            }
+            std::vector<std::string> v;
+            collectVars(a[0], v);
+            if (y.empty()) for (const auto& n : v) if (n.back() == '\'') { y = n.substr(0, n.find('\'')); break; }
+            if (y.empty()) throw Failure{"Argument ERROR: dsolve vuole un'equazione con y'", a[0]->pos, a[0]->len};
+            if (x.empty()) x = y == "x" ? "t" : "x";
+            return m.differential(a[0], x, y, initial);
+        }
+        if (f == "cexpand") { tooMany(1); plain(a[0]); return m.rectangular(a[0]); }
+        if (f == "polar") { tooMany(1); plain(a[0]); return m.polarForm(a[0]); }
+        if (f == "croots") { if (a.size() != 2) throw Failure{"Argument ERROR: croots(z,n)", call->pos, call->len}; plain(a[0]); return m.complexRoots(a[0], integerOf(a[1], 1, 12, "indice")); }
         if (f == "study") {
             tooMany(2); plain(a[0]);
             m.study(a[0], variableOf(a[0], arg(1)));
@@ -978,7 +1002,7 @@ struct Interpreter {
         if (x.empty()) {
             for (const E& e : equations) collectVars(e, x);
             // x, y, z per prime: 2x+a=5, x−a=1 da' x e a
-            std::stable_sort(x.begin(), x.end(), [](const std::string& p, const std::string& q) { return (p >= "x") > (q >= "x"); });
+            std::stable_sort(x.begin(), x.end(), [](const std::string& p, const std::string& q) { return (p >= "x") != (q >= "x") ? p >= "x" : p >= "x" && p < q; });
             if (x.size() > equations.size() && x.size() > 6) throw Failure{"Argument ERROR: indicare le incognite"};
         }
         if (x.empty()) throw Failure{"Argument ERROR: servono le incognite"};
@@ -1065,6 +1089,7 @@ struct Interpreter {
         const E r = run(e);
         if (direct) return r;
         primitive = false;
+        if (containsMatrix(r)) return m.matrices(r);
         return canonical(r);
     }
 };
@@ -1130,7 +1155,9 @@ void EvalTask::run() {
         const E parsed = parse(left, names, &decimal);
         Interpreter in{m, memory_, names, variable_};
         const E e = in.expand(parsed, target.parameters);
-        if (!options_.complexNumbers && contains(e, Op::Const, "i")) throw Failure{"Non-Real ERROR: Complex Mode \xC3\xA8 Real"};
+        // cexpand, polar e croots parlano di numeri complessi: valgono anche con Complex Mode Real
+        if (contains(e, Op::Fn, "cexpand") || contains(e, Op::Fn, "polar") || contains(e, Op::Fn, "croots")) m.settings.complexNumbers = m.env.complexNumbers = true;
+        else if (!options_.complexNumbers && contains(e, Op::Const, "i")) throw Failure{"Non-Real ERROR: Complex Mode \xC3\xA8 Real"};
         const E out = in.evaluateInput(e);
         r.state = Result::State::Value;
         r.text = text(out);
@@ -1138,8 +1165,22 @@ void EvalTask::run() {
         r.primitive = in.primitive && out->op != Op::Rel;
         std::vector<std::string> v;
         collectVars(out, v);
-        if (v.empty() && !isInfinite(out)) {
-            const Value value = evaluate(out, m.env);
+        if (v.empty() && isMatrix(out)) {
+            // il valore decimale di una matrice: elemento per elemento
+            const std::function<E(const E&)> each = [&](const E& x) -> E {
+                if (x->op == Op::List) { std::vector<E> w; for (const E& y : x->args) w.push_back(each(y)); return list(w); }
+                const auto d = constantValue(x, m.env);
+                return d && x->op != Op::Num ? dec(*d) : x;
+            };
+            r.approx = text(each(out));
+            if (r.approx == r.text) r.approx.clear();
+        } else if (v.empty() && !isInfinite(out)) {
+            Value value = evaluate(out, m.env);
+            // −2 = 2e^(iπ): una parte sotto l'errore del conto e' zero
+            if (value.ok() && value.z.imag() != 0) {
+                if (std::abs(value.z.imag()) <= 8 * value.error) value.z = value.z.real();
+                else if (std::abs(value.z.real()) <= 8 * value.error) value.z = {0, value.z.imag()};
+            }
             if (value.ok() && out->op != Op::Dec && !(out->op == Op::Num && out->text.size() <= 11)) {
                 const E re = dec(value.z.real());
                 const E im = dec(value.z.imag());
@@ -1164,7 +1205,7 @@ void EvalTask::run() {
         if (!target.name.empty()) {
             const bool own = std::find(v.begin(), v.end(), target.name) != v.end();
             if (own) throw Failure{"Circular ERROR: " + target.name + " \xC3\xA8 definita con se stessa", static_cast<int>(arrow), 3};
-            if (isRelation(out) || out->op == Op::List) throw Failure{"Argument ERROR: si memorizza un'espressione, non un'equazione", 0, static_cast<int>(left.size())};
+            if (isRelation(out) || (out->op == Op::List && !isMatrix(out))) throw Failure{"Argument ERROR: si memorizza un'espressione, non un'equazione", 0, static_cast<int>(left.size())};
             target.text = r.text;
             r.stored = target;
             r.primitive = false;

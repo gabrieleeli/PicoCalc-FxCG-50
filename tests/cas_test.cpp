@@ -383,7 +383,7 @@ void equations() {
     says("CA-41", "system(x+y=3,2x+2y=7)", "Sistema impossibile");
     form("CA-41", "solve({a*x+y=1,x+a*y=1},{x,y})", "x=1/(a+1) and y=1/(a+1)", "con a\xE2\x89\xA0" "1");
     form("CA-41", "system(x=1,y=2,z=3,t=4,u=5,v=6)", "x=1 and y=2 and z=3 and t=4 and u=5 and v=6");
-    says("CA-41", "system(x^2+y=1,x-y=0)", "Sistema non lineare: non disponibile in questa versione", Refused);
+    form("CA-41", "system(x^2+y=1,x-y=0)", "x=(-sqrt(5)-1)/2 and y=-(sqrt(5)+1)/2 or x=(sqrt(5)-1)/2 and y=(sqrt(5)-1)/2");   // v1.34.0: CA-51, prima era un rifiuto
     // CA-42
     form("CA-42", "solve(x^2-4<0)", "-2<x and x<2");
     form("CA-42", "solve(x^2-2>0)", "x<-sqrt(2) or x>sqrt(2)");

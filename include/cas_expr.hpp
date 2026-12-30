@@ -62,6 +62,7 @@ bool isNum(const E& e, long long v);
 bool isConst(const E& e, const char* name);
 bool isFn(const E& e, const char* name);
 bool isMinusInf(const E& e);
+bool matrix(const E& e);               // elenco di righe della stessa lunghezza: [[a,b][c,d]]
 bool isInfinite(const E& e);           // ∞, −∞ o infinito senza segno
 bool contains(const E& e, Op op, const char* text = nullptr);
 bool containsVar(const E& e, const std::string& name);

@@ -32,11 +32,15 @@ const Command kCalculus[] = {
     {"\xE2\x88\xAB  int(f,x,a,b)", "int(", false}, {"lim  limite", "limit(", false}, {"taylor  sviluppo", "taylor(", false},
     {"\xCE\xA3  sum(f,k,a,b)", "sum(", false}, {"\xCE\xA0  prod(f,k,a,b)", "prod(", false}};
 const Command kSolve[] = {
-    {"solve  equaz. e diseq.", "solve(", true}, {"system  sistema lineare", "system(", false}, {"nsolve  con i numeri", "nsolve(", true}, {"domain  dominio", "domain(", true}};
+    {"solve  equaz. e diseq.", "solve(", true}, {"system  sistema", "system(", false}, {"nsolve  con i numeri", "nsolve(", true}, {"domain  dominio", "domain(", true},
+    {"dsolve  eq. differenziale", "dsolve(", false}};
+const Command kMatrix[] = {
+    {"[2\xC3\x97" "2]  matrice", "@matrix2", false}, {"[3\xC3\x97" "3]  matrice", "@matrix3", false}, {"det  determinante", "det(", true}, {"inverse  inversa", "inverse(", true}, {"transpose  trasposta", "transpose(", true},
+    {"rank  rango", "rank(", true}, {"eigenval  autovalori", "eigenval(", true}, {"cexpand  a+bi", "cexpand(", true}, {"polar  forma polare", "polar(", true}, {"croots  radici n-esime", "croots(", false}};
 const Command kStudy[] = {{"study  studio di funzione", "study(", true}, {"steps  passaggi dell'ultima riga", "steps(", true}};
 const char* const kMath[] = {"\xE2\x96\xA1/\xE2\x96\xA1  frazione", "\xE2\x88\x9A\xE2\x96\xA1  radice", "\xE2\x81\xBF\xE2\x88\x9A\xE2\x96\xA1  radice n-esima", "\xE2\x96\xA1^\xE2\x96\xA1  potenza",
                              "|\xE2\x96\xA1|  valore assoluto", "e^\xE2\x96\xA1", "ln(", "\xCF\x80", "\xE2\x88\x9E  infinito", "=", "\xE2\x89\xA4", "\xE2\x89\xA5", "\xE2\x89\xA0", "\xE2\x86\x92  memorizza", "Ans",
-                             "i  unit\xC3\xA0 immaginaria", "piecewise(  a tratti"};
+                             "i  unit\xC3\xA0 immaginaria", "piecewise(  a tratti", "\xE2\x80\xB2  derivata (y\xE2\x80\xB2, per dsolve)"};
 
 cas::State& st(Context& ctx) { return ctx.ws.cas; }
 cas::Options optionsOf(const Context& ctx) {
@@ -182,6 +186,7 @@ void applyCommand(Context& ctx, V& v, const Command& c) {
         explainRow(ctx, v, v.selected >= 0 ? v.selected : static_cast<int>(st(ctx).history.size()) - 1);
         return;
     }
+    if (!std::strncmp(c.insert, "@matrix", 7)) { const auto n = static_cast<std::size_t>(c.insert[7] - '0'); v.selected = -1; v.field.editor().insertMatrix(n, n); return; }
     if (!std::strcmp(c.insert, "@integral")) { v.field.editor().insertIntegral(); return; }
     if (!v.field.empty() || st(ctx).memory.ans.empty()) { v.field.editor().insertText(c.insert); return; }
     if (c.direct) { launch(ctx, v, std::string(c.insert) + "Ans)", "", -1); return; }
@@ -207,6 +212,7 @@ void copyText(Context& ctx, const std::string& text) {
 }
 // Le espressioni di un risultato: x=1 or x=2 -> 1, 2.
 void collectValues(const cas::E& e, std::vector<std::string>& out) {
+    if (cas::matrix(e)) { out.push_back(cas::text(e)); return; }
     if (e->op == cas::Op::And || e->op == cas::Op::Or || e->op == cas::Op::List) { for (const auto& a : e->args) collectValues(a, out); return; }
     if (e->op == cas::Op::Rel && (e->text == "=" || e->text == "\xE2\x89\x88")) { out.push_back(cas::text(e->args[1])); return; }
     if (e->op != cas::Op::Rel) out.push_back(cas::text(e));
@@ -366,6 +372,7 @@ void action(Context& ctx, V& v, int a) {
     case ActAlgebra: menu(v, kAlgebra, std::size(kAlgebra), "ALGEB", MenuAlgebra); break;
     case ActCalculus: menu(v, kCalculus, std::size(kCalculus), "CALC", MenuCalculus); break;
     case ActSolve: menu(v, kSolve, std::size(kSolve), "SOLVE", MenuSolve); break;
+    case ActMatrix: menu(v, kMatrix, std::size(kMatrix), "MAT/CPLX", MenuMatrix); break;
     case ActStudy:
         // sulla riga scelta che ha gia' delle voci: si riaprono
         if (v.selected >= 0 && openDetail(ctx, v, v.selected)) { refreshBar(v); break; }
@@ -444,6 +451,7 @@ void chosen(Context& ctx, V& v, int tag, int i) {
     if (tag == MenuAlgebra) applyCommand(ctx, v, kAlgebra[k]);
     if (tag == MenuCalculus) applyCommand(ctx, v, kCalculus[k]);
     if (tag == MenuSolve) applyCommand(ctx, v, kSolve[k]);
+    if (tag == MenuMatrix) applyCommand(ctx, v, kMatrix[k]);
     if (tag == MenuStudy) applyCommand(ctx, v, kStudy[k]);
     if (tag == MenuCopy && k < v.values.size()) copyText(ctx, v.values[k]);
     if (tag == MenuRecall && k < v.letters.size()) recall(ctx, v, v.letters[k]);
@@ -467,7 +475,8 @@ void chosen(Context& ctx, V& v, int tag, int i) {
         case 13: ed.insertSymbol("\xE2\x86\x92"); break;
         case 14: ed.insertText("Ans"); break;
         case 15: ed.insert('i'); break;
-        default: ed.insertText("piecewise("); break;
+        case 16: ed.insertText("piecewise("); break;
+        default: ed.insertSymbol("\xE2\x80\xB2"); break;
         }
     }
 }
@@ -597,6 +606,7 @@ void CasApp::key(Context& ctx, const KeyEvent& ev) {
         ctx.home();
         return;
     }
+    if (ev.is(Key::Char) && ev.ch == '\'' && !ev.ctrl) { v.field.editor().clearErrorMark(); v.field.editor().insertSymbol("\xE2\x80\xB2"); return; }   // y' di dsolve
     if (ev.is(Key::Up) && !v.field.key(ctx, ev)) {
         if (!st(ctx).history.empty()) selectRow(v, static_cast<int>(st(ctx).history.size()) - 1);
         return;

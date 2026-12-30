@@ -17,7 +17,8 @@ namespace fx::cas {
 enum class G : std::uint8_t {
     Eval, Simplify, Normal, Expand, Factor, FactorInteger, PartFrac, Collect, TrigExpand, TrigLinear, TrigCollect,
     LnExpand, LnCollect, Gcd, Lcm, Quo, Rem, Diff, Integrate, IntegrateBetween, Limit, LimitSide, Taylor, Sum, Product,
-    Solve, LinSolve, Determinant, Resultant, Coefficients, Assume, Purge, ExpandLn
+    Solve, LinSolve, Determinant, Resultant, Coefficients, Assume, Purge, ExpandLn,
+    Inverse, Rank, Desolve, Real, Imaginary             // v1.34.0
 };
 
 // Esiti che non sono un risultato: chi li lancia ha gia' scritto il messaggio.
@@ -99,6 +100,19 @@ public:
     E taylor(const E& f, const std::string& x, const E& at, int order);
     E sum(const E& f, const std::string& k, const E& a, const E& b, bool product);
 
+    // ---- v1.34.0: matrici con lettere (cas_matrix.cpp), equazioni differenziali e complessi (cas_more.cpp)
+    E matrixArgument(const E& e, bool square);        // Argument ERROR o Dimension ERROR se non lo e'
+    E matrices(const E& e);                           // somme, prodotti e potenze, nell'ordine scritto
+    E determinant(const E& m);
+    E inverse(const E& m);
+    E transposed(const E& m);
+    E rank(const E& m);                               // con i valori del parametro in cui cala, nelle note
+    E eigenvalues(const E& m);
+    E nonlinear(const std::vector<E>& equations, const std::vector<std::string>& unknowns);
+    E differential(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial);
+    E rectangular(const E& z);                        // a+bi
+    E polarForm(const E& z);                          // r·e^(iθ), θ in radianti
+    E complexRoots(const E& z, int n);
     // ---- v1.34.0: studio di funzione (cas_study.cpp) e parti che servono anche altrove
     std::vector<Detail> details;                      // STEPS e STUDY: vanno in Result::details
     Plot plot;
@@ -126,6 +140,8 @@ private:
 // Punto numerico di un'espressione costante; nessun valore se non e' reale e finita.
 std::optional<double> constantValue(const E& e, const Env& env);
 bool isPolynomial(const E& e, const std::string& x);
+bool isMatrix(const E& e);                                 // un elenco di righe uguali
+bool containsMatrix(const E& e);
 extern const char* const NotEqual;
 extern const char* const LessEqual;
 extern const char* const GreaterEqual;
