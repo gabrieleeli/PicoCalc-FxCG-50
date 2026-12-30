@@ -58,6 +58,13 @@ definite dall'utente allo stesso lexer.
   risultato del comando. Una riga che non passa butta via tutti i passaggi.
 - Matrici (`cas_matrix.cpp`): elenchi di righe, con i conti fatti da noi; equazioni
   differenziali (`cas_more.cpp`): la soluzione si sostituisce nell'equazione.
+- v1.35.0: un parametro divide la retta in casi (`cas_param`, `cas_study_param`); le funzioni
+  miste si trattano come prodotto di una parte periodica e di una che non lo è (`cas_waves`); le
+  equazioni differenziali le classifica e le risolve `cas_ode`, Giac fa solo gli integrali; algebra
+  lineare e vettori in `cas_linear`; più variabili in `cas_multi` e `cas_polysystem` (base di
+  Groebner di Giac, soluzioni mancanti cercate con Newton); serie in `cas_series`; trasformate in
+  `cas_transform`, con una tabella nostra. In questi moduli i passaggi li scrive il calcolo stesso
+  (`Machine::trail`); il controllo è l'integrale, la somma parziale o la derivata, con i numeri.
 
 ## Costanti (v1.22.1, solo Pimoroni Pico Plus 2 W)
 

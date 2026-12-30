@@ -1,4 +1,9 @@
-# Feature matrix — v1.34.0
+# Feature matrix — v1.35.0
+
+La v1.35.0 completa il **CAS** sulla **Pimoroni Pico Plus 2 W**: corregge i limiti della v1.34.0 e
+aggiunge equazioni differenziali, algebra lineare, vettori, più variabili, serie e trasformate
+(CA-67…CA-96, [reports/SVILUPPO_v1.35.0.md](reports/SVILUPPO_v1.35.0.md)). Il **Raspberry Pi
+Pico 2 W** è identico salvo la versione.
 
 La v1.34.0 completa la modalità **CAS** (da Base ad **Available**), solo sulla **Pimoroni
 Pico Plus 2 W**: STUDY, STEPS, i comandi rimasti e i collegamenti, voci CA-12 e CA-51…CA-66
@@ -576,7 +581,16 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | CAS (v1.34.0): più lettere, sistemi non lineari, disequazioni trascendenti, matrici, dsolve, complessi (CA-12, CA-51, CA-52, CA-55…CA-57) | TESTED ON SIMULATOR | `cas_b_test`, `fuzz_cas`; screenshot 587–589 |
 | CAS (v1.34.0): striscia di eActivity, modulo `cas` di Python, CATALOG (CA-58…CA-60) | TESTED ON SIMULATOR | `cas_flow_b_test`, `cas_b_test`, `eactivity_test`; screenshot 590, 591, 602, 603 |
 | CAS (v1.34.0): collegamenti con Graph, Equation, Table, Mat A–Z, Conic Graphs, Geometry, Program (CA-61…CA-66); blocco in Examination da ogni strada | TESTED ON SIMULATOR | `cas_flow_b_test`, `fuzz_cas`; screenshot 592–601 |
-| SYSTEM › DIAG › CAS: X1…X30 con millisecondi, pila e memoria | TESTED ON HOST | `system_diag_test`; i tempi sulla scheda **non sono misurati** |
+| CAS (v1.35.0): nomi sconosciuti con il comando simile (CA-67) | TESTED ON SIMULATOR | `cas_c_test`; screenshot 612 |
+| CAS (v1.35.0): STUDY con valori assoluti e tratti, con un parametro, funzioni miste (CA-68, CA-71, CA-72) | TESTED ON SIMULATOR | `cas_study_test`, `cas_reference_test`; screenshot 604–611 |
+| CAS (v1.35.0): sistemi di disequazioni, disequazioni con un parametro (CA-69, CA-70) | TESTED ON SIMULATOR | `cas_c_test`, `cas_reference_test`; screenshot 613, 614 |
+| CAS (v1.35.0): passaggi di matrici, dsolve, simplify, domain, sistemi e comandi nuovi (CA-73…CA-76, CA-95) | TESTED ON SIMULATOR | `cas_steps_test` e i test dei comandi; screenshot 616–618, 624, 627, 631, 632 |
+| CAS (v1.35.0): equazioni differenziali di tutti i tipi del 1º anno, sistemi 2×2 (CA-77, CA-78) | TESTED ON SIMULATOR | `cas_ode_test`, `cas_reference_test`, `fuzz_cas`; screenshot 615 |
+| CAS (v1.35.0): algebra lineare, sistemi con parametro, vettori (CA-79…CA-82) | TESTED ON SIMULATOR | `cas_linear_test`, `cas_reference_test`, `fuzz_cas`; screenshot 619–621 |
+| CAS (v1.35.0): più variabili, sistemi polinomiali (CA-83…CA-88) | TESTED ON SIMULATOR | `cas_multi_test`, `cas_reference_test`, `fuzz_cas`; screenshot 622–625 |
+| CAS (v1.35.0): serie, serie di Fourier, trasformate (CA-89…CA-94) | TESTED ON SIMULATOR | `cas_series_test`, `cas_transform_test`, `cas_reference_test`, `fuzz_cas`; screenshot 626–632 |
+| CAS (v1.35.0): menu MULTI e SERIES, CATALOG, Python, Program, eActivity, Examination; fogli della v1.34.0 uguali (CA-96) | TESTED ON SIMULATOR | `cas_flow_b_test` (foglio calcolato dalla v1.34.0), `cas_b_test`; screenshot 622, 626, 633 |
+| SYSTEM › DIAG › CAS: X1…X30 e N1…N15 con millisecondi, pila e memoria | TESTED ON HOST | `system_diag_test`; i tempi sulla scheda **non sono misurati** |
 | Distribution (v1.32.0, Available, solo Plus): otto distribuzioni, Tail X≤ ≤X≤ X≥ X=, DETAIL, valori per distribuzione (DS-01…DS-25) | TESTED ON SIMULATOR | `distribution_test`, `distribution_flow_test`; screenshot 509–511; [DISTRIBUTION.md](DISTRIBUTION.md) |
 | Distribution: p, code, calcolo inverso di ogni Tail (DS-26…DS-37) | TESTED ON SIMULATOR | `distribution_test`, `dist_math_test` contro mpmath; screenshot 519 |
 | Distribution: grafico con la formula modificabile, barre o area, EDIT/VIEW, Tail da OPTN, G⇔T, V-WIN, limiti di 18-11, colori, SET UP, sfondo, PICTURE, Fade I/O, BGV-WIN (DS-38…DS-75) | TESTED ON SIMULATOR | `distribution_flow_test`; screenshot 512–520, 523–536 |

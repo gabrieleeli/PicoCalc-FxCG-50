@@ -383,8 +383,9 @@ void university(Bytes& b) {
     if (kind == 10) {                                       // le somme parziali tra 2000 e 4000 termini
         if (o.result.state != RS::Message) return;
         const cas::E t = cas::parse(f);
-        double s = 0, block = 0, size = 0;
-        for (int k = 1; k <= 4000; ++k) { cas::Env v; v.set("k", k); const cas::Value r = cas::evaluate(t, v); if (!r.ok()) { if (r.state == cas::Value::State::Unknown) break; continue; } if (k > 2000) { block += r.real(); size += std::abs(r.real()); } s += r.real(); }
+        double s = 0, block = 0, size = 0, last = 0;
+        for (int k = 1; k <= 4000; ++k) { cas::Env v; v.set("k", k); const cas::Value r = cas::evaluate(t, v); if (!r.ok()) { if (r.state == cas::Value::State::Unknown) { if (last > 1e100) block = size = HUGE_VAL; break; } continue; }          // 2^k/k^3 esce dai double: cresceva
+            last = std::abs(r.real()); if (k > 2000) { block += r.real(); size += std::abs(r.real()); } s += r.real(); }
         const bool diverges = o.result.message == "La serie diverge";
         if (!diverges && (!std::isfinite(s) || std::abs(block) > 0.1)) wrong("il blocco 2000-4000 vale " + std::to_string(block));
         if (diverges && std::abs(block) < 0.1 && size < 0.1) wrong("il blocco 2000-4000 vale solo " + std::to_string(block));
