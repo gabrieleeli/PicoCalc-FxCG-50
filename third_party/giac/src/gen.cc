@@ -7872,6 +7872,7 @@ namespace giac {
     gen b;
     if (base.type<=_ZINT && has_evalf(base,b,0,context0) && !is_inf(b) &&
 	is_greater(abs(exponent*log(abs(b,context0),context0),context0),powlog2float,context0)){
+      fxai_cas_too_big(); // FXAI: mai un messaggio al posto di un numero grande
       return gensizeerr("Exponent overflow");
       *logptr(context0) << "Exponent overflow" << '\n';
       if (is_strictly_greater(1,abs(b,context0),context0))
@@ -13083,6 +13084,8 @@ void sprint_double(char * s,double d){
     free(s);
     return res;
     */
+    if (mpz_sizeinbase(a,2)>size_t(MAX_PRINTABLE_ZINT)*10/3) // FXAI: contare le cifre decimali e' gia' una conversione, lunga e senza AC
+      fxai_cas_too_big();
     size_t l=mpz_sizeinbase (a, 10) + 2;
     if (l>unsigned(MAX_PRINTABLE_ZINT))
       fxai_cas_too_big(); // FXAI: mai un testo al posto del numero
@@ -13098,6 +13101,8 @@ void sprint_double(char * s,double d){
   }
 
   string hexa_print_ZINT(const mpz_t & a){
+    if (mpz_sizeinbase(a,2)>size_t(MAX_PRINTABLE_ZINT)*10/3) // FXAI: contare le cifre decimali e' gia' una conversione, lunga e senza AC
+      fxai_cas_too_big();
     size_t l=mpz_sizeinbase (a, 16) + 2;
     if (l>unsigned(MAX_PRINTABLE_ZINT))
       fxai_cas_too_big(); // FXAI: mai un testo al posto del numero

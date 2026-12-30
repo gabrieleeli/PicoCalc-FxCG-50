@@ -1078,6 +1078,11 @@ void EvalTask::run() {
         for (const E& t : {out}) {                    // tetto delle cifre (CA-01)
             const std::function<void(const E&)> digits = [&](const E& x) {
                 if (x->op == Op::Num && x->text.size() > 2001) throw Failure{"Memory ERROR: oltre 2000 cifre"};
+                // 3^90000 resta una potenza: non e' un risultato, e' un numero che non si calcola
+                if (x->op == Op::Pow && x->args[0]->op == Op::Num && x->args[1]->op == Op::Num) {
+                    const double base = std::abs(std::strtod(x->args[0]->text.c_str(), nullptr)), power = std::abs(std::strtod(x->args[1]->text.c_str(), nullptr));
+                    if (base > 1 && power * std::log10(base) > 2000) throw Failure{"Memory ERROR: oltre 2000 cifre"};
+                }
                 for (const E& y : x->args) digits(y);
             };
             digits(t);

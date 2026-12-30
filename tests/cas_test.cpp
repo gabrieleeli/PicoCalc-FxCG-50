@@ -397,6 +397,9 @@ void equations() {
     says("CA-43", "domain(1/(x^2+1))", "Ogni x reale");
     // Trovato da fuzz_cas: Giac scriveva un'ipotesi dentro la lettera y, che e' una costante.
     says("CA-23", "limit(e^(10/x^3/sqrt(y)),x,0)", "Nessun limite trovato", Result::State::Refused);
+    error("CA-45", "2^300000", "Memory ERROR");
+    error("CA-45", "3^90000", "Memory ERROR");
+    says("CA-42", "solve(sin(atan(x-2)+1)>0,x)", "Soluzioni trovate incomplete: nessuna forma chiusa affidabile", Result::State::Refused);
     // Un ciclo che in Giac non finiva (1/0 nascosto), un vettore vuoto letto oltre la fine.
     says("CA-44", "factor((1/((x+1)-(x+1)))/(e^(x^2)/tan(x^2)))", "Nessuna forma chiusa trovata", Result::State::Refused);
     says("CA-33", "int(sqrt(sin(10/x)),x)", "Nessuna primitiva elementare trovata", Result::State::Refused);

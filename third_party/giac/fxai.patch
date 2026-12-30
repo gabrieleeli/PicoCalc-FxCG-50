@@ -1,6 +1,6 @@
 diff -ru a/src/first.h b/src/first.h
---- a/src/first.h	2026-12-29 23:39:52.992170058 +0000
-+++ b/src/first.h	2026-12-29 23:39:53.010698155 +0000
+--- a/src/first.h	2026-12-30 00:26:17.737817676 +0000
++++ b/src/first.h	2026-12-30 00:26:17.755874597 +0000
 @@ -463,8 +463,10 @@
  #endif // USE_GMP_REPLACEMENTS
  
@@ -13,8 +13,8 @@ diff -ru a/src/first.h b/src/first.h
  class init_gmp_memory 
  {
 diff -ru a/src/gen.cc b/src/gen.cc
---- a/src/gen.cc	2026-12-29 23:39:52.992318564 +0000
-+++ b/src/gen.cc	2026-12-29 23:39:53.017119805 +0000
+--- a/src/gen.cc	2026-12-30 00:26:17.737974261 +0000
++++ b/src/gen.cc	2026-12-30 00:26:17.762528663 +0000
 @@ -895,6 +895,7 @@
  
    gen::gen(const mpz_t & m) { 
@@ -47,7 +47,15 @@ diff -ru a/src/gen.cc b/src/gen.cc
  	type=0;
  #if 1
  	*this=undef;
-@@ -12086,6 +12090,7 @@
+@@ -7868,6 +7872,7 @@
+     gen b;
+     if (base.type<=_ZINT && has_evalf(base,b,0,context0) && !is_inf(b) &&
+ 	is_greater(abs(exponent*log(abs(b,context0),context0),context0),powlog2float,context0)){
++      fxai_cas_too_big(); // FXAI: mai un messaggio al posto di un numero grande
+       return gensizeerr("Exponent overflow");
+       *logptr(context0) << "Exponent overflow" << '\n';
+       if (is_strictly_greater(1,abs(b,context0),context0))
+@@ -12086,6 +12091,7 @@
  
    gen factorial(unsigned long int i){
      if (i>(unsigned long int)FACTORIAL_SIZE_LIMIT){
@@ -55,7 +63,7 @@ diff -ru a/src/gen.cc b/src/gen.cc
  #ifndef NO_STDEXCEPT
        setstabilityerr();
  #endif
-@@ -12100,6 +12105,7 @@
+@@ -12100,6 +12106,7 @@
      if (i>(unsigned long int)FACTORIAL_SIZE_LIMIT){
        double d=std::min(j,i-j)*std::log10(double(i));
        if (d>2*FACTORIAL_SIZE_LIMIT){
@@ -63,7 +71,7 @@ diff -ru a/src/gen.cc b/src/gen.cc
  #ifndef NO_STDEXCEPT
  	setstabilityerr();
  #endif
-@@ -12129,6 +12135,7 @@
+@@ -12129,6 +12136,7 @@
      if (i>(unsigned long int)FACTORIAL_SIZE_LIMIT){
        double d=j*std::log10(double(i));
        if (d>2*FACTORIAL_SIZE_LIMIT){
@@ -71,8 +79,12 @@ diff -ru a/src/gen.cc b/src/gen.cc
  #ifndef NO_STDEXCEPT
  	setstabilityerr();
  #endif
-@@ -13078,7 +13085,7 @@
+@@ -13076,9 +13084,11 @@
+     free(s);
+     return res;
      */
++    if (mpz_sizeinbase(a,2)>size_t(MAX_PRINTABLE_ZINT)*10/3) // FXAI: contare le cifre decimali e' gia' una conversione, lunga e senza AC
++      fxai_cas_too_big();
      size_t l=mpz_sizeinbase (a, 10) + 2;
      if (l>unsigned(MAX_PRINTABLE_ZINT))
 -      return "Integer_too_large_for_display";
@@ -80,8 +92,12 @@ diff -ru a/src/gen.cc b/src/gen.cc
  #if defined( VISUALC ) || defined( BESTA_OS )
      ALLOCA(char, s, l); //s = ( char * )alloca( l );
  #else
-@@ -13093,7 +13100,7 @@
+@@ -13091,9 +13101,11 @@
+   }
+ 
    string hexa_print_ZINT(const mpz_t & a){
++    if (mpz_sizeinbase(a,2)>size_t(MAX_PRINTABLE_ZINT)*10/3) // FXAI: contare le cifre decimali e' gia' una conversione, lunga e senza AC
++      fxai_cas_too_big();
      size_t l=mpz_sizeinbase (a, 16) + 2;
      if (l>unsigned(MAX_PRINTABLE_ZINT))
 -      return "Integer_too_large";
@@ -89,7 +105,7 @@ diff -ru a/src/gen.cc b/src/gen.cc
  #if defined( VISUALC ) || defined( BESTA_OS )
      ALLOCA(char, s, l);//char * s = ( char * )alloca( l );
  #else
-@@ -13125,7 +13132,7 @@
+@@ -13125,7 +13137,7 @@
    string octal_print_ZINT(const mpz_t & a){
      size_t l=mpz_sizeinbase (a, 8) + 2;
      if (l>unsigned(MAX_PRINTABLE_ZINT))
@@ -98,7 +114,7 @@ diff -ru a/src/gen.cc b/src/gen.cc
  #if defined( VISUALC ) || defined( BESTA_OS )
      ALLOCA(char, s, l);//char * s = ( char * )alloca( l );
  #else
-@@ -13156,7 +13163,7 @@
+@@ -13156,7 +13168,7 @@
    string binary_print_ZINT(const mpz_t & a){
      size_t l=mpz_sizeinbase (a, 2) + 2;
      if (l>unsigned(MAX_PRINTABLE_ZINT))
@@ -108,8 +124,8 @@ diff -ru a/src/gen.cc b/src/gen.cc
      ALLOCA(char, s, l);//char * s = ( char * )alloca( l );
  #else
 diff -ru a/src/global.cc b/src/global.cc
---- a/src/global.cc	2026-12-29 23:39:52.992521568 +0000
-+++ b/src/global.cc	2026-12-29 23:39:53.021617683 +0000
+--- a/src/global.cc	2026-12-30 00:26:17.738127073 +0000
++++ b/src/global.cc	2026-12-30 00:26:17.766982379 +0000
 @@ -7459,7 +7459,7 @@
  	    if (p.first!=p.second && p.first!=builtin_lexer_functions_end()){
  	      res = p.first->second;
@@ -129,8 +145,8 @@ diff -ru a/src/global.cc b/src/global.cc
  #else
  	  size_t val=builtin_lexer_functions_[pos];
 diff -ru a/src/help.cc b/src/help.cc
---- a/src/help.cc	2026-12-29 23:39:52.992625135 +0000
-+++ b/src/help.cc	2026-12-29 23:39:53.024845658 +0000
+--- a/src/help.cc	2026-12-30 00:26:17.738250360 +0000
++++ b/src/help.cc	2026-12-30 00:26:17.770316838 +0000
 @@ -81,7 +81,7 @@
    };
  
@@ -150,8 +166,8 @@ diff -ru a/src/help.cc b/src/help.cc
  
  #ifdef TICE
 diff -ru a/src/index.h b/src/index.h
---- a/src/index.h	2026-12-29 23:39:52.992766513 +0000
-+++ b/src/index.h	2026-12-29 23:39:53.033021023 +0000
+--- a/src/index.h	2026-12-30 00:26:17.738372963 +0000
++++ b/src/index.h	2026-12-30 00:26:17.777810242 +0000
 @@ -21,7 +21,9 @@
  #include "vector.h"
  #include <iostream>
@@ -163,8 +179,8 @@ diff -ru a/src/index.h b/src/index.h
  //////////////////////////////////////////
  /// this commented and the old put back due to build issues... temporary change to get build going
 diff -ru a/src/input_lexer.ll b/src/input_lexer.ll
---- a/src/input_lexer.ll	2026-12-29 23:39:52.992793376 +0000
-+++ b/src/input_lexer.ll	2026-12-29 23:39:53.035115020 +0000
+--- a/src/input_lexer.ll	2026-12-30 00:26:17.738397160 +0000
++++ b/src/input_lexer.ll	2026-12-30 00:26:17.779987501 +0000
 @@ -1021,14 +1021,14 @@
  	}
        }
@@ -210,8 +226,8 @@ diff -ru a/src/input_lexer.ll b/src/input_lexer.ll
        g= gen(*g._FUNCptr);
        return true;
 diff -ru a/src/input_parser.yy b/src/input_parser.yy
---- a/src/input_parser.yy	2026-12-29 23:39:52.992826615 +0000
-+++ b/src/input_parser.yy	2026-12-29 23:39:53.036204786 +0000
+--- a/src/input_parser.yy	2026-12-30 00:26:17.738421413 +0000
++++ b/src/input_parser.yy	2026-12-30 00:26:17.781082684 +0000
 @@ -30,6 +30,7 @@
   */
  %pure-parser
@@ -221,8 +237,8 @@ diff -ru a/src/input_parser.yy b/src/input_parser.yy
  #include "giacPCH.h"
  #ifdef HAVE_CONFIG_H
 diff -ru a/src/intg.cc b/src/intg.cc
---- a/src/intg.cc	2026-12-29 23:39:52.992853344 +0000
-+++ b/src/intg.cc	2026-12-29 23:39:53.037256796 +0000
+--- a/src/intg.cc	2026-12-30 00:26:17.738441891 +0000
++++ b/src/intg.cc	2026-12-30 00:26:17.782141388 +0000
 @@ -3487,6 +3487,7 @@
  	gen num=nd[0],den=nd[1];
  	vecteur propf=lvarx(den,gen_x);
@@ -232,8 +248,8 @@ diff -ru a/src/intg.cc b/src/intg.cc
  	if (nd.type==_VECT && nd._VECTptr->size()==2){
  	  gen q=nd[0],r=nd[1];
 diff -ru a/src/kdisplay.h b/src/kdisplay.h
---- a/src/kdisplay.h	2026-12-29 23:39:52.993040707 +0000
-+++ b/src/kdisplay.h	2026-12-29 23:39:53.045840798 +0000
+--- a/src/kdisplay.h	2026-12-30 00:26:17.738585219 +0000
++++ b/src/kdisplay.h	2026-12-30 00:26:17.790719042 +0000
 @@ -584,7 +584,7 @@
    
  #define is_wchar(c) ((c == 0x7F) || (c == 0xF7) || (c == 0xF9) || (c == 0xE5) || (c == 0xE6) || (c == 0xE7))
@@ -244,8 +260,8 @@ diff -ru a/src/kdisplay.h b/src/kdisplay.h
  
    int Console_DelStr(char *str, int end_pos, int n);
 diff -ru a/src/monomial.h b/src/monomial.h
---- a/src/monomial.h	2026-12-29 23:39:52.993512461 +0000
-+++ b/src/monomial.h	2026-12-29 23:39:53.061624398 +0000
+--- a/src/monomial.h	2026-12-30 00:26:17.739046718 +0000
++++ b/src/monomial.h	2026-12-30 00:26:17.806202601 +0000
 @@ -25,7 +25,9 @@
  #include <cmath>
  #include <map>
@@ -257,8 +273,8 @@ diff -ru a/src/monomial.h b/src/monomial.h
  #include <pair>
  #endif
 diff -ru a/src/poly.h b/src/poly.h
---- a/src/poly.h	2026-12-29 23:39:52.993930837 +0000
-+++ b/src/poly.h	2026-12-29 23:39:53.073447611 +0000
+--- a/src/poly.h	2026-12-30 00:26:17.739364994 +0000
++++ b/src/poly.h	2026-12-30 00:26:17.817528205 +0000
 @@ -2187,6 +2187,7 @@
        y.TSub(w.derivative(),y); // y=y-w.derivative();
        // y=sum_{i>=k+1} (i-(k+1)) p_i' * pi_{j!=i, j>=k+1} p_j
@@ -268,8 +284,8 @@ diff -ru a/src/poly.h b/src/poly.h
      if (!Tis_one(w))
        v.push_back(facteur< tensor<T> >(w,k));
 diff -ru a/src/sym2poly.cc b/src/sym2poly.cc
---- a/src/sym2poly.cc	2026-12-29 23:39:52.994689374 +0000
-+++ b/src/sym2poly.cc	2026-12-29 23:39:53.098202803 +0000
+--- a/src/sym2poly.cc	2026-12-30 00:26:17.739985914 +0000
++++ b/src/sym2poly.cc	2026-12-30 00:26:17.841402978 +0000
 @@ -3223,7 +3223,7 @@
        sort0(l);
        if (!L.empty() && debug_infolevel)
@@ -280,8 +296,8 @@ diff -ru a/src/sym2poly.cc b/src/sym2poly.cc
        for (unsigned k=0;k<L.size();++k)
  	giac_assume(L[k],contextptr);
 diff -ru a/src/usual.cc b/src/usual.cc
---- a/src/usual.cc	2026-12-29 23:39:52.995139784 +0000
-+++ b/src/usual.cc	2026-12-29 23:39:53.114389121 +0000
+--- a/src/usual.cc	2026-12-30 00:26:17.740305163 +0000
++++ b/src/usual.cc	2026-12-30 00:26:17.856806979 +0000
 @@ -3635,6 +3635,7 @@
  #endif
  	return ans;
@@ -315,8 +331,8 @@ diff -ru a/src/usual.cc b/src/usual.cc
    const define_alias_ref_symbolic(grad2rad_e_symb, (size_t)&__prod, _VECT, _SEQ__VECT, &grad2rad_e_refv);
    const define_alias_gen(alias_grad2rad_e, _SYMB, 0, &grad2rad_e_symb);
 diff -ru a/src/vecteur.cc b/src/vecteur.cc
---- a/src/vecteur.cc	2026-12-29 23:39:52.995269544 +0000
-+++ b/src/vecteur.cc	2026-12-29 23:39:53.116914502 +0000
+--- a/src/vecteur.cc	2026-12-30 00:26:17.740426506 +0000
++++ b/src/vecteur.cc	2026-12-30 00:26:17.859190748 +0000
 @@ -3189,7 +3189,7 @@
    }
  
@@ -327,8 +343,8 @@ diff -ru a/src/vecteur.cc b/src/vecteur.cc
      int btype=gf_char2_vecteur2vectorint(b,B,x);
      if (btype>0){
 diff -ru a/src/vector.h b/src/vector.h
---- a/src/vector.h	2026-12-29 23:39:52.995463305 +0000
-+++ b/src/vector.h	2026-12-29 23:39:53.119417563 +0000
+--- a/src/vector.h	2026-12-30 00:26:17.740582995 +0000
++++ b/src/vector.h	2026-12-30 00:26:17.861590974 +0000
 @@ -81,15 +81,13 @@
  	return;
        }

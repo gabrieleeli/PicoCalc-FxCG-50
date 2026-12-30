@@ -52,6 +52,12 @@ namespace fx::cas::port::detail {
 
 bool engineOpen() noexcept {
     try {
+        // Numeri enormi: moltiplicarli e scriverli in decimale e' un lavoro quadratico dentro
+        // LibTomMath, che non chiede mai se fermarsi. I limiti di Giac per un computer (80 milioni
+        // di bit, un milione di cifre messe sulla pila) qui sarebbero un blocco di minuti.
+        giac::MPZ_MAXLOG2 = 86000;
+        giac::powlog2float = 86000;
+        giac::MAX_PRINTABLE_ZINT = 4000;                  // sulla pila: meno di StackReserve (cas.hpp)
         g_context = new giac::context;
         apply(Settings{});
         return true;

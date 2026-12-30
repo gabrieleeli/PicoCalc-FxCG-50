@@ -140,7 +140,8 @@ int main(int argc, char** argv) {
         Engine::configure(port::Config{});
         Engine::open();
         CHECK(run("expand((x+y+1)^20)").reply.ok);
-        for (const char* c : {"3^500000", "3^5000", "100000!", "1000000!", "comb(100000,50000)", "expand((x+y+z+t+1)^60)"}) {
+        // 2^300000: contarne le cifre era un lavoro quadratico senza una domanda di arresto.
+        for (const char* c : {"3^500000", "2^300000", "3^90000", "3^5000", "100000!", "1000000!", "comb(100000,50000)", "expand((x+y+z+t+1)^60)"}) {
             const Outcome big = run(c);
             CHECK(!big.reply.ok && (big.stop == Stop::Memory || big.stop == Stop::TooBig));
             if (big.reply.ok) std::printf("  %s => %.60s\n", c, big.reply.text.c_str());

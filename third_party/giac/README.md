@@ -22,7 +22,7 @@ Ogni modifica è segnata `FXAI` nel sorgente ed è in `fxai.patch`.
 | File | Modifica | Perché |
 |---|---|---|
 | `gen.cc` | un intero oltre `MPZ_MAXLOG2`, un fattoriale, una combinazione o una disposizione troppo grandi chiamano `fxai_cas_too_big()` | Giac dava `undef` o `+oo`: un risultato sbagliato |
-| `gen.cc` | lo stesso stampando un intero troppo lungo | dava il testo `Integer_too_large…` |
+| `gen.cc` | lo stesso stampando un intero troppo lungo; la lunghezza si controlla dai bit, prima di contare le cifre | dava il testo `Integer_too_large…`; contare le cifre di `2^300000` è una conversione lunga che AC non ferma |
 | `input_lexer.ll` | il testo da leggere è una `std::string` e non un vettore di 4 096 caratteri sulla pila | oltre il limite calcolava un'altra espressione |
 | `global.cc` | la tabella dei nomi si legge allo stesso modo a 32 e a 64 bit | sul PC le funzioni erano puntatori nulli |
 | `usual.cc` | `rad2deg_e` e `rad2grad_e` puntavano alla funzione `_prod` invece che a `__prod`; `grad2rad_e` usava 180 invece di 200 (la tabella non `alias` dello stesso file ha 200) | derivare arcsin, arccos, arctan in gradi mandava in crash; derivate in gradianti sbagliate |
@@ -41,6 +41,9 @@ Ogni modifica è segnata `FXAI` nel sorgente ed è in `fxai.patch`.
 `compat/fxai_giac.h` (nostro, incluso per primo) dà a Giac `malloc`, `calloc`, `realloc`,
 `exit`, `abort` e `assert` dichiarate come funzioni che **possono lanciare**: quelle di
 sistema sono `noexcept`, e un'eccezione che le attraversa chiuderebbe il firmware.
+`src/cas_port.cpp` abbassa anche tre limiti di Giac pensati per un computer: 86 000 bit per un
+intero (`MPZ_MAXLOG2`, `powlog2float`) e 4 000 cifre stampate (`MAX_PRINTABLE_ZINT`).
+
 LibTomMath riceve le stesse con le sue macro `MP_MALLOC`…, senza modifiche ai sorgenti.
 
 File tolti perché qui vuoti o dannosi: `first.cc` (ridefinisce `operator new` globale),
