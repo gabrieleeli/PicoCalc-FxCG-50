@@ -108,7 +108,7 @@ if("FXAI_MODE_DISTRIBUTION=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
 endif()
 # v1.33.0: CAS con il motore Giac (solo Pimoroni Pico Plus 2 W)
 if("FXAI_MODE_CAS=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
-  list(APPEND FXAI_TESTS cas_port_test cas_test cas_b_test cas_c_test cas_ode_test cas_linear_test cas_study_test cas_steps_test cas_reference_test cas_flow_test cas_flow_b_test)
+  list(APPEND FXAI_TESTS cas_port_test cas_test cas_b_test cas_c_test cas_ode_test cas_linear_test cas_multi_test cas_study_test cas_steps_test cas_reference_test cas_flow_test cas_flow_b_test)
 endif()
 # v1.30.0: Picture Plot alla parita' del capitolo 15 (nucleo con il riferimento Python
 # indipendente, solo Pimoroni Pico Plus 2 W)

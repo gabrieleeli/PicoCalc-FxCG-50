@@ -100,9 +100,12 @@ E Machine::curl(const std::vector<E>& f, const std::vector<std::string>& v) {
 }
 E Machine::tangentPlane(const E& f, const std::vector<std::string>& v, const std::vector<E>& at) {
     const auto here = [&](const E& e) { E r = e; for (std::size_t i = 0; i < v.size(); ++i) r = substitute(r, v[i], at[i]); return r; };
-    std::vector<Need> list_;
-    needs(here(f), list_);
-    for (const Need& n : list_) { const Sign s = sign(n.u); if (s == Sign::Undefined || (s == Sign::Zero && n.kind != Need::Kind::NonNegative) || (s == Sign::Negative && n.kind != Need::Kind::NonZero)) throw Message{"La funzione non esiste nel punto", ""}; }
+    const auto lives = [&](const E& e) {
+        std::vector<Need> list_;
+        needs(here(e), list_);
+        return std::none_of(list_.begin(), list_.end(), [&](const Need& n) { const Sign s = sign(n.u); return s == Sign::Undefined || (s == Sign::Zero && n.kind != Need::Kind::NonNegative) || (s == Sign::Negative && n.kind != Need::Kind::NonZero); });
+    };
+    if (!lives(f)) throw Message{"La funzione non esiste nel punto", ""};
     told("Si parte da", f);
     const E z0 = simplest(here(f));
     if (!readable(z0)) throw Refusal{"Valore nel punto non trovato"};
@@ -112,7 +115,7 @@ E Machine::tangentPlane(const E& f, const std::vector<std::string>& v, const std
         const E d = partial(f, v[i]), k = simplest(here(d));
         std::vector<std::string> left;
         collectVars(k, left);
-        if (!readable(k) || (left.empty() && !constantValue(k, env))) throw Message{"La funzione non \xC3\xA8 derivabile nel punto", ""};
+        if (!lives(d) || !readable(k) || (left.empty() && !constantValue(k, env))) throw Message{"La funzione non \xC3\xA8 derivabile nel punto", ""};
         told("Derivata rispetto a " + v[i] + ", nel punto", rel("=", here(d), k), human(d));
         t.push_back(mul({k, sub(var(v[i]), at[i])}));
     }
@@ -230,6 +233,7 @@ E Machine::limitTwo(const E& f, const std::string& x, const std::string& y, cons
     {
         std::vector<E> inner;
         const std::function<void(const E&)> walk = [&](const E& e) {
+            if (e->op == Op::Add && containsVar(e, "w_u") && containsVar(e, "w_v") && std::none_of(inner.begin(), inner.end(), [&](const E& o) { return same(o, e); })) inner.push_back(e);
             for (const E& q : e->op == Op::Fn ? e->args : e->op == Op::Pow && isConst(e->args[0], "e") ? std::vector<E>{e->args[1]} : std::vector<E>{})
                 if (containsVar(q, "w_u") && containsVar(q, "w_v") && std::none_of(inner.begin(), inner.end(), [&](const E& o) { return same(o, q); })) inner.push_back(q);
             for (const E& c : e->args) walk(c);

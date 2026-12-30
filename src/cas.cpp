@@ -196,7 +196,7 @@ constexpr Command kGiac[] = {
     {G::Resultant, "resultant", false, ""}, {G::Coefficients, "symb2poly", false, ""}, {G::Assume, "assume", false, ""}, {G::Purge, "purge", false, ""},
     {G::ExpandLn, "expexpand", false, ""}, {G::Inverse, "inv", false, ""}, {G::Rank, "rank", false, ""}, {G::Desolve, "desolve", false, ""},
     {G::Real, "re", false, ""}, {G::Imaginary, "im", false, ""},
-    {G::DeterminantMinors, "det_minor", false, ""}};
+    {G::DeterminantMinors, "det_minor", false, ""}, {G::Groebner, "gbasis", true, ",plex"}};
 const Command& commandOf(G g) {
     for (const Command& c : kGiac) if (c.id == g) return c;
     return kGiac[0];

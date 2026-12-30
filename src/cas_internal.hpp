@@ -19,7 +19,7 @@ enum class G : std::uint8_t {
     LnExpand, LnCollect, Gcd, Lcm, Quo, Rem, Diff, Integrate, IntegrateBetween, Limit, LimitSide, Taylor, Sum, Product,
     Solve, LinSolve, Determinant, Resultant, Coefficients, Assume, Purge, ExpandLn,
     Inverse, Rank, Desolve, Real, Imaginary,            // v1.34.0
-    DeterminantMinors                                   // v1.35.0
+    DeterminantMinors, Groebner                         // v1.35.0
 };
 
 // Esiti che non sono un risultato: chi li lancia ha gia' scritto il messaggio.
@@ -162,6 +162,7 @@ public:
     E criticalPoints(const E& f, const std::vector<std::string>& v);
     E lagrange(const E& f, const E& constraint, const std::vector<std::string>& v);
     E iterated(const E& f, const std::vector<IntegralRange>& ranges);
+    E polynomialSystem(const std::vector<E>& relations, const std::vector<std::string>& unknowns);    // v1.35.0 (cas_polysystem.cpp)
     E nonlinear(const std::vector<E>& equations, const std::vector<std::string>& unknowns);
     E differential(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial);
     E basicDifferential(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial);

@@ -517,6 +517,8 @@ Obiettivo: 14 punti della richiesta del proprietario, voci CA-67…CA-96 in
 | 8 | `dsolve` (CA-77, CA-78): `src/cas_ode.cpp` (omogenee, Bernoulli, esatte, Eulero, variazione delle costanti, sistemi 2×2); `cas_ode_test`: 78 equazioni con i passaggi, 19 sistemi | fatto |
 | 9 | matrici (CA-79, CA-80, CA-81): `src/cas_linear.cpp`, passaggi in `src/cas_steps_linear.cpp`; sistemi lineari con un parametro discussi per casi; corretto `solve((x-1)^3=0)` che aggiungeva 1.0000005; `cas_linear_test` | fatto |
 | 10 | vettori (CA-82): `dot cross norm angle proj`, scritti `{1,2,3}` o `[[1,2,3]]`; `cas_linear_test` | fatto |
+| 11 | più variabili (CA-83…CA-87): `src/cas_multi.cpp`; i passaggi stanno in `Machine::trail` (`told`, `toldLast`); `limit2` risponde solo con due cammini diversi o una maggiorazione in polari; `cas_multi_test` | fatto |
+| 12 | sistemi polinomiali con 3 o più equazioni (CA-88): `src/cas_polysystem.cpp` (sostituzione, fattori, base di Groebner, Newton per le mancanti); corretto un «Infinite soluzioni» falso di `system(x^2*y=1,x*y^2=1)` | fatto |
 
 ### 2.0b Stato del branch `claude/optimistic-thompson-f7kczy` (v1.34.0 fatta) — CAS, fase B
 

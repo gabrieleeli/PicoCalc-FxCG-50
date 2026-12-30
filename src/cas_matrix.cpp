@@ -279,7 +279,7 @@ E Machine::eigenvalues(const E& matrix) {
 // ---------------------------------------------------------------- sistemi non lineari 2x2
 E Machine::nonlinear(const std::vector<E>& equations, const std::vector<std::string>& unknowns) {
     const Refusal none{"Sistema non lineare: servono due equazioni polinomiali o fratte in due incognite"};
-    if (equations.size() != 2 || unknowns.size() != 2) throw none;
+    if (unknowns.size() == 1 || equations.size() != 2 || unknowns.size() != 2) return polynomialSystem(equations, unknowns);     // v1.35.0
     const std::string &x = unknowns[0], &y = unknowns[1];
     const auto polynomial = [&](const E& q) {
         // il numeratore: i punti in cui un denominatore si annulla si scartano sostituendo
@@ -368,7 +368,10 @@ E Machine::nonlinear(const std::vector<E>& equations, const std::vector<std::str
             }
             continue;
         }
-        if (!offer(a, P) && !offer(a, Q)) throw Message{"Infinite soluzioni", ""};
+        if (offer(a, P) || offer(a, Q)) continue;
+        // y e' sparita da tutte e due: con x²y=1 e x=0 resta −1=0, che non e' una soluzione (v1.35.0)
+        const auto vanishes = [&](const E& f) { const E v = simplest(substitute(f, x, a.value)); return isNum(v, 0) || (contains(v, Op::Var) ? zero(v) : sign(v) == Sign::Zero); };
+        if (vanishes(P) && vanishes(Q)) throw Message{"Infinite soluzioni", ""};
     }
     if (pairs.empty()) throw Message{settings.complexNumbers ? "Nessuna soluzione" : "Nessuna soluzione reale", ""};
     std::stable_sort(pairs.begin(), pairs.end(), [](const Pair& a, const Pair& b) { return near(a.ax, b.ax) ? a.ay < b.ay : a.ax < b.ax; });
