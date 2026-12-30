@@ -408,6 +408,23 @@ void Machine::needs(const E& e, std::vector<Need>& out) {
         if (f == "acosh" && real) put(K::NonNegative, sub(a[0], num(1)));
         if (f == "atanh") { put(K::Positive, sub(num(1), a[0])); put(K::Positive, add({a[0], num(1)})); }
     }
+    if (isFn(e, "piecewise")) {
+        // v1.35.0: ln(x) nel tratto x>2 chiede x>0 solo li': la condizione diventa piecewise(…,1), che
+        // fuori dal tratto e' sempre vera
+        for (std::size_t i = 0; i < e->args.size(); ++i) {
+            const bool last = i + 1 == e->args.size() && e->args.size() % 2;
+            if (i % 2 == 0 && !last) continue;
+            std::vector<Need> own;
+            needs(e->args[i], own);
+            for (const Need& n : own) {
+                std::vector<E> a;
+                for (std::size_t k = 0; k < (last ? i : i - 1); k += 2) { a.push_back(e->args[k]); a.push_back(num(1)); }
+                if (last) a.push_back(n.u); else { a.push_back(e->args[i - 1]); a.push_back(n.u); a.push_back(num(1)); }
+                out.push_back({n.kind, fn("piecewise", a)});
+            }
+        }
+        return;
+    }
     for (const E& a : e->args) needs(a, out);
 }
 

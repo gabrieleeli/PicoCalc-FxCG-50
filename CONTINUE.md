@@ -509,7 +509,7 @@ Obiettivo: 14 punti della richiesta del proprietario, voci CA-67…CA-96 in
 |---|---|---|
 | 1 | nomi sconosciuti (CA-67): `symbolicWord` in `src/expression.cpp`, `SymbolicNames::alias/similar`; `cas_c_test` | fatto |
 | 3 | sistemi di disequazioni e misti (CA-69): `Machine::mixedSystem` in `src/cas_more.cpp`; `cas_c_test` | fatto |
-
+| 2 | studio con valore assoluto, segno e tratti (CA-68): `Study::open` divide in tratti esatti (`Piece`, `cuts`, `smooth`); `needs()` tiene le condizioni nel loro tratto; `flatRegion` con estremi esatti; 19 studi nuovi in `cas_study_cases.inc` | fatto |
 
 ### 2.0b Stato del branch `claude/optimistic-thompson-f7kczy` (v1.34.0 fatta) — CAS, fase B
 

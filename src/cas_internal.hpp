@@ -132,7 +132,7 @@ private:
     E primitiveHere(const E& f, const std::string& x);   // nell'unita' angolare di adesso
     LimitState oneSided(const E& f, const std::string& x, const E& at, int side, E& out);
     int limitTrend(const E& f, const std::string& x, const E& at, int side, const E& value);
-    E flatRegion(const E& f, const std::string& x);
+    E flatRegion(const E& f, const std::string& x, const std::vector<Root>& known);
     std::vector<E> circular(const E& f, const std::string& x);   // equazioni in sin x e cos x (t = sin x, cos x, tan(x/2))
     std::vector<E> candidates(const E& lhs, const E& rhs, const std::string& x);
     int accepts(const E& lhs, const E& rhs, const std::string& x, const E& value);

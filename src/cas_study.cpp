@@ -142,6 +142,166 @@ struct Study {
         return logical(Op::And, {where(p), rel(p.approximate || contains(y, Op::Dec) ? Approx : "=", var("y"), y)});
     }
 
+    // ---- v1.35.0 (CA-68): la funzione aperta nei suoi tratti: |x−1| e' 1−x prima di 1 e x−1 dopo.
+    // Vale solo con un numero finito di confini esatti; altrimenti resta lo studio della v1.34.0.
+    struct Piece { E g, d, d2; bool flat{false}; };       // funzione, derivate; flat: costante
+    std::vector<Piece> pieces;             // cuts.size()+1 tratti
+    std::vector<Point> cuts;
+    std::vector<bool> smooth;              // nel confine i la derivata esiste
+    bool split_{false};
+    E between(std::size_t i, bool closeLow = false, bool closeHigh = false) const {      // il tratto i come relazione su x
+        const E X = var(x);
+        const E low = i ? rel(closeLow ? GreaterEqual : ">", X, cuts[i - 1].value) : nullptr, high = i < cuts.size() ? rel(closeHigh ? LessEqual : "<", X, cuts[i].value) : nullptr;
+        if (low && high) return logical(Op::And, {rel(closeLow ? LessEqual : "<", cuts[i - 1].value, X), high});
+        return low ? low : high;
+    }
+    double insideOf(std::size_t i, double t) const {      // un punto del tratto i, 0<t<1
+        const double a = i ? cuts[i - 1].at : cuts[0].at - 40 * t * t * t - 0.4 * t, b = i < cuts.size() ? cuts[i].at : cuts.back().at + 40 * t * t * t + 0.4 * t;
+        return i == 0 ? a : i == cuts.size() ? b : a + (b - a) * t;
+    }
+    // piecewise(x<1,A,x>1,B): nei confini in cui la derivata manca non vale nessun tratto.
+    E joined(E Piece::*what, bool strict) const {
+        std::vector<E> a;
+        for (std::size_t i = 0; i < pieces.size(); ++i) {
+            if (!strict && i + 1 == pieces.size()) { a.push_back(pieces[i].*what); break; }
+            a.push_back(strict ? between(i, i && smooth[i - 1], i < cuts.size() && smooth[i]) : rel("<", var(x), cuts[i].value));
+            a.push_back(pieces[i].*what);
+        }
+        return fn("piecewise", a);
+    }
+    E withCuts() const {                   // f: tratti e valori nei confini
+        std::vector<E> a;
+        for (std::size_t i = 0; i < pieces.size(); ++i) {
+            a.push_back(between(i)); a.push_back(pieces[i].g);
+            if (i < cuts.size() && cuts[i].image) { a.push_back(rel("=", var(x), cuts[i].value)); a.push_back(cuts[i].image); }
+        }
+        return fn("piecewise", a);
+    }
+    E shown(E Piece::*what) const { return std::all_of(pieces.begin(), pieces.end(), [&](const Piece& p) { return same(p.*what, pieces[0].*what); }) ? pieces[0].*what : joined(what, false); }
+    void open() {
+        if (T || !(contains(f, Op::Fn, "abs") || contains(f, Op::Fn, "sign") || contains(f, Op::Fn, "piecewise")) || contains(f, Op::Fn, "floor") || contains(f, Op::Fn, "ceil")) return;
+        const auto saved = m.notes;
+        try {
+            std::vector<E> units;
+            const std::function<void(const E&)> walk = [&](const E& e) {
+                if ((isFn(e, "abs") || isFn(e, "sign")) && containsVar(e->args[0], x)) units.push_back(e->args[0]);
+                if (isFn(e, "piecewise"))
+                    for (std::size_t i = 0; i + 1 < e->args.size(); i += 2) {
+                        const std::function<void(const E&)> relations = [&](const E& c) { if (c->op == Op::Rel) units.push_back(sub(c->args[0], c->args[1])); else for (const E& a : c->args) relations(a); };
+                        relations(e->args[i]);
+                    }
+                for (const E& a : e->args) walk(a);
+            };
+            walk(f);
+            std::vector<Point> found;
+            for (const E& u : units) {
+                if (!containsVar(u, x)) continue;
+                const Roots r = m.solve(u, num(0), x);
+                if (r.all || r.region || r.numeric) { m.notes = saved; return; }
+                for (const Root& q : r.list) { if (q.family || q.approximate) { m.notes = saved; return; } addPoint(found, q); }
+            }
+            sort(found);
+            if (found.empty() || found.size() > 8) { m.notes = saved; return; }
+            cuts = found;
+            for (std::size_t i = 0; i <= cuts.size(); ++i) {
+                double v = insideOf(i, 0.4371);                       // un punto del tratto dove gli argomenti esistono
+                for (double t : {0.4371, 0.2113, 0.1019, 0.0517, 0.0211}) {
+                    v = insideOf(i, t);
+                    if (std::all_of(units.begin(), units.end(), [&](const E& u) { return value(u, v).ok(); })) break;
+                }
+                const std::function<E(const E&)> here = [&](const E& e) -> E {
+                    if (e->args.empty() || !containsVar(e, x)) return e;
+                    if (isFn(e, "piecewise")) {
+                        Env at = m.env;
+                        at.set(x, v);
+                        for (std::size_t k = 0; k + 1 < e->args.size(); k += 2) { const auto t = holds(e->args[k], at); if (!t) throw Refusal{""}; if (*t) return here(e->args[k + 1]); }
+                        if (e->args.size() % 2 == 0) throw Refusal{""};
+                        return here(e->args.back());
+                    }
+                    if (isFn(e, "abs") || isFn(e, "sign")) {
+                        const Value u = value(e->args[0], v);
+                        if (!u.ok() || std::abs(u.real()) <= 8 * u.error) throw Refusal{""};
+                        if (isFn(e, "sign")) return num(u.real() > 0 ? 1 : -1);
+                        const E in = here(e->args[0]);
+                        return u.real() > 0 ? in : neg(in);
+                    }
+                    std::vector<E> a;
+                    for (const E& c : e->args) a.push_back(here(c));
+                    return std::make_shared<Expr>(e->op, e->text, std::move(a));
+                };
+                Piece p;
+                p.g = m.simplest(here(f));
+                for (int k = 1; k < 9; ++k) {                       // gli stessi valori della funzione, nel suo tratto
+                    const double w = insideOf(i, k * 0.1113);
+                    const Value a = value(f, w), b = value(p.g, w);
+                    if (compare(a, b) == Match::Different || a.state != b.state) throw Refusal{""};
+                }
+                pieces.push_back(p);
+            }
+            // |x|·|x| = x²: due tratti con la stessa formula, e la funzione che vale li' in mezzo, sono uno
+            for (std::size_t i = cuts.size(); i-- > 0;) {
+                if (!same(pieces[i].g, pieces[i + 1].g)) continue;
+                const auto here = constantValue(m.simplest(substitute(pieces[i].g, x, cuts[i].base)), m.env);
+                if (!cuts[i].image || !here || !near(*here, cuts[i].y)) continue;
+                cuts.erase(cuts.begin() + static_cast<std::ptrdiff_t>(i));
+                pieces.erase(pieces.begin() + static_cast<std::ptrdiff_t>(i));
+            }
+            split_ = !cuts.empty();
+        } catch (const Refusal&) {} catch (const Failure&) {} catch (const Message&) {}
+        if (!split_) { cuts.clear(); pieces.clear(); }
+        m.notes = saved;
+    }
+    // In qualche confine f non vale come il tratto di destra (che la formula scritta gli darebbe).
+    bool jumpsInCuts() const {
+        for (std::size_t i = 0; i < cuts.size(); ++i) {
+            const auto right = constantValue(m.simplest(substitute(pieces[i + 1].g, x, cuts[i].base)), m.env);
+            if (!cuts[i].image || !right || !near(*right, cuts[i].y)) return true;
+        }
+        return false;
+    }
+    // Derivata di ogni tratto; nei confini si guarda se le due parti si incollano.
+    void derivePieces(E Piece::*from, E Piece::*to) {
+        for (Piece& p : pieces) { p.*to = m.derivative(p.*from, x, 1); if (to == &Piece::d) p.flat = isNum(tidy(p.d), 0); }
+        smooth.assign(cuts.size(), false);
+        for (std::size_t i = 0; i < cuts.size(); ++i) {
+            if (!cuts[i].image) continue;
+            const E a = substitute(pieces[i].*from, x, cuts[i].base), b = substitute(pieces[i + 1].*from, x, cuts[i].base), c = substitute(pieces[i].*to, x, cuts[i].base), d = substitute(pieces[i + 1].*to, x, cuts[i].base);
+            const bool glued = to == &Piece::d ? m.sign(sub(a, cuts[i].image)) == Sign::Zero && m.sign(sub(b, cuts[i].image)) == Sign::Zero : m.sign(sub(a, b)) == Sign::Zero;
+            smooth[i] = glued && m.sign(sub(c, d)) == Sign::Zero;
+        }
+        m.notes.clear();
+        for (std::size_t i = 0; i < cuts.size(); ++i) if (!smooth[i]) m.note("con " + human(rel(NotEqual, var(x), cuts[i].value)));
+    }
+    // Gli zeri di una derivata, tratto per tratto (nei tratti in cui e' nulla non ce ne sono da elencare).
+    std::vector<Point> rootsInPieces(E Piece::*what, bool& numeric) {
+        std::vector<Point> out;
+        for (std::size_t i = 0; i < pieces.size(); ++i) {
+            if (!containsVar(pieces[i].*what, x)) continue;
+            for (const Point& p : rootsOf(pieces[i].*what, &numeric))
+                if ((i == 0 || p.at > cuts[i - 1].at) && (i == cuts.size() || p.at < cuts[i].at)) out.push_back(p);
+        }
+        sort(out);
+        return out;
+    }
+    // Costante, con il valore: anche il confine, se la funzione ci arriva con lo stesso valore.
+    struct Flat { std::size_t piece; E where, value; double y; bool low, high; };
+    std::vector<Flat> flats;
+    void constants() {
+        for (std::size_t i = 0; i < pieces.size(); ++i) {
+            if (!pieces[i].flat || !value(f, insideOf(i, 0.41)).ok()) continue;
+            const auto y = constantValue(pieces[i].g, m.env);
+            if (!y) continue;
+            const bool low = i && cuts[i - 1].image && near(cuts[i - 1].y, *y), high = i < cuts.size() && cuts[i].image && near(cuts[i].y, *y);
+            guarded("Costante per", [&] {
+                const E range = between(i, low, high);
+                E where_ = range;
+                try { where_ = m.region(needF, &range, x); } catch (const Message&) {}
+                flats.push_back({i, where_, pieces[i].g, *y, low, high});
+                item("Costante per", where_, "y=" + human(pieces[i].g));
+            });
+        }
+    }
+
     // ---- insieme dei valori in cui una condizione vale, unita al dominio di f
     void set(const std::string& title, const E& relation, const std::vector<std::vector<Need>>& needs, const char* always, const char* never) {
         guarded(title, [&] {
@@ -149,7 +309,18 @@ struct Study {
             for (const auto& l : needs) all.insert(all.end(), l.begin(), l.end());
             E r;
             std::string plain;
-            try { r = m.region(all, &relation, x); } catch (const Message& w) { plain = w.text.find("Vera") == 0 ? always : never; }
+            const auto whole = [&] { try { r = m.region(all, &relation, x); } catch (const Message& w) { plain = w.text.find("Vera") == 0 ? always : never; } };
+            if (!split_) whole();
+            else try { whole(); } catch (const Refusal&) {
+                m.notes.clear();
+                if (relation->args[0] == f) {                      // con i valori nei confini
+                    const E written = rel(relation->text, withCuts(), num(0));
+                    try { r = m.region(needF, &written, x); } catch (const Message& w) { plain = w.text.find("Vera") == 0 ? always : never; }
+                } else {
+                    r = byPieces(relation);
+                    if (!r) plain = never;
+                }
+            }
             if (r) {
                 // controllo con i valori: dentro vale, fuori no
                 for (int k = 0; k < 60; ++k) {
@@ -166,6 +337,25 @@ struct Study {
                 item(title, r, n);
             } else say(title, plain);
         });
+    }
+
+    // La stessa relazione (g > 0 o g < 0) in ogni tratto, poi l'unione; nullptr: mai vera.
+    E byPieces(const E& relation) {
+        std::vector<E> parts;
+        for (std::size_t i = 0; i < pieces.size(); ++i) {
+            const E g = isFn(relation->args[0], "piecewise") ? relation->args[0]->args[2 * i + 1] : pieces[i].g;
+            if (!containsVar(g, x)) {
+                const Sign s = m.sign(g);
+                if ((relation->text == ">") == (s == Sign::Positive) && s != Sign::Zero) parts.push_back(between(i));
+                continue;
+            }
+            std::vector<Need> needs;
+            m.needs(g, needs);
+            needs.insert(needs.end(), needF.begin(), needF.end());
+            const E both = logical(Op::And, {rel(relation->text, g, num(0)), between(i)});
+            try { const E r = m.region(needs, &both, x); if (r->op == Op::Or) parts.insert(parts.end(), r->args.begin(), r->args.end()); else parts.push_back(r); } catch (const Message&) {}
+        }
+        return parts.empty() ? nullptr : logical(Op::Or, parts);
     }
 
     void domain() {
@@ -212,7 +402,20 @@ struct Study {
             item("Intersezione con l'asse y", rel("=", var("y"), y));
         });
         guarded("Zeri", [&] {
-            const Roots r = m.solve(f, num(0), x);
+            Roots r = m.solve(f, num(0), x);
+            if (split_ && r.numeric && !r.region) {      // tratto per tratto, senza ricerca numerica
+                bool rough = false;
+                Roots exact;
+                for (std::size_t i = 0; i < pieces.size() && !rough; ++i) {
+                    if (!containsVar(pieces[i].g, x)) { rough = m.sign(pieces[i].g) == Sign::Zero; continue; }
+                    const Roots q = m.solve(pieces[i].g, num(0), x);
+                    rough = q.numeric || q.all || q.region;
+                    for (const Root& z : q.list) { rough = rough || z.family; if ((i == 0 || z.at > cuts[i - 1].at + 1e-9) && (i == cuts.size() || z.at < cuts[i].at - 1e-9)) exact.list.push_back(z); }
+                    if (i < cuts.size() && cuts[i].image && isNum(cuts[i].image, 0)) { Root z; z.value = cuts[i].value; z.at = cuts[i].at; exact.list.push_back(z); }
+                }
+                if (!rough) r = exact;
+                m.notes.clear();
+            }
             if (r.all) { say("Zeri", "f=0 in tutto il dominio"); return; }
             if (r.region) { item("Zeri", r.region, takeNotes()); return; }
             for (const Root& s : r.list) addPoint(zeros, s);
@@ -389,34 +592,65 @@ struct Study {
     }
     void first() {
         if (!guarded("Derivata prima", [&] {
-                d1 = m.derivative(f, x, 1);
-                item("Derivata prima", d1, takeNotes());
+                if (split_) {
+                    try { derivePieces(&Piece::g, &Piece::d); }
+                    catch (const Refusal&) { split_ = false; }
+                }
+                d1 = split_ ? joined(&Piece::d, true) : m.derivative(f, x, 1);
+                item("Derivata prima", split_ ? shown(&Piece::d) : d1, takeNotes());
             }) || !d1) {
             missing("Crescenza e decrescenza", "serve la derivata prima");
             missing("Massimi e minimi", "serve la derivata prima");
             return;
         }
         m.needs(d1, need1);
-        for (const E& u : edges)                         // tra due tratti con pendenze diverse y' non esiste
+        if (split_) { for (std::size_t i = 0; i < cuts.size(); ++i) if (!smooth[i]) need1.push_back({Need::Kind::NonZero, sub(var(x), cuts[i].value)}); }
+        else for (const E& u : edges)                         // tra due tratti con pendenze diverse y' non esiste
             guarded("", [&] {
                 for (const Point& p : rootsOf(u)) {
                     const Value a = value(d1, p.at - 1e-7), b = value(d1, p.at + 1e-7);
                     if (!a.ok() || !b.ok() || std::abs(a.real() - b.real()) > 1e-3 * (1 + std::abs(a.real()))) { need1.push_back({Need::Kind::NonZero, u}); break; }
                 }
             });
+        if (split_) constants();
         set("Crescente per", rel(">", d1, num(0)), {needF, need1}, "tutto il dominio (in ogni suo intervallo)", "mai");
         set("Decrescente per", rel("<", d1, num(0)), {needF, need1}, "tutto il dominio (in ogni suo intervallo)", "mai");
         guarded("Massimi e minimi", [&] {
             bool numeric = false;
             if (isNum(tidy(d1), 0) && !contains(f, Op::Fn, "sign") && !contains(f, Op::Fn, "piecewise")) { say("Massimi e minimi", "funzione costante a tratti"); return; }
             std::vector<Point> all;
-            for (const Point& p : rootsOf(d1, &numeric)) if (p.image) all.push_back(p);
+            for (const Point& p : split_ ? rootsInPieces(&Piece::d, numeric) : rootsOf(d1, &numeric)) if (p.image) all.push_back(p);
             for (const Point& p : gaps(need1)) if (std::none_of(all.begin(), all.end(), [&](const Point& q) { return near(p.at, q.at); })) all.push_back(p);
             sort(all);
             m.notes.clear();
-            struct Found { Point p; int kind; bool edge; double y; };
+            struct Found { Point p; int kind; bool edge; double y; E flat; };
             std::vector<Found> found;
+            for (const Flat& c : flats) {
+                // il tratto intero: che cosa fa la funzione subito fuori?
+                int above = 0, below = 0, sides = 0;
+                for (int s : {-1, 1}) {
+                    const bool end = s < 0 ? c.piece == 0 : c.piece == cuts.size();
+                    if (end) continue;
+                    const Point& edge = cuts[s < 0 ? c.piece - 1 : c.piece];
+                    const Value v = value(f, edge.at + s * roomAt(cuts, edge) * 0.003);
+                    const double beyond = !(s < 0 ? c.low : c.high) && edge.image ? edge.y : v.ok() ? v.real() : c.y;     // un salto nel confine stesso
+                    if (v.state == Value::State::Undefined && !edge.image) continue;
+                    ++sides;
+                    if (near(beyond, c.y)) continue;
+                    ++(beyond > c.y ? above : below);
+                }
+                Point p;
+                p.at = c.piece ? cuts[c.piece - 1].at : cuts[0].at;
+                if (c.piece && !c.low) p.at = insideOf(c.piece, 0.5);
+                if (!c.piece && !c.high) p.at = insideOf(0, 0.5);
+                p.y = c.y;
+                p.image = c.value;
+                if (sides && above == sides) found.push_back({p, 2, false, c.y, c.where});
+                else if (sides && below == sides) found.push_back({p, 1, false, c.y, c.where});
+            }
+            const auto inFlat = [&](const Point& p) { return std::any_of(flats.begin(), flats.end(), [&](const Flat& c) { return (c.low && near(cuts[c.piece - 1].at, p.at)) || (c.high && near(cuts[c.piece].at, p.at)); }); };
             for (const Point& p : all) {
+                if (inFlat(p)) continue;
                 const double room = roomAt(all, p);
                 const int left = signNear(d1, p, -1, room), right = signNear(d1, p, 1, room);
                 if (left == 2 || right == 2) throw Refusal{"Segno di y\xE2\x80\xB2 incerto vicino a " + human(where(p))};
@@ -434,7 +668,7 @@ struct Study {
                 // la derivata dice lo stesso? (vale se f e' continua nel punto)
                 const bool rises = (left == 3 || left > 0) && (right == 3 || right < 0), falls = (left == 3 || left < 0) && (right == 3 || right > 0);
                 if (continuousAt(p, room) && kind != (rises ? 1 : falls ? 2 : 0)) throw Refusal{"Risultato non verificato"};
-                if (kind) found.push_back({p, kind, left == 3 || right == 3, here});
+                if (kind) found.push_back({p, kind, left == 3 || right == 3, here, nullptr});
             }
             const std::string note_ = numeric ? "metodo numerico: possono mancarne" : "";
             for (int kind : {1, 2}) {
@@ -450,6 +684,13 @@ struct Study {
                     const bool top = near(e.y, best) && (kind == 1 ? best >= level - 1e-9 : best <= level + 1e-9);
                     std::string title = name_;
                     if (limitsComplete && !numeric) title += top ? " assoluto" : " relativo";
+                    if (e.flat) {
+                        std::vector<E> v = e.flat->op == Op::And ? e.flat->args : std::vector<E>{e.flat};
+                        v.push_back(rel("=", var("y"), e.p.image));
+                        item(title, logical(Op::And, v), "in ogni punto del tratto");
+                        m.plot.marks.push_back({e.p.at, e.y, static_cast<std::uint8_t>(kind)});
+                        continue;
+                    }
                     if (e.edge) title += " (estremo del dominio)";
                     else if (!slopeAt(e.p)) title += " (y\xE2\x80\xB2 non esiste)";
                     item(title, pointAndImage(e.p), note_);
@@ -459,20 +700,68 @@ struct Study {
             }
         });
     }
+    // f continua, y' no: punto angoloso, cuspide, flesso a tangente verticale (che sta tra i flessi).
+    void corners() {
+        guarded("Punti di non derivabilit\xC3\xA0", [&] {
+            for (const Point& p : gaps(need1)) {
+                if (p.approximate || slopeAt(p)) continue;
+                if (!m.definedNear(f, x, p.at, -1) || !m.definedNear(f, x, p.at, 1) || !continuousAt(p, roomAt(borders, p))) continue;
+                E side[2];
+                bool known = true;
+                std::size_t k = 0;
+                while (split_ && k < cuts.size() && cuts[k].at < p.at - 1e-9) ++k;
+                const bool cut = split_ && k < cuts.size() && near(cuts[k].at, p.at);
+                for (int s : {-1, 1}) {
+                    const E g = !split_ ? d1 : pieces[cut && s > 0 ? k + 1 : k].d;
+                    try { side[s > 0] = containsVar(g, x) ? m.limit(g, x, p.base, s) : g; } catch (const Message&) {} catch (const Refusal&) {}
+                    if (side[s > 0]) continue;
+                    // x^(-1/3) a sinistra di 0: i valori crescono senza fermarsi, sempre con lo stesso segno
+                    double before = 0;
+                    int sign_ = 0;
+                    bool grows = true;
+                    for (double h : {1e-2, 1e-4, 1e-6, 1e-8, 1e-10}) {
+                        const Value v = value(g, p.at + s * h);
+                        grows = grows && v.ok() && std::abs(v.real()) > 1.5 * before && (!sign_ || (v.real() > 0) == (sign_ > 0));
+                        if (!grows) break;
+                        before = std::abs(v.real());
+                        sign_ = v.real() > 0 ? 1 : -1;
+                    }
+                    if (grows && before > 100) side[s > 0] = sign_ > 0 ? constant("inf") : neg(constant("inf")); else known = false;
+                }
+                if (!known) { missing("Tipo del punto " + human(where(p)), "limiti della derivata non trovati"); continue; }
+                const int a = infinity(side[0]), b = infinity(side[1]);
+                if (a && a == b) continue;
+                if (!a && !b && m.sign(sub(side[0], side[1])) == Sign::Zero) continue;
+                const auto shown = [&](const E& v) { return infinity(v) > 0 ? std::string("+\xE2\x88\x9E") : human(v); };
+                item(a && b ? "Cuspide" : "Punto angoloso", pointAndImage(p), "y\xE2\x80\xB2\xE2\x86\x92" + shown(side[0]) + " da sinistra, " + shown(side[1]) + " da destra");
+            }
+        });
+    }
     void second() {
         if (!d1) { missing("Derivata seconda", "serve la derivata prima"); missing("Concavit\xC3\xA0 e flessi", "serve la derivata seconda"); return; }
         if (!guarded("Derivata seconda", [&] {
-                d2 = m.derivative(d1, x, 1);
-                item("Derivata seconda", d2, takeNotes());
+                if (split_) {
+                    const std::vector<bool> first_ = smooth;
+                    derivePieces(&Piece::d, &Piece::d2);
+                    for (std::size_t i = 0; i < smooth.size(); ++i) smooth[i] = smooth[i] && first_[i];
+                    d2 = joined(&Piece::d2, true);
+                    m.notes.clear();
+                    for (std::size_t i = 0; i < cuts.size(); ++i) if (!smooth[i]) m.note("con " + human(rel(NotEqual, var(x), cuts[i].value)));
+                    item("Derivata seconda", shown(&Piece::d2), takeNotes());
+                } else {
+                    d2 = m.derivative(d1, x, 1);
+                    item("Derivata seconda", d2, takeNotes());
+                }
             }) || !d2) { missing("Concavit\xC3\xA0 e flessi", "serve la derivata seconda"); return; }
         m.needs(d2, need2);
         set("Concava verso l'alto per", rel(">", d2, num(0)), {needF, need1, need2}, "tutto il dominio (in ogni suo intervallo)", "mai");
         set("Concava verso il basso per", rel("<", d2, num(0)), {needF, need1, need2}, "tutto il dominio (in ogni suo intervallo)", "mai");
         guarded("Flessi", [&] {
-            if (isNum(tidy(d2), 0)) { say("Flessi", "nessuno"); return; }
+            if (isNum(tidy(d2), 0) || (split_ && std::all_of(pieces.begin(), pieces.end(), [](const Piece& p) { return isNum(tidy(p.d2), 0); }))) { say("Flessi", "nessuno"); return; }
             bool numeric = false;
             std::vector<Point> all;
-            for (const Point& p : rootsOf(d2, &numeric)) if (p.image) all.push_back(p);
+            for (const Point& p : split_ ? rootsInPieces(&Piece::d2, numeric) : rootsOf(d2, &numeric)) if (p.image) all.push_back(p);
+            if (split_) for (const Point& p : cuts) if (p.image) all.push_back(p);
             for (const Point& p : gaps(need2)) if (std::none_of(all.begin(), all.end(), [&](const Point& q) { return near(p.at, q.at); })) all.push_back(p);
             sort(all);
             m.notes.clear();
@@ -579,9 +868,12 @@ struct Study {
         domain();
         if (m.details.back().link == Link::Missing && m.details.back().note.find("nessun valore reale") != std::string::npos) return;
         symmetry();
+        open();
+        if (split_ && (contains(f, Op::Fn, "abs") || contains(f, Op::Fn, "sign"))) item("Tratto per tratto", joined(&Piece::g, false), jumpsInCuts() ? "nei punti di confine vale la formula di partenza" : "");
         axes();
         limits();
         first();
+        corners();
         second();
         graph();
         m.notes.clear();

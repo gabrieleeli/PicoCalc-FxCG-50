@@ -350,6 +350,17 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
         }
     const bool polynomial = isPolynomial(tidy(f), x);
     if (!polynomial) for (const E& s : candidates(lhs, rhs, x)) consider(s);
+    if (!polynomial && numeric && (contains(f, Op::Fn, "sign") || contains(f, Op::Fn, "piecewise"))) {
+        const auto rejected = out.rejected;                // sign(x−1) = 0 in 1; un confine che non va non e' una soluzione estranea
+        const std::function<void(const E&)> borders = [&](const E& e) {
+            const auto roots = [&](const E& u) { if (!containsVar(u, x) || contains(u, Op::Fn, "sign") || contains(u, Op::Fn, "piecewise")) return; const auto saved = notes; try { for (const Root& r : solve(u, num(0), x).list) if (!r.family && !r.approximate) consider(r.value); } catch (const Refusal&) {} notes = saved; };
+            if (isFn(e, "sign")) roots(e->args[0]);
+            if (isFn(e, "piecewise")) for (std::size_t i = 0; i + 1 < e->args.size(); i += 2) { const std::function<void(const E&)> each = [&](const E& c) { if (c->op == Op::Rel) roots(sub(c->args[0], c->args[1])); else for (const E& a : c->args) each(a); }; each(e->args[i]); }
+            for (const E& a : e->args) borders(a);
+        };
+        borders(f);
+        out.rejected = rejected;
+    }
     if (!polynomial && numeric && (contains(f, Op::Fn, "sin") || contains(f, Op::Fn, "cos") || contains(f, Op::Fn, "tan")) &&
         std::none_of(out.list.begin(), out.list.end(), [](const Root& r) { return r.family; }))
         for (const E& s : circular(f, x)) {
@@ -477,7 +488,7 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
         if (a.ok() && b.ok() && std::abs(a.z - b.z) <= 1e-7 * std::max({1.0, std::abs(a.z), std::abs(b.z)})) missing.push_back(r);
     }
     if (families && !missing.empty()) throw Refusal{"Soluzioni trovate incomplete: nessuna forma chiusa affidabile"};
-    if (!polynomial && missing.size() > 24 && (out.region = flatRegion(f, x))) return out;
+    if (!polynomial && (missing.size() > 24 || (missing.size() > 3 && !waves && (contains(f, Op::Fn, "abs") || contains(f, Op::Fn, "sign") || contains(f, Op::Fn, "piecewise")))) && (out.region = flatRegion(f, x, out.list))) return out;
     if (!polynomial && missing.size() > 24) throw Refusal{"Troppe soluzioni: usare nsolve con un intervallo"};
     bool skipped = false;
     for (double r : missing) {
@@ -520,7 +531,7 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
 
 // f vale zero in interi intervalli (|x|+|x−2| = 2): i confini sono gli zeri degli argomenti
 // dei valori assoluti. nullptr se non e' questo il caso.
-E Machine::flatRegion(const E& f, const std::string& x) {
+E Machine::flatRegion(const E& f, const std::string& x, const std::vector<Root>& known) {
     std::vector<E> edges;
     const std::function<void(const E&)> walk = [&](const E& e) {
         if ((isFn(e, "abs") || isFn(e, "sign")) && containsVar(e->args[0], x)) edges.push_back(e->args[0]);
@@ -549,18 +560,49 @@ E Machine::flatRegion(const E& f, const std::string& x) {
     std::sort(points.begin(), points.end(), [](const Edge& a, const Edge& b) { return a.at < b.at; });
     Env e = env;
     const auto flat = [&](double v) { e.set(x, v); const Value y = evaluate(f, e); return y.ok() && std::abs(y.real()) <= 32 * y.error + 1e-13; };
-    std::vector<E> parts;
+    // v1.35.0: gli estremi solo se f vi e' nulla davvero, e con le radici isolate degli altri tratti
+    std::vector<int> on;
+    for (const Edge& p : points) {
+        const E v = substitute(f, x, p.value);
+        std::vector<Need> list;
+        needs(v, list);
+        const bool lives = std::none_of(list.begin(), list.end(), [&](const Need& n) { const Sign s = sign(n.u); return s == Sign::Undefined || (s == Sign::Zero && n.kind != Need::Kind::NonNegative) || (s == Sign::Negative && n.kind != Need::Kind::NonZero); });
+        const Sign s = lives ? sign(v) : Sign::Undefined;
+        if (s == Sign::Unknown) return nullptr;
+        on.push_back(s == Sign::Zero);
+    }
+    struct Part { double at; E set; };
+    std::vector<Part> parts;
     const std::size_t n = points.size();
+    std::vector<bool> level(n + 1);
     for (std::size_t i = 0; i <= n; ++i) {
         const double a = i ? points[i - 1].at : points[0].at - 50, b = i < n ? points[i].at : points[n - 1].at + 50;
         int yes = 0;
         for (int k = 1; k <= 7; ++k) yes += flat(a + (b - a) * (k / 8.0 + 0.0123));
-        if (yes == 7) {
-            const E low = i ? rel(LessEqual, points[i - 1].value, var(x)) : nullptr, high = i < n ? rel(LessEqual, var(x), points[i].value) : nullptr;
-            parts.push_back(low && high ? logical(Op::And, {low, high}) : low ? rel(GreaterEqual, var(x), points[i - 1].value) : high);
-        } else if (!findRoots(f, x, a + (b - a) * 1e-6, b - (b - a) * 1e-6, env, 200).empty()) return nullptr;
+        level[i] = yes == 7;
+        if (level[i]) continue;
+        for (double r : findRoots(f, x, a + (b - a) * 1e-6, b - (b - a) * 1e-6, env, 200)) {
+            const auto it = std::find_if(known.begin(), known.end(), [&](const Root& s) { return !s.family && !s.approximate && near(s.at, r); });
+            if (it == known.end()) return nullptr;
+            parts.push_back({r, rel("=", var(x), it->value)});
+        }
+        for (const Root& s : known) if (!s.family && !s.approximate && (i == 0 || s.at > points[i - 1].at + 1e-9) && (i == n || s.at < points[i].at - 1e-9) && std::none_of(parts.begin(), parts.end(), [&](const Part& p) { return near(p.at, s.at); })) parts.push_back({s.at, rel("=", var(x), s.value)});
     }
-    return parts.empty() ? nullptr : logical(Op::Or, std::move(parts));
+    if (std::none_of(level.begin(), level.end(), [](bool v) { return v; })) return nullptr;
+    for (std::size_t i = 0; i < n; ++i) if (on[i] && !level[i] && !level[i + 1]) parts.push_back({points[i].at, rel("=", var(x), points[i].value)});
+    for (std::size_t i = 0; i <= n; ++i) {
+        if (!level[i]) continue;
+        std::size_t j = i;
+        while (j < n && on[j] && level[j + 1]) ++j;
+        const E low = i ? rel(on[i - 1] ? LessEqual : "<", points[i - 1].value, var(x)) : nullptr, high = j < n ? rel(on[j] ? LessEqual : "<", var(x), points[j].value) : nullptr;
+        if (!low && !high) return nullptr;
+        parts.push_back({i ? points[i - 1].at : -std::numeric_limits<double>::infinity(), low && high ? logical(Op::And, {low, high}) : low ? rel(on[i - 1] ? GreaterEqual : ">", var(x), points[i - 1].value) : high});
+        i = j;
+    }
+    std::stable_sort(parts.begin(), parts.end(), [](const Part& a, const Part& b) { return a.at < b.at; });
+    std::vector<E> sets;
+    for (const Part& p : parts) sets.push_back(p.set);
+    return logical(Op::Or, std::move(sets));
 }
 
 E Machine::solutionSet(Roots roots, const std::string& x) {
@@ -684,7 +726,7 @@ E Machine::region(const std::vector<Need>& list, const E* relation, const std::s
     if (relation) root = build(*relation);
 
     std::vector<Critical> points;
-    bool approximate = false;
+    bool approximate = false, searched = false;        // searched: qualche zero viene dalla ricerca numerica
     std::vector<E> periodic;                           // x ≠ a + kπ: solo per un dominio
     for (std::size_t i = 0; i < g.size(); ++i) {
         std::vector<std::string> names;
@@ -710,7 +752,7 @@ E Machine::region(const std::vector<Need>& list, const E* relation, const std::s
         };
         edges(g[i]);
         const Roots r = solve(g[i], num(0), x);
-        if (r.all || r.region) continue;                 // zero in un tratto intero: i confini ci sono gia'
+        if (r.all) continue;                             // zero in un tratto intero: i confini ci sono gia'
         for (const Root& s : r.list) {
             if (s.family) { periodic.push_back(s.value); continue; }
             bool merged = false;
@@ -722,13 +764,13 @@ E Machine::region(const std::vector<Need>& list, const E* relation, const std::s
                 }
             if (!merged) points.push_back({s.value, s.at, s.approximate, {i}});
         }
-        if (r.numeric) approximate = true;
+        if (r.numeric) searched = true;
     }
     E T;                                               // periodo: lo studio del segno si fa su un giro solo
     if (!periodic.empty() && (relation || !points.empty() || std::any_of(needed.begin(), needed.end(), [](const Condition& c) { return c.kind != Need::Kind::NonZero; }))) {
         std::vector<E> all;
         for (const E& e : g) if (containsVar(e, x)) all.push_back(e);
-        T = points.empty() && !approximate ? period(add(all), x) : nullptr;
+        T = points.empty() && !searched ? period(add(all), x) : nullptr;
         // ogni funzione, non solo la loro somma, deve ripetersi
         for (const E& e : all) if (T) { CheckOptions o; if (!equalValues(e, substitute(e, x, add({var(x), T})), env, o).ok) T = nullptr; }
         if (!T) throw Refusal{"Nessuna forma chiusa trovata: soluzioni periodiche"};
