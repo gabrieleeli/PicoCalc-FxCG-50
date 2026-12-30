@@ -355,6 +355,7 @@ E Machine::definite(const E& f, const std::string& x, const E& a, const E& b) {
         int good = 0;
         for (int k = 0; k < 40 && good < 3; ++k) {
             samplePoint(names, k, e);
+            fitPoint(conditions, e);
             const double lo = infinity(a) ? infinity(a) * Inf : constantValue(a, e).value_or(std::nan("")), hi = infinity(b) ? infinity(b) * Inf : constantValue(b, e).value_or(std::nan(""));
             const auto value = constantValue(v, e);
             bool allowed = !std::isnan(lo) && !std::isnan(hi) && value;

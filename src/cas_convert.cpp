@@ -37,7 +37,9 @@ constexpr Name kCommands[] = {
     {"dsolve", 1, 7}, {"cexpand", 1, 1}, {"polar", 1, 1}, {"croots", 2, 2},
     // v1.35.0: validi solo davanti a «(» (attached): un testo della v1.34.0 con le stesse lettere non cambia
     {"rref", 1, 1, true}, {"kernel", 1, 1, true}, {"image", 1, 1, true}, {"charpoly", 1, 2, true}, {"eigenvec", 1, 1, true}, {"diagonal", 1, 1, true},
-    {"dot", 2, 2, true}, {"cross", 2, 2, true}, {"norm", 1, 1, true}, {"angle", 2, 2, true}, {"proj", 2, 2, true}};
+    {"dot", 2, 2, true}, {"cross", 2, 2, true}, {"norm", 1, 1, true}, {"angle", 2, 2, true}, {"proj", 2, 2, true},
+    {"gradient", 1, 2, true}, {"hessian", 1, 2, true}, {"jacobian", 1, 2, true}, {"diverg", 1, 2, true}, {"curl", 1, 2, true}, {"tangent", 2, 3, true},
+    {"limit2", 5, 5, true}, {"critical", 1, 2, true}, {"lagrange", 2, 3, true}, {"int2", 7, 7, true}, {"int3", 10, 10, true}};
 constexpr std::size_t kNameCount = sizeof kNames / sizeof kNames[0], kCommandCount = sizeof kCommands / sizeof kCommands[0];
 // Nomi di altri programmi o in italiano, per «forse …(»
 constexpr SymbolicNames::Alias kAliases[] = {
@@ -45,7 +47,7 @@ constexpr SymbolicNames::Alias kAliases[] = {
     {"risolvi", "solve"}, {"fattorizza", "factor"}, {"scomponi", "factor"}, {"semplifica", "simplify"}, {"sviluppa", "expand"}, {"normal", "together"}, {"partfrac", "apart"},
     {"somma", "sum"}, {"product", "prod"}, {"serie", "taylor"}, {"series", "taylor"}, {"dominio", "domain"}, {"studio", "study"}, {"passaggi", "steps"}, {"sistema", "system"},
     {"desolve", "dsolve"}, {"mcd", "gcd"}, {"mcm", "lcm"}, {"sen", "sin"}, {"seno", "sin"}, {"sinus", "sin"}, {"coseno", "cos"}, {"arcsin", "asin"}, {"arccos", "acos"}, {"arctan", "atan"}, {"arcsen", "asin"}, {"evalf", "approx"},
-    {"eigenvals", "eigenval"}, {"eigenvalues", "eigenval"}, {"autovalori", "eigenval"}, {"trasposta", "transpose"}, {"inversa", "inverse"}, {"rango", "rank"}, {"determinant", "det"}, {"determinante", "det"}, {"ker", "kernel"}, {"nucleo", "kernel"}, {"immagine", "image"}, {"eigenvects", "eigenvec"}, {"autovettori", "eigenvec"}, {"diagonalize", "diagonal"}, {"diag", "diagonal"}, {"dotp", "dot"}, {"crossp", "cross"}, {"scalare", "dot"}, {"vettoriale", "cross"}, {"norma", "norm"}, {"angolo", "angle"}, {"proiezione", "proj"}};
+    {"eigenvals", "eigenval"}, {"eigenvalues", "eigenval"}, {"autovalori", "eigenval"}, {"trasposta", "transpose"}, {"inversa", "inverse"}, {"rango", "rank"}, {"determinant", "det"}, {"determinante", "det"}, {"ker", "kernel"}, {"nucleo", "kernel"}, {"immagine", "image"}, {"eigenvects", "eigenvec"}, {"autovettori", "eigenvec"}, {"diagonalize", "diagonal"}, {"diag", "diagonal"}, {"dotp", "dot"}, {"crossp", "cross"}, {"scalare", "dot"}, {"vettoriale", "cross"}, {"norma", "norm"}, {"angolo", "angle"}, {"proiezione", "proj"}, {"grad", "gradient"}, {"gradiente", "gradient"}, {"nabla", "gradient"}, {"hess", "hessian"}, {"hessiana", "hessian"}, {"jacobiana", "jacobian"}, {"divergence", "diverg"}, {"divergenza", "diverg"}, {"div", "diverg"}, {"rot", "curl"}, {"rotore", "curl"}, {"piano", "tangent"}, {"tangente", "tangent"}, {"critici", "critical"}, {"extrema", "critical"}};
 struct Table {
     Name all[kNameCount + kCommandCount];
     constexpr Table() : all{} {

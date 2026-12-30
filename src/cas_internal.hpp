@@ -51,6 +51,7 @@ struct Roots {
     E region;                          // |x|+|x−2| = 2: un intervallo intero di soluzioni
 };
 
+struct IntegralRange { std::string x; E a, b; };     // v1.35.0 (CA-87)
 // v1.35.0 (CA-80): un autovalore con la base del suo spazio
 struct EigenSpace {
     E value;
@@ -145,6 +146,22 @@ public:
     E projection(const std::vector<E>& a, const std::vector<E>& b);
     std::vector<Root> rankDrops(const E& matrix, const std::string& p);
     void parametricSystem(const std::vector<E>& equations, const std::vector<E>& f, const std::vector<std::string>& unknowns, const std::string& p, const E& generic, bool free_);
+    // ---- v1.35.0: piu' variabili (cas_multi.cpp). I passaggi vanno in `trail`.
+    void told(const std::string& rule, const E& line, const std::string& note = {}, const E& also = nullptr);
+    void toldLast(const std::string& rule, const E& line, const std::string& note = {});
+    std::vector<std::string> variablesOf(const E& f, const E* given, std::size_t least = 0);
+    E partial(const E& f, const std::string& x);
+    E gradient(const E& f, const std::vector<std::string>& v);
+    E hessian(const E& f, const std::vector<std::string>& v);
+    E jacobian(const std::vector<E>& f, const std::vector<std::string>& v);
+    E divergence(const std::vector<E>& f, const std::vector<std::string>& v);
+    E curl(const std::vector<E>& f, const std::vector<std::string>& v);
+    E tangentPlane(const E& f, const std::vector<std::string>& v, const std::vector<E>& at);
+    E limitTwo(const E& f, const std::string& x, const std::string& y, const E& a, const E& b);
+    E polynomialPoints(const std::vector<E>& equations, const std::vector<std::string>& v, E* curve);
+    E criticalPoints(const E& f, const std::vector<std::string>& v);
+    E lagrange(const E& f, const E& constraint, const std::vector<std::string>& v);
+    E iterated(const E& f, const std::vector<IntegralRange>& ranges);
     E nonlinear(const std::vector<E>& equations, const std::vector<std::string>& unknowns);
     E differential(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial);
     E basicDifferential(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial);

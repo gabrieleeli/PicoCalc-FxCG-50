@@ -43,6 +43,8 @@ struct CheckOptions { int points{8}; bool mayShrink{false}; std::vector<E> condi
 Check equalValues(const E& a, const E& b, const Env& base, const CheckOptions& options = {});
 // Punti di prova per le variabili di `names`: il k-esimo.
 void samplePoint(const std::vector<std::string>& names, int k, Env& env);
+// v1.35.0: con ipotesi come 0<x e x<1 porta i valori fuori dall'intervallo dentro di esso.
+void fitPoint(const std::vector<E>& conditions, Env& env);
 
 // Derivata numerica (differenze centrali estrapolate); Undefined se f non e' definita vicino.
 Value slope(const E& f, const std::string& x, double at, const Env& env);

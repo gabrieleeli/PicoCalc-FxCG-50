@@ -587,6 +587,8 @@ struct Interpreter {
             const auto hold = [&](const E& a) { if (a->op == Op::Var) inner.push_back(a->text); };
             hold(e->args[1]);
             if (e->args[1]->op == Op::List) for (const E& a : e->args[1]->args) hold(a);
+            if (e->text == "limit2") hold(e->args[2]);
+            if (e->text == "int2" || e->text == "int3") for (std::size_t i = 4; i < e->args.size(); i += 3) hold(e->args[i]);
         }
         for (std::size_t i = 0; i < e->args.size(); ++i) args.push_back(expand(e->args[i], inner));
         if (e->op == Op::Fn) {
@@ -919,6 +921,45 @@ struct Interpreter {
             if (u.size() != v.size()) throw Failure{"Dimension ERROR: vettori di dimensioni diverse", call->pos, call->len};
             return f == "dot" ? m.dotProduct(u, v) : f == "cross" ? m.crossProduct(u, v) : f == "angle" ? m.vectorAngle(u, v) : m.projection(u, v);
         }
+        // ---- v1.35.0: piu' variabili
+        const auto vectorArg = [&](const E& e) { return e->op == Op::List ? e->args : std::vector<E>{e}; };
+        if (f == "gradient" || f == "hessian") { tooMany(2); plain(a[0]); const auto v = m.variablesOf(a[0], arg(1)); if (v.empty()) throw Failure{"Argument ERROR: servono le variabili, come {x,y}", call->pos, call->len}; return f == "gradient" ? m.gradient(a[0], v) : m.hessian(a[0], v); }
+        if (f == "jacobian" || f == "diverg" || f == "curl") {
+            tooMany(2);
+            const std::vector<E> field = isMatrix(a[0]) ? m.vectorArgument(a[0]) : vectorArg(a[0]);
+            for (const E& c : field) plain(c);
+            const std::vector<std::string> v = m.variablesOf(a[0], arg(1), f == "jacobian" ? 0 : field.size());
+            if (f == "jacobian") { if (v.empty()) throw Failure{"Argument ERROR: servono le variabili, come {x,y}", call->pos, call->len}; return m.jacobian(field, v); }
+            if (field.size() != v.size() || (f == "curl" && field.size() != 2 && field.size() != 3)) throw Failure{"Dimension ERROR: " + f + " vuole tante componenti quante variabili", call->pos, call->len};
+            return f == "diverg" ? m.divergence(field, v) : m.curl(field, v);
+        }
+        if (f == "tangent") {
+            if (a.size() < 2) throw Failure{"Argument ERROR: tangent(f,{x,y},{a,b})", call->pos, call->len};
+            plain(a[0]);
+            const std::vector<E> at = vectorArg(a.back());
+            const auto v = m.variablesOf(a[0], a.size() > 2 ? &a[1] : nullptr, at.size());
+            if (v.size() != at.size()) throw Failure{"Dimension ERROR: un valore per ogni variabile", call->pos, call->len};
+            return m.tangentPlane(a[0], v, at);
+        }
+        if (f == "limit2") {
+            if (a.size() != 5 || a[1]->op != Op::Var || a[2]->op != Op::Var) throw Failure{"Argument ERROR: limit2(f,x,y,a,b)", call->pos, call->len};
+            plain(a[0]);
+            return m.limitTwo(a[0], a[1]->text, a[2]->text, a[3], a[4]);
+        }
+        if (f == "critical") { tooMany(2); plain(a[0]); return m.criticalPoints(a[0], m.variablesOf(a[0], arg(1), 2)); }
+        if (f == "lagrange") {
+            if (a.size() < 2) throw Failure{"Argument ERROR: lagrange(f,g=0,{x,y})", call->pos, call->len};
+            tooMany(3); plain(a[0]);
+            return m.lagrange(a[0], a[1], m.variablesOf(add({a[0], a[1]->op == Op::Rel ? sub(a[1]->args[0], a[1]->args[1]) : a[1]}), arg(2), 2));
+        }
+        if (f == "int2" || f == "int3") {
+            const std::size_t n = f == "int2" ? 2 : 3;
+            if (a.size() != 1 + 3 * n) throw Failure{f == "int2" ? "Argument ERROR: int2(f,y,c,d,x,a,b): prima l'integrale interno" : "Argument ERROR: int3(f,z,a,b,y,c,d,x,e,g): prima l'integrale interno", call->pos, call->len};
+            plain(a[0]);
+            std::vector<IntegralRange> ranges;
+            for (std::size_t i = 0; i < n; ++i) { const E& x = a[1 + 3 * i]; if (x->op != Op::Var) throw Failure{"Argument ERROR: serve una variabile", x->pos, x->len}; ranges.push_back({x->text, a[2 + 3 * i], a[3 + 3 * i]}); }
+            return m.iterated(a[0], ranges);
+        }
         if (f == "dsolve" && a.size() > 1 && isRelation(a[0]) && isRelation(a[1])) {       // v1.35.0: due equazioni
             std::string t;
             std::vector<E> initial(a.begin() + 2, a.end());
@@ -1140,7 +1181,8 @@ struct Interpreter {
         const bool product = !relation && !named && containsMatrix(c) && !isMatrix(c);
         const std::string f = product ? "matrix" : relation || c->op == Op::List ? "solve" : named ? c->text : "";
         static const char* const more[] = {"matrix", "det", "inverse", "rank", "simplify", "domain", "dsolve",
-                                             "rref", "kernel", "image", "charpoly", "eigenvec", "diagonal", "dot", "cross", "norm", "angle", "proj"};                // v1.35.0
+                                             "rref", "kernel", "image", "charpoly", "eigenvec", "diagonal", "dot", "cross", "norm", "angle", "proj",
+                                             "gradient", "hessian", "jacobian", "diverg", "curl", "tangent", "limit2", "critical", "lagrange", "int2", "int3"};                // v1.35.0
         const bool known = std::any_of(std::begin(more), std::end(more), [&](const char* k) { return f == k; });
         if (known) return explainedMore(f, c);
         if (f != "factor" && f != "diff" && f != "derivative" && f != "int" && f != "integral" && f != "limit" && f != "solve" && f != "system")
