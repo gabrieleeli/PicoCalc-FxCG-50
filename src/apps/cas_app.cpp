@@ -24,7 +24,7 @@ struct Command {
 const Command kAlgebra[] = {
     {"simplify  semplifica", "simplify(", true}, {"factor  scompone", "factor(", true}, {"expand  sviluppa", "expand(", true},
     {"apart  fratti semplici", "apart(", true}, {"together  una frazione", "together(", true}, {"collect  raccoglie in x", "collect(", true},
-    {"subst  sostituisce x=\xE2\x80\xA6", "subst(", false}, {"trigexp  sviluppa sin,cos", "trigexp(", true}, {"trigred  riduce sin,cos", "trigred(", true},
+    {"subst  sostituisce x=\xE2\x80\xA6", "subst(", false}, {"trigexp  sviluppa trig", "trigexp(", true}, {"trigred  riduce trig", "trigred(", true},
     {"lnexp  sviluppa ln", "lnexp(", true}, {"lncol  raccoglie ln", "lncol(", true}, {"gcd  MCD", "gcd(", false}, {"lcm  mcm", "lcm(", false},
     {"quo  quoziente", "quo(", false}, {"rem  resto", "rem(", false}, {"approx  valore decimale", "approx(", true}};
 const Command kCalculus[] = {
