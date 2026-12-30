@@ -198,7 +198,7 @@ const FKeyMenu* menuOf(const V& v) {
         {{{"ALGEB", ActAlgebra}, {"CALC", ActCalculus}, {"SOLVE", ActSolve}, {"STUDY", ActStudy}, {"MATH", ActMath}, {}}},
         {{{"S\xE2\x87\x94" "D", ActDecimal}, {"COPY", ActCopy}, {"GRAPH", ActGraph}, {"VARS", ActVars}, {"DEL-ALL", ActDeleteAll}, {}}},
         {{{"OPEN", ActOpen}, {"SAVE\xC2\xB7" "AS", ActSave}, {"RECALL", ActRecall}, {"MATRIX", ActMatrix}, {"CATALOG", ActCatalog}, {}}},
-        {{{"TABLE", ActTable}, {"\xE2\x96\xB6MAT", ActMatrixOut}, {"MAT\xE2\x96\xB6", ActMatrixIn}, {}, {}, {}}}};
+        {{{"TABLE", ActTable}, {"\xE2\x96\xB6MAT", ActMatrixOut}, {"MAT\xE2\x96\xB6", ActMatrixIn}, {"MULTI", ActMulti}, {"SERIES", ActSeries}, {}}}};
     static const FKeyMenu sheetMenu{sheet, 4, nullptr};
     static const FKeyPage vars{{{"INSERT", ActInsert}, {"DELETE", ActDelete}, {"DEL-ALL", ActClear}, {"RECALL", ActRecall}, {}, {}}};
     static const FKeyMenu varsMenu{&vars, 1, nullptr};

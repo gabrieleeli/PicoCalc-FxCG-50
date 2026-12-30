@@ -193,7 +193,7 @@ void SystemApp::key(Context& ctx, const KeyEvent& ev) {
 #endif
     if (diag_) {
 #if FXAI_MODE_CAS
-        // v1.33.0: F3 esegue X1…X30 (PROGETTO_CAS.md §4.1) e mostra i millisecondi; AC interrompe.
+        // v1.33.0: F3 esegue X1…X30 (PROGETTO_CAS.md §4.1) e, dalla v1.35.0, N1…N15 e mostra i millisecondi; AC interrompe.
         if (casBench_ && casBench_->running()) {
             if (ev.is(Key::AC) || ev.is(Key::Exit)) { casBench_->cancel(); showCasBench(); }
             return;
@@ -319,7 +319,7 @@ void SystemApp::draw(Context& ctx, gfx::Canvas& c) {
         for (const auto& l : diagLines_) fails += l.first ? 0 : 1;
 #if FXAI_MODE_CAS
         const bool casRunning = casBench_ && casBench_->running();
-        const std::string head = casRunning ? "CAS X1â¦X30: in corso (AC: ferma)" :
+        const std::string head = casRunning ? "CAS X1-N15: in corso (AC: ferma)" :
                                  fails ? "DIAGNOSTICA: " + std::to_string(fails) + " errori" : std::string("DIAGNOSTICA: tutto OK");
 #else
         const std::string head = fails ? "DIAGNOSTICA: " + std::to_string(fails) + " errori" : std::string("DIAGNOSTICA: tutto OK");

@@ -108,9 +108,9 @@ int main() {
         CHECK(sys->diagnostics().size() >= 1);
         CHECK(sys->diagnostics().back().second.find("Totale") == std::string::npos);
         for (int i = 0; i < 100000 && sys->diagnostics().back().second.find("Pila") == std::string::npos; ++i) { (void)r.fw.apps().tick(); board::host::advance(1); }
-        CHECK(sys->diagnostics().size() == 33);
+        CHECK(sys->diagnostics().size() == 48);              // v1.35.0: anche N1…N15
         for (const auto& l : sys->diagnostics()) CHECK(l.first && (l.second.find(" ms") != std::string::npos || l.second.find("Pila") == 0));
-        CHECK(sys->diagnostics()[1].second.find("X1  ") == 0 && sys->diagnostics()[30].second.find("X30 ") == 0);
+        CHECK(sys->diagnostics()[1].second.find("X1  ") == 0 && sys->diagnostics()[30].second.find("X30 ") == 0 && sys->diagnostics()[45].second.find("N15 ") == 0);
         r.key(pckey::F3);
         for (int i = 0; i < 3; ++i) { (void)r.fw.apps().tick(); board::host::advance(1); }
         r.key(pckey::Esc);

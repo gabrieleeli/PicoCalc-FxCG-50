@@ -442,10 +442,12 @@ cas::Result casRun(Vm& vm, const std::string& text) {
     }
     cas::Options o;
     o.angle = angleMode() == AngleMode::Degrees ? cas::AngleUnit::Degree : angleMode() == AngleMode::Gradians ? cas::AngleUnit::Gradian : cas::AngleUnit::Radian;
-    const cas::Result r = cas::runCommand(text, o, {}, [&vm] { vm.yieldNow(); return vm.abortRequested; }, [&vm] { return vm.host().millis(); });
+    cas::Result r = cas::runCommand(text, o, {}, [&vm] { vm.yieldNow(); return vm.abortRequested; }, [&vm] { return vm.host().millis(); });
     if (vm.abortRequested) throw ProgramAbort{};
     vm.casNotes.clear();
     for (const auto& n : r.notes) vm.casNotes += (vm.casNotes.empty() ? "" : "; ") + n;
+    // «La serie converge assolutamente» e' il risultato di converge, non un errore
+    if (r.state == cas::Result::State::Message && text.find("converge(") != std::string::npos && r.message.find("La serie ") == 0) { r.state = cas::Result::State::Value; r.text = r.message; }
     if (r.state != cas::Result::State::Value) {
         const std::string why = r.state == cas::Result::State::Ask ? std::string("Argument ERROR: indicare la variabile") : r.message;
         serviceError(vm, why.find("ERROR") == std::string::npos ? "CAS: " + why : why);

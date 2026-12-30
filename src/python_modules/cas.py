@@ -1,4 +1,4 @@
-# cas per la PicoCalc FxCG-50 (v1.34.0): i comandi della modalita' CAS da Python.
+# cas per la PicoCalc FxCG-50 (v1.35.0): i comandi della modalita' CAS da Python.
 # Un'espressione e' un testo (o un numero); il risultato e' un testo, esatto e ricontrollato.
 #   import cas
 #   cas.factor("x^4-5x^2+4")        '(x-2)*(x-1)*(x+1)*(x+2)'
@@ -163,3 +163,39 @@ dsolve = _command('dsolve')
 cexpand = _command('cexpand')
 polar = _command('polar')
 croots = _command('croots')
+rref = _command('rref')
+kernel = _command('kernel')
+image = _command('image')
+charpoly = _command('charpoly')
+eigenvec = _command('eigenvec')
+diagonal = _command('diagonal')
+dot = _command('dot')
+cross = _command('cross')
+norm = _command('norm')
+angle = _command('angle')
+proj = _command('proj')
+gradient = _command('gradient')
+hessian = _command('hessian')
+jacobian = _command('jacobian')
+diverg = _command('diverg')
+curl = _command('curl')
+tangent = _command('tangent')
+limit2 = _command('limit2')
+critical = _command('critical')
+lagrange = _command('lagrange')
+int2 = _command('int2')
+int3 = _command('int3')
+radius = _command('radius')
+fourier = _command('fourier')
+laplace = _command('laplace')
+ilaplace = _command('ilaplace')
+lapsolve = _command('lapsolve')
+ftransf = _command('ftransf')
+
+
+def converge(a, k='k'):
+    """Il carattere di una serie: 'La serie converge assolutamente'; il criterio e' in notes()."""
+    r = _run('converge(' + _text(a) + ',' + k + ')')
+    if r[0] != 'M':
+        raise CasError(r[3])
+    return r[3]
