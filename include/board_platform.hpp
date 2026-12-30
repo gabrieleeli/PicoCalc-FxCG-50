@@ -7,6 +7,8 @@ namespace fx {
 class BoardPlatform final : public app::Platform {
 public:
     std::uint32_t millis() override { return board::millis(); }
+    bool breakPending() override { return board::breakPending(); }
+    void dropKeys() override { std::uint16_t raw = 0; while (board::pollKey(raw) && raw != (0x0100 | pckey::Break)) {} }
     int batteryPercent() override { return board::batteryPercent(); }
     bool charging() override { return board::charging(); }
     void setBacklight(std::uint8_t lcd, std::uint8_t kbd) override { board::setBacklight(lcd, kbd); }

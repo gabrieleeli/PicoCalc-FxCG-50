@@ -218,7 +218,17 @@ void runCase(const Mode& mode, int c) {
     {
         auto r = std::make_unique<Rig>();
         if (c == V11Valid) KCHECK(r->fw.loadedFromFlash() && r->ws().modeVars.recFormula == "2rec_an+1", "record v11 letto");
-        if (c == V11Corrupt || c == V11Truncated) KCHECK(!r->fw.loadedFromFlash() && !r->error(), "record rifiutato senza crash, workspace vuoto");
+        if (c == V11Corrupt || c == V11Truncated) {
+            // v1.36.0 (R-01): un record integro che non si legge non si sovrascrive piu'. Prima si partiva
+            // vuoti in silenzio e l'autosalvataggio lo cancellava; ora un avviso e i salvataggi fermi fino
+            // al RESET, dopo il quale vale tutto quello che si provava gia'.
+            KCHECK(!r->fw.loadedFromFlash() && r->fw.storageLocked() && r->errorTitle() == "Data ERROR", "record rifiutato senza crash, workspace vuoto, avviso");
+            r->closeError();
+            KCHECK(!r->fw.saveNow() && r->fw.saves() == 0, "il record non letto non si sovrascrive");
+            r->fw.apps().context().releaseRecord();
+            r->settle();
+            KCHECK(!r->fw.storageLocked(), "dopo RESET i salvataggi riprendono");
+        }
         r->closeError();
         // K1 + K2
         openByKey(*r, mode.id);

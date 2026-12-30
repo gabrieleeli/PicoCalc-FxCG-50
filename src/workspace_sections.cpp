@@ -213,7 +213,11 @@ const SectionCodec kCodecs[] = {
      [](Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) { return sys::decode(ws.system, d, n); },
      [](Workspace& ws) { ws.system = sys::State{}; }},
 #endif
-    FXAI_MODE_CODEC(stats, statistics, Statistics),
+    // v1.36.0: versione 2 solo con i colori delle parti o Color Link dei tipi nuovi.
+    {modeId(app::AppId::Statistics), 2, [](const Workspace& ws) { stats::State d; stats::reset(d); return !(ws.statistics == d); },
+     [](const Workspace& ws, std::vector<std::uint8_t>& out) { stats::encode(ws.statistics, out); },
+     [](Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) { return stats::decode(ws.statistics, d, n); },
+     [](Workspace& ws) { stats::reset(ws.statistics); }, [](const Workspace& ws) { return static_cast<std::uint16_t>(stats::sectionVersion(ws.statistics)); }},
 #if FXAI_MODE_EACTIVITY
     {EActivityId, 1, eactPresent, eactEncode, eactDecode},
 #endif
@@ -222,7 +226,7 @@ const SectionCodec kCodecs[] = {
     {modeId(app::AppId::Spreadsheet), sheet::SectionVersion, [](const Workspace& ws) { sheet::State d; sheet::reset(d); return !(ws.sheet == d); },
      [](const Workspace& ws, std::vector<std::uint8_t>& out) { sheet::encode(ws.sheet, out); },
      [](Workspace& ws, std::uint16_t v, const std::uint8_t* d, std::size_t n) { return sheet::decode(ws.sheet, v, d, n); },
-     [](Workspace& ws) { sheet::reset(ws.sheet); }},
+     [](Workspace& ws) { sheet::reset(ws.sheet); }, [](const Workspace& ws) { return static_cast<std::uint16_t>(sheet::writtenVersion(ws.sheet.stat)); }},
 #endif
 #if FXAI_SERVICE_GRAPHPARITY
     {GraphId, 1, graphPresent, graphEncode, graphDecode, graphReset},   // v1.22.1: 0x0104

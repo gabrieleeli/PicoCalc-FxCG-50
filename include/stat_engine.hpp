@@ -25,8 +25,8 @@
 namespace fx::stats {
 
 // ---------------------------------------------------------------- dati
-// Frequenze: nullptr = tutte 1; altrimenti stessa lunghezza dei dati, intere 0..100000.
-void checkFrequencies(std::size_t size, const std::vector<double>* freq);
+// Frequenze: nullptr = tutte 1; altrimenti stessa lunghezza dei dati, zero o positive (6-2, 6-13).
+void checkFrequencies(std::size_t size, const std::vector<double>* freq, bool whole = false);   // whole: solo intere
 enum class QuartileRule : std::uint8_t { Std = 0, OnData = 1 };
 // 1-Variable completo (Mod:n = modes.size()).
 OneVar oneVarEx(const std::vector<double>& x, const std::vector<double>* freq, QuartileRule rule);
@@ -206,13 +206,41 @@ void twoVarVars(const TwoVar& t, std::vector<std::pair<std::uint8_t, double>>& o
 void fitVars(const Fit& f, std::vector<std::pair<std::uint8_t, double>>& out);
 
 // ---------------------------------------------------------------- stato persistente (sezione 0x0101)
+// v1.36.0 (6-5…6-7): colori delle parti di torta, istogramma, box e barre, al posto di Graph Color.
+constexpr std::uint8_t kAutoColor = 7;                // Auto: un colore dopo l'altro
+constexpr std::uint8_t kNoBorder = 7;                 // Clear: nessun bordo
+struct AreaStyle {
+    std::uint8_t area{0};                             // tavolozza o kAutoColor
+    std::uint8_t paint{0};                            // 0 Normal, 1 Lighter
+    std::uint8_t border{0};                           // tavolozza o kNoBorder
+    bool operator==(const AreaStyle&) const = default;
+};
+struct GraphColors {
+    AreaStyle pie{kAutoColor, 0, 6}, hist{0, 1, 0}, box{0, 1, 0};     // box: Box Inside e Box
+    std::uint8_t whisker{0}, outlier{0};
+    std::array<AreaStyle, 3> bar{{{0, 0, 0}, {1, 0, 1}, {2, 0, 2}}};
+    bool operator==(const GraphColors&) const = default;
+};
+GraphColors graphColors(std::uint8_t color) noexcept;  // valori iniziali: le parti nel Graph Color di prima
+template <typename W> void writeParts(W& w, const GraphColors& p) {
+    for (const AreaStyle* a : {&p.pie, &p.hist, &p.box, &p.bar[0], &p.bar[1], &p.bar[2]}) { w.u8(a->area); w.u8(a->paint); w.u8(a->border); }
+    w.u8(p.whisker); w.u8(p.outlier);
+}
+template <typename R> bool readParts(R& r, GraphColors& p) {
+    for (AreaStyle* a : {&p.pie, &p.hist, &p.box, &p.bar[0], &p.bar[1], &p.bar[2]}) {
+        a->area = r.u8(); a->paint = r.u8(); a->border = r.u8();
+        if (a->area > kAutoColor || a->paint > 1 || a->border > kNoBorder) return false;
+    }
+    p.whisker = r.u8(); p.outlier = r.u8();
+    return r.ok && p.whisker < 7 && p.outlier < 7 && p.box.border < 7;
+}
 struct StatGraph {
     GraphType type{GraphType::Scatter};
     std::uint8_t xList{0}, yList{1};
     std::uint8_t freq{0};                             // 0 = 1, k = List k
     std::uint8_t mark{0};                             // 0 quadrato, 1 croce, 2 punto, 3 cerchio
-    std::uint8_t color{0};                            // indice della tavolozza (7 colori)
-    std::uint8_t colorLink{0};                        // 0 Off, 1 X&Freq, 2 OnData
+    std::uint8_t color{0};                            // indice della tavolozza (7 colori) o kAutoColor
+    std::uint8_t colorLink{0};                        // 0 Off; Scatter, xyLine: X&Y, OnlyX, OnlyY; Hist, Broken: X&Freq, OnlyX; altri: On
     bool on{false};
     bool outliers{false};
     std::uint8_t pieData{0};                          // indice di lista
@@ -222,8 +250,11 @@ struct StatGraph {
     std::uint8_t stick{0};                            // 0 Length, 1 Horiz
     double hStart{0}, hWidth{1};
     bool hSet{false};                                 // Start/Width gia' scelti
+    GraphColors parts{};
     bool operator==(const StatGraph& o) const noexcept;
 };
+int colorLinkChoices(GraphType t) noexcept;            // voci di Color Link oltre a Off (0: niente Color Link)
+bool autoColorAllowed(GraphType t) noexcept;           // Graph Color Auto: Scatter, xyLine, NPPlot, Broken
 StatGraph defaultGraph(std::size_t index) noexcept;  // StatGraph1 acceso, colori Blue, Red, Green
 constexpr std::size_t kPaletteColors = 7;
 const char* paletteName(std::uint8_t c) noexcept;    // "Blue", "Red", "Magenta", "Green", "Cyan", "Yellow", "Black"
@@ -246,6 +277,8 @@ struct PlusState {
 using State = PlusState;                              // nome comune delle sezioni delle modalita' (FXAI_MODE_CODEC)
 void reset(PlusState& s);
 void encode(const PlusState& s, std::vector<std::uint8_t>& out);
+// Versione 2 (v1.36.0) solo se un colore nuovo o Auto e' in uso: i firmware prima leggono la 1.
+std::uint8_t sectionVersion(const PlusState& s) noexcept;
 // Solo dati validi (numeri finiti, indici nei limiti); s invariato se false.
 bool decode(PlusState& s, const std::uint8_t* data, std::size_t size);
 constexpr std::size_t kFormulaMax = 120;              // caratteri di una formula nella testa di una lista

@@ -25,11 +25,11 @@ void finiteAll(const std::vector<double>& v) { for (double d : v) need(std::isfi
 // Un risultato oltre il double (dati enormi) e' un Math ERROR come sulla calcolatrice (trovato dal fuzzing).
 double finiteResult(double v) { need(std::isfinite(v), "Math ERROR: risultato fuori intervallo"); return v; }
 
-// Coppie (valore, peso > 0) ordinate per valore; pesi interi.
+// Coppie (valore, peso > 0) ordinate per valore. whole: pesi interi (i dati si ripetono).
 struct Weighted { std::vector<std::pair<double, double>> d; double n{0}; };
-Weighted weighted(const std::vector<double>& x, const std::vector<double>* freq) {
+Weighted weighted(const std::vector<double>& x, const std::vector<double>* freq, bool whole = false) {
     finiteAll(x);
-    checkFrequencies(x.size(), freq);
+    checkFrequencies(x.size(), freq, whole);
     Weighted w;
     for (std::size_t i = 0; i < x.size(); ++i) {
         const double f = freq ? (*freq)[i] : 1.0;
@@ -51,13 +51,19 @@ double medianRange(const Weighted& w, double b, double e) {
     const double half = std::floor(len / 2);
     return std::fmod(len, 2) != 0 ? at(w, b + half) : 0.5 * (at(w, b + half - 1) + at(w, b + half));
 }
-// Q1Q3 Type OnData: primo dato con frequenza cumulata relativa > p; se = p, media con il successivo.
-double onDataQuantile(const Weighted& w, double num, double den) {
+bool wholeWeights(const Weighted& w) {
+    for (const auto& e : w.d) if (e.second != std::floor(e.second)) return false;
+    return true;
+}
+// Dato con la frequenza cumulata relativa piu' vicina a num/den, da sopra (guida 3.60, 6-13 e
+// 6-14). average: quando e' esattamente num/den, media con il dato successivo (Std con frequenze
+// decimali); OnData invece si ferma su quel dato (6-14, «greater than or equal to»: v1.36.0, R-08).
+double cumulativeQuantile(const Weighted& w, double num, double den, bool average) {
     double cum = 0;
     for (std::size_t i = 0; i < w.d.size(); ++i) {
         cum += w.d[i].second;
         const double lhs = cum * den, rhs = w.n * num;       // cum/n confrontato con num/den senza divisioni
-        if (lhs == rhs) return i + 1 < w.d.size() ? 0.5 * (w.d[i].first + w.d[i + 1].first) : w.d[i].first;
+        if (std::abs(lhs - rhs) <= 1e-12 * w.n * den) return average && i + 1 < w.d.size() ? 0.5 * (w.d[i].first + w.d[i + 1].first) : w.d[i].first;
         if (lhs > rhs) return w.d[i].first;
     }
     return w.d.back().first;
@@ -68,7 +74,7 @@ struct Line { double slope{0}, icept{0}, r{0}, n{0}; };
 Line lineFit(const std::vector<double>& u, const std::vector<double>& v, const std::vector<double>& w) {
     double W = 0, su = 0, sv = 0;
     for (std::size_t i = 0; i < u.size(); ++i) { W += w[i]; su += w[i] * u[i]; sv += w[i] * v[i]; }
-    needDim(W >= 2, "Dimension ERROR: servono almeno 2 dati");
+    needDim(W >= 2 || u.size() >= 2, "Dimension ERROR: servono almeno 2 dati");
     const double mu = su / W, mv = sv / W;
     double suu = 0, svv = 0, suv = 0;
     for (std::size_t i = 0; i < u.size(); ++i) { suu += w[i] * sq(u[i] - mu); svv += w[i] * sq(v[i] - mv); suv += w[i] * (u[i] - mu) * (v[i] - mv); }
@@ -177,10 +183,12 @@ std::string num15(double v) {
 } // namespace
 
 // ---------------------------------------------------------------- dati
-void checkFrequencies(std::size_t size, const std::vector<double>* freq) {
+void checkFrequencies(std::size_t size, const std::vector<double>* freq, bool whole) {
     if (!freq) return;
     needDim(freq->size() == size, "Dimension ERROR: frequenze di lunghezza diversa dai dati");
-    for (double f : *freq) need(std::isfinite(f) && f >= 0 && f == std::floor(f) && f <= 100000, "Argument ERROR: frequenze intere da 0 a 100000");
+    // Guida 3.60 (6-2, 6-13): zero o positive, anche decimali; una negativa e' «Out of Domain».
+    for (double f : *freq) need(std::isfinite(f) && f >= 0, "Out of Domain: frequenze negative");
+    if (whole) for (double f : *freq) need(f == std::floor(f) && f <= 100000, "Argument ERROR: qui servono frequenze intere (fino a 100000)");
 }
 
 OneVar oneVarEx(const std::vector<double>& x, const std::vector<double>* freq, QuartileRule rule) {
@@ -194,9 +202,13 @@ OneVar oneVarEx(const std::vector<double>& x, const std::vector<double>* freq, Q
     r.popSd = std::sqrt(ss / r.n);
     r.sampleSd = r.n > 1 ? std::sqrt(ss / (r.n - 1)) : 0;
     r.min = w.d.front().first; r.max = w.d.back().first;
-    r.median = medianRange(w, 0, r.n);
-    if (r.n == 1) { r.q1 = r.q3 = r.min; }
-    else if (rule == QuartileRule::OnData) { r.q1 = onDataQuantile(w, 1, 4); r.q3 = onDataQuantile(w, 3, 4); }
+    const bool whole = wholeWeights(w);
+    r.median = whole ? medianRange(w, 0, r.n) : cumulativeQuantile(w, 1, 2, true);
+    if (r.n == 1 && whole) { r.q1 = r.q3 = r.min; }
+    else if (rule == QuartileRule::OnData || !whole) {
+        const bool average = rule == QuartileRule::Std;
+        r.q1 = cumulativeQuantile(w, 1, 4, average); r.q3 = cumulativeQuantile(w, 3, 4, average);
+    }
     else {
         const double h = std::floor(r.n / 2);
         r.q1 = medianRange(w, 0, h);
@@ -269,10 +281,12 @@ double pValue(double lower, double upper, int tail) {
     return std::min(1.0, 2 * std::min(lower, upper));
 }
 double zCritical(double level) {
+    if (level > 1 && level < 100) level /= 100;               // 95 vale 0.95 (guida 3.60, 6-48)
     need(level > 0 && level < 1, "Argument ERROR: 0<C-Level<1");
     return -calclib::invNormCD(-1, (1 - level) / 2, 1, 0);    // per simmetria: niente 1 - area
 }
 double tCritical(double level, double df) {
+    if (level > 1 && level < 100) level /= 100;
     need(level > 0 && level < 1, "Argument ERROR: 0<C-Level<1");
     return calclib::invTCD((1 - level) / 2, df);
 }
@@ -416,7 +430,7 @@ void FitTask::prepare() {
     needDim(!x_.empty(), "Dimension ERROR: lista vuota");
     finiteAll(x_); finiteAll(y_);
     if (w_.empty()) w_.assign(x_.size(), 1.0);
-    checkFrequencies(x_.size(), &w_);
+    checkFrequencies(x_.size(), &w_, type_ == Reg::MedMed);
     double W = 0; for (double w : w_) W += w;
     needDim(W > 0, "Dimension ERROR: frequenze tutte nulle");
     fit_ = Fit{};
@@ -822,9 +836,10 @@ Outcome fTest2S(const Sample& a, const Sample& b, int tail) {
     const double F = m1.sd * m1.sd / (m2.sd * m2.sd), d1 = m1.n - 1, d2 = m2.n - 1;
     Outcome o; o.title = alternative("\xCF\x83" "1", tail, "\xCF\x83" "2");
     addRow(o, "F", F, VF); addRow(o, "p", pValue(fLowerTail(F, d1, d2), fUpperTail(F, d1, d2), tail), VP);
-    addRow(o, "sx1", m1.sd, VInSx1); addRow(o, "sx2", m2.sd, VInSx2);
+    // Ordine di 8-48: le medie prima delle deviazioni (v1.36.0; anche in Save Res).
     if (m1.list) addRow(o, "\xEE\x80\x81" "1", m1.mean, VInMean1);
     if (m2.list) addRow(o, "\xEE\x80\x81" "2", m2.mean, VInMean2);
+    addRow(o, "sx1", m1.sd, VInSx1); addRow(o, "sx2", m2.sd, VInSx2);
     addRow(o, "n1", m1.n, VInN1); addRow(o, "n2", m2.n, VInN2);
     o.curve = Curve::F; o.df1 = d1; o.df2 = d2; o.stat = F; o.tail = tail;
     return o;
@@ -1050,7 +1065,7 @@ BoxModel boxModel(const std::vector<double>& x, const std::vector<double>* freq,
     return b;
 }
 void normalProbability(const std::vector<double>& x, const std::vector<double>* freq, std::vector<double>& xs, std::vector<double>& zs) {
-    const Weighted w = weighted(x, freq);
+    const Weighted w = weighted(x, freq, true);
     need(w.n <= 20000, "Argument ERROR: NPPlot con al piu' 20000 dati (frequenze comprese)");
     xs.clear(); zs.clear();
     const double n = w.n;
@@ -1112,13 +1127,34 @@ void fitVars(const Fit& f, std::vector<std::pair<std::uint8_t, double>>& out) {
 bool StatGraph::operator==(const StatGraph& o) const noexcept {
     return type == o.type && xList == o.xList && yList == o.yList && freq == o.freq && mark == o.mark && color == o.color && colorLink == o.colorLink &&
            on == o.on && outliers == o.outliers && pieData == o.pieData && pieDisplay == o.pieDisplay && pieStore == o.pieStore && bar == o.bar &&
-           stick == o.stick && hStart == o.hStart && hWidth == o.hWidth && hSet == o.hSet;
+           stick == o.stick && hStart == o.hStart && hWidth == o.hWidth && hSet == o.hSet && parts == o.parts;
 }
+GraphColors graphColors(std::uint8_t color) noexcept {
+    GraphColors p;
+    const std::uint8_t c = color < kPaletteColors ? color : 0;
+    p.hist = p.box = {c, 1, c};
+    p.whisker = p.outlier = c;
+    for (std::size_t k = 0; k < 3; ++k) {
+        const std::uint8_t b = k == 0 ? c : static_cast<std::uint8_t>((c + k) % 6);
+        p.bar[k] = {b, 0, b};
+    }
+    return p;
+}
+int colorLinkChoices(GraphType t) noexcept {
+    switch (t) {
+    case GraphType::Scatter: case GraphType::XYLine: return 3;
+    case GraphType::Hist: case GraphType::Broken: return 2;
+    case GraphType::NPPlot: case GraphType::Pie: case GraphType::Bar: return 1;
+    default: return 0;
+    }
+}
+bool autoColorAllowed(GraphType t) noexcept { return t == GraphType::Scatter || t == GraphType::XYLine || t == GraphType::NPPlot || t == GraphType::Broken; }
 StatGraph defaultGraph(std::size_t index) noexcept {
     StatGraph g;
     g.on = index == 0;
     static const std::uint8_t colors[] = {0, 1, 3};             // Blue, Red, Green
     g.color = colors[index < 3 ? index : 0];
+    g.parts = graphColors(g.color);
     return g;
 }
 const char* paletteName(std::uint8_t c) noexcept {
@@ -1138,9 +1174,17 @@ bool PlusState::operator==(const PlusState& o) const noexcept {
            residList == o.residList && quartiles == o.quartiles && listColor == o.listColor && listFormula == o.listFormula && results == o.results && valid == o.valid;
 }
 void reset(PlusState& s) { s = PlusState{}; }
+std::uint8_t sectionVersion(const PlusState& s) noexcept {
+    for (const StatGraph& g : s.graphs) {
+        const bool points = g.type == GraphType::Scatter || g.type == GraphType::XYLine;
+        if (g.color >= kPaletteColors || (g.colorLink && (!points || g.colorLink >= 3)) || !(g.parts == graphColors(g.color))) return 2;
+    }
+    return 1;
+}
 void encode(const PlusState& s, std::vector<std::uint8_t>& out) {
     codec::Writer w{out};
-    w.u8(1);
+    const std::uint8_t version = sectionVersion(s);
+    w.u8(version);
     for (const StatGraph& g : s.graphs) {
         w.u8(static_cast<std::uint8_t>(g.type)); w.u8(g.xList); w.u8(g.yList); w.u8(g.freq); w.u8(g.mark); w.u8(g.color); w.u8(g.colorLink);
         w.u8(static_cast<std::uint8_t>((g.on ? 1 : 0) | (g.outliers ? 2 : 0) | (g.hSet ? 4 : 0)));
@@ -1155,10 +1199,13 @@ void encode(const PlusState& s, std::vector<std::uint8_t>& out) {
     std::uint16_t count = 0; for (std::uint8_t v : s.valid) if (v) ++count;
     w.u16(count);
     for (std::size_t i = 0; i < ResultVarCount; ++i) if (s.valid[i]) { w.u8(static_cast<std::uint8_t>(i)); w.f64(s.results[i]); }
+    if (version < 2) return;
+    for (const StatGraph& g : s.graphs) writeParts(w, g.parts);
 }
 bool decode(PlusState& out, const std::uint8_t* data, std::size_t size) {
     codec::Reader r{data, size};
-    if (r.u8() != 1) return false;
+    const std::uint8_t version = r.u8();
+    if (version != 1 && version != 2) return false;
     PlusState s;
     auto list = [](std::uint8_t v) { return v < 26; };
     auto optList = [](std::uint8_t v) { return v <= 26; };
@@ -1169,11 +1216,14 @@ bool decode(PlusState& out, const std::uint8_t* data, std::size_t size) {
         g.pieData = r.u8(); g.pieDisplay = r.u8(); g.pieStore = r.u8(); for (std::uint8_t& b : g.bar) b = r.u8(); g.stick = r.u8();
         g.hStart = r.f64(); g.hWidth = r.f64();
         if (!r.ok || type >= static_cast<std::uint8_t>(GraphType::Count) || !list(g.xList) || !list(g.yList) || !optList(g.freq) || g.mark >= 4 ||
-            g.color >= kPaletteColors || g.colorLink >= 3 || (flags & ~7u) != 0 || !list(g.pieData) || g.pieDisplay >= 3 || !optList(g.pieStore) ||
+            g.color > (version >= 2 ? kAutoColor : kPaletteColors - 1) || g.colorLink > (version >= 2 ? 3 : 2) || (flags & ~7u) != 0 || !list(g.pieData) || g.pieDisplay >= 3 || !optList(g.pieStore) ||
             !optList(g.bar[0]) || !optList(g.bar[1]) || !optList(g.bar[2]) || g.stick >= 2 || !std::isfinite(g.hStart) || !std::isfinite(g.hWidth) || !(g.hWidth > 0))
             return false;
         g.type = static_cast<GraphType>(type);
         g.on = flags & 1; g.outliers = flags & 2; g.hSet = flags & 4;
+        g.parts = graphColors(g.color);
+        // Fino alla v1.35.0 Color Link valeva solo per Scatter e xyLine: negli altri tipi era un resto.
+        if (version == 1 && g.type != GraphType::Scatter && g.type != GraphType::XYLine) g.colorLink = 0;
     }
     s.var1X = r.u8(); s.var1Freq = r.u8(); s.var2Freq = r.u8();
     const std::uint8_t wind = r.u8();
@@ -1196,6 +1246,8 @@ bool decode(PlusState& out, const std::uint8_t* data, std::size_t size) {
         if (!r.ok || id >= ResultVarCount || s.valid[id] || !std::isfinite(v)) return false;
         s.results[id] = v; s.valid[id] = 1;
     }
+    if (version >= 2)
+        for (StatGraph& g : s.graphs) if (!readParts(r, g.parts)) return false;
     if (!r.end()) return false;
     out = std::move(s);
     return true;

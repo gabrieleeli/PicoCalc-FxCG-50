@@ -235,12 +235,14 @@ bool readSheet(Reader& in, Sheet& out) {
     return true;
 }
 void writeStat(Writer& w, const StatSetup& s) {
+    const bool parts = writtenVersion(s) >= 3;
     for (std::size_t i = 0; i < 3; ++i) {
         const stats::StatGraph& g = s.graphs[i];
         w.u8(static_cast<std::uint8_t>(g.type)); w.u8(g.mark); w.u8(g.color); w.u8(g.colorLink);
         w.u8(static_cast<std::uint8_t>((g.on ? 1 : 0) | (g.outliers ? 2 : 0) | (g.hSet ? 4 : 0)));
         w.u8(g.pieDisplay); w.u8(g.pieStore); w.u8(g.stick);
         w.f64(g.hStart); w.f64(g.hWidth);
+        if (parts) stats::writeParts(w, g.parts);
         const GraphRanges& r = s.ranges[i];
         for (const std::string* t : {&r.x, &r.y, &r.freq, &r.category, &r.data[0], &r.data[1], &r.data[2]}) w.str(*t);
     }
@@ -251,7 +253,7 @@ bool readRange(Reader& in, std::string& out) {
     out = in.str(16);
     return in.ok && (out.empty() || parseBlock(out, b));
 }
-bool readStat(Reader& in, StatSetup& out) {
+bool readStat(Reader& in, StatSetup& out, bool parts) {
     StatSetup s;
     for (std::size_t i = 0; i < 3; ++i) {
         stats::StatGraph& g = s.graphs[i];
@@ -260,10 +262,12 @@ bool readStat(Reader& in, StatSetup& out) {
         const std::uint8_t flags = in.u8();
         g.pieDisplay = in.u8(); g.pieStore = in.u8(); g.stick = in.u8();
         g.hStart = in.f64(); g.hWidth = in.f64();
-        if (!in.ok || type >= static_cast<std::uint8_t>(stats::GraphType::Count) || g.mark > 3 || g.color >= stats::kPaletteColors || g.colorLink > 3 ||
+        if (!in.ok || type >= static_cast<std::uint8_t>(stats::GraphType::Count) || g.mark > 3 || g.color > (parts ? stats::kAutoColor : stats::kPaletteColors - 1) || g.colorLink > 3 ||
             flags > 7 || g.pieDisplay > 2 || g.pieStore > 26 || g.stick > 1 || !finiteValue(g.hStart) || !finiteValue(g.hWidth) || !(g.hWidth > 0)) return false;
         g.type = static_cast<stats::GraphType>(type);
         g.on = (flags & 1) != 0; g.outliers = (flags & 2) != 0; g.hSet = (flags & 4) != 0;
+        g.parts = stats::graphColors(g.color);
+        if (parts && !stats::readParts(in, g.parts)) return false;
         GraphRanges& r = s.ranges[i];
         for (std::string* t : {&r.x, &r.y, &r.freq, &r.category, &r.data[0], &r.data[1], &r.data[2]}) if (!readRange(in, *t)) return false;
     }
@@ -328,11 +332,15 @@ bool State::operator==(const State& o) const {
            showFormula == o.showFormula && moveRight == o.moveRight && stat == o.stat && unsaved == o.unsaved && synced == o.synced &&
            fileCrc == o.fileCrc && detached == o.detached;
 }
+std::uint8_t writtenVersion(const StatSetup& s) noexcept {
+    for (const stats::StatGraph& g : s.graphs) if (g.color >= stats::kPaletteColors || !(g.parts == stats::graphColors(g.color))) return 3;
+    return 2;
+}
 void reset(State& s) { s = State{}; }
 void encode(const State& s, std::vector<std::uint8_t>& out) {
     mem::PlacementScope heavy(mem::Policy::PREFER_PSRAM);
     Writer w{out};
-    w.u8(2);
+    w.u8(writtenVersion(s.stat));
     // Q12: un foglio oltre RecordBytes gia' scritto sulla scheda sta nel record solo per nome.
     const bool detached = s.detached || (s.sheet.bytes() > RecordBytes && s.synced && !s.unsaved);
     w.u8(static_cast<std::uint8_t>((detached ? StateDetached : 0) | (s.unsaved ? StateUnsaved : 0) | (s.synced ? StateSynced : 0) |
@@ -350,7 +358,7 @@ bool decode(State& s, std::uint16_t version, const std::uint8_t* data, std::size
     mem::PlacementScope heavy(mem::Policy::PREFER_PSRAM);
     Reader in{data, size};
     const std::uint8_t v = in.u8();
-    if (!in.ok || v < 1 || v > 2 || (version != 0 && v > version)) return false;
+    if (!in.ok || v < 1 || v > SectionVersion || (version != 0 && v > version)) return false;
     State t;
     if (v == 1) {
         if (!readSheetV1(in, t.sheet)) return false;
@@ -370,7 +378,7 @@ bool decode(State& s, std::uint16_t version, const std::uint8_t* data, std::size
         t.left = in.u8(); t.top = in.u16();
         t.file = in.str(64);
         t.fileCrc = in.u32();
-        if (!in.ok || !readStat(in, t.stat) || !readSheet(in, t.sheet)) return false;
+        if (!in.ok || !readStat(in, t.stat, v >= 3) || !readSheet(in, t.sheet)) return false;
         if (t.detached && (t.file.empty() || !t.sheet.empty())) return false;
     }
     if (!in.end() || !t.cursor.valid() || t.left >= Columns || t.top < 1 || t.top > Rows || !cleanText(t.file, false)) return false;
@@ -382,7 +390,7 @@ std::vector<std::uint8_t> encodeFile(const Sheet& sheet, const StatSetup& stat) 
     std::vector<std::uint8_t> out;
     out.reserve(sheet.bytes() + 256);
     Writer w{out};
-    w.u8(2);
+    w.u8(writtenVersion(stat));
     writeSheet(w, sheet);
     writeStat(w, stat);
     return out;
@@ -393,8 +401,8 @@ bool decodeFile(const std::uint8_t* data, std::size_t size, Sheet& out, StatSetu
     const std::uint8_t v = in.u8();
     Sheet s;
     StatSetup t;
-    if (!in.ok || v < 1 || v > 2) return false;
-    if (v == 1 ? !readSheetV1(in, s) : !(readSheet(in, s) && readStat(in, t))) return false;
+    if (!in.ok || v < 1 || v > SectionVersion) return false;
+    if (v == 1 ? !readSheetV1(in, s) : !(readSheet(in, s) && readStat(in, t, v >= 3))) return false;
     if (!in.end()) return false;
     // Il limite delle celle vale per i file; un file gia' oltre i byte si apre lo stesso (Q12).
     if (s.size() > limitsNow().cells) throw MathError("Memory ERROR: foglio troppo grande per la memoria");

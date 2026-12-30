@@ -91,7 +91,16 @@ MenuList optnSub(Context& ctx, const std::string& name) {
         {"\xCE\xA3(", "tpl:sum"}, {"\xCE\xA0(", "tpl:prod"}, {"log\xE2\x82\x90" "b", "tpl:logab"}, {"Int\xC3\xB7", "sym:Int\xC3\xB7"},
         {"Rmdr", "sym:Rmdr"}, {"\xE2\x96\xB6Simp", "sym:\xE2\x96\xB6Simp"}});
     if (name == "STAT") return fnItems({{"\xEE\x80\x80(", "fn:x_hat"}, {"\xC5\xB7(", "fn:y_hat"}, {"DIST  \xE2\x96\xB6", "sub:DIST"},
+#if FXAI_SERVICE_STATFULL
+        {"StdDev(  (s)", "fn:s_dev"}, {"StdDev_\xCF\x83(", "fn:s_dev_p"}, {"Variance(  (s\xC2\xB2)", "fn:stat_var"}, {"Variance_\xCF\x83\xC2\xB2(", "fn:stat_var_p"},
+        {"TEST  \xE2\x96\xB6", "sub:TEST"}});
+    if (name == "TEST") return fnItems({{"OneSampleZTest", "sketch:OneSampleZTest "}, {"TwoSampleZTest", "sketch:TwoSampleZTest "}, {"OnePropZTest", "sketch:OnePropZTest "},
+        {"TwoPropZTest", "sketch:TwoPropZTest "}, {"OneSampleTTest", "sketch:OneSampleTTest "}, {"TwoSampleTTest", "sketch:TwoSampleTTest "},
+        {"LinRegTTest", "sketch:LinRegTTest "}, {"ChiGOFTest", "sketch:ChiGOFTest "}, {"ChiTest", "sketch:ChiTest "}, {"TwoSampleFTest", "sketch:TwoSampleFTest "},
+        {"OneWayANOVA", "sketch:OneWayANOVA "}, {"TwoWayANOVA", "sketch:TwoWayANOVA "}, {"\"<\"", "txt:\"<\""}, {"\"\xE2\x89\xA0\"", "txt:\"\xE2\x89\xA0\""}, {"\">\"", "txt:\">\""}});
+#else
         {"S-Dev(", "fn:s_dev"}, {"Var(", "fn:stat_var"}});
+#endif
     if (name == "DIST") return fnItems({{"NormPD(", "fn:norm_pd"}, {"NormCD(", "fn:norm_cd"}, {"InvNormCD(", "fn:invnorm_cd"},
         {"tPD(", "fn:t_pd"}, {"tCD(", "fn:t_cd"}, {"InvTCD(", "fn:invt_cd"}, {"ChiPD(", "fn:chi_pd"}, {"ChiCD(", "fn:chi_cd"},
         {"InvChiCD(", "fn:invchi_cd"}, {"FPD(", "fn:f_pd"}, {"FCD(", "fn:f_cd"}, {"InvFCD(", "fn:invf_cd"}, {"BinomialPD(", "fn:binomial_pd"},
@@ -862,6 +871,31 @@ void RunMatrixApp::key(Context& ctx, const KeyEvent& ev) {
     }
 }
 
+namespace {
+// Impronta (FNV-1a) di tutto cio' che decide l'aspetto di una riga della cronologia (R-05).
+struct Print {
+    std::uint32_t h{2166136261u};
+    void bytes(const void* p, std::size_t n) {
+        const auto* b = static_cast<const unsigned char*>(p);
+        for (std::size_t i = 0; i < n; ++i) h = (h ^ b[i]) * 16777619u;
+    }
+    void text(const std::string& t) { number(t.size()); bytes(t.data(), t.size()); }
+    template <typename T> void number(T v) { bytes(&v, sizeof v); }
+};
+std::uint32_t rowPrint(const HistoryEntry& e, const Settings& s) {
+    Print p;
+    p.text(e.expression); p.text(e.error); p.text(e.text);
+    p.number(e.displays.size());
+    for (const std::string& d : e.displays) p.text(d);
+    p.number(e.value.real()); p.number(e.value.imag());
+    for (const int v : {static_cast<int>(e.view), static_cast<int>(e.exact.valid), static_cast<int>(e.exact.decimal), static_cast<int>(e.numerical), static_cast<int>(e.flipMixed),
+                        static_cast<int>(e.base), static_cast<int>(e.simpFactor), static_cast<int>(e.command), static_cast<int>(e.engShift),
+                        static_cast<int>(s.angle), static_cast<int>(s.display.mode), static_cast<int>(s.display.digits), static_cast<int>(s.complex), static_cast<int>(s.fractionResults),
+                        static_cast<int>(s.mixedFractions), static_cast<int>(s.inputMode), static_cast<int>(s.baseMode), static_cast<int>(s.simplifyManual)}) p.number(v);
+    p.number(e.fracNum); p.number(e.fracDen); p.number(e.collection.get());
+    return p.h | 1u;                                          // mai 0: e' il valore di una riga nuova
+}
+} // namespace
 void RunMatrixApp::draw(Context& ctx, gfx::Canvas& c) {
     syncInputMode(ctx);
     if (matrices_.isOpen()) { matrices_.draw(ctx, c); return; }
@@ -891,29 +925,42 @@ void RunMatrixApp::draw(Context& ctx, gfx::Canvas& c) {
     // then the input line (absent while an entry is edited in place).
     struct Block { int h; int entry; bool result; bool live; };
     std::vector<Block> blocks;
-    std::vector<ast::NodePtr> exprTrees(hist.size()), resultTrees(hist.size());
-    for (std::size_t i = 0; i < hist.size(); ++i) {
-        const bool live = editIndex_ == static_cast<int>(i);
-        if (!live) {
-            // Math: l'espressione disegnata in 2D; Line: su una riga, come digitata.
-            NaturalEditor tmp;
-            tmp.setLinear(lineMode);
-            try { tmp.setExpression(lineMode ? NaturalEditor::toLinearText(hist[i].expression) : hist[i].expression); } catch (...) { tmp.clear(); tmp.insertText("?"); }
-            exprTrees[i] = tmp.copyTree();
-        }
-        resultTrees[i] = lineMode ? textRow(resultText(hist[i], s, true)) : resultTree(hist[i], s);
+    auto exprTreeOf = [&](const HistoryEntry& h) {
+        // Math: l'espressione disegnata in 2D; Line: su una riga, come digitata.
+        NaturalEditor tmp;
+        tmp.setLinear(lineMode);
+        try { tmp.setExpression(lineMode ? NaturalEditor::toLinearText(h.expression) : h.expression); } catch (...) { tmp.clear(); tmp.insertText("?"); }
+        return tmp.copyTree();
+    };
+    auto resultTreeOf = [&](const HistoryEntry& h) {
+        ast::NodePtr tree = lineMode ? textRow(resultText(h, s, true)) : resultTree(h, s);
         // Risultati intermedi di ◢ (v1.12.0): prima del risultato finale, come "- Disp -" della fx-CG50.
-        if (!hist[i].displays.empty() && hist[i].error.empty()) {
+        if (!h.displays.empty() && h.error.empty()) {
             auto combined = ast::make(ast::Kind::Row);
-            for (const std::string& d : hist[i].displays) {
+            for (const std::string& d : h.displays) {
                 combined->children.push_back(ast::make(ast::Kind::Token, d));
                 combined->children.push_back(ast::make(ast::Kind::Token, "  \xE2\x97\xA2  "));
             }
-            for (const auto& ch : resultTrees[i]->children) combined->children.push_back(ch);
-            resultTrees[i] = combined;
+            for (const auto& ch : tree->children) combined->children.push_back(ch);
+            tree = combined;
         }
-        blocks.push_back({live ? editorH : math::measure(*exprTrees[i]).height + 4, static_cast<int>(i), false, live});
-        blocks.push_back({math::measure(*resultTrees[i]).height + 6, static_cast<int>(i), true, false});
+        return tree;
+    };
+    // v1.36.0 (R-05): a ogni tasto si rileggeva e si misurava tutta la cronologia (200 righe). Si
+    // tengono le altezze, con un'impronta di cio' da cui dipendono, e si costruiscono solo le righe
+    // che si vedono.
+    rowHeights_.resize(hist.size());
+    for (std::size_t i = 0; i < hist.size(); ++i) {
+        const bool live = editIndex_ == static_cast<int>(i);
+        RowHeights& r = rowHeights_[i];
+        const std::uint32_t print = rowPrint(hist[i], s);
+        if (r.print != print) {
+            r.expression = math::measure(*exprTreeOf(hist[i])).height;
+            r.result = math::measure(*resultTreeOf(hist[i])).height;
+            r.print = print;
+        }
+        blocks.push_back({live ? editorH : r.expression + 4, static_cast<int>(i), false, live});
+        blocks.push_back({r.result + 6, static_cast<int>(i), true, false});
     }
     if (editIndex_ < 0) blocks.push_back({editorH, -1, false, true});
     // Scroll so that the active block (input, edited or browsed entry) is visible.
@@ -953,10 +1000,11 @@ void RunMatrixApp::draw(Context& ctx, gfx::Canvas& c) {
             }
         } else if (y + b.h >= top && y < bottom) {
             c.setClip({0, top, ui::ScreenW, bottom - top});
-            const auto& tree = b.result ? *resultTrees[static_cast<std::size_t>(b.entry)] : *exprTrees[static_cast<std::size_t>(b.entry)];
+            const HistoryEntry& h = hist[static_cast<std::size_t>(b.entry)];
+            const ast::NodePtr node = b.result ? resultTreeOf(h) : exprTreeOf(h);
+            const auto& tree = *node;
             const math::Size sz = math::measure(tree);
             if (sel && !b.result) c.rect(0, y, ui::ScreenW, b.h, Select, true);
-            const HistoryEntry& h = hist[static_cast<std::size_t>(b.entry)];
             const bool failed = b.result && !h.error.empty() && h.error[0] != '=';
             // Risultato piu' largo della riga (v1.11.0): allineato a sinistra e scorrevole
             // con ←/→ quando la riga e' selezionata; ◀ ▶ indicano le parti nascoste.

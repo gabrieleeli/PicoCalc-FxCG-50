@@ -40,6 +40,7 @@ enum Act : int {
     ActCopy, ActDraw, ActTrace, ActVWin, ActCalcRun,
     ActGph1, ActGph2, ActGph3, ActDefG,
     ActOn, ActOff,
+    ActYcal, ActStatValue, ActPValue, ActMat, ActShowMat,
 #if FXAI_MODE_SPREADSHEET
     ActCell, ActOne, ActColon,
 #endif
@@ -120,13 +121,27 @@ const FKeyPage kGraphCalcPages[] = {
     {{{"Sin", reg(Reg::Sin)}, {"Lgst", reg(Reg::Logistic)}, {}, {}, {}, {}}}};
 const FKeyMenu kGraphCalcMenu{kGraphCalcPages, 3, nullptr};
 const FKeyPage kPlotPage{{{"CALC", -1, &kGraphCalcMenu}, {"TRACE", ActTrace}, {"V-WIN", ActVWin}, {}, {}, {}}};
-const FKeyMenu kPlotMenu{&kPlotPage, 1, nullptr};
+// v1.36.0 (6-26): SHIFT F5 G-SOLVE > Y-CAL sul grafico di una regressione.
+const FKeyPage kYcalPage{{{"Y-CAL", ActYcal}, {}, {}, {}, {}, {}}};
+const FKeyMenu kYcalMenu{&kYcalPage, 1, nullptr};
+const FKeyPage kPlotShift{{{"TRACE", ActTrace}, {}, {"V-WIN", ActVWin}, {}, {"G-SOLVE", -1, &kYcalMenu}, {}}};
+const FKeyMenu kPlotMenu{&kPlotPage, 1, &kPlotShift};
 const FKeyPage kRegResultPage{{{}, {}, {}, {}, {"COPY", ActCopy}, {"DRAW", ActDraw}}};
 const FKeyMenu kRegResultMenu{&kRegResultPage, 1, nullptr};
 const FKeyPage kDrawPage{{{}, {}, {}, {}, {}, {"DRAW", ActDraw}}};
 const FKeyMenu kDrawMenu{&kDrawPage, 1, nullptr};
 const FKeyPage kEmptyPage{{{}, {}, {}, {}, {}, {}}};
 const FKeyMenu kEmptyMenu{&kEmptyPage, 1, nullptr};
+// v1.36.0: risultato del test chi^2 a due vie (6-42) e grafici dei test (6-34, 6-37, 6-40, 6-43, 6-45).
+const FKeyPage kMatDrawPage{{{"\xE2\x96\xB6MAT", ActShowMat}, {}, {}, {}, {}, {"DRAW", ActDraw}}};
+const FKeyMenu kMatDrawMenu{&kMatDrawPage, 1, nullptr};
+const FKeyPage kTestGraphPages[] = {{{{"Z", ActStatValue}, {"P", ActPValue}, {}, {}, {}, {}}}, {{{"T", ActStatValue}, {"P", ActPValue}, {}, {}, {}, {}}},
+                                    {{{"CHI", ActStatValue}, {"P", ActPValue}, {}, {}, {}, {}}}, {{{"F", ActStatValue}, {"P", ActPValue}, {}, {}, {}, {}}}};
+const FKeyMenu kTestGraphMenus[] = {{&kTestGraphPages[0], 1, nullptr}, {&kTestGraphPages[1], 1, nullptr}, {&kTestGraphPages[2], 1, nullptr}, {&kTestGraphPages[3], 1, nullptr}};
+const FKeyPage kInteractionPage{{{"TRACE", ActTrace}, {}, {}, {}, {}, {}}};
+const FKeyMenu kInteractionMenu{&kInteractionPage, 1, &kInteractionPage};
+const FKeyPage kMatFormPage{{{"CALC", ActCalcRun}, {"\xE2\x96\xB6MAT", ActShowMat}, {}, {}, {}, {"DRAW", ActDraw}}};
+const FKeyMenu kMatFormMenu{&kMatFormPage, 1, nullptr};
 const FKeyPage kFormPage{{{"CALC", ActCalcRun}, {}, {}, {}, {}, {"DRAW", ActDraw}}};
 // v1.32.0 (6-52): grafico di una P.D, SHIFT F5 G-SOLVE > P-CAL.
 const FKeyPage kPcalPage{{{"P-CAL", ActPcal}, {}, {}, {}, {}, {}}};
@@ -228,6 +243,16 @@ struct StatisticsApp::View {
     stats::AnovaTable anova;
     dist::GraphModel distGraph;
     bool distPd{false};                                    // v1.32.0: grafico di una P.D (P-CAL)
+    std::vector<double> testPoints;                        // v1.36.0: punti di F1 sul grafico di un test (due code: due)
+    std::size_t testPoint{0};
+    int testShow{0};                                       // 0 niente, 1 statistica, 2 p
+    std::uint8_t testColor{0};                             // GphColor
+    int traceA{-1}, traceB{0};                             // TRACE del grafico d'interazione
+    MatrixEditorView matrix;                               // ▶MAT del test chi^2 a due vie
+    // Y-CAL (6-26): 0 no, 1 scelta del grafico, 2 valori mostrati
+    int ycal{0};
+    std::size_t ycalPlot{0};
+    double ycalX{0}, ycalY{0};
     dist::InverseCheck warning;                            // v1.32.0: WARNING delle inverse discrete (6-60)
     std::vector<std::string> graphLines;
     // grafici
@@ -281,20 +306,30 @@ void goBack(View& v) {
     if (v.screen == Screen::Lists) v.back.clear();
     barFor(v);
 }
+// CALC e DRAW di un modulo: senza DRAW dove non c'e' un grafico (6-40, 6-44, 6-47, 6-58).
+const FKeyMenu* formBar(int kind) {
+    if (kind >= ActDistBase) return dist::continuous(dist::kindAt(static_cast<std::size_t>(kind - ActDistBase)).family) ? &kFormMenu : &kFormCalcMenu;
+    if (kind == TChi2W) return &kMatFormMenu;
+    return kind == TTReg || kind >= IZ1S ? &kFormCalcMenu : &kFormMenu;
+}
 void barFor(View& v) {
     switch (v.screen) {
     case Screen::Lists: v.shell.fkeys.set(&kListMenu); break;
     case Screen::Graph: v.shell.fkeys.set(&kPlotMenu); break;
     case Screen::Results:
         if (v.kind == View::Kind::Reg) v.shell.fkeys.set(&kRegResultMenu);
+        else if (v.kind == View::Kind::Outcome && v.formKind == TChi2W) v.shell.fkeys.set(&kMatDrawMenu);
         else if ((v.kind == View::Kind::Outcome && v.outcome.curve != stats::Curve::None) || (v.kind == View::Kind::Dist && v.distGraph.available) ||
                  (v.kind == View::Kind::Anova && v.anova.twoWay)) v.shell.fkeys.set(&kDrawMenu);
         else v.shell.fkeys.set(&kEmptyMenu);
         break;
-    case Screen::Form: v.shell.fkeys.set(&kFormMenu); break;
+    case Screen::Form: v.shell.fkeys.set(formBar(v.formKind)); break;
     case Screen::Set: v.shell.fkeys.set(&kSetMenu); break;
     case Screen::Select: v.shell.fkeys.set(&kSelectMenu); break;
-    case Screen::DistGraph: v.shell.fkeys.set(v.distPd ? &kDistGraphMenu : &kEmptyMenu); break;
+    case Screen::DistGraph:
+        v.shell.fkeys.set(v.distPd ? &kDistGraphMenu : v.kind == View::Kind::Outcome && v.outcome.curve != stats::Curve::None ? &kTestGraphMenus[static_cast<int>(v.outcome.curve) - 1] : &kEmptyMenu);
+        break;
+    case Screen::Interaction: v.shell.fkeys.set(&kInteractionMenu); break;
     default: v.shell.fkeys.set(&kEmptyMenu); break;
     }
 }
@@ -445,7 +480,7 @@ void sortLists(Context& ctx, const std::vector<int>& lists, bool desc) {
     ctx.markDirty();
     recalcFormulas(ctx, false);
 }
-enum AskTag : int { AskSortCount = 1, AskSortList, AskJumpRow, AskFormula, AskPcal };
+enum AskTag : int { AskSortCount = 1, AskSortList, AskJumpRow, AskFormula, AskPcal, AskYcal };
 void askSortNext(View& v) {
     const std::size_t k = v.sortLists.size();
     const std::string q = v.sortCount == 1 ? "Select List  List No:" : std::string("Select ") + kOrdinals[k] + " List  List No:";
@@ -577,6 +612,7 @@ void buildForm(View& v) {
     auto lst = [&](const char* label, int def) { f.push_back(choiceField(label, listNames(nullptr), def)); };
     auto frq = [&](const char* label) { f.push_back(choiceField(label, listNames("1"), 0)); };
     auto save = [&]() { f.push_back(choiceField("Save Res", listNames("None"), 0)); };
+    auto color = [&]() { f.push_back(choiceField("GphColor", distColors(), 0)); };                       // 6-34
     auto data = [&](int def) { const int c = rememberedChoice(v, "Data", def); f.push_back(choiceField("Data", {"List", "Variable"}, c)); return c == 0; };
     if (isDistForm(k)) {
         const dist::Kind dk = distKindOf(k);
@@ -596,31 +632,34 @@ void buildForm(View& v) {
     } else {
         switch (k) {
         case TZ1S: { const bool l = data(0); f.push_back(tailField("\xCE\xBC", "", "\xCE\xBC" "0", 0)); num("\xCE\xBC" "0", "0"); num("\xCF\x83", "1");
-                     if (l) { lst("List", 0); frq("Freq"); } else { num("\xEE\x80\x81", "0"); num("n", "10"); } save(); break; }
+                     if (l) { lst("List", 0); frq("Freq"); } else { num("\xEE\x80\x81", "0"); num("n", "10"); } save(); color(); break; }
         case TZ2S: { const bool l = data(0); f.push_back(tailField("\xCE\xBC" "1", "", "\xCE\xBC" "2", 0)); num("\xCF\x83" "1", "1"); num("\xCF\x83" "2", "1");
                      if (l) { lst("List(1)", 0); lst("List(2)", 1); frq("Freq(1)"); frq("Freq(2)"); }
                      else { num("\xEE\x80\x81" "1", "0"); num("n1", "10"); num("\xEE\x80\x81" "2", "0"); num("n2", "10"); }
-                     save(); break; }
-        case TZ1P: f.push_back(tailField("Prop", "", "p0", 0)); num("p0", "0.5"); num("x", "5"); num("n", "10"); save(); break;
-        case TZ2P: f.push_back(tailField("p1", "", "p2", 0)); num("x1", "5"); num("n1", "10"); num("x2", "5"); num("n2", "10"); save(); break;
+                     save(); color(); break; }
+        case TZ1P: f.push_back(tailField("Prop", "", "p0", 0)); num("p0", "0.5"); num("x", "5"); num("n", "10"); save(); color(); break;
+        case TZ2P: f.push_back(tailField("p1", "", "p2", 0)); num("x1", "5"); num("n1", "10"); num("x2", "5"); num("n2", "10"); save(); color(); break;
         case TT1S: { const bool l = data(0); f.push_back(tailField("\xCE\xBC", "", "\xCE\xBC" "0", 0)); num("\xCE\xBC" "0", "0");
-                     if (l) { lst("List", 0); frq("Freq"); } else { num("\xEE\x80\x81", "0"); num("sx", "1"); num("n", "10"); } save(); break; }
+                     if (l) { lst("List", 0); frq("Freq"); } else { num("\xEE\x80\x81", "0"); num("sx", "1"); num("n", "10"); } save(); color(); break; }
         case TT2S: case IT2S: {
             const bool l = data(0);
             if (k == TT2S) f.push_back(tailField("\xCE\xBC" "1", "", "\xCE\xBC" "2", 0)); else num("C-Level", "0.95");
             if (l) { lst("List(1)", 0); lst("List(2)", 1); frq("Freq(1)"); frq("Freq(2)"); }
             else { num("\xEE\x80\x81" "1", "0"); num("sx1", "1"); num("n1", "10"); num("\xEE\x80\x81" "2", "0"); num("sx2", "1"); num("n2", "10"); }
-            f.push_back(choiceField("Pooled", {"Off", "On"}, 0)); save(); break;
+            f.push_back(choiceField("Pooled", {"Off", "On"}, 0)); save(); if (k == TT2S) color(); break;
         }
         case TTReg: lst("XList", 0); lst("YList", 1); frq("Freq"); f.push_back(tailField("\xCE\xB2 & \xCF\x81", "", "0", 0)); save(); break;
-        case TChiGof: lst("Observed", 0); lst("Expected", 1); num("df", "1"); f.push_back(choiceField("CNTRB", listNames("None"), 3)); save(); break;
-        case TChi2W: f.push_back(choiceField("Observed", matNames(), 0)); f.push_back(choiceField("Expected", matNames(), 1)); save(); break;
+        case TChiGof: lst("Observed", 0); lst("Expected", 1); num("df", "1"); f.push_back(choiceField("CNTRB", listNames("None"), 3)); save(); color(); break;
+        case TChi2W: f.push_back(choiceField("Observed", matNames(), 0)); f.push_back(choiceField("Expected", matNames(), 1)); save(); color(); break;
         case TF2S: { const bool l = data(0); f.push_back(tailField("\xCF\x83" "1", "", "\xCF\x83" "2", 0));
                      if (l) { lst("List(1)", 0); lst("List(2)", 1); frq("Freq(1)"); frq("Freq(2)"); }
                      else { num("sx1", "1"); num("n1", "10"); num("sx2", "1"); num("n2", "10"); }
-                     save(); break; }
+                     save(); color(); break; }
         case TAnova: { const int many = rememberedChoice(v, "How Many", 0); f.push_back(choiceField("How Many", {"1", "2"}, many));
-                       lst("Factor A", 0); if (many == 1) lst("Factor B", 1); lst("Dependent", many == 1 ? 2 : 1); save(); break; }
+                       lst("Factor A", 0); if (many == 1) lst("Factor B", 1); lst("Dependent", many == 1 ? 2 : 1);
+                       { auto first = listNames("None"); first.resize(23); f.push_back(choiceField("Save Res", first, 0)); }   // List 1-22 (6-43)
+                       if (many == 1) color();
+                       break; }
         case IZ1S: { const bool l = data(0); num("C-Level", "0.95"); num("\xCF\x83", "1");
                      if (l) { lst("List", 0); frq("Freq"); } else { num("\xEE\x80\x81", "0"); num("n", "10"); } save(); break; }
         case IZ2S: { const bool l = data(0); num("C-Level", "0.95"); num("\xCF\x83" "1", "1"); num("\xCF\x83" "2", "1");
@@ -641,21 +680,22 @@ void buildForm(View& v) {
     v.builtData = fieldIndex(v.form, "Data") >= 0 ? choiceOf(v.form, "Data") : -1;
     v.builtMany = fieldIndex(v.form, "How Many") >= 0 ? choiceOf(v.form, "How Many") : -1;
 }
+// ANOVA: DRAW solo con due fattori (6-44).
+void formBarFor(View& v) { v.shell.fkeys.set(v.formKind == TAnova && v.builtMany != 1 ? &kFormCalcMenu : formBar(v.formKind)); }
 void openForm(View& v, int kind) {
     if (v.formKind >= 0 && !v.form.fields.empty()) remember(v);
     v.formKind = kind;
     v.form.selected = 0;
     buildForm(v);
     go(v, Screen::Form);
-    v.shell.fkeys.set(isDistForm(kind) && !dist::continuous(distKindOf(kind).family) ? &kFormCalcMenu
-                      : (kind == TAnova || kind == TTReg || kind >= IZ1S) && !isDistForm(kind) ? &kFormCalcMenu : &kFormMenu);
+    formBarFor(v);
 }
 // Il cambio di Data o di How Many ricostruisce il modulo (campi diversi).
 void formChanged(View& v) {
     remember(v);
     const int data = fieldIndex(v.form, "Data") >= 0 ? choiceOf(v.form, "Data") : -1;
     const int many = fieldIndex(v.form, "How Many") >= 0 ? choiceOf(v.form, "How Many") : -1;
-    if (data != v.builtData || many != v.builtMany) buildForm(v);
+    if (data != v.builtData || many != v.builtMany) { buildForm(v); formBarFor(v); }
 }
 stats::Sample sampleOf(Context& ctx, const Form& f, const std::string& sfx, bool withSd) {
     stats::Sample s;
@@ -687,6 +727,7 @@ void runTestForm(Context& ctx, View& v) {
     const Form& f = v.form;
     const int k = v.formKind;
     const int save = choiceOf(f, "Save Res");
+    v.testColor = static_cast<std::uint8_t>(choiceOf(f, "GphColor"));
     auto tail = [&](const char* label) { return tailOf(choiceOf(f, label)); };
     auto n = [&](const char* label) { return numberOf(ctx, f, label); };
     View* self = &v;
@@ -698,7 +739,17 @@ void runTestForm(Context& ctx, View& v) {
         auto* task = new stats::AnovaTask(A, B, Y);
         startTask(v, std::unique_ptr<step::Task>(task), [self, task, save](Context& c) {
             self->anova = task->table();
-            showOutcome(c, *self, task->outcome(), save);
+            showOutcome(c, *self, task->outcome(), 0);
+            if (save > 0) {                                      // una lista per colonna: df, SS, MS, F, p (6-43)
+                const stats::AnovaTable& t = self->anova;
+                std::vector<double> col[5];
+                auto row = [&](double df, double ss, double ms, double F, double p) { const double r[] = {df, ss, ms, F, p}; for (int k = 0; k < 5; ++k) col[k].push_back(r[k]); };
+                row(t.dfA, t.ssA, t.msA, t.fA, t.pA);
+                if (t.twoWay) row(t.dfB, t.ssB, t.msB, t.fB, t.pB);
+                if (t.twoWay && t.interaction) row(t.dfAB, t.ssAB, t.msAB, t.fAB, t.pAB);
+                for (int k = 0; k < 3; ++k) { const double r[] = {t.dfE, t.ssE, t.msE}; col[k].push_back(r[k]); }
+                for (int k = 0; k < 5; ++k) saveRes(c, save + k, col[k]);
+            }
             self->kind = View::Kind::Anova;
             barFor(*self);
         });
@@ -858,7 +909,6 @@ void startDraw(Context& ctx, View& v, std::vector<std::size_t> idx) {
     v.overlay = false;
     continueDraw(ctx, v);
 }
-#if FXAI_MODE_SPREADSHEET
 // Dato (indice) di ogni punto di NPPlot: i dati in ordine, ripetuti secondo le frequenze.
 std::vector<std::size_t> probabilityOrder(const statplot::Plot& p) {
     std::vector<std::size_t> order(p.x.size()), out;
@@ -874,36 +924,66 @@ std::size_t classOf(const statplot::Plot& p, std::size_t k) {
 }
 // v1.29.0: etichette e colori delle celle (Color Link di 6-3, 6-4 e 9-32): 1 = X&Y,
 // X&Freq, Category o On; 2 = OnlyX o Data; 3 = OnlyY. Colori diversi: nero (6-3).
-void linkCells(View& v, statplot::Plot& p) {
-    StatSource& src = *v.source;
-    const int g = static_cast<int>(p.index);
-    p.cells = true;
-    auto at = [&](int s, std::size_t k) { return src.ink(StatSource::slot(g, s), k); };
+// v1.36.0 (6-3, 6-4): lo stesso con le liste, che hanno il colore dell'editor (3-5).
+struct LinkSource {
+    enum Role { X, Y, Freq, Category, Data1, Data2, Data3 };
+    Workspace& ws;
+    [[maybe_unused]] View& v;
+    const statplot::Plot& p;
+    std::uint16_t operator()(int role, std::size_t k) const {
+#if FXAI_MODE_SPREADSHEET
+        if (v.source) {
+            static const int slots[] = {StatSource::X, StatSource::Y, StatSource::Freq, StatSource::Category, StatSource::Data1, StatSource::Data2, StatSource::Data3};
+            return v.source->ink(StatSource::slot(static_cast<int>(p.index), slots[role]), k);
+        }
+#endif
+        const stats::StatGraph& g = p.g;
+        const std::size_t list = role == X ? g.xList : role == Y ? g.yList : role == Freq ? g.freq - 1u : g.type == GraphType::Pie ? g.pieData : g.bar[static_cast<std::size_t>(role - Data1)] - 1u;
+#if FXAI_MODE_SPREADSHEET
+        return statplot::paletteColor(ws.listDataColor(ws.settings.listFile, list, k));
+#else
+        (void)k;
+        return statplot::paletteColor(ws.statistics.listColor[list]);
+#endif
+    }
+};
+void linkColors(Workspace& ws, View& v, statplot::Plot& p) {
+    const LinkSource at{ws, v, p};
     auto both = [](std::uint16_t a, std::uint16_t b) { return a == b ? a : static_cast<std::uint16_t>(Ink); };
     const std::uint8_t link = p.g.colorLink;
     if (p.g.type == GraphType::Pie || p.g.type == GraphType::Bar) {
         const bool pie = p.g.type == GraphType::Pie;
         std::size_t n = pie ? p.pie.size() : 0;
         for (const auto& b : p.bars) n = std::max(n, b.size());
-        for (std::size_t k = 0; k < n; ++k) {
-            std::string label = src.category(g, k);
-            if (label.empty()) label = pie ? std::string(1, static_cast<char>('A' + k % 26)) : "[" + std::to_string(k + 1) + "]";
-            p.labels.push_back(std::move(label));
+        bool category = false;                                  // con le celle: 1 Category, 2 Data; con le liste: 1 On
+#if FXAI_MODE_SPREADSHEET
+        if (v.source) {
+            p.cells = true;
+            category = link == 1;
+            for (std::size_t k = 0; k < n; ++k) {
+                std::string label = v.source->category(static_cast<int>(p.index), k);
+                if (label.empty()) label = pie ? std::string(1, static_cast<char>('A' + k % 26)) : "[" + std::to_string(k + 1) + "]";
+                p.labels.push_back(std::move(label));
+            }
         }
+#endif
         if (link == 0) return;
-        if (pie) { for (std::size_t k = 0; k < n; ++k) p.ink.push_back(at(link == 1 ? StatSource::Category : StatSource::Data1, k)); return; }
+        if (pie) { for (std::size_t k = 0; k < n; ++k) p.ink.push_back(at(category ? LinkSource::Category : LinkSource::Data1, k)); return; }
         for (int d = 0; d < 3; ++d)
             for (std::size_t k = 0; k < p.bars[static_cast<std::size_t>(d)].size(); ++k)
-                p.barInk[static_cast<std::size_t>(d)].push_back(at(link == 1 ? StatSource::Category : StatSource::Data1 + d, k));
+                p.barInk[static_cast<std::size_t>(d)].push_back(at(category ? LinkSource::Category : LinkSource::Data1 + d, k));
         return;
     }
+#if FXAI_MODE_SPREADSHEET
+    p.cells = v.source != nullptr;
+#endif
     if (link == 0) return;
     if (p.g.type == GraphType::Scatter || p.g.type == GraphType::XYLine) {
         for (std::size_t k = 0; k < p.x.size(); ++k)
-            p.ink.push_back(link == 1 ? both(at(StatSource::X, k), at(StatSource::Y, k)) : at(link == 2 ? StatSource::X : StatSource::Y, k));
+            p.ink.push_back(link == 1 ? both(at(LinkSource::X, k), at(LinkSource::Y, k)) : at(link == 2 ? LinkSource::X : LinkSource::Y, k));
     } else if (p.g.type == GraphType::NPPlot) {
         // I punti sono i dati in ordine, ripetuti secondo le frequenze.
-        for (std::size_t k : probabilityOrder(p)) p.ink.push_back(at(StatSource::X, k));
+        for (std::size_t k : probabilityOrder(p)) p.ink.push_back(at(LinkSource::X, k));
     } else if (p.g.type == GraphType::Hist || p.g.type == GraphType::Broken) {
         // Una classe ha il colore dei suoi dati se e' uno solo.
         std::vector<int> found(p.hist.counts.size(), 0);
@@ -911,25 +991,35 @@ void linkCells(View& v, statplot::Plot& p) {
         for (std::size_t k = 0; k < p.x.size(); ++k) {
             const std::size_t i = classOf(p, k);
             if (i >= found.size()) continue;
-            const std::uint16_t col = link == 1 && !p.f.empty() ? both(at(StatSource::X, k), at(StatSource::Freq, k)) : at(StatSource::X, k);
+            const std::uint16_t col = link == 1 && !p.f.empty() ? both(at(LinkSource::X, k), at(LinkSource::Freq, k)) : at(LinkSource::X, k);
             p.ink[i] = found[i] == 0 ? col : both(p.ink[i], col);
             found[i] = 1;
         }
     }
 }
-#endif
 std::vector<statplot::Plot> buildPlots(Context& ctx, View& v) {
     const auto& graphs = stat(ctx, v).graphs;
     std::vector<statplot::Plot> plots;
     #if FXAI_MODE_SPREADSHEET
     for (std::size_t gi : v.pendingDraw) {
         plots.push_back(statplot::build(data(ctx, v), gi, graphs[gi], ctx.ws.statistics.quartiles));
-        if (v.source) linkCells(v, plots.back());
+        linkColors(ctx.ws, v, plots.back());
     }
 #else
-    for (std::size_t gi : v.pendingDraw) plots.push_back(statplot::build(ctx.ws, gi, graphs[gi], ctx.ws.statistics.quartiles));
+    for (std::size_t gi : v.pendingDraw) { plots.push_back(statplot::build(ctx.ws, gi, graphs[gi], ctx.ws.statistics.quartiles)); linkColors(ctx.ws, v, plots.back()); }
 #endif
+    // 6-10: Bar insieme a un grafico di un altro tipo.
+    std::size_t bars = 0;
+    for (const auto& p : plots) bars += p.g.type == GraphType::Bar ? 1 : 0;
+    if (bars && bars != plots.size()) throw MathError("Condition ERROR: Bar non si disegna insieme a un altro tipo di grafico");
     return plots;
+}
+// 6-20: il grafico di una regressione sinusoidale porta l'unita' degli angoli a Rad.
+void sineAngle(Context& ctx) {
+    if (ctx.ws.settings.angle == AngleMode::Radians) return;
+    ctx.ws.settings.angle = AngleMode::Radians;
+    ctx.ws.apply();
+    ctx.markDirty();
 }
 void continueDraw(Context& ctx, View& v) {
     const auto& graphs = stat(ctx, v).graphs;
@@ -945,8 +1035,10 @@ void continueDraw(Context& ctx, View& v) {
     // G12: Pie con % Sto List: le percentuali delle fette nella lista scelta.
     for (const auto& p : plots) if (p.g.type == GraphType::Pie && p.g.pieStore > 0) saveRes(ctx, p.g.pieStore, p.pie);
     v.plots = std::move(plots);
+    for (const auto& p : v.plots) if (p.g.type == GraphType::Sin) sineAngle(ctx);
     v.window = ctx.ws.statistics.statWindManual ? viewWindow(ctx.ws.view) : statplot::autoWindow(v.plots);
     v.tracing = false;
+    v.ycal = 0;
     v.tracePlot = v.traceIndex = 0;
     go(v, Screen::Graph);
     barFor(v);
@@ -966,16 +1058,22 @@ void drawRegression(Context& ctx, View& v) {
     v.plots = {std::move(p)};
     v.window = ctx.ws.statistics.statWindManual ? viewWindow(ctx.ws.view) : statplot::autoWindow(v.plots);
     v.overlay = true;
+    if (v.fit.type == Reg::Sin) sineAngle(ctx);
     v.tracing = false;
+    v.ycal = 0;
     go(v, Screen::Graph);
     barFor(v);
 }
 void drawResult(Context& ctx, View& v) {
     if (v.kind == View::Kind::Reg) return;
-    if (v.kind == View::Kind::Anova && v.anova.twoWay) { go(v, Screen::Interaction); barFor(v); return; }
+    if (v.kind == View::Kind::Anova && v.anova.twoWay) { v.traceA = -1; v.traceB = 0; go(v, Screen::Interaction); barFor(v); return; }
     if (v.kind == View::Kind::Outcome && v.outcome.curve != stats::Curve::None) {
         v.distPd = false;
         v.distGraph = dist::testGraph(v.outcome);
+        v.distGraph.color = v.testColor;
+        v.testPoints = dist::testPoints(v.outcome);
+        v.testPoint = 0;
+        v.testShow = 0;
         v.graphLines.clear();
         for (std::size_t i = 0; i < v.outcome.rows.size() && i < 2; ++i) {
             char b[64];
@@ -1010,7 +1108,16 @@ void recolorTrace(Context& ctx, View& v, int color) {
     auto cell = [&](int s, std::size_t i) { v.source->recolor(StatSource::slot(g, s), i, color); };
     if (link == 0) {
         static const std::uint8_t palette[8] = {6, 0, 1, 2, 3, 4, 5, 6};           // Black, Blue… -> tavolozza di Statistics
-        v.source->state().graphs[p.index].color = palette[color & 7];
+        stats::StatGraph& sg = v.source->state().graphs[p.index];
+        const std::uint8_t c = palette[color & 7];
+        // Le parti del tipo (area e bordo), o Graph Color.
+        switch (sg.type) {
+        case GraphType::Pie: sg.parts.pie.area = c; break;
+        case GraphType::Hist: sg.parts.hist.area = sg.parts.hist.border = c; break;
+        case GraphType::MedBox: sg.parts.box.area = sg.parts.box.border = sg.parts.whisker = sg.parts.outlier = c; break;
+        case GraphType::Bar: sg.parts.bar[0].area = sg.parts.bar[0].border = c; break;
+        default: sg.color = c; break;
+        }
     } else {
         if (!v.tracing) throw MathError("Argument ERROR: con Color Link si sceglie prima il dato con TRACE (SHIFT F1)");
         switch (p.g.type) {
@@ -1037,11 +1144,47 @@ std::vector<std::string> graphTypeNames() {
     for (int i = 0; i < static_cast<int>(GraphType::Count); ++i) v.push_back(stats::graphTypeName(static_cast<GraphType>(i)));
     return v;
 }
+// v1.36.0 (6-4…6-7): i colori di un grafico. Con Color Link acceso le voci mostrano solo «Link».
+struct PartRow { const char* label; std::uint8_t* value; enum class Kind { Area, Paint, Border, Line } kind; };
+std::vector<PartRow> partRows(stats::StatGraph& g) {
+    using K = PartRow::Kind;
+    stats::GraphColors& p = g.parts;
+    switch (g.type) {
+    case GraphType::Pie: return {{"Pie Area", &p.pie.area, K::Area}, {"Paint Style", &p.pie.paint, K::Paint}, {"Pie Border", &p.pie.border, K::Border}};
+    case GraphType::Hist: return {{"Hist Area", &p.hist.area, K::Area}, {"Paint Style", &p.hist.paint, K::Paint}, {"Hist Border", &p.hist.border, K::Border}};
+    case GraphType::MedBox: return {{"Box", &p.box.border, K::Line}, {"Whisker", &p.whisker, K::Line}, {"Outlier Color", &p.outlier, K::Line},
+                                    {"Box Inside", &p.box.area, K::Area}, {"Paint Style", &p.box.paint, K::Paint}};
+    case GraphType::Bar: {
+        static const char* const label[3][3] = {{"D1 Area", "D1 Paint", "D1 Border"}, {"D2 Area", "D2 Paint", "D2 Border"}, {"D3 Area", "D3 Paint", "D3 Border"}};
+        std::vector<PartRow> r;
+        for (std::size_t k = 0; k < 3; ++k) {
+            r.push_back({label[k][0], &p.bar[k].area, K::Area}); r.push_back({label[k][1], &p.bar[k].paint, K::Paint}); r.push_back({label[k][2], &p.bar[k].border, K::Border});
+        }
+        return r;
+    }
+    default: return {};
+    }
+}
+void colorRows(std::vector<FormField>& f, stats::StatGraph g) {
+    const bool link = g.colorLink != 0;
+    auto add = [&](const char* label, std::vector<std::string> names, int choice) { f.push_back(link ? choiceField(label, {"Link"}, 0) : choiceField(label, std::move(names), choice)); };
+    const std::vector<PartRow> rows = partRows(g);
+    for (const PartRow& r : rows) {
+        std::vector<std::string> names = r.kind == PartRow::Kind::Paint ? std::vector<std::string>{"Normal", "Lighter"} : paletteNames();
+        if (r.kind == PartRow::Kind::Area) names.emplace_back("Auto");
+        if (r.kind == PartRow::Kind::Border) names.emplace_back("Clear");
+        add(r.label, std::move(names), *r.value);
+    }
+    if (!rows.empty()) return;
+    std::vector<std::string> names = paletteNames();
+    if (stats::autoColorAllowed(g.type)) names.emplace_back("Auto");
+    add("Graph Color", std::move(names), std::min<int>(g.color, static_cast<int>(names.size()) - 1));
+}
 #if FXAI_MODE_SPREADSHEET
 // v1.29.0: SET di Spreadsheet (9-28, 9-29, 9-32, 9-33): intervalli scritti, Color Link per tipo.
 const char* const kOne = "1";
 const char* const kNone = "None";
-std::vector<std::string> colorLinks(GraphType t) {
+std::vector<std::string> cellLinks(GraphType t) {
     switch (t) {
     case GraphType::Scatter: case GraphType::XYLine: return {"Off", "X&Y", "OnlyX", "OnlyY"};
     case GraphType::Pie: case GraphType::Bar: return {"Off", "Category", "Data"};
@@ -1105,10 +1248,10 @@ void buildCellSetForm(View& v) {
         if (t == GraphType::Scatter || t == GraphType::XYLine || t == GraphType::NPPlot || stats::graphIsRegression(t))
             f.push_back(choiceField("Mark Type", {"Square", "Cross", "Dot", "Circle"}, g.mark));
     }
-    const auto links = colorLinks(t);
+    const auto links = cellLinks(t);
     if (!links.empty()) f.push_back(choiceField("Color Link", links, std::min<int>(g.colorLink, static_cast<int>(links.size()) - 1)));
-    if (t != GraphType::Pie) f.push_back(choiceField("Graph Color", paletteNames(), g.color));
     if (t == GraphType::MedBox) f.push_back(choiceField("Outliers", {"Off", "On"}, g.outliers ? 1 : 0));
+    colorRows(f, g);
     const int sel = v.form.selected;
     v.form.fields = std::move(f);
     v.form.selected = std::min(std::max(0, sel), static_cast<int>(v.form.fields.size()) - 1);
@@ -1148,6 +1291,15 @@ bool rangeKey(Context& ctx, View& v, const KeyEvent& ev) {
     return a != FKeyBar::None;
 }
 #endif
+// Color Link con le liste (6-3, 6-4).
+std::vector<std::string> listLinks(GraphType t) {
+    switch (stats::colorLinkChoices(t)) {
+    case 3: return {"Off", "X&Y", "OnlyX", "OnlyY"};
+    case 2: return {"Off", "X&Freq", "OnlyX"};
+    case 1: return {"Off", "On"};
+    default: return {};
+    }
+}
 void buildSetForm(Context& ctx, View& v) {
 #if FXAI_MODE_SPREADSHEET
     if (v.source) { buildCellSetForm(v); return; }
@@ -1165,17 +1317,16 @@ void buildSetForm(Context& ctx, View& v) {
         f.push_back(choiceField("Data2", listNames("None"), g.bar[1]));
         f.push_back(choiceField("Data3", listNames("None"), g.bar[2]));
         f.push_back(choiceField("Stick Style", {"Length", "Horiz"}, g.stick));
-        f.push_back(choiceField("Graph Color", paletteNames(), g.color));
     } else {
         f.push_back(choiceField("XList", listNames(nullptr), g.xList));
         if (stats::graphNeedsY(t)) f.push_back(choiceField("YList", listNames(nullptr), g.yList));
         f.push_back(choiceField("Frequency", listNames("1"), g.freq));
         if (t == GraphType::Scatter || t == GraphType::XYLine || t == GraphType::NPPlot || stats::graphIsRegression(t))
             f.push_back(choiceField("Mark Type", {"Square", "Cross", "Dot", "Circle"}, g.mark));
-        if (t == GraphType::Scatter || t == GraphType::XYLine) f.push_back(choiceField("Color Link", {"Off", "X&Freq", "OnData"}, g.colorLink));
-        f.push_back(choiceField("Graph Color", paletteNames(), g.color));
         if (t == GraphType::MedBox) f.push_back(choiceField("Outliers", {"Off", "On"}, g.outliers ? 1 : 0));
     }
+    if (const auto links = listLinks(t); !links.empty()) f.push_back(choiceField("Color Link", links, std::min<int>(g.colorLink, static_cast<int>(links.size()) - 1)));
+    colorRows(f, g);
     const int sel = v.form.selected;
     v.form.fields = std::move(f);
     v.form.selected = std::min(std::max(0, sel), static_cast<int>(v.form.fields.size()) - 1);
@@ -1186,19 +1337,27 @@ void applySetForm(Context& ctx, View& v) {
     const Form& f = v.form;
     g.type = static_cast<GraphType>(choiceOf(f, "Graph Type"));
     auto c8 = [&](const char* label, std::uint8_t& out, int add = 0) { const int i = fieldIndex(f, label); if (i >= 0) out = static_cast<std::uint8_t>(f.fields[static_cast<std::size_t>(i)].choice + add); };
-    c8("XList", g.xList); c8("YList", g.yList); c8("Frequency", g.freq); c8("Mark Type", g.mark); c8("Color Link", g.colorLink); c8("Graph Color", g.color);
+    c8("XList", g.xList); c8("YList", g.yList); c8("Frequency", g.freq); c8("Mark Type", g.mark); c8("Color Link", g.colorLink);
+    if (const int i = fieldIndex(f, "Graph Color"); i >= 0 && f.fields[static_cast<std::size_t>(i)].choices.size() > 1) {
+        g.color = static_cast<std::uint8_t>(f.fields[static_cast<std::size_t>(i)].choice);
+    }
+    for (const PartRow& r : partRows(g))
+        if (const int i = fieldIndex(f, r.label); i >= 0 && f.fields[static_cast<std::size_t>(i)].choices.size() > 1) *r.value = static_cast<std::uint8_t>(f.fields[static_cast<std::size_t>(i)].choice);
     c8("Data", g.pieData); c8("Display", g.pieDisplay); c8("% Sto List", g.pieStore);
     c8("Data1", g.bar[0], 1); c8("Data2", g.bar[1]); c8("Data3", g.bar[2]); c8("Stick Style", g.stick);
 #if FXAI_MODE_SPREADSHEET
     if (v.source) {
         c8("% Sto Mem", g.pieStore);
-        if (g.type != before.type) g.colorLink = 0;            // le voci di Color Link cambiano con il tipo
         bindRanges(v);
     }
 #endif
+    if (g.type != before.type) {
+        g.colorLink = 0;                                       // le voci di Color Link cambiano con il tipo
+        if (g.color == stats::kAutoColor && !stats::autoColorAllowed(g.type)) g.color = stats::defaultGraph(static_cast<std::size_t>(v.setGraph)).color;
+    }
     if (fieldIndex(f, "Outliers") >= 0) g.outliers = choiceOf(f, "Outliers") == 1;
     if (!(g == before)) ctx.markDirty();
-    if (g.type != before.type) buildSetForm(ctx, v);          // voci diverse per il tipo nuovo
+    if (g.type != before.type || (g.colorLink != 0) != (before.colorLink != 0)) buildSetForm(ctx, v);   // voci diverse per il tipo nuovo; Link al posto dei colori
 }
 void openSet(Context& ctx, View& v, int graph) {
     v.setGraph = graph;
@@ -1510,6 +1669,53 @@ void onConfirm(Context& ctx, View& v, int tag, bool yes) {
         ctx.toast("Liste 1-26 cancellate");
     }
 }
+// Y-CAL (6-26): le regressioni disegnate (StatGraph e curva di CALC sopra i punti).
+std::vector<const stats::Fit*> drawnFits(View& v) {
+    std::vector<const stats::Fit*> out;
+    for (const auto& p : v.plots) if (p.hasFit) out.push_back(&p.fit);
+    if (v.overlay) out.push_back(&v.fit);
+    return out;
+}
+bool isNumberKey(const KeyEvent& ev) { return ev.key == Key::Char && !ev.ctrl && (std::isdigit(static_cast<unsigned char>(ev.ch)) || ev.ch == '.' || ev.ch == '-'); }
+// Vero se il tasto e' di Y-CAL.
+bool ycalKey(View& v, const KeyEvent& ev) {
+    if (v.ycal == 1) {                                         // piu' grafici: ↑ ↓ e EXE
+        const std::size_t n = drawnFits(v).size();
+        if (ev.is(Key::Up)) v.ycalPlot = (v.ycalPlot + n - 1) % n;
+        else if (ev.is(Key::Down)) v.ycalPlot = (v.ycalPlot + 1) % n;
+        else if (ev.is(Key::Exit)) v.ycal = 0;
+        else if (ev.is(Key::Exe)) { v.ycal = 0; v.shell.ask.open("x=", AskYcal); }
+        return true;
+    }
+    if (v.ycal == 2) {
+        const bool number = isNumberKey(ev);
+        if (number || ev.isChar('x') || ev.isChar('X')) { v.shell.ask.open("x=", AskYcal, number ? ev.ch : 0); return true; }
+        if (ev.is(Key::Exit)) { v.ycal = 0; return true; }
+    }
+    return false;
+}
+void openYcal(View& v) {
+    const std::size_t n = drawnFits(v).size();
+    if (n == 0) throw MathError("Argument ERROR: Y-CAL vuole il grafico di una regressione");
+    v.tracing = false;
+    v.shell.fkeys.set(&kPlotMenu);
+    v.ycalPlot = std::min(v.ycalPlot, n - 1);
+    if (n > 1) v.ycal = 1; else { v.ycal = 0; v.ycalPlot = 0; v.shell.ask.open("x=", AskYcal); }
+}
+// F1 e F2 sul grafico di un test: puntatore e valore, copiati in Z, T, C o F e in P (6-34…6-43).
+void testValues(Context& ctx, View& v, int show) {
+    static const char letter[] = {0, 'Z', 'T', 'C', 'F'};
+    v.testShow = show;
+    const double p = v.outcome.rows.size() > 1 ? v.outcome.rows[1].value : 0;
+    ctx.ws.memory.store(letter[static_cast<int>(v.outcome.curve)], v.outcome.stat);
+    ctx.ws.memory.store('P', p);
+    ctx.markDirty();
+    if (show == 1 && !v.testPoints.empty()) {
+        // Il puntatore parte dalla statistica trovata.
+        v.testPoint = v.testPoints.size() == 2 && v.outcome.stat == v.testPoints[1] ? 1 : 0;
+        v.distGraph.markX = v.testPoints[v.testPoint]; v.distGraph.markY = dist::density(v.distGraph, v.distGraph.markX);
+    }
+}
 void onAnswer(Context& ctx, View& v, int tag) {
     const std::string t = v.shell.ask.text();
     if (t.empty()) return;
@@ -1530,6 +1736,13 @@ void onAnswer(Context& ctx, View& v, int tag) {
         g.markX = n; g.markY = dist::density(g, n); g.pcal = true;
         ctx.ws.memory.store('X', n); ctx.ws.memory.store('P', g.markY);                       // variabili X e P (6-52)
         ctx.markDirty();
+    } else if (tag == AskYcal) {
+        const auto fits = drawnFits(v);
+        if (fits.empty()) return;
+        const stats::Fit& f = *fits[std::min(v.ycalPlot, fits.size() - 1)];
+        const double y = f.predict(n);
+        if (!std::isfinite(y)) throw MathError("Math ERROR: la regressione non e' definita in quel punto");
+        v.ycalX = n; v.ycalY = y; v.ycal = 2;
     } else if (tag == AskJumpRow) {
         if (n != std::floor(n) || n < 1) throw MathError("Argument ERROR: riga >= 1");
         v.row = std::min(static_cast<int>(n) - 1, static_cast<int>(lengthOf(ctx, v.col)));
@@ -1635,6 +1848,7 @@ void StatisticsApp::key(Context& ctx, const KeyEvent& ev) {
     }
     if (v.warning.differs) { if (ev.is(Key::Exit) || ev.is(Key::Exe) || ev.is(Key::AC)) v.warning.differs = false; return; }   // WARNING! (6-60)
     if (v.dialog.active()) { if (v.dialog.key(ev) == 1) csvChosen(ctx, v); return; }
+    if (v.matrix.isOpen()) { v.matrix.key(ctx, ev); return; }
     if (v.shell.modalOpen()) {
         (void)v.shell.modalKey(ev, [&](int tag, bool yes) { onConfirm(ctx, v, tag, yes); }, [&](int tag) { onAnswer(ctx, v, tag); },
                                [&](int tag, int choice) { onMenu(ctx, v, tag, choice); });
@@ -1652,6 +1866,7 @@ void StatisticsApp::key(Context& ctx, const KeyEvent& ev) {
     case Screen::Results: {
         const int a = v.shell.fkeys.key(ev, false);
         if (a == ActCopy && v.kind == View::Kind::Reg) { openCopy(ctx, v); return; }
+        if (a == ActShowMat) { v.matrix.open(ctx, false); return; }
 #if FXAI_MODE_PICTUREPLOT
         // Picture Plot (15-11): DRAW disegna la regressione sopra i punti, Statistics torna inattiva.
         if (a == ActDraw && v.kind == View::Kind::Reg && v.source && v.source->drawFit(ctx, v.fit)) { v.back.clear(); v.screen = Screen::Lists; barFor(v); return; }
@@ -1668,7 +1883,9 @@ void StatisticsApp::key(Context& ctx, const KeyEvent& ev) {
 #endif
         const int a = v.shell.fkeys.key(ev, ctx.shift());
         if (a == FKeyBar::Handled) return;
-        if (a == ActTrace) { v.tracing = !v.tracing; if (v.tracing) traceUpdate(v); return; }
+        if (a == ActTrace) { v.tracing = !v.tracing; v.ycal = 0; if (v.tracing) traceUpdate(v); return; }
+        if (a == ActYcal) { openYcal(v); return; }
+        if (a < 0 && ycalKey(v, ev)) return;
         if (a == ActVWin) { openVWindow(ctx, v); return; }
         if (a >= 0) { calcAction(ctx, v, a, true); return; }
         if (v.tracing) {
@@ -1691,6 +1908,7 @@ void StatisticsApp::key(Context& ctx, const KeyEvent& ev) {
     case Screen::Form: {
         if (v.form.editing()) { (void)v.form.key(ctx, ev); return; }
         const int a = v.shell.fkeys.key(ev, false);
+        if (a == ActShowMat) { v.matrix.open(ctx, false); return; }
         if (a == ActCalcRun || a == ActDraw) {
             const bool draw = a == ActDraw;
             if (isDistForm(v.formKind)) {
@@ -1792,11 +2010,36 @@ void StatisticsApp::key(Context& ctx, const KeyEvent& ev) {
             if (a == FKeyBar::Handled) return;
             if (ev.is(Key::Exit) && v.distGraph.pcal) { v.distGraph.pcal = false; return; }
         }
+        if (!v.distPd && v.kind == View::Kind::Outcome) {
+            const int a = v.shell.fkeys.key(ev, false);
+            if (a == ActStatValue || a == ActPValue) { testValues(ctx, v, a == ActStatValue ? 1 : 2); return; }
+            if (v.testShow == 1 && v.testPoints.size() == 2 && (ev.is(Key::Left) || ev.is(Key::Right))) {
+                v.testPoint = ev.is(Key::Right) ? 1 : 0;
+                v.distGraph.markX = v.testPoints[v.testPoint]; v.distGraph.markY = dist::density(v.distGraph, v.distGraph.markX);
+                return;
+            }
+            if (v.testShow && ev.is(Key::Exit)) { v.testShow = 0; return; }
+        }
         if (ev.is(Key::Exit) || ev.is(Key::Exe)) goBack(v);
         return;
-    case Screen::Interaction:
-        if (ev.is(Key::Exit) || ev.is(Key::Exe)) goBack(v);
+    case Screen::Interaction: {
+        // TRACE (6-45): ← → lungo i livelli di A, ↑ ↓ tra le linee di B; A e la media vanno in A e M.
+        const int a = v.shell.fkeys.key(ev, ctx.shift());
+        const int na = static_cast<int>(v.anova.levelsA.size()), nb = static_cast<int>(v.anova.levelsB.size());
+        if (a == ActTrace) v.traceA = v.traceA < 0 ? 0 : -1;
+        else if (v.traceA >= 0 && ev.is(Key::Left)) v.traceA = std::max(0, v.traceA - 1);
+        else if (v.traceA >= 0 && ev.is(Key::Right)) v.traceA = std::min(na - 1, v.traceA + 1);
+        else if (v.traceA >= 0 && ev.is(Key::Up)) v.traceB = (v.traceB + nb - 1) % nb;
+        else if (v.traceA >= 0 && ev.is(Key::Down)) v.traceB = (v.traceB + 1) % nb;
+        else if (v.traceA >= 0 && ev.is(Key::Exit)) { v.traceA = -1; return; }
+        else { if (ev.is(Key::Exit) || ev.is(Key::Exe)) goBack(v); return; }
+        if (v.traceA >= 0) {
+            ctx.ws.memory.store('A', v.traceA + 1);
+            ctx.ws.memory.store('M', v.anova.cellMeans[static_cast<std::size_t>(v.traceA * nb + v.traceB)]);
+            ctx.markDirty();
+        }
         return;
+    }
     case Screen::Running: return;
     }
 }
@@ -1894,6 +2137,7 @@ std::string formTitle(const View& v) {
 void StatisticsApp::draw(Context& ctx, gfx::Canvas& c) {
     if (!v_) enter(ctx);
     View& v = *v_;
+    if (v.matrix.isOpen()) { v.matrix.draw(ctx, c); return; }
     ui::clear(c);
 #if FXAI_MODE_SPREADSHEET
     ctx.drawStatus(c, v.source ? v.source->title() : "STATISTICS");
@@ -1924,6 +2168,17 @@ void StatisticsApp::draw(Context& ctx, gfx::Canvas& c) {
             if (statplot::tracePoint(v.plots[v.tracePlot], v.traceIndex, x, y, label)) statplot::drawTraceCursor(c, v.window, x, y);
             c.rect(0, bottom - 16, ui::ScreenW, 16, Bg, true);
             ui::textFit(c, 4, bottom - 15, v.traceLabel, ui::ScreenW - 8, Ink, font::Face::Small);
+        }
+        if (v.ycal) {
+            const auto fits = drawnFits(v);
+            const std::size_t i = std::min(v.ycalPlot, fits.size() - 1);
+            std::string line = std::string(stats::regModel(fits[i]->type));
+            if (v.ycal == 1) line += "  \xE2\x86\x91 \xE2\x86\x93  EXE";
+            else {
+                if (v.ycalX >= v.window.xmin && v.ycalX <= v.window.xmax && v.ycalY >= v.window.ymin && v.ycalY <= v.window.ymax) statplot::drawTraceCursor(c, v.window, v.ycalX, v.ycalY);
+                line = ctx.ws.graph.settings.coord ? "x=" + fmt(ctx, v.ycalX) + "  y=" + fmt(ctx, v.ycalY) : std::string();
+            }
+            if (!line.empty()) { c.rect(0, bottom - 16, ui::ScreenW, 16, Bg, true); ui::textFit(c, 4, bottom - 15, line, ui::ScreenW - 8, Ink, font::Face::Small); }
         }
         break;
     case Screen::Form: case Screen::Set: case Screen::Select: case Screen::CalcSet: case Screen::Setup: case Screen::VWindow: case Screen::HistAsk: {
@@ -1962,9 +2217,20 @@ void StatisticsApp::draw(Context& ctx, gfx::Canvas& c) {
             ui::text(c, 4, bottom - 16, ("x=" + fmt(ctx, v.distGraph.markX)).c_str(), Ink);
             ui::text(c, 160, bottom - 16, ("p=" + fmt(ctx, v.distGraph.markY)).c_str(), Ink);
         }
+        if (v.testShow) {
+            c.rect(0, bottom - 17, ui::ScreenW, 17, Bg, true);
+            static const char* const name[] = {"", "z=", "t=", "\xCF\x87\xC2\xB2=", "F="};
+            ui::text(c, 4, bottom - 16, (v.testShow == 1 ? name[static_cast<int>(v.outcome.curve)] + fmt(ctx, v.distGraph.markX)
+                                                          : "p=" + fmt(ctx, v.outcome.rows.size() > 1 ? v.outcome.rows[1].value : 0)).c_str(), Ink);
+        }
         break;
     case Screen::Interaction:
-        statplot::drawInteraction(c, v.anova);
+        statplot::drawInteraction(c, v.anova, v.testColor, v.traceA, v.traceB);
+        if (v.traceA >= 0) {
+            c.rect(0, bottom - 17, ui::ScreenW, 17, Bg, true);
+            ui::text(c, 4, bottom - 16, ("A=" + std::to_string(v.traceA + 1)).c_str(), Ink);
+            ui::text(c, 160, bottom - 16, ("M=" + fmt(ctx, v.anova.cellMeans[static_cast<std::size_t>(v.traceA) * v.anova.levelsB.size() + static_cast<std::size_t>(v.traceB)])).c_str(), Ink);
+        }
         break;
     }
     v.shell.fkeys.draw(c, ctx.shift());
@@ -1980,6 +2246,9 @@ std::string StatisticsApp::screenName() const {
     static const char* const n[] = {"lists", "results", "graph", "form", "set", "select", "calcset", "setup", "vwindow", "histask", "copy", "running", "distgraph", "interaction"};
     return n[static_cast<int>(v_->screen)];
 }
+bool StatisticsApp::ycalValue(double x) const noexcept { return v_ && v_->ycal == 2 && v_->ycalX == x; }
+double StatisticsApp::ycalY() const noexcept { return v_ ? v_->ycalY : 0; }
+bool StatisticsApp::matrixOpen() const noexcept { return v_ && v_->matrix.isOpen(); }
 bool StatisticsApp::warningShown() const noexcept { return v_ && v_->warning.differs; }
 const dist::GraphModel& StatisticsApp::distributionGraph() const noexcept { static const dist::GraphModel empty; return v_ ? v_->distGraph : empty; }
 const ResultList& StatisticsApp::results() const noexcept { static const ResultList empty; return v_ ? v_->results : empty; }

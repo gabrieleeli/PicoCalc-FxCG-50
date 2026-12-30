@@ -15,6 +15,7 @@
 //          [reg, percent | 0x80 when charging]; writes use reg | 0x80.
 // Everything in this file still requires validation on a physical PicoCalc.
 #include "board_port.hpp"
+#include "keyboard_input.hpp"
 #include "link_protocol.hpp"
 #include "board_config.hpp"
 #if !FXAI_BOARD_PICO_PLUS_2W
@@ -184,6 +185,7 @@ std::uint32_t phaseStart = 0, lastPoll = 0, lastBattery = 0;
 constexpr std::size_t KeyQueueSize = 32;
 std::uint16_t keyQueue[KeyQueueSize];
 std::size_t keyHead = 0, keyCount = 0;
+constexpr std::uint16_t BreakPress = 0x0100 | fx::pckey::Break;
 int battery = -1; bool isCharging = false;
 struct PendingWrite { std::uint8_t reg, value; bool used; };
 #if FXAI_SERVICE_MEMSYS
@@ -200,7 +202,10 @@ PendingWrite writes[2] = {};
 std::uint32_t i2cErrors = 0;
 
 void pushKey(std::uint16_t raw) {
-    if (keyCount == KeyQueueSize) return;   // drop on overflow (UI is far behind)
+    if (keyCount == KeyQueueSize) {         // drop on overflow (UI is far behind)
+        if (raw == BreakPress) keyQueue[(keyHead + keyCount - 1) % KeyQueueSize] = raw;   // never AC (v1.36.0)
+        return;
+    }
     keyQueue[(keyHead + keyCount) % KeyQueueSize] = raw; ++keyCount;
 }
 bool startRead(std::uint8_t reg, std::uint32_t now) {
@@ -438,6 +443,12 @@ bool pollKey(std::uint16_t& raw) {
     if (keyCount == 0) return false;
     raw = keyQueue[keyHead]; keyHead = (keyHead + 1) % KeyQueueSize; --keyCount;
     return true;
+}
+bool breakPending() {
+    serviceKeyboard();
+    for (std::size_t i = 0; i < keyCount; ++i)
+        if (keyQueue[(keyHead + i) % KeyQueueSize] == BreakPress) return true;
+    return false;
 }
 #if FXAI_SERVICE_MEMSYS
 void usbService();                               // usb_pico.cpp: disco USB o host, nel ciclo principale

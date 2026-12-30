@@ -446,7 +446,8 @@ std::vector<Series> collect(const Sheet& sheet, const std::vector<std::string>& 
 std::vector<Ref> blockCells(const Block& b);
 
 // ---------------------------------------------------------------- stato, sezione 0x0103, file .pcsheet
-constexpr std::uint16_t SectionVersion = 2;
+constexpr std::uint16_t SectionVersion = 3;                 // v1.36.0: 3 solo con i colori delle parti dei grafici
+std::uint8_t writtenVersion(const StatSetup& s) noexcept;
 constexpr const char* DefaultName = "SHEET";
 struct State {
     Sheet sheet;

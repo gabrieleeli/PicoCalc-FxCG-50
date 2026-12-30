@@ -921,6 +921,15 @@ std::vector<char> solverVariables(const std::string& equation) {
     return out;
 }
 
+namespace {
+// v1.36.0 (R-04, A6): SolveN, FMin e FMax rivalutano l'espressione centinaia o migliaia di volte a
+// ogni prova: contano per 100, o il Time Out arriverebbe dopo minuti.
+std::size_t evaluationWeight(const ast::Node& n) {
+    std::size_t w = n.kind == ast::Kind::Call && (n.text == "solve_n" || n.text == "f_min" || n.text == "f_max") ? 100 : 0;
+    for (const auto& c : n.children) if (c) w += evaluationWeight(*c);
+    return w;
+}
+} // namespace
 SolverOutcome solveFor(const std::string& equation, char variable, double lower, double upper, const EvalContext& context) {
     if (equation.empty()) throw SyntaxError("Syntax ERROR: equazione vuota");
     const Sides s = parseSides(equation);
@@ -937,9 +946,11 @@ SolverOutcome solveFor(const std::string& equation, char variable, double lower,
     ec.complexMode = ComplexMode::Real;
     double lastL = 0, lastR = 0;
     std::size_t evaluations = 0;
+    const std::size_t weight = std::max<std::size_t>(1, evaluationWeight(*s.lhs) + evaluationWeight(*s.rhs));
     auto f = [&](double t, bool& ok) {
         // Limite di calcolo per scheda (limits.hpp): oltre, Time Out come la fx-CG50.
-        if (++evaluations > limits::kSolverEvaluations) throw MathError("Time Out: troppe valutazioni dell'equazione (cambia il valore iniziale o i limiti)");
+        if ((evaluations += weight) > limits::kSolverEvaluations) throw MathError("Time Out: troppe valutazioni dell'equazione (cambia il valore iniziale o i limiti)");
+        pollBreak();
         memory->store(variable, t);
         ok = false;
         try {

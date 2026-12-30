@@ -127,6 +127,7 @@ void finishReset(Context& ctx, View& v) {
     if (exam::active() && sys::resetScope(v.op).main) { ctx.examRequest = Context::ExamRequest::Restart; return; }
     sys::resetWorkspace(ctx.ws, v.op);
     ctx.ws.apply();
+    if (sys::resetScope(v.op).main) ctx.releaseRecord();      // A1
     ctx.markDirty();
     ctx.requestSave();
     ctx.services().start();

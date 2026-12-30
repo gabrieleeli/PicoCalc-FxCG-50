@@ -188,6 +188,8 @@ private:
     AnswerView answers_;
     int resultScroll_{0};          // scorrimento del risultato selezionato piu' largo della riga
     int resultOverflow_{0};        // pixel nascosti di quel risultato (calcolati nel disegno)
+    struct RowHeights { std::uint32_t print{0}; int expression{0}, result{0}; };
+    std::vector<RowHeights> rowHeights_;   // v1.36.0: altezze della cronologia gia' misurate
 };
 
 class SymbolsApp final : public App {
@@ -589,6 +591,10 @@ public:
     enum class Screen { Lists, Results, Graph, Form, Set, Select, CalcSet, Setup, VWindow, HistAsk, Copy, Running, DistGraph, Interaction };
     Screen screen() const noexcept;
     bool warningShown() const noexcept;                    // v1.32.0: WARNING! delle inverse discrete aperto (6-60)
+    // v1.36.0: Y-CAL mostrato per x (6-26) e ▶MAT aperto (6-42)
+    bool ycalValue(double x) const noexcept;
+    double ycalY() const noexcept;
+    bool matrixOpen() const noexcept;
     const dist::GraphModel& distributionGraph() const noexcept;   // v1.32.0: grafico di DIST (colore, P-CAL, finestra)
     std::string screenName() const;                        // test, simulatore
     const ResultList& results() const noexcept;
@@ -628,12 +634,12 @@ struct Plot {
     stats::Fit fit;
     bool hasFit{false};
     double mean{0}, sd{1};                                  // N-Dist
-#if FXAI_MODE_SPREADSHEET
-    // v1.29.0: grafico delle celle di Spreadsheet. Color Link: colore di ogni dato (o
-    // classe, fetta, barra); vuoto = Graph Color. Etichette di Category per Pie e Bar.
-    bool cells{false};
+    // Color Link: colore di ogni dato (o classe, fetta, barra); vuoto = i colori di SET.
     std::vector<std::uint16_t> ink;
     std::array<std::vector<std::uint16_t>, 3> barInk;
+#if FXAI_MODE_SPREADSHEET
+    // v1.29.0: grafico delle celle di Spreadsheet, con le etichette di Category per Pie e Bar.
+    bool cells{false};
     std::vector<std::string> labels;
 #endif
 };
@@ -654,7 +660,8 @@ void draw(gfx::Canvas& c, const Window& w, const std::vector<Plot>& plots, const
 std::size_t traceCount(const Plot& p);
 bool tracePoint(const Plot& p, std::size_t k, double& x, double& y, std::string& label);
 void drawTraceCursor(gfx::Canvas& c, const Window& w, double x, double y);
-void drawInteraction(gfx::Canvas& c, const stats::AnovaTable& t);
+// first: colore della prima linea (GphColor); a, b: punto di TRACE (a < 0 nessuno).
+void drawInteraction(gfx::Canvas& c, const stats::AnovaTable& t, std::uint8_t first = 0, int a = -1, int b = 0);
 std::uint16_t paletteColor(std::uint8_t index) noexcept;
 } // namespace statplot
 void drawDistributionGraph(gfx::Canvas& c, gfx::Rect area, const dist::GraphModel& g, const std::vector<std::string>& lines);

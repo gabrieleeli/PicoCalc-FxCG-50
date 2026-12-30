@@ -618,9 +618,14 @@ RunOutcome evaluateStatement(Workspace& ws, const std::string& raw, const std::s
         // Base-N: interi a 32 bit nella base del SET UP (o di quando la riga e' stata calcolata).
         const std::uint8_t baseMode = options.base >= 0 ? static_cast<std::uint8_t>(options.base) : static_cast<std::uint8_t>(ws.settings.baseMode);
         const unsigned base = integerBaseOf(baseMode);
-        const auto tree = base ? parseExpression(expr, base) : parseExpression(expr);
+        // Input/Output Line: 2^3^2 si legge da sinistra (R-12).
+        ParseOptions parse;
+        parse.leftPower = ws.settings.inputMode == Settings::InputMode::Line;
+        const auto tree = base ? parseExpression(expr, base) : parseExpression(expr, parse);
         EvalContext ctx = ws.evalContext();
         ctx.info = &info;
+        // Complex Mode Real con un numero immaginario: conto complesso, risultato a+bi (R-10).
+        if (!base && ctx.complexMode == ComplexMode::Real && hasImaginary(*tree, ctx)) { ctx.complexMode = ComplexMode::Rectangular; ctx.realArguments = true; }
         if (base) { ctx.integerBase = static_cast<std::uint8_t>(base); ctx.complexMode = ComplexMode::Real; }
         CalcValue value = evaluateAny(*tree, ctx);
         const HistoryEntry* previous = answerEntry(ws, options.previous);
@@ -715,6 +720,11 @@ std::size_t recalculateHistory(Workspace& ws, std::size_t from, ErrorLocation* f
         }
         catch (const SyntaxError& e) { failed(e.what(), e.where); }
         catch (const MathError& e) { failed(e.what(), e.where); }
+        catch (const BreakError& e) {                          // AC: le righe dopo restano com'erano
+            failed(e.what(), ErrorLocation{});
+            hist[i] = std::move(fresh);
+            return failures;
+        }
         catch (const std::exception& e) { failed(e.what(), ErrorLocation{}); }
         hist[i] = std::move(fresh);
     }

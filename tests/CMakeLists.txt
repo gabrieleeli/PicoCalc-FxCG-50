@@ -56,6 +56,8 @@ set(FXAI_TESTS
   calc_v112_test run_matrix_v112_test graph_cmd_v112_test editor_v112_test
   # v1.13.1: versione di correzione (un gruppo per errore di docs/reports/ERRORI_v1.13.1.md)
   fixes_v1131_test
+  # v1.36.0: revisione completa (un gruppo per errore di docs/reports/REVISIONE_v1.36.0.md)
+  fixes_v1360_test
   # v1.14.0: completamento di 3D Graph (modelli, G-Solve, TRACE, V-Window, Setup, record v10)
   graph3d_v114_test
   # v1.15.0: fondamenta comuni (record v11, file tipizzati, guscio, editor di testo, StepTask)
@@ -123,6 +125,8 @@ endif()
 # v1.18.0: Statistics alla parita' del capitolo 6 (flusso dell'interfaccia, solo Pimoroni Pico Plus 2 W)
 if("FXAI_SERVICE_STATFULL=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_TESTS statistics_flow_test)
+  # v1.36.0: voci trovate con la guida 3.60 (docs/reports/PARITA_v1.36.0.md)
+  list(APPEND FXAI_TESTS parity_v1360_test)
 endif()
 # v1.19.0: Geometry alla parita' del capitolo 14 (nucleo puro e flusso, solo Pimoroni Pico Plus 2 W)
 if("FXAI_MODE_GEOMETRY=1" IN_LIST FXAI_FEATURE_DEFINITIONS)

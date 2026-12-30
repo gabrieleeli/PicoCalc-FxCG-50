@@ -6,6 +6,9 @@
 #include "graph_engine.hpp"
 #include "pict.hpp"
 #include "limits.hpp"
+#if FXAI_SERVICE_STATFULL
+#include "stat_engine.hpp"
+#endif
 #include "workspace.hpp"
 #include <algorithm>
 #include <cmath>
@@ -31,7 +34,14 @@ enum class Cmd : std::uint8_t {
     // v1.28.0 (Plus): comandi di SET UP di Financial (manuale 8-48, 8-56)
     DateMode365, DateMode360, PmtBgn, PmtEnd, PeriodsAnnual, PeriodsSemi,
 #endif
+#if FXAI_SERVICE_STATFULL
+    // v1.36.0 (Plus): test statistici (manuale 6-32, 8-46...8-49)
+    OneSampleZ, TwoSampleZ, OnePropZ, TwoPropZ, OneSampleT, TwoSampleT, LinRegT, ChiGof, ChiWay, TwoSampleF, OneWay, TwoWay,
+#endif
 };
+#if FXAI_SERVICE_STATFULL
+constexpr bool isTest(Cmd k) noexcept { return k >= Cmd::OneSampleZ && k <= Cmd::TwoWay; }
+#endif
 struct Keyword { const char* word; Cmd cmd; };
 // Le parole piu' lunghe prima ("PlotOn" prima di "Plot", "F-Line" prima di "Line").
 const Keyword kKeywords[] = {
@@ -43,6 +53,11 @@ const Keyword kKeywords[] = {
 #if FXAI_MODE_FINANCIAL
     {"DateMode365", Cmd::DateMode365}, {"DateMode360", Cmd::DateMode360}, {"PmtBgn", Cmd::PmtBgn}, {"PmtEnd", Cmd::PmtEnd},
     {"PeriodsAnnual", Cmd::PeriodsAnnual}, {"PeriodsSemi", Cmd::PeriodsSemi},
+#endif
+#if FXAI_SERVICE_STATFULL
+    {"OneSampleZTest", Cmd::OneSampleZ}, {"TwoSampleZTest", Cmd::TwoSampleZ}, {"OnePropZTest", Cmd::OnePropZ}, {"TwoPropZTest", Cmd::TwoPropZ},
+    {"OneSampleTTest", Cmd::OneSampleT}, {"TwoSampleTTest", Cmd::TwoSampleT}, {"LinRegTTest", Cmd::LinRegT}, {"ChiGOFTest", Cmd::ChiGof},
+    {"ChiTest", Cmd::ChiWay}, {"TwoSampleFTest", Cmd::TwoSampleF}, {"OneWayANOVA", Cmd::OneWay}, {"TwoWayANOVA", Cmd::TwoWay},
 #endif
     {"ViewWindow", Cmd::ViewWindow}, {"Graph(X,Y)=", Cmd::GraphParam}, {"GraphY=", Cmd::GraphY}, {"Graphr=", Cmd::GraphR},
     // Disequazioni (anche con >= e <= ASCII), G∫dx, immagini, Draw..., G-SelOn/Off (v1.12.0)
@@ -413,6 +428,11 @@ struct Runner {
         case Cmd::DateMode365: case Cmd::DateMode360: case Cmd::PmtBgn: case Cmd::PmtEnd: case Cmd::PeriodsAnnual: case Cmd::PeriodsSemi:
             break;                                         // v1.28.0: in financeCommand
 #endif
+#if FXAI_SERVICE_STATFULL
+        case Cmd::OneSampleZ: case Cmd::TwoSampleZ: case Cmd::OnePropZ: case Cmd::TwoPropZ: case Cmd::OneSampleT: case Cmd::TwoSampleT:
+        case Cmd::LinRegT: case Cmd::ChiGof: case Cmd::ChiWay: case Cmd::TwoSampleF: case Cmd::OneWay: case Cmd::TwoWay:
+            break;                                         // v1.36.0: in testCommand
+#endif
 #if FXAI_MODE_DYNAGRAPH
         case Cmd::DrawDyna:                                // v1.26.0: in dynaCommand
         case Cmd::DSelOn: case Cmd::DSelOff: case Cmd::DVar: case Cmd::YType: case Cmd::RType: case Cmd::ParamType:
@@ -635,6 +655,9 @@ bool opensGraph(const std::string& text) {
 #if FXAI_MODE_FINANCIAL
     if (isFinance(cmd)) return false;                  // v1.28.0: cambiano solo il SET UP di Financial
 #endif
+#if FXAI_SERVICE_STATFULL
+    if (isTest(cmd)) return false;                     // v1.36.0: risultati in List Ans, Mat Ans e VARS
+#endif
     return !isDyna(cmd);
 }
 #endif
@@ -654,6 +677,156 @@ bool financeCommand(Workspace& ws, const Compact& c, Cmd cmd, std::size_t length
     case Cmd::PeriodsAnnual: s.semi = false; break;
     default: s.semi = true; break;
     }
+    return true;
+}
+} // namespace
+#endif
+
+#if FXAI_SERVICE_STATFULL
+namespace {
+// v1.36.0: comandi TEST (8-46...8-49). L'ipotesi alternativa e' "<", "≠", ">" o -1, 0, 1; i dati sono
+// valori o liste. Risultati nelle variabili di VARS > STAT e in List Ans, ANOVA in Mat Ans.
+struct TestRunner {
+    Workspace& ws;
+    std::vector<Arg> args;
+    ErrorLocation all;
+    CalcValue value(std::size_t i) const {
+        const Arg& a = args[i];
+        if (a.text.empty()) syntax("argomento mancante", a.pos, a.len);
+        EvalContext ctx = ws.evalContext();
+        try { return evaluateAny(*parseExpression(a.text), ctx); }
+        catch (SyntaxError& e) { if (e.where.known()) e.where.position += a.pos; else e.where = {a.pos, a.len}; throw; }
+        catch (MathError& e) { if (e.where.known()) e.where.position += a.pos; else e.where = {a.pos, a.len}; throw; }
+    }
+    bool isList(std::size_t i) const { return i < args.size() && value(i).isList(); }
+    double number(std::size_t i) const {
+        const CalcValue v = value(i);
+        if (!v.isScalar() || v.scalar().imag() != 0) throw TypeError("Argument ERROR: qui serve un numero", args[i].pos, args[i].len);
+        return v.scalar().real();
+    }
+    std::vector<double> list(std::size_t i) const {
+        const CalcValue v = value(i);
+        if (!v.isList() || v.complex()) throw TypeError("Argument ERROR: qui serve una lista", args[i].pos, args[i].len);
+        return v.re;
+    }
+    std::vector<double> optional(std::size_t i) const { return i < args.size() ? list(i) : std::vector<double>{}; }
+    // Numero della lista o lettera della matrice scritta per nome (List 3, Mat B).
+    int target(std::size_t i, const char* word, int count) const {
+        const std::string& t = args[i].text;
+        const std::size_t n = std::strlen(word);
+        if (t.compare(0, n, word) == 0 && t.size() > n) {
+            const std::string rest = t.substr(n);
+            int k = -1;
+            if (count == 26 && word[0] == 'M' && rest.size() == 1 && rest[0] >= 'A' && rest[0] <= 'Z') k = rest[0] - 'A';
+            else if (word[0] == 'L' && rest.size() <= 2 && rest.find_first_not_of("0123456789") == std::string::npos) k = std::atoi(rest.c_str()) - 1;
+            if (k >= 0 && k < count) return k;
+        }
+        syntax(std::string("qui serve ") + (word[0] == 'M' ? "Mat A-Z" : "List 1-26"), args[i].pos, args[i].len);
+    }
+    int tail() const {
+        std::string t = args[0].text;
+        t.erase(std::remove(t.begin(), t.end(), '"'), t.end());
+        if (t == "<") return -1;
+        if (t == ">") return 1;
+        if (t == "\xE2\x89\xA0") return 0;
+        const double v = number(0);
+        if (v != -1 && v != 0 && v != 1) throw MathError("Argument ERROR: condizione \"<\", \"\xE2\x89\xA0\", \">\" oppure -1, 0, 1", args[0].pos, args[0].len);
+        return static_cast<int>(v);
+    }
+    void count(std::size_t lo, std::size_t hi, const char* usage) const { if (args.size() < lo || args.size() > hi) syntax(std::string("uso: ") + usage, all.position, all.length); }
+    static stats::Sample values(double mean, double sd, double n) { stats::Sample s; s.mean = mean; s.sd = sd; s.n = n; return s; }
+    stats::Sample data(std::size_t x, std::size_t f) const { stats::Sample s; s.list = true; s.x = list(x); s.f = optional(f); return s; }
+    void finish(const stats::Outcome& o) const {
+        ws.statistics.store(o.vars);
+        CalcValue v = CalcValue::list(o.rows.size());
+        for (std::size_t i = 0; i < o.rows.size(); ++i) v.re[i] = o.rows[i].value;
+        ws.storeCollectionAnswer(v);
+    }
+    void run(Cmd cmd) const {
+        const std::size_t n = args.size();
+        switch (cmd) {
+        case Cmd::OneSampleZ:
+            count(4, 5, "OneSampleZTest \"\xE2\x89\xA0\",\xCE\xBC" "0,\xCF\x83,x,n  oppure  ...,\xCF\x83,List[,Freq]");
+            if (isList(3)) finish(stats::zTest1S(data(3, 4), number(1), number(2), tail()));
+            else { count(5, 5, "OneSampleZTest \"\xE2\x89\xA0\",\xCE\xBC" "0,\xCF\x83,x,n"); finish(stats::zTest1S(values(number(3), 0, number(4)), number(1), number(2), tail())); }
+            return;
+        case Cmd::TwoSampleZ:
+            count(5, 7, "TwoSampleZTest \"\xE2\x89\xA0\",\xCF\x83" "1,\xCF\x83" "2,x1,n1,x2,n2  oppure liste");
+            if (isList(3)) finish(stats::zTest2S(data(3, 5), data(4, 6), number(1), number(2), tail()));
+            else { count(7, 7, "TwoSampleZTest \"\xE2\x89\xA0\",\xCF\x83" "1,\xCF\x83" "2,x1,n1,x2,n2"); finish(stats::zTest2S(values(number(3), 0, number(4)), values(number(5), 0, number(6)), number(1), number(2), tail())); }
+            return;
+        case Cmd::OnePropZ: count(4, 4, "OnePropZTest \"\xE2\x89\xA0\",p0,x,n"); finish(stats::zTest1P(number(1), number(2), number(3), tail())); return;
+        case Cmd::TwoPropZ: count(5, 5, "TwoPropZTest \"\xE2\x89\xA0\",x1,n1,x2,n2"); finish(stats::zTest2P(number(1), number(2), number(3), number(4), tail())); return;
+        case Cmd::OneSampleT:
+            count(3, 5, "OneSampleTTest \"\xE2\x89\xA0\",\xCE\xBC" "0,x,sx,n  oppure  ...,\xCE\xBC" "0,List[,Freq]");
+            if (isList(2)) finish(stats::tTest1S(data(2, 3), number(1), tail()));
+            else { count(5, 5, "OneSampleTTest \"\xE2\x89\xA0\",\xCE\xBC" "0,x,sx,n"); finish(stats::tTest1S(values(number(2), number(3), number(4)), number(1), tail())); }
+            return;
+        case Cmd::TwoSampleT: {
+            count(3, 8, "TwoSampleTTest \"\xE2\x89\xA0\",x1,sx1,n1,x2,sx2,n2[,Pooled]  oppure liste");
+            const bool lists = isList(1);
+            const std::size_t at = lists ? 5 : 7;
+            bool pooled = false;
+            if (n > at) { const double p = number(at); if (p != 0 && p != 1) throw MathError("Argument ERROR: Pooled 0 oppure 1", args[at].pos, args[at].len); pooled = p == 1; }
+            if (lists) { count(3, 6, "TwoSampleTTest \"\xE2\x89\xA0\",List1,List2[,Freq1[,Freq2[,Pooled]]]"); finish(stats::tTest2S(data(1, 3), data(2, 4), pooled, tail())); }
+            else { count(7, 8, "TwoSampleTTest \"\xE2\x89\xA0\",x1,sx1,n1,x2,sx2,n2[,Pooled]"); finish(stats::tTest2S(values(number(1), number(2), number(3)), values(number(4), number(5), number(6)), pooled, tail())); }
+            return;
+        }
+        case Cmd::LinRegT: {
+            count(3, 4, "LinRegTTest \"\xE2\x89\xA0\",XList,YList[,Freq]");
+            const std::vector<double> f = optional(3);
+            finish(stats::tTestReg(list(1), list(2), f.empty() ? nullptr : &f, tail()));
+            return;
+        }
+        case Cmd::ChiGof: {
+            count(4, 4, "ChiGOFTest List(Observed),List(Expected),df,List n");
+            const int out = target(3, "List", 26);
+            const stats::Outcome o = stats::chiGof(list(0), list(1), number(2));
+            ws.setList(static_cast<std::size_t>(out), o.listOut);
+            ws.statistics.listFormula[static_cast<std::size_t>(out)].clear();
+            finish(o);
+            return;
+        }
+        case Cmd::ChiWay: {
+            count(2, 2, "ChiTest Mat A,Mat B");
+            const int out = target(1, "Mat", 26);
+            const CalcValue m = value(0);
+            if (m.type != ValueType::Matrix || m.complex()) throw TypeError("Argument ERROR: Observed e' una matrice reale", args[0].pos, args[0].len);
+            CalcValue e = CalcValue::matrix(m.rows, m.cols);
+            std::vector<double> expected;
+            const stats::Outcome o = stats::chi2Way(m.re, m.rows, m.cols, expected);
+            e.re = expected;
+            ws.storeMatrix(static_cast<std::size_t>(out), e);
+            finish(o);
+            return;
+        }
+        case Cmd::TwoSampleF:
+            count(3, 5, "TwoSampleFTest \"\xE2\x89\xA0\",sx1,n1,sx2,n2  oppure liste");
+            if (isList(1)) finish(stats::fTest2S(data(1, 3), data(2, 4), tail()));
+            else { count(5, 5, "TwoSampleFTest \"\xE2\x89\xA0\",sx1,n1,sx2,n2"); finish(stats::fTest2S(values(0, number(1), number(2)), values(0, number(3), number(4)), tail())); }
+            return;
+        default: {
+            const bool two = cmd == Cmd::TwoWay;
+            count(two ? 3 : 2, two ? 3 : 2, two ? "TwoWayANOVA List(A),List(B),List(Dependent)" : "OneWayANOVA List(A),List(Dependent)");
+            stats::AnovaTask task(list(0), two ? list(1) : std::vector<double>{}, list(two ? 2 : 1));
+            for (bool done = false; !done; pollBreak()) { step::Budget b(200, 0, nullptr); done = task.step(b); }
+            const stats::AnovaTable& t = task.table();
+            std::vector<std::array<double, 5>> rows = {{t.dfA, t.ssA, t.msA, t.fA, t.pA}};
+            if (two) rows.push_back({t.dfB, t.ssB, t.msB, t.fB, t.pB});
+            if (two && t.interaction) rows.push_back({t.dfAB, t.ssAB, t.msAB, t.fAB, t.pAB});
+            rows.push_back({t.dfE, t.ssE, t.msE, 0, 0});
+            CalcValue m = CalcValue::matrix(rows.size(), 5);
+            for (std::size_t r = 0; r < rows.size(); ++r) for (std::size_t c = 0; c < 5; ++c) m.re[r * 5 + c] = rows[r][c];
+            ws.statistics.store(task.outcome().vars);
+            ws.storeCollectionAnswer(m);
+            return;
+        }
+        }
+    }
+};
+bool testCommand(Workspace& ws, const Compact& c, Cmd cmd, std::size_t length) {
+    if (!isTest(cmd)) return false;
+    TestRunner{ws, splitArgs(c, length), {c.origin[0], c.origin.back() - c.origin[0]}}.run(cmd);
     return true;
 }
 } // namespace
@@ -704,6 +877,9 @@ void execute(Workspace& ws, const std::string& text) {
 #endif
 #if FXAI_MODE_FINANCIAL
     if (!styled && financeCommand(ws, c, cmd, length)) return;
+#endif
+#if FXAI_SERVICE_STATFULL
+    if (!styled && testCommand(ws, c, cmd, length)) return;
 #endif
     Runner r{ws, c, cmd, length, styled, style, CommandGraph{}, false};
     r.run();

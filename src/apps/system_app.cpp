@@ -169,9 +169,10 @@ void SystemApp::key(Context& ctx, const KeyEvent& ev) {
             const sys::State system = ctx.ws.system;
             ctx.ws.resetAll();
             ctx.ws.system = system;
+            ctx.releaseRecord();
             ctx.markDirty(); enterForm(ctx); ctx.toast("Memoria azzerata");
 #else
-            ctx.ws.resetAll(); ctx.markDirty(); enter(ctx); ctx.toast("Memoria azzerata");
+            ctx.ws.resetAll(); ctx.releaseRecord(); ctx.markDirty(); enter(ctx); ctx.toast("Memoria azzerata");
 #endif
         }
         confirmReset_ = false; return;

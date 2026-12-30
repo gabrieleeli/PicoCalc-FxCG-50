@@ -111,4 +111,6 @@ double density(const GraphModel& g, double x) noexcept;
 GraphModel graphModel(Kind k, const Input& in, const Result& r);
 // Grafico di un test (DRAW): curva della statistica con l'area del p-value.
 GraphModel testGraph(const stats::Outcome& o);
+// v1.36.0 (6-34, 6-37, 6-40, 6-43): ascisse su cui si ferma il puntatore; con due code sono due.
+std::vector<double> testPoints(const stats::Outcome& o);
 } // namespace fx::dist

@@ -114,8 +114,9 @@ constexpr AppInfo kApps[AppCount] = {
      "Editor di List 1-26 (sottonomi, colori, formule nella testa, List File 1-6, CSV, SRT-A/SRT-D su piu' liste, DEL, DEL-ALL, INS, ADD, JUMP), StatGraph1-3 con 20 tipi di grafico, Stat Wind e TRACE, CALC 1/2-Var con frequenze e 12 regressioni con residui e COPY, TEST (Z, t, chi^2, F, ANOVA a una e due vie), INTR, DIST con le 24 funzioni, VARS › STAT",
      nullptr, s::Expression | Ui | s::Stats | s::Storage | s::Files | s::ModeShell | s::StepTask,
      // View: V-Window per Stat Wind Manual; Memory: Ans della DIST; Matrices: chi^2 2-way
-     // (le matrici si leggono e scrivono con collection/storeMatrix); StatData: sezione 0x0101.
-     d::Settings | d::Lists | d::Functions | d::View | d::Memory | d::Matrices | d::StatData, 0, kStatisticsSrc},
+     // (le matrici si leggono e scrivono con collection/storeMatrix); StatData: sezione 0x0101;
+     // Graph: solo Coord del SET UP, per Y-CAL (v1.36.0).
+     d::Settings | d::Lists | d::Functions | d::View | d::Memory | d::Matrices | d::StatData | d::Graph, 0, kStatisticsSrc},
 #else
     {AppId::Statistics, "Statistics", "2", rgb888To565(30, 160, 90), AppStatus::Available,
      "Liste 1-26 con sottonomi e file CSV, statistiche 1/2 variabili, regressioni, grafici statistici, distribuzioni, test e intervalli",

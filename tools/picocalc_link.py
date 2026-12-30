@@ -11,7 +11,7 @@ BEGIN (seq 0: totale u32, CRC u32 del pacchetto, lunghezza del nome u8, nome)
 Il pacchetto (.pclink) contiene il workspace e/o file dell'utente:
 
     u8 versione (1) | u16 voci | per voce: u8 tipo (0 workspace, 1 file),
-    u16 + percorso ("PICOCALC/PY/HI.py"), u32 + dati
+    u16 + percorso ("PICOCALC/CODE/PY/HI.py"), u32 + dati
 
 Link v2 (docs/LINK.md): una sessione a richieste (HELLO, ITEM, LIST, GET, PUT, MKDIR,
 DELETE, SCREEN) e risposte RESULT; i trasferimenti interrotti riprendono da dove erano.
@@ -61,7 +61,8 @@ FILE_MAGIC = b"PCLK"
 # Cartelle dei tipi di file (src/typed_files.cpp) per le estensioni note.
 FOLDERS = {".pceact": "EACT", ".c": "CODE/C", ".h": "CODE/C", ".cpp": "CODE/CPP", ".hpp": "CODE/CPP", ".cs": "CODE/CS", ".java": "CODE/JAVA",
            ".py": "CODE/PY", ".pcsheet": "SHEET", ".pcgeo": "GEOM", ".pcplot": "PICT", ".pcbook": "PICT", ".pcpict": "PICT", ".bmp": "PICT",
-           ".pcdyna": "DYNA", ".pcrecur": "RECUR", ".pcconic": "CONIC", ".pcfin": "FIN", ".csv": "CSV", ".pcgraph": "GRAPH", ".pcmem": "MEM"}
+           ".pcdyna": "DYNA", ".pcrecur": "RECUR", ".pcconic": "CONIC", ".pcfin": "FIN", ".csv": "CSV", ".pcgraph": "GRAPH", ".pcmem": "MEM",
+           ".pccas": "CAS"}
 
 
 class LinkError(Exception):

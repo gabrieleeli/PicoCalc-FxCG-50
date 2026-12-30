@@ -21,6 +21,8 @@ void present();
 void invalidate();
 // Non-blocking keyboard poll: returns true and the FIFO word (state<<8 | key).
 bool pollKey(std::uint16_t& raw);
+// v1.36.0: AC (Break) is waiting in the queue. Reads the keyboard; removes nothing.
+bool breakPending();
 // Runs periodic hardware work (keyboard I2C state machine, battery, Wi-Fi).
 void service();
 // Sleeps until the next scheduler tick (a few milliseconds).

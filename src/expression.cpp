@@ -44,6 +44,9 @@ namespace fx {
 namespace {
 constexpr double kPi = 3.14159265358979323846;
 std::size_t gEvalStackBudget = FXAI_EVAL_STACK_BUDGET;
+BreakAsk gBreakAsk = nullptr;
+void* gBreakOwner = nullptr;
+unsigned gBreakCount = 0;
 
 // ---------------------------------------------------------------- names
 struct FnInfo { const char* name; std::uint8_t minArgs, maxArgs; bool lazy; };
@@ -74,6 +77,10 @@ constexpr FnInfo kFunctions[] = {
     {"poisson_cd",2,2,false},{"invpoisson_cd",2,2,false},{"geo_pd",2,2,false},{"geo_cd",2,2,false},{"invgeo_cd",2,2,false},
     {"hypergeo_pd",4,4,false},{"hypergeo_cd",4,4,false},{"invhypergeo_cd",4,4,false},
     {"x_hat",1,1,false},{"y_hat",1,1,false},{"s_dev",1,2,false},{"stat_var",1,2,false},
+#if FXAI_BOARD_PICO_PLUS_2W
+    {"s_dev_p",1,2,false},{"stat_var_p",1,2,false},          // v1.36.0: StdDev_σ, Variance_σ² (6-31)
+#endif
+   
 #if FXAI_MODE_FINANCIAL
     // v1.28.0 (Plus): P/Y e C/Y facoltativi (= 12, manuale 8-49); Bond_PRC e Bond_YLD (8-50).
     {"smpl_si",3,3,false},{"smpl_sfv",3,3,false},{"cmpd_pv",4,6,false},{"cmpd_fv",4,6,false},{"cmpd_pmt",4,6,false},
@@ -112,6 +119,9 @@ bool isCollectionFunction(const std::string& f,std::size_t argCount){
         "solve_n","f_min","f_max","pol","rec","ran_list","ran_samp","s_dev","stat_var","cash_npv","cash_irr","cash_pbp",
         "cash_nfv","invnorm_cd","x_hat"};
     for(const char* n:names)if(f==n)return true;
+#if FXAI_BOARD_PICO_PLUS_2W
+    if(f=="s_dev_p"||f=="stat_var_p")return true;
+#endif
 #if FXAI_MODE_FINANCIAL
     if(f=="bond_prc")return true;                       // v1.28.0: {PRC, INT, CST} in List Ans (8-50)
 #endif
@@ -781,6 +791,7 @@ public:
         // t_ always ends with an End token.
         if(t_.size()>MaxExpressionTokens+1)throw MathError("Memory ERROR: espressione troppo lunga",t_[MaxExpressionTokens].pos,t_[MaxExpressionTokens].len);
     }
+    Parser& leftPower(bool on){leftPower_=on;return *this;}
 #if FXAI_MODE_CAS
     Parser(std::vector<Tok> t,const SymbolicNames& symbolic):t_(std::move(t)),symbolic_(&symbolic){
         const std::size_t limit=symbolic.maxTokens;
@@ -843,6 +854,7 @@ private:
         const Tok& k=peek();
         return k.type==TT::Num||k.type==TT::Ident||k.type==TT::Ref||(k.type==TT::Op&&(k.op=='('||k.op=='['||k.op=='{'));
     }
+    bool leftPower_{false};
 #if FXAI_MODE_CAS
     const SymbolicNames* symbolic_{nullptr};
     bool atFunction() const {
@@ -906,27 +918,49 @@ private:
     }
     ast::NodePtr addSub(){
         const std::size_t s=i_;
-        auto n=polar();
-        for(;;){if(eat('+'))n=bin('+',n,polar(),s);else if(eat('-'))n=bin('-',n,polar(),s);else return n;}
-    }
-    // r∠θ (v1.12.0): forma polare di un complesso, sotto × e ÷ e sopra + e −.
-    ast::NodePtr polar(){
-        const std::size_t s=i_;
         auto n=mulDiv();
-        while(eat('A'))n=bin('A',n,mulDiv(),s);
-        return n;
+        for(;;){if(eat('+'))n=bin('+',n,mulDiv(),s);else if(eat('-'))n=bin('-',n,mulDiv(),s);else return n;}
     }
     ast::NodePtr mulDiv(){
         const std::size_t s=i_;
-        auto n=implicitProduct();
+        auto n=polar();
         for(;;){
-            if(eat('*'))n=bin('*',n,implicitProduct(),s);
-            else if(eat('/'))n=bin('/',n,implicitProduct(),s);
-            else if(eat('%'))n=bin('%',n,implicitProduct(),s);
-            else if(eat('q'))n=bin('q',n,implicitProduct(),s);
-            else if(eat('r'))n=bin('r',n,implicitProduct(),s);
+            if(eat('*'))n=bin('*',n,polar(),s);
+            else if(eat('/'))n=bin('/',n,polar(),s);
+            else if(eat('%'))n=bin('%',n,polar(),s);
+            else if(eat('q'))n=bin('q',n,polar(),s);
+            else if(eat('r'))n=bin('r',n,polar(),s);
             else return n;
         }
+    }
+    // r∠θ, n nPr r e n nCr r: prima di × e ÷, dopo il prodotto senza segno (manuale 2-3, punto 8).
+    // Fino alla v1.35.0 ∠ stava sotto × e ÷ (2∠30×3∠45 era un errore) e nPr, nCr solo tra parentesi.
+    ast::NodePtr polar(){
+        const std::size_t s=i_;
+        auto n=implicitProduct();
+        for(;;){
+            if(eat('A'))n=bin('A',n,implicitProduct(),s);
+            else if(infixCount()){
+                auto call=ast::make(ast::Kind::Call,peek().text);++i_;
+                call->children={n,implicitProduct()};
+                call->flags=flagsOf(*call);n=span(call,s);
+            }else return n;
+        }
+    }
+    // Dopo un operando, nPr o nCr tra i due numeri (10nCr4, 10nCr(4)); con una virgola tra le
+    // parentesi e' la funzione di sempre, nCr(10,4).
+    bool infixCount() const {
+        const Tok& k=peek();
+        if(k.type!=TT::Ident||(k.text!="npr"&&k.text!="ncr"))return false;
+        if(t_[i_+1].type!=TT::Op||t_[i_+1].op!='(')return true;
+        int depth=0;
+        for(std::size_t j=i_+1;j<t_.size();++j){
+            if(t_[j].type!=TT::Op)continue;
+            if(t_[j].op=='('||t_[j].op=='['||t_[j].op=='{')++depth;
+            else if(t_[j].op==')'||t_[j].op==']'||t_[j].op=='}'){if(--depth==0)return true;}
+            else if(t_[j].op==','&&depth==1)return false;
+        }
+        return true;
     }
     // Juxtaposition (2x, 2(3), x sin x) has higher priority than * and /.
     // stopAtFunction: the argument of a prefix function ends before the next
@@ -934,7 +968,7 @@ private:
     ast::NodePtr implicitProduct(bool stopAtFunction=false){
         const std::size_t s=i_;
         auto n=unary();
-        while(startsAtom()&&!(stopAtFunction&&atFunction())){
+        while(startsAtom()&&!(stopAtFunction&&atFunction())&&!infixCount()){
             if(peek().type==TT::Num&&i_>0&&t_[i_-1].type==TT::Num)throw error("Syntax ERROR: numeri adiacenti");
             n=bin('*',n,unary(),s);
         }
@@ -950,6 +984,16 @@ private:
     ast::NodePtr power(){
         const std::size_t s=i_;
         auto base=postfix();
+        if(leftPower_){
+            while(eat('^')){
+                const std::size_t es=i_;
+                ast::NodePtr e;
+                if(eat('-')){e=ast::make(ast::Kind::Unary,"-");e->children={postfix()};e->flags=flagsOf(*e);e=span(e,es);}
+                else{(void)eat('+');e=postfix();}
+                base=bin('^',base,e,s);
+            }
+            return base;
+        }
         if(eat('^')){
             // Right-associative; the exponent may carry its own sign (2^-2).
             ast::NodePtr e;
@@ -1221,6 +1265,7 @@ bool smallRational(double v,long long maxQ,long long& p,long long& q){
 // with odd denominators: (-8)^(1/3) = -2.
 double realPow(double a,double b){
     if(a==0&&b<0)throw MathError("Math ERROR: divisione per zero");
+    if(a==0&&b==0)throw MathError("Math ERROR: 0^0 non e' definito");      // α-15 (R-14)
     if(a<0&&!isInteger(b)){
         long long p=0,q=0;
         if(smallRational(b,999,p,q)&&q%2==1){const double m=std::pow(-a,b);return (p%2!=0)?-m:m;}
@@ -1363,6 +1408,26 @@ bool lookupBinding(const Env& env,const std::string& name,double& out){
 }
 
 template<typename T> T evalNode(const ast::Node& n,Env& env);
+// R-10: con EvalContext::realArguments una funzione di soli argomenti reali si calcola come nel modo Real.
+template<typename T> bool realOnly(const Env& env,const T* args,std::size_t count){
+    if constexpr(!std::is_same_v<T,double>){
+        if(!env.ctx.realArguments)return false;
+        for(std::size_t i=0;i<count;++i)if(args[i].imag()!=0.0)return false;
+        return true;
+    }else{(void)env;(void)args;(void)count;return false;}
+}
+template<typename T> T applyFunction(const std::string& f,const T* args,std::size_t count);
+template<typename T> T applyBinary(char op,const T& a,const T& b);
+template<typename T> T applyIn(const Env& env,const std::string& f,const T* args,std::size_t count){
+    if constexpr(!std::is_same_v<T,double>){
+        if(count<=MaxCallArguments&&realOnly(env,args,count)){
+            double r[MaxCallArguments]={};
+            for(std::size_t i=0;i<count;++i)r[i]=args[i].real();
+            return Complex(applyFunction<double>(f,r,count),0.0);
+        }
+    }
+    return applyFunction<T>(f,args,count);
+}
 
 template<typename T> double asReal(const T& v,const char* what){
     if constexpr(std::is_same_v<T,double>){(void)what;return v;}
@@ -1488,6 +1553,7 @@ template<typename T> FXAI_NOINLINE T callCalculus(const ast::Node& n,Env& env){
             if(b->kind==ast::Kind::Binary&&b->text=="="&&b->children.size()==2&&b->children[0]&&b->children[1]){lhs=b->children[0].get();rhs=b->children[1].get();}
         }
         auto fx=[&](double v)->double{
+            pollBreak();
             bind.set(v);
             double r=asReal<T>(evalNode<T>(*lhs,env),"funzione integranda");
             if(rhs)r-=asReal<T>(evalNode<T>(*rhs,env),"funzione");
@@ -1541,13 +1607,15 @@ template<typename T> FXAI_NOINLINE T callCalculus(const ast::Node& n,Env& env){
         double step=1;
         if(sumLike&&n.children.size()==5){step=rarg(4);if(!isInteger(step)||step<1)throw MathError("Argument ERROR: il passo di \xCE\xA3 e' un intero positivo");}
         if(!isInteger(a)||!isInteger(b))throw MathError("Argument ERROR: limiti di \xCE\xA3/\xCE\xA0 interi");
+        // Il termine finale non sta prima di quello iniziale (manuale 2-34); fino alla v1.35.0 dava 0.
+        if(a>b)throw MathError("Argument ERROR: in \xCE\xA3 e \xCE\xA0 il primo termine viene prima dell'ultimo");
         if(std::abs(b-a)/step>100000)throw MathError("Argument ERROR: massimo 100001 termini");
         T acc=R(f=="sum"?0.0:1.0);
         // v1.13.1 (E12): si contano i termini (al piu' 100001) invece di convertire gli
         // estremi in long long: con |a| oltre 9.2E18 la conversione era indefinita e
         // sulla PicoCalc (conversione saturata) k+=passo traboccava in un ciclo senza fine.
         if(a<=b){const long long terms=static_cast<long long>((b-a)/step);
-            for(long long i=0;i<=terms;++i){bind.set(a+static_cast<double>(i)*step);const T v=evalNode<T>(body,env);if(f=="sum")acc+=v;else acc*=v;checkFinite(acc);}}
+            for(long long i=0;i<=terms;++i){pollBreak();bind.set(a+static_cast<double>(i)*step);const T v=evalNode<T>(body,env);if(f=="sum")acc+=v;else acc*=v;checkFinite(acc);}}
         env.at=&n;
         return acc;
     }
@@ -1664,10 +1732,10 @@ template<typename T> FXAI_NOINLINE T applyFunction(const std::string& f,const T*
         if(f=="acosh"){if constexpr(std::is_same_v<T,double>){if(a<1)throw NonRealError("Non-Real ERROR: acosh(x<1)");}return std::acosh(a);}
         if(f=="atanh"){if constexpr(std::is_same_v<T,double>){if(a<=-1||a>=1)throw NonRealError("Non-Real ERROR: |x|>=1");}return std::atanh(a);}
         if(f=="sqrt"){if constexpr(std::is_same_v<T,double>){if(a<0)throw NonRealError("Non-Real ERROR: radice di un negativo");return std::sqrt(a);}else return std::sqrt(a);}
-        if(f=="cbrt"){if constexpr(std::is_same_v<T,double>)return std::cbrt(a);else{if(std::abs(a.imag())<1e-15)return R(std::cbrt(a.real()));return std::pow(a,1.0/3.0);}}
+        if(f=="cbrt"){if constexpr(std::is_same_v<T,double>)return std::cbrt(a);else{if(std::abs(a.imag())<1e-15&&a.real()>=0)return R(std::cbrt(a.real()));return std::pow(a,1.0/3.0);}}
         if(isRootN(f)){const int idx=static_cast<int>(std::strtol(f.c_str()+4,nullptr,10));
             if constexpr(std::is_same_v<T,double>){if(a<0&&idx%2==0)throw NonRealError("Non-Real ERROR: radice pari di un negativo");return nthRoot(a,idx);}
-            else{if(std::abs(a.imag())<1e-15&&(a.real()>=0||idx%2==1))return R(nthRoot(a.real(),idx));return std::pow(a,1.0/idx);}}
+            else{if(std::abs(a.imag())<1e-15&&a.real()>=0)return R(nthRoot(a.real(),idx));return std::pow(a,1.0/idx);}}
         if(f=="abs"){if constexpr(std::is_same_v<T,double>)return std::abs(a);else return R(std::abs(a));}
         if(f=="ln"||f=="log"||f=="log10"||f=="log2"){
             if constexpr(std::is_same_v<T,double>){
@@ -1717,10 +1785,15 @@ template<typename T> FXAI_NOINLINE T applyFunction(const std::string& f,const T*
     }
     if(f=="root"){
         const double idx=rarg(0);
-        if(idx<2||idx>99||!isInteger(idx))throw MathError("Argument ERROR: indice della radice tra 2 e 99");
         const T x=arg(1);
+        if(idx<2||idx>99||!isInteger(idx)){
+            // Qualsiasi indice diverso da zero (α-15): x√y = y^(1/x).
+            if(idx==0)throw MathError("Math ERROR: indice della radice nullo");
+            return applyBinary<T>('^',x,R(1.0/idx));
+        }
         if constexpr(std::is_same_v<T,double>){if(x<0&&static_cast<int>(idx)%2==0)throw NonRealError("Non-Real ERROR: radice pari di un negativo");return nthRoot(x,static_cast<int>(idx));}
-        else{if(std::abs(x.imag())<1e-15&&(x.real()>=0||static_cast<int>(idx)%2==1))return R(nthRoot(x.real(),static_cast<int>(idx)));return std::pow(x,1.0/idx);}
+        // Nei modi a+bi e r∠θ la radice di un negativo e' quella principale: 3ˣ√(-8) = 1+1.732i (2-36).
+        else{if(std::abs(x.imag())<1e-15&&x.real()>=0)return R(nthRoot(x.real(),static_cast<int>(idx)));return std::pow(x,1.0/idx);}
     }
     if(f=="frac"){const T a=arg(0),b=arg(1);if(b==T(0))throw MathError("Math ERROR: denominatore nullo");return a/b;}
     if(f=="mixed"){
@@ -2066,7 +2139,7 @@ template<typename T> FXAI_NOINLINE T callFunction(const ast::Node& n,Env& env){
         args[i]=evalNode<T>(*n.children[i],env);
     }
     env.at=&n;
-    return applyFunction<T>(n.text,args,count);
+    return applyIn<T>(env,n.text,args,count);
 }
 
 template<typename T> FXAI_NOINLINE T evalToken(const ast::Node& n,Env& env){
@@ -2179,7 +2252,7 @@ template<typename T> FXAI_NOINLINE T applyBinary(char op,const T& a,const T& b){
         case '^':
             if constexpr(std::is_same_v<T,double>)r=realPow(a,b);
             else{
-                if(a==T(0)){if(b.real()<0)throw MathError("Math ERROR: divisione per zero");r=(b==T(0))?T(1):T(0);}
+                if(a==T(0)){if(b.real()<0)throw MathError("Math ERROR: divisione per zero");if(b==T(0))throw MathError("Math ERROR: 0^0 non e' definito");r=T(0);}
                 else if(b.imag()==0&&isInteger(b.real())&&std::abs(b.real())<=64){
                     // Exact repeated multiplication keeps i^2 = -1 free of rounding noise.
                     T acc(1);T base=b.real()<0?T(1)/a:a;for(int k=0;k<static_cast<int>(std::abs(b.real()));++k)acc*=base;r=acc;
@@ -2197,6 +2270,10 @@ template<typename T> FXAI_NOINLINE T applyBinary(char op,const T& a,const T& b){
 template<typename T> T combine(const Env& env,char op,const T& a,const T& b){
     if constexpr(std::is_same_v<T,double>){if(env.ctx.integerBase)return baseNBinary(op,a,b,env.ctx.integerBase);}
     else{if(env.ctx.integerBase)return Complex(baseNBinary(op,requireReal(a,"Base-N"),requireReal(b,"Base-N"),env.ctx.integerBase),0.0);}
+    if constexpr(!std::is_same_v<T,double>){
+        const T args[2]={a,b};
+        if(op=='^'&&realOnly(env,args,2))return Complex(applyBinary<double>(op,a.real(),b.real()),0.0);
+    }
     return applyBinary<T>(op,a,b);
 }
 
@@ -2415,7 +2492,7 @@ bool exactCompare(const Value& a,const Value& b,int& sign){
 bool exactPow(const Value& a,const Value& b,Value& out){
     Rational e;
     if(!b.rational(e))return false;
-    if(a.isZero()&&e.sign()<=0)return e.isZero()?(out=exactInt(1),true):false;
+    if(a.isZero()&&e.sign()<=0)return false;                   // 0^0 e 0^-n: Math ERROR (α-15, x = 0: y > 0)
     return exact::powRational(a,e,out);
 }
 FXAI_NOINLINE bool exactBinary(char op,const Value& a,const Value& b,Value& out){
@@ -2451,6 +2528,11 @@ FXAI_NOINLINE bool exactBinary(char op,const Value& a,const Value& b,Value& out)
 }
 // Exact counterparts of the scalar functions; false for functions whose
 // values are transcendental (or random) at the given argument.
+// Nei modi a+bi e r∠θ la radice di indice n di un negativo e' complessa (R-11): nessuna forma esatta.
+bool principalRoot(const Env& env,const std::string& f,const Value* a,std::size_t count){
+    if(env.ctx.complexMode==ComplexMode::Real||env.ctx.realArguments)return false;
+    return (count==2&&f=="root"&&a[1].toDouble()<0)||(count==1&&(f=="cbrt"||isRootN(f))&&a[0].toDouble()<0);
+}
 FXAI_NOINLINE bool exactApply(const std::string& f,const Value* a,std::size_t count,Value& out){
     long long i0=0,i1=0,i2=0;
     Rational r0,r1,deg;
@@ -2648,14 +2730,16 @@ FXAI_NOINLINE bool exactSum(const ast::Node& n,Env& env,Value& out){
     long long a=0,b=0,step=1;
     if(!exactNode(*n.children[first],env,lo)||!exactNode(*n.children[first+1],env,hi)||!exactInteger(lo,a)||!exactInteger(hi,b))return false;
     if(count==5){Value st;if(!exactNode(*n.children[4],env,st)||!exactInteger(st,step)||step<1)return false;}
-    if((b-a)/step>10000)return false;
+    if(a>b||(static_cast<double>(b)-static_cast<double>(a))/static_cast<double>(step)>10000)return false;   // la differenza intera puo' traboccare (R-13)
     if(++env.depth>4){--env.depth;return false;}
     struct DepthGuard{Env& e;~DepthGuard(){--e.depth;}} guard{env};
     const bool sum=n.text=="sum";
     Value acc=exactInt(sum?0:1);
     LocalBind bind(env,letterName(var),0.0);
-    for(long long k=a;k<=b;k+=step){
-        bind.set(static_cast<double>(k));
+    const long long terms=(b-a)/step;
+    for(long long i=0;i<=terms;++i){
+        pollBreak();
+        bind.set(static_cast<double>(a+i*step));
         Value term;
         if(!exactNode(*n.children[0],env,term))return false;
         if(!(sum?exact::add(acc,term,acc):exact::mul(acc,term,acc)))return false;
@@ -2674,6 +2758,7 @@ FXAI_NOINLINE bool exactCall(const ast::Node& n,Env& env,Value& out){
     for(std::size_t i=0;i<count;++i){
         if(!n.children[i]||!exactNode(*n.children[i],env,args[i]))return false;
     }
+    if(principalRoot(env,f,args,count))return false;
     if(!exactApply(f,args,count,out))return false;
     // Rounding to decimal places gives a decimal result (fx-CG50 RndFix); un
     // valore sessagesimale (2°20′30″) si mostra in decimale come sulla calcolatrice.
@@ -2776,7 +2861,7 @@ struct NumDomain {
             for(std::size_t i=0;i<count&&i<3;++i)r[i]=args[i].real();
             const double v=applyFunction<double>(f,r,count);checkFinite(v);return Complex(v,0.0);
         }
-        const Complex v=applyFunction<Complex>(f,args,count);checkFinite(v);return v;
+        const Complex v=applyIn<Complex>(env,f,args,count);checkFinite(v);return v;
     }
     static Elem fromInt(long long v){return Complex(static_cast<double>(v),0.0);}
     static Elem fromDouble(double v){return Complex(v,0.0);}
@@ -2806,7 +2891,7 @@ struct ExactDomain {
     static Elem negate(const Elem& a,Env&){Elem out;if(!exact::neg(a,out))throw NoExactForm{};return out;}
     static Elem apply(const std::string& f,const Elem* args,std::size_t count,Env& env){
         Elem out;
-        if(count>3||!exactApply(f,args,count,out))throw NoExactForm{};
+        if(count>3||principalRoot(env,f,args,count)||!exactApply(f,args,count,out))throw NoExactForm{};
         if(f=="rndfix"||(f=="round"&&count==2))env.decimal=true;
         return out;
     }
@@ -3259,6 +3344,7 @@ private:
         struct DepthGuard{Env& e;~DepthGuard(){--e.depth;}} guard{env};
         LocalBind bind(env,name,start);
         for(std::size_t k=0;k<out.v.size();++k){
+            pollBreak();
             bind.set(start+static_cast<double>(k)*step);
             const C v=eval(*n.children[0]);
             if(!v.scalar()){env.at=n.children[0].get();typeError("l'espressione di Seq deve dare un numero");}
@@ -3347,6 +3433,9 @@ private:
         const std::size_t count=a.size();
         const bool random=isRandomFunction(f)&&(count==3||f=="ran_list"||f=="ran_samp");
         const bool numeric=random||f=="pol"||f=="rec"||f.compare(0,5,"cash_")==0||f=="invnorm_cd"||f=="x_hat"||f=="s_dev"||f=="stat_var"||
+#if FXAI_BOARD_PICO_PLUS_2W
+                           f=="s_dev_p"||f=="stat_var_p"||
+#endif
 #if FXAI_MODE_FINANCIAL
                            f=="bond_prc"||
 #endif
@@ -3510,6 +3599,9 @@ private:
             double mean=0;for(std::size_t i=0;i<x.size();++i)mean+=x[i]*w[i];mean/=total;
             if(f=="mean"){out=scalarOf(D::fromDouble(mean));return true;}
             double ss=0;for(std::size_t i=0;i<x.size();++i)ss+=w[i]*(x[i]-mean)*(x[i]-mean);
+#if FXAI_BOARD_PICO_PLUS_2W
+            if(f=="s_dev_p"||f=="stat_var_p"){const double v=ss/total;out=scalarOf(D::fromDouble(f=="s_dev_p"?std::sqrt(v):v));return true;}
+#endif
             if(total<=1)throw MathError("Math ERROR: servono almeno due dati");
             const double var=ss/(total-1);
             out=scalarOf(D::fromDouble(f=="s_dev"?std::sqrt(var):var));
@@ -3527,6 +3619,7 @@ private:
         }
     };
     double objectiveAt(const Objective& o,LocalBind& bind,double v){
+        pollBreak();
         bind.set(v);
         try{
             double r=evalNode<double>(*o.lhs,env);
@@ -3984,6 +4077,7 @@ ast::NodePtr parseExpression(const std::string& expression,const ParseOptions& o
 #if FXAI_MODE_CAS
     if(options.symbolic)return Parser(Lexer(expression,*options.symbolic).run(),*options.symbolic).run();
 #endif
+    if(options.leftPower&&!options.cellReferences&&!options.boundNames&&options.integerBase==0)return Parser(Lexer(expression).run()).leftPower(true).run();
     if(!options.cellReferences&&!options.boundNames)return parseExpression(expression,options.integerBase);
     if(options.integerBase!=0)throw std::invalid_argument("celle o nomi legati e Base-N insieme");
     return Parser(Lexer(expression,10,false,options.cellReferences,options.boundNames).run()).run();
@@ -4047,6 +4141,11 @@ ast::NodePtr parseExpression(const std::string& expression,unsigned integerBase)
     if(integerBase!=2&&integerBase!=8&&integerBase!=10&&integerBase!=16)throw std::invalid_argument("base non valida");
     return Parser(Lexer(expression,integerBase,true).run()).run();
 }
+void setBreakAsk(BreakAsk ask,void* owner) noexcept{gBreakAsk=ask;gBreakOwner=owner;gBreakCount=0;}
+void pollBreak(){
+    if(!gBreakAsk||(++gBreakCount&31u))return;
+    if(gBreakAsk(gBreakOwner))throw BreakError();
+}
 void setEvalStackBudget(std::size_t bytes) noexcept{gEvalStackBudget=bytes;}
 std::size_t evalStackBudget() noexcept{return gEvalStackBudget;}
 
@@ -4057,6 +4156,15 @@ double evaluateReal(const ast::Node& parsed,const EvalContext& context){
     const double v=evalNode<double>(parsed,env);
     env.at=&parsed;
     return tidyReal(v);
+}
+bool hasImaginary(const ast::Node& n,const EvalContext& context) noexcept{
+    if(n.kind==ast::Kind::Token){
+        if(n.text=="i")return true;
+        if(context.memory&&n.text.size()==3&&lower(n.text)=="ans")return context.memory->answerImag()!=0;
+        return false;
+    }
+    for(const auto& c:n.children)if(c&&hasImaginary(*c,context))return true;
+    return false;
 }
 Complex evaluateComplex(const ast::Node& parsed,const EvalContext& context){
     Env env{context};
