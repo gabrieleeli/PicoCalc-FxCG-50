@@ -338,12 +338,22 @@ Sign Machine::sign(const E& c) {
     return of(t);
 }
 
+namespace {
+bool cosineBelow(const E& e) {
+    std::int64_t n, d;
+    if (e->op == Op::Pow && rational(e->args[1], n, d) && n < 0 && contains(e->args[0], Op::Fn, "cos")) return true;
+    return std::any_of(e->args.begin(), e->args.end(), cosineBelow);
+}
+} // namespace
+
 E Machine::best(const E& original, const std::vector<E>& list_, bool mayShrink) {
     E out;
     for (const E& e : list_) {
         if (!e || !readable(e)) continue;
         if (!settings.complexNumbers && contains(e, Op::Const, "i") && !contains(original, Op::Const, "i")) continue;
         const E t = tidy(e);
+        // una tangente che prima non c'era toglie i punti π/2+kπ (v1.35.0)
+        if (contains(t, Op::Fn, "tan") && !contains(original, Op::Fn, "tan") && !cosineBelow(original)) continue;
         if (out && weight(t) >= weight(out)) continue;
         if (verified(original, t, mayShrink)) out = t;
     }

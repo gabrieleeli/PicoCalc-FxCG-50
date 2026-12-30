@@ -15,6 +15,9 @@ Tipi: E  stesso valore dell'espressione data
       N  un numero
       S  soluzioni reali in un intervallo, in ordine
       R  insieme: per ogni punto, dentro (1) o fuori (0)
+   v1.35.0:
+      V  insieme in piu' lettere: «x=1,a=2:1|…»
+      T  studio: massimi (M), minimi (m) e flessi (F) in una finestra, per valori del parametro
 """
 import random
 import re
@@ -277,6 +280,123 @@ for q, edges in [("sqrt(x-2)", (2,)), ("1/(x^2-4)", (-2, 2)), ("ln(3-x)", (3,)),
                  ("sqrt(5-abs(x))", (-5, 5)), ("asin(x-1)", (0, 2)), ("sqrt(ln(x))", (1,)), ("1/ln(x)", (0, 1)), ("sqrt(x+3)+ln(4-x)", (-3, 4)), ("1/(x^3-x)", (-1, 0, 1))]:
     g = compiled(q)
     region(f"domain({q},x)", lambda v, g=g: mp.isfinite(g(v)) and not nan(g(v)), edges)
+
+# ================================================================ v1.35.0
+# ---------------------------------------------------------------- sistemi di disequazioni e parametri
+def frac(v):
+    return mp.mpf(sp.Rational(v).p) / sp.Rational(v).q
+
+
+def lettered(expr, names):
+    """Un'espressione della PicoCalc come funzione di piu' lettere; nan fuori dal dominio."""
+    p = re.sub(r"(\d)([a-z(])", r"\1*\2", expr.replace("^", "**").replace("e**", "E**"))
+    env = {"sin": mp.sin, "cos": mp.cos, "tan": mp.tan, "ln": lambda v: mp.log(v) if v > 0 else mp.nan, "sqrt": lambda v: mp.sqrt(v) if v >= 0 else mp.nan, "abs": abs, "E": mp.e, "pi": mp.pi}
+    code = compile(p, expr, "eval")
+
+    def value(*v):
+        try:
+            return eval(code, env, dict(zip(names, v)))
+        except ZeroDivisionError:
+            return mp.nan
+    return value
+
+
+def relation(text_, names):
+    op = next(o for o in ("≤", "≥", "≠", "<", ">", "=") if o in text_)
+    left, right = (lettered(t, names) for t in text_.split(op))
+
+    def test(*v):
+        a_, b_ = left(*v), right(*v)
+        if nan(a_) or nan(b_):
+            return False
+        d = a_ - b_
+        zero = abs(d) < mp.mpf(10) ** -22
+        return {"<": d < 0 and not zero, ">": d > 0 and not zero, "≤": d < 0 or zero, "≥": d > 0 or zero, "=": zero, "≠": not zero}[op]
+    return test
+
+
+def truths(command, relations, names, values):
+    tests = [relation(r, names) for r in relations]
+    points = []
+    for v in values:
+        numbers = [frac(w) for w in v]
+        points.append(",".join(f"{n}={mp.nstr(w, 12)}" for n, w in zip(names, numbers)) + f":{int(all(t(*numbers) for t in tests))}")
+    case("V", command, "|".join(points))
+
+
+line = [(sp.Rational(i, 4),) for i in range(-34, 35)]
+for r in [["x^2-4>0", "x-3<0"], ["x^2-5*x+4<0", "x>2"], ["(x-1)/(x+2)>0", "x^2<16"], ["x^2≥1", "x^2≤9"], ["abs(x-1)<3", "x≠0"], ["x^3-4*x>0", "x<3"], ["1/x<1", "x>-2"], ["x^2-x-6=0", "x>0"], ["sqrt(x+4)<x", "x<8"],
+          ["x^2+1>0", "x<2"], ["x>3", "x<1"], ["e^x>1", "x^2<4"], ["ln(x)<1", "x≥1"], ["(x-1)^2>0", "x^2≤4"], ["x^2>2*x", "x+5≥0", "x<7"]]:
+    truths(f"system({','.join(r)})", r, "x", line)
+plane = [(sp.Rational(i, 2), sp.Rational(j, 2)) for i in range(-9, 10) for j in range(-9, 10)]
+for q in ["a*x>1", "a*x≤2", "x^2-a>0", "x^2-a*x>0", "a*x^2-2*x+1>0", "x^2+a*x+1≥0", "(x-a)*(x+2)<0", "(x-a)/(x-1)≤0", "a/(x-2)>1", "(a+1)*x^2-x>0", "(a-1)*x+a<0", "x^2-2*a*x+a^2-4<0", "x^2+x+a<0", "a*(x^2-1)≥0", "a^2*x^2-1<0", "(x^2-a^2)*(x-1)>0"]:
+    truths(f"solve({q},x)", [q], "xa", plane)
+
+
+# ---------------------------------------------------------------- studi: estremi e flessi con mpmath
+def special(f, lo, hi, step):
+    """Massimi, minimi e flessi di f in [lo, hi]: cambi di segno delle derivate numeriche, affinati."""
+    def d1(v):
+        return mp.diff(f, v)
+
+    def d2(v):
+        return mp.diff(f, v, 2)
+    out = []
+    n = int((hi - lo) / step)
+    grid = [lo + (hi - lo) * mp.mpf(i) / n + mp.mpf("0.00137") for i in range(n)]
+    for g, kinds in ((d1, "Mm"), (d2, "FF")):
+        before = None
+        for v in grid:
+            try:
+                w = g(v)
+            except (ZeroDivisionError, ValueError):
+                w = mp.nan
+            if isinstance(w, mp.mpc) or nan(w) or nan(f(v)):
+                before = None
+                continue
+            if before is not None and before[1] * w < 0:
+                a_, b_, fa = before[0], v, before[1]
+                for _ in range(70):
+                    m_ = (a_ + b_) / 2
+                    fm = g(m_)
+                    if nan(fm):
+                        break
+                    if fm * fa <= 0:
+                        b_ = m_
+                    else:
+                        a_, fa = m_, fm
+                r = (a_ + b_) / 2
+                near_ = mp.nint(r * 5040) / 5040
+                if abs(r - near_) < mp.mpf("1e-9") and nan(f(near_)):      # sin(x)/x in 0: li' la funzione non esiste
+                    before = (v, w)
+                    continue
+                try:
+                    small = abs(g(r)) < 1e-6 and not nan(f(r))
+                except (ZeroDivisionError, ValueError):
+                    small = False
+                if small:
+                    out.append((kinds[0] if before[1] > 0 else kinds[1], r, f(r)))
+            before = (v, w)
+    return out
+
+
+def studies(f_text, names, values, lo=-7, hi=7, step=0.05, note=""):
+    f = lettered(f_text, names)
+    mp.mp.dps = 25
+    parts = []
+    for p in values:
+        g = (lambda v, p=p: f(v, frac(p))) if len(names) > 1 else (lambda v: f(v))
+        found = special(g, mp.mpf(lo), mp.mpf(hi), step)
+        parts.append((f"{names[1]}={mp.nstr(frac(p), 12)}" if len(names) > 1 else "") + ";" + ";".join(f"{t}{mp.nstr(u, 11)},{mp.nstr(w, 11)}" for t, u, w in found))
+    mp.mp.dps = 30
+    case("T", f"study({f_text},x)", f"{lo},{hi}#" + "|".join(parts))
+
+
+for q, values in [("x^3-a*x", (-2, 3)), ("x^4-2*a*x^2", (-1, 2)), ("a*x^2-2*x", (-1, 2)), ("x/(x^2+a)", (2, -1)), ("x^2*e^(-a*x)", (1, -1)), ("e^x-a*x", (2, -1)), ("ln(x)-a*x", (1, -1)), ("x+a/x", (4, -4)),
+                  ("x*(x-a)^2", (3, -3)), ("x^3-3*a*x+1", (1, -1)), ("1/(x^2-2*x+a)", (3,)), ("a*x^3-3*x", (1, -1)), ("(x^2-a)/(x-1)", (-3, 4)), ("x^2-a*ln(x)", (2, -2)), ("x^3+a*x^2", (3, -2))]:
+    studies(q, "xa", values)
+for q in ["x+abs(x-1)*x", "abs(x^2-4)+x", "abs(x)*e^x", "x*abs(x-2)", "e^(-x)*sin(x)", "e^x*cos(x)", "e^(-x)*(sin(x)+cos(x))", "e^(-x/2)*cos(2*x)", "sin(x)/x", "x*sin(x)", "x*cos(x)", "cos(x)/x", "x^2+10*sin(x)", "e^x+sin(x)", "ln(x)*sin(x)"]:
+    studies(q, "x", (0,))
 
 lines = ["// Generato da tools/cas_reference.py (SymPy, mpmath): non modificare a mano.\n"]
 for kind, command, expected in cases:

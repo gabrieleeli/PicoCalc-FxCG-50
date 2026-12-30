@@ -367,6 +367,12 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
         out.rejected = rejected;
     }
     if (!polynomial && numeric && (contains(f, Op::Fn, "sin") || contains(f, Op::Fn, "cos") || contains(f, Op::Fn, "tan")) &&
+        std::none_of(out.list.begin(), out.list.end(), [](const Root& r) { return r.family; })) {
+        Roots mixed;                                   // v1.35.0: sin(x)/x, e^(-x)·cos(x)
+        waveRoots(f, x, mixed);
+        if (!mixed.list.empty()) { out.list = mixed.list; out.restricted = mixed.restricted; out.rejected.clear(); special = false; }
+    }
+    if (!polynomial && numeric && (contains(f, Op::Fn, "sin") || contains(f, Op::Fn, "cos") || contains(f, Op::Fn, "tan")) &&
         std::none_of(out.list.begin(), out.list.end(), [](const Root& r) { return r.family; }))
         for (const E& s : circular(f, x)) {
             const std::size_t before = out.list.size();
@@ -479,6 +485,8 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
         }
         return false;
     };
+    // x sin x = 0: lo zero e' gia' in kπ
+    if (out.restricted.empty()) out.list.erase(std::remove_if(out.list.begin(), out.list.end(), [&](const Root& s) { return !s.family && !s.approximate && inFamily(s.at); }), out.list.end());
     const bool families = std::any_of(out.list.begin(), out.list.end(), [](const Root& r) { return r.family; });
     std::vector<double> missing;
     for (double r : found) {
@@ -632,7 +640,7 @@ E Machine::solutionSet(Roots roots, const std::string& x) {
     if (family) {
         std::vector<std::string> names;
         for (const Root& r : roots.list) if (r.family) { collectVars(r.value, names); break; }
-        if (!names.empty()) note(names[0] + " intero qualsiasi");
+        if (!names.empty()) note(names[0] + " intero qualsiasi" + (roots.restricted.empty() ? "" : ", " + roots.restricted));
     }
     const E out = logical(Op::Or, std::move(v));
     noteParameters(out, x);
@@ -977,7 +985,28 @@ E Machine::inequality(const E& relation, const std::string& x) {
 E Machine::domain(const E& f, const std::string& x) {
     std::vector<Need> list;
     needs(f, list);
-    return region(list, nullptr, x);
+    const auto saved = notes;
+    try { return region(list, nullptr, x); }
+    catch (const Refusal&) {
+        // v1.35.0: tan(x)/x: «x diverso da una famiglia» a parte, il resto per conto suo
+        notes = saved;
+        std::vector<Need> rest;
+        std::vector<E> holes;
+        for (const Need& n : list) {
+            if (n.kind == Need::Kind::NonZero && containsVar(n.u, x) && period(n.u, x)) {
+                const Roots r = solve(n.u, num(0), x);
+                if (r.numeric || r.all || r.region) throw;
+                for (const Root& q : r.list) if (std::none_of(holes.begin(), holes.end(), [&](const E& h) { return same(h->args[1], q.value); })) holes.push_back(rel(NotEqual, var(x), q.value));
+            } else rest.push_back(n);
+        }
+        if (holes.empty()) throw;
+        E where;
+        try { where = region(rest, nullptr, x); } catch (const Message& w) { if (w.text.find("Ogni") != 0) throw; }
+        std::vector<E> all = !where ? std::vector<E>{} : where->op == Op::And ? where->args : std::vector<E>{where};
+        all.insert(all.end(), holes.begin(), holes.end());
+        note("k intero qualsiasi");
+        return logical(Op::And, all);
+    }
 }
 
 // ---------------------------------------------------------------- nsolve

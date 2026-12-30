@@ -46,8 +46,12 @@ struct Roots {
     std::vector<E> rejected;           // candidate che non soddisfano l'equazione
     bool all{false};                   // ogni x dove l'equazione esiste
     bool numeric{false};               // trovate anche solo con il metodo numerico: possono mancarne
+    std::string restricted;            // v1.35.0: «k≠0», «solo per x>0»: sin(x)/x = 0
     E region;                          // |x|+|x−2| = 2: un intervallo intero di soluzioni
 };
+
+// v1.35.0 (CA-72): f = Q·R, Q periodica (solo seni, coseni e tangenti di x), R senza funzioni periodiche.
+struct Wave { E Q, R, T; E rate; };        // rate: R = c·e^(rate·x+b); nullptr se non e' cosi'
 
 class Machine {
 public:
@@ -126,6 +130,10 @@ public:
     E region(const std::vector<Need>& needs, const E* relation, const std::string& x);
     // Periodo di f in x (una funzione di soli seni, coseni e tangenti di x); nullptr se non ce n'e' uno.
     E period(const E& f, const std::string& x);
+    std::optional<Wave> wave(const E& f, const std::string& x);        // cas_waves.cpp
+    // x→±∞ di Q·R: 1 il limite e' `out`, -1 non esiste (oscilla), 0 non si sa
+    int waveLimit(const E& f, const std::string& x, int side, E& out);
+    void waveRoots(const E& f, const std::string& x, Roots& out);
     // I valori di una famiglia a+kS dentro [0, T): esatti, in ordine.
     std::vector<Root> members(const Root& family, const E& T);
     bool definedNear(const E& f, const std::string& x, double at, int side);

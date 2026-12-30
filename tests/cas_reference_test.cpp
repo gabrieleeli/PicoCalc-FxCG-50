@@ -85,6 +85,50 @@ std::string judge(const Exercise& x, const Result& r) {
         }
         return {};
     }
+    if (x.kind == 'V') {
+        const bool all = r.message.find("Vera per ogni") == 0, none = r.message.find("Nessuna soluzione") == 0;
+        if (r.state != Result::State::Value && !all && !none) return r.message;
+        const E e = r.state == Result::State::Value ? parseStored(r.text) : nullptr;
+        for (const auto& p : split(expected, '|')) {
+            const std::size_t c = p.find(':');
+            Env env;
+            for (const auto& a : split(p.substr(0, c), ',')) env.set(a.substr(0, a.find('=')), std::atof(a.substr(a.find('=') + 1).c_str()));
+            if ((e ? holds(e, env).value_or(false) : all) != (p[c + 1] == '1')) return "sbagliato in " + p.substr(0, c);
+        }
+        return {};
+    }
+    if (x.kind == 'T') {
+        const auto halves = split(expected, '#');
+        const double lo = std::atof(halves[0].c_str()), hi = std::atof(halves[0].substr(halves[0].find(',') + 1).c_str());
+        for (const auto& part : split(halves[1], '|')) {
+            const auto fields = split(part, ';');
+            Env env;
+            if (!fields.empty() && !fields[0].empty()) env.set(fields[0].substr(0, 1), std::atof(fields[0].substr(2).c_str()));
+            struct Mark { char kind; double x, y; bool seen; };
+            std::vector<Mark> want;
+            for (std::size_t i = 1; i < fields.size(); ++i) want.push_back({fields[i][0], std::atof(fields[i].c_str() + 1), std::atof(fields[i].substr(fields[i].find(',') + 1).c_str()), false});
+            for (const Detail& d : r.details) {
+                std::string title = d.title;
+                const std::size_t colon = title.find(": ");
+                if (colon != std::string::npos && title.compare(0, 5, "Segno") != 0) { if (!holds(parse(title.substr(0, colon)), env).value_or(false)) continue; title = title.substr(colon + 2); }
+                const char kind = title.find("Massimo") == 0 ? 'M' : title.find("Minimo") == 0 ? 'm' : title.find("Flesso") == 0 ? 'F' : 0;
+                if (!kind || d.note.find("in ogni punto") == 0 || title.find("non esiste") != std::string::npos || title.find("estremo") != std::string::npos) continue;
+                const E e = parseStored(d.text);
+                const bool family = contains(e, Op::Var, "k");
+                for (int k = family ? -6 : 0; k <= (family ? 6 : 0); ++k) {
+                    Env at = env;
+                    at.set("k", k);
+                    const double u = evaluate(e->args[0]->args[1], at).real(), w = evaluate(e->args[1]->args[1], at).real();
+                    if (u < lo + 0.06 || u > hi - 0.06) continue;
+                    bool found = false;
+                    for (Mark& m : want) if (m.kind == kind && close(m.x, u, 1e-6) && close(m.y, w, 1e-6)) found = m.seen = true;
+                    if (!found) return part.substr(0, part.find(';')) + " " + kind + " in piu' in x=" + std::to_string(u);
+                }
+            }
+            for (const Mark& m : want) if (!m.seen && m.x > lo + 0.06 && m.x < hi - 0.06) return part.substr(0, part.find(';')) + " " + m.kind + " mancante in x=" + std::to_string(m.x);
+        }
+        return {};
+    }
     if (r.state != Result::State::Value) return r.message;
     const E got = parseStored(r.text);
     if (x.kind == 'N') return close(evaluate(got, Env{}).real(), std::atof(x.expected)) ? "" : "valore " + std::to_string(evaluate(got, Env{}).real());

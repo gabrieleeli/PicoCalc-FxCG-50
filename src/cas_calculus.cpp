@@ -302,7 +302,9 @@ E Machine::limit(const E& f, const std::string& x, const E& at, int side) {
             if (no > yes) throw Message{std::string("La funzione non esiste vicino a ") + (infinity(at) < 0 ? "-\xE2\x88\x9E" : "+\xE2\x88\x9E"), ""};
         }
         E v;
-        const LimitState s = oneSided(f, x, at, 0, v);
+        // v1.35.0: e^(-x)·sin(x)² per x→−∞ si azzera in ogni giro, anche se Giac dice ∞
+        const int w = waveLimit(f, x, infinity(at), v);
+        const LimitState s = w ? w > 0 ? LimitState::Value : LimitState::Oscillates : oneSided(f, x, at, 0, v);
         if (s == LimitState::Oscillates) throw Message{"Il limite non esiste: la funzione oscilla", ""};
         if (s == LimitState::Unknown) throw none;
         return v;

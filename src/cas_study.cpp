@@ -29,6 +29,20 @@ struct Study {
     const std::string x;
     E T;                                   // periodo (nullptr: nessuno)
     double turn{0};
+    // v1.35.0 (CA-72): f(x+T) = e^(rate·T)·f(x), con T il periodo della parte che oscilla: e^(-x)·sin(x).
+    // Zeri, massimi e flessi si ripetono con T; i valori no.
+    E rate;
+    E spanLow, spanHigh;                   // l'intervallo delle ricerche numeriche, quando non c'e' un'altra strada
+    double from{0}, to{0};
+    std::string span() const { return "\xE2\x89\x88, cercato solo tra " + human(spanLow) + " e " + human(spanHigh); }
+    // Il fattore periodico, con il segno dell'altro: ha gli stessi zeri e lo stesso segno di g.
+    E core(const E& g) const {
+        if (!rate || !containsVar(g, x)) return g;
+        const auto w = m.wave(g, x);
+        if (!w || !w->rate) return g;
+        const Value r = value(w->R, 0.377);
+        return r.ok() && r.real() < 0 ? tidy(neg(w->Q)) : w->Q;
+    }
     E shift;                               // f(x+T) = f(x)+shift: zero (nullptr) se f e' periodica, altrimenti lo e' solo y'
     std::string letter{"k"};
     Study(Machine& machine, E function, std::string variable) : m(machine), f(std::move(function)), x(std::move(variable)) {}
@@ -111,6 +125,21 @@ struct Study {
     }
     E family(const E& start) const { return T ? plusTurns(start, T) : start; }
     void addPoint(std::vector<Point>& out, const Root& r, bool inFamily = false) const {
+        if (r.family && !T && spanLow) {                 // sin(x)/x: i punti della famiglia nell'intervallo, per il grafico
+            std::vector<std::string> k;
+            collectVars(r.value, k);
+            const double a = constantValue(substitute(r.value, k[0], num(0)), m.env).value_or(0), s = constantValue(substitute(r.value, k[0], num(1)), m.env).value_or(1) - a;
+            for (double i = std::ceil((from - a) / s - 1e-9); a + i * s <= to + 1e-9; i += 1) {
+                Root q;
+                q.value = m.simplest(substitute(r.value, k[0], num(static_cast<long long>(i))));
+                q.at = a + i * s;
+                if (std::abs(q.at) < 1e-12) q.at = 0;
+                Point p{q.value, q.value, q.at, false, nullptr, 0};
+                settle(p);
+                out.push_back(p);
+            }
+            return;
+        }
         if (r.family) {
             if (!T) throw Refusal{"Soluzioni periodiche di una funzione non periodica"};
             for (const Root& q : m.members(r, T)) { Root s = q; s.family = false; addPoint(out, s, true); }
@@ -126,8 +155,10 @@ struct Study {
         out.push_back(p);
     }
     static void sort(std::vector<Point>& v) { std::sort(v.begin(), v.end(), [](const Point& a, const Point& b) { return a.at < b.at; }); }
-    std::vector<Point> rootsOf(const E& g, bool* numeric = nullptr) {
+    std::vector<Point> rootsOf(const E& h, bool* numeric = nullptr) {
         std::vector<Point> out;
+        const E g = core(h);
+        if (spanLow && numeric) { if (const auto w = m.wave(g, x); !w || !w->rate) { *numeric = true; return rootsBetween(g); } }
         const Roots r = m.solve(g, num(0), x);
         if (r.region) return out;                       // zero in un tratto intero: contano i suoi confini (borders)
         for (const Root& s : r.list) addPoint(out, s);
@@ -135,10 +166,24 @@ struct Study {
         sort(out);
         return out;
     }
+    // Gli zeri di g nell'intervallo dichiarato, con i numeri.
+    std::vector<Point> rootsBetween(const E& g) {
+        std::vector<Point> out;
+        for (double r : findRoots(g, x, from, to, m.env, 1200)) {
+            Root q;
+            q.at = std::abs(r) < 1e-9 ? 0 : r;
+            q.value = q.at == 0 ? num(0) : dec(r);
+            q.approximate = q.at != 0;
+            addPoint(out, q);
+        }
+        sort(out);
+        return out;
+    }
     E where(const Point& p) const { return rel(p.approximate ? Approx : "=", var(x), p.value); }
     E pointAndImage(const Point& p) const {
         E y = p.image;
         if (shift && !same(p.value, p.base)) y = plusTurns(y, shift);
+        if (rate && !same(p.value, p.base) && !isNum(y, 0)) y = tidy(mul({y, power(constant("e"), tidy(mul({rate, turns(T)})))}));
         return logical(Op::And, {where(p), rel(p.approximate || contains(y, Op::Dec) ? Approx : "=", var("y"), y)});
     }
 
@@ -309,7 +354,11 @@ struct Study {
             for (const auto& l : needs) all.insert(all.end(), l.begin(), l.end());
             E r;
             std::string plain;
-            const auto whole = [&] { try { r = m.region(all, &relation, x); } catch (const Message& w) { plain = w.text.find("Vera") == 0 ? always : never; } };
+            // e^(-x)·sin(x) > 0 dove lo e' sin(x)
+            const E about = rate ? rel(relation->text, core(relation->args[0]), num(0)) : relation;
+            if (rate) all.erase(std::remove_if(all.begin(), all.end(), [&](const Need& n) { return containsVar(n.u, x) && !contains(n.u, Op::Fn, "sin") && !contains(n.u, Op::Fn, "cos") && !contains(n.u, Op::Fn, "tan"); }), all.end());
+            if (spanLow) { mixedSet(title, relation, all); return; }
+            const auto whole = [&] { try { r = m.region(all, &about, x); } catch (const Message& w) { plain = w.text.find("Vera") == 0 ? always : never; } };
             if (!split_) whole();
             else try { whole(); } catch (const Refusal&) {
                 m.notes.clear();
@@ -337,6 +386,85 @@ struct Study {
                 item(title, r, n);
             } else say(title, plain);
         });
+    }
+
+    // Q·R con R qualsiasi: il segno esatto dove i due fattori concordano; altrimenti un'indagine numerica
+    // nell'intervallo dichiarato.
+    void mixedSet(const std::string& title, const E& relation, const std::vector<Need>& all) {
+        const E& g = relation->args[0];
+        const bool positive = relation->text == ">";
+        try { if (const E r = waveSign(g, positive, all)) { item(title, r, takeNotes()); return; } } catch (const Refusal&) {}
+        m.notes.clear();
+        // confini: zeri di g, bordi del dominio e punti in cui g manca
+        struct Cut { double at; E value; };
+        std::vector<Cut> cuts_{{from, spanLow}, {to, spanHigh}};
+        const auto put = [&](double v, const E& e) { if (v > from && v < to && std::none_of(cuts_.begin(), cuts_.end(), [&](const Cut& c) { return near(c.at, v); })) cuts_.push_back({v, e}); };
+        for (const Need& n : all) {
+            if (!containsVar(n.u, x)) continue;
+            const Roots r = m.solve(n.u, num(0), x);
+            for (const Root& q : r.list) {
+                if (!q.family) { put(q.at, q.value); continue; }
+                Root moved = q;                                    // i valori della famiglia nell'intervallo
+                std::vector<std::string> k;
+                collectVars(q.value, k);
+                const double a = constantValue(substitute(q.value, k[0], num(0)), m.env).value_or(0), s = constantValue(substitute(q.value, k[0], num(1)), m.env).value_or(1) - a;
+                for (double i = std::ceil((from - a) / s); a + i * s < to; i += 1) put(a + i * s, m.simplest(substitute(moved.value, k[0], num(static_cast<long long>(i)))));
+            }
+        }
+        for (const Point& p : borders) put(p.at, p.base);
+        for (const Point& p : rootsBetween(g)) put(p.at, p.base);
+        std::sort(cuts_.begin(), cuts_.end(), [](const Cut& a, const Cut& b) { return a.at < b.at; });
+        std::vector<E> parts;
+        bool rough = false;
+        for (std::size_t i = 0; i + 1 < cuts_.size(); ++i) {
+            int yes = 0, no = 0;
+            for (int k = 1; k <= 9; ++k) {
+                const Value v = value(g, cuts_[i].at + (cuts_[i + 1].at - cuts_[i].at) * (k / 10.0 + 0.0031));
+                if (v.state == Value::State::Undefined) { ++no; continue; }
+                if (!v.ok() || std::abs(v.real()) <= 8 * v.error) continue;
+                ++((v.real() > 0) == positive ? yes : no);
+            }
+            if (yes && no) throw Refusal{"Segno incerto vicino a " + human(cuts_[i].value)};
+            if (!yes) continue;
+            rough = true;
+            parts.push_back(logical(Op::And, {rel("<", cuts_[i].value, var(x)), rel("<", var(x), cuts_[i + 1].value)}));
+        }
+        if (parts.empty()) { say(title, "mai (" + span() + ")"); return; }
+        item(title, logical(Op::Or, parts), rough ? span() : "");
+    }
+    // nullptr: g non e' un prodotto di quel tipo
+    E waveSign(const E& g, bool positive, const std::vector<Need>& all) {
+        const auto w = m.wave(g, x);
+        if (!w) return nullptr;
+        std::vector<Need> waves, plain;
+        for (const Need& n : all) if (containsVar(n.u, x)) (contains(n.u, Op::Fn, "sin") || contains(n.u, Op::Fn, "cos") || contains(n.u, Op::Fn, "tan") ? waves : plain).push_back(n);
+        std::vector<E> parts;
+        for (int s : {1, -1}) {                                    // R>0 e poi R<0
+            E segment, arcs;
+            const E a = rel(s > 0 ? ">" : "<", w->R, num(0)), b = rel((s > 0) == positive ? ">" : "<", w->Q, num(0));
+            if (containsVar(w->R, x)) { try { segment = m.region(plain, &a, x); } catch (const Message& e) { if (e.text.find("Vera") != 0) continue; } }
+            else if ((m.sign(w->R) == Sign::Positive) != (s > 0)) continue;
+            try { arcs = m.region(waves, &b, x); } catch (const Message& e) { if (e.text.find("Vera") != 0) continue; }
+            if (!segment && !arcs) return nullptr;
+            for (const E& p : !segment ? std::vector<E>{nullptr} : segment->op == Op::Or ? segment->args : std::vector<E>{segment})
+                for (const E& q : !arcs ? std::vector<E>{nullptr} : arcs->op == Op::Or ? arcs->args : std::vector<E>{arcs}) {
+                    std::vector<E> v;
+                    for (const E& e : {p, q}) if (e) { if (e->op == Op::And) v.insert(v.end(), e->args.begin(), e->args.end()); else v.push_back(e); }
+                    parts.push_back(logical(Op::And, v));
+                }
+        }
+        if (parts.empty()) return nullptr;
+        const E out = logical(Op::Or, parts);
+        // con k tra −8 e 8 l'insieme deve dare il segno di g
+        for (int i = 0; i < 240; ++i) {
+            const double v = from + (to - from) * (i + 0.377) / 240;
+            const Value y = value(g, v);
+            if (!y.ok() || std::abs(y.real()) <= 1e-9) continue;
+            bool in = false;
+            for (int k = -40; k <= 40 && !in; ++k) { Env e = m.env; e.set(x, v); e.set("k", k); e.set("n", k); in = holds(out, e).value_or(false); }
+            if (in != ((y.real() > 0) == positive)) throw Refusal{"Risultato non verificato"};
+        }
+        return out;
     }
 
     // La stessa relazione (g > 0 o g < 0) in ogni tratto, poi l'unione; nullptr: mai vera.
@@ -381,7 +509,7 @@ struct Study {
                 return a.ok && equalValues(g, f, m.env, o).ok ? 1 : -1;
             };
             const int even = compareWith(mirrored), odd = even == 1 ? 0 : compareWith(neg(mirrored));
-            const std::string turns = T && !shift ? "periodica, periodo " + human(T) : std::string();
+            const std::string turns = T && !shift && !rate ? "periodica, periodo " + human(T) : std::string();
             const auto with = [&](const std::string& s) { return turns.empty() ? s : s + "; " + turns; };
             if (even == 1) say("Simmetrie", with("pari: f(-" + x + ")=f(" + x + "), asse y"));
             else if (odd == 1) say("Simmetrie", with("dispari: f(-" + x + ")=-f(" + x + "), origine"));
@@ -402,7 +530,19 @@ struct Study {
             item("Intersezione con l'asse y", rel("=", var("y"), y));
         });
         guarded("Zeri", [&] {
-            Roots r = m.solve(f, num(0), x);
+            Roots r;
+            if (!spanLow) r = m.solve(f, num(0), x);
+            else {
+                try { r = m.solve(f, num(0), x); } catch (const Refusal&) { r.numeric = true; }
+                if (r.numeric) {                          // con i numeri, nello stesso intervallo delle altre voci
+                    std::vector<E> v;
+                    zeros = rootsBetween(f);
+                    zeros.erase(std::remove_if(zeros.begin(), zeros.end(), [](const Point& p) { return !p.image; }), zeros.end());
+                    for (const Point& p : zeros) v.push_back(where(p));
+                    if (v.empty()) say("Zeri", "nessuno (" + span() + ")"); else item("Zeri", logical(Op::Or, v), span());
+                    return;
+                }
+            }
             if (split_ && r.numeric && !r.region) {      // tratto per tratto, senza ricerca numerica
                 bool rough = false;
                 Roots exact;
@@ -419,6 +559,7 @@ struct Study {
             if (r.all) { say("Zeri", "f=0 in tutto il dominio"); return; }
             if (r.region) { item("Zeri", r.region, takeNotes()); return; }
             for (const Root& s : r.list) addPoint(zeros, s);
+            if (spanLow) zeros.erase(std::remove_if(zeros.begin(), zeros.end(), [](const Point& p) { return !p.image; }), zeros.end());
             sort(zeros);
             E set_;
             try { set_ = m.solutionSet(r, x); } catch (const Message&) {
@@ -471,17 +612,21 @@ struct Study {
             for (int s : {-1, 1}) {
                 if (!m.definedNear(f, x, p.at, s)) continue;
                 const std::string title = "Limite " + arrow(x, human(p.approximate ? p.base : p.value), s);
+                bool swings = false;
                 if (!guarded(title, [&] {
-                        const E v = p.approximate ? nullptr : m.limit(f, x, p.base, s);
+                        E v;
+                        try { v = p.approximate ? nullptr : m.limit(f, x, p.base, s); }
+                        catch (const Message& w) { if (w.text.find("oscilla") == std::string::npos) throw; swings = true; say(title, "non esiste: la funzione oscilla"); return; }
                         if (!v) throw Refusal{"Il punto \xC3\xA8 noto solo in modo approssimato"};
                         side[s > 0] = v;
                         have[s > 0] = true;
                     })) { limitsComplete = verticalKnown = false; continue; }
+                if (swings) { limitsComplete = false; continue; }
                 const E& v = side[s > 0];
                 const auto lv = infinity(v) ? std::optional<double>(infinity(v) * Inf) : constantValue(v, m.env);
                 if (lv) levels.push_back(*lv); else limitsComplete = false;
                 if (p.image && lv && near(p.y, *lv)) continue;                // continua: f(p) dice gia' tutto
-                item(title, v);
+                if (!(spanLow && infinity(v) && borders.size() > 4)) item(title, v);      // tan(x)/x: una voce per ogni polo sarebbero troppe
                 if (infinity(v)) {
                     if (std::none_of(vertical.begin(), vertical.end(), [&](const E& o) { return same(o, p.value); })) { vertical.push_back(p.value); m.plot.vertical.push_back(p.at); }
                 }
@@ -500,7 +645,7 @@ struct Study {
             else {
                 std::vector<E> v;
                 for (const E& p : vertical) v.push_back(rel("=", var(x), p));
-                item("Asintoti verticali", logical(Op::Or, v), T ? letter + " intero qualsiasi" : verticalKnown ? "" : "possono mancarne");
+                item("Asintoti verticali", logical(Op::Or, v), T ? letter + " intero qualsiasi" : spanLow && vertical.size() > 2 ? "cercati solo tra " + human(spanLow) + " e " + human(spanHigh) : verticalKnown ? "" : "possono mancarne");
             }
         } else missing("Asintoti verticali", "servono i limiti ai bordi del dominio");
         for (int s : {-1, 1}) atInfinity(s);
@@ -512,7 +657,7 @@ struct Study {
         int yes = 0, no = 0;
         for (double v : {1.70037e3, 2.300041e4, 3.10000713e5, 4.70000037e6, 5.900000171e7}) { const Value y = value(f, s * v); if (y.state == Value::State::Undefined) ++no; else ++yes; }
         if (no > yes) { say(title, "la funzione non esiste per " + arrow(x, to, 0)); return; }
-        if (T && !shift) {
+        if (T && !shift && !rate) {
             const bool constant_ = d0();
             say(title, constant_ ? "la funzione \xC3\xA8 costante" : "non esiste: funzione periodica");
             say(name, constant_ ? "la funzione stessa" : "nessun asintoto orizzontale");
@@ -524,7 +669,16 @@ struct Study {
         if (!guarded(title, [&] { try { l = m.limit(f, x, point, 0); } catch (const Message& w) { oscillates = w.text; } })) { limitsComplete = false; missing(name, "serve il limite"); return; }
         if (!l) {
             say(title, "non esiste: la funzione oscilla");
-            if (!T) limitsComplete = false;
+            // quanto oscilla? Se l'ampiezza cresce, nessun massimo o minimo e' assoluto
+            if (rate) {
+                const Sign grows = m.sign(rate);
+                const E q = core(f);
+                double lo = 0, hi = 0;
+                for (int k = 0; k < 64; ++k) { const Value v = value(q, turn * (k + 0.137) / 64); if (v.ok()) { lo = std::min(lo, v.real()); hi = std::max(hi, v.real()); } }
+                if (grows == (s > 0 ? Sign::Positive : Sign::Negative)) { if (hi > 1e-6) levels.push_back(Inf); if (lo < -1e-6) levels.push_back(-Inf); }
+                else limitsComplete = false;
+            }
+            else if (!T) limitsComplete = false;
             say(name, "nessun asintoto orizzontale");
             return;
         }
@@ -670,7 +824,7 @@ struct Study {
                 if (continuousAt(p, room) && kind != (rises ? 1 : falls ? 2 : 0)) throw Refusal{"Risultato non verificato"};
                 if (kind) found.push_back({p, kind, left == 3 || right == 3, here, nullptr});
             }
-            const std::string note_ = numeric ? "metodo numerico: possono mancarne" : "";
+            const std::string note_ = numeric ? spanLow ? span() : "metodo numerico: possono mancarne" : "";
             for (int kind : {1, 2}) {
                 const char* name_ = kind == 1 ? "Massimo" : "Minimo";
                 double best = kind == 1 ? -Inf : Inf;
@@ -781,7 +935,7 @@ struct Study {
                     kind += " a tangente verticale";
                 }
                 any = true;
-                item(kind, pointAndImage(p), numeric ? "metodo numerico: possono mancarne" : "");
+                item(kind, pointAndImage(p), numeric ? spanLow ? span() : "metodo numerico: possono mancarne" : "");
                 m.plot.marks.push_back({p.at, p.y, 3});
             }
             if (!any) say("Flessi", numeric ? "nessuno trovato (metodo numerico)" : "nessuno");
@@ -822,7 +976,11 @@ struct Study {
             const std::size_t n = p.marks.size(), v = p.vertical.size();
             const double rise = shift ? constantValue(shift, m.env).value_or(0) : 0;
             if (rise != 0) { p.ymin -= std::abs(rise); p.ymax += std::abs(rise); }
-            for (std::size_t i = 0; i < n; ++i) p.marks.push_back({p.marks[i].x - turn, p.marks[i].y - rise, p.marks[i].kind});
+            for (std::size_t i = 0; i < n; ++i) {
+                const double y = rate ? value(f, p.marks[i].x - turn).real() : p.marks[i].y - rise;
+                p.marks.push_back({p.marks[i].x - turn, y, p.marks[i].kind});
+                p.ymin = std::min(p.ymin, y); p.ymax = std::max(p.ymax, y);
+            }
             for (std::size_t i = 0; i < v; ++i) p.vertical.push_back(p.vertical[i] - turn);
         }
         if (p.marks.size() > MaxMarks) p.marks.resize(MaxMarks);
@@ -855,6 +1013,44 @@ struct Study {
         m.plot.function = t;
     }
 
+    // Funzioni miste. e^(ax)·Q: tutto esatto, con i punti che si ripetono; Q·R e il resto: segno esatto se
+    // si puo', le altre voci con i numeri in quattro giri o piu', scritti in ogni voce.
+    void mixed() {
+        const auto saved = m.notes;
+        if (const auto w = m.wave(f, x); w && w->rate) {
+            const E factor_ = power(constant("e"), tidy(mul({w->rate, w->T})));
+            const E g = m.attempt(G::Diff, {f, var(x)}), h = g ? m.attempt(G::Diff, {g, var(x)}) : nullptr;
+            const auto repeats = [&](const E& e) { const auto u = e && Machine::readable(e) ? m.wave(e, x) : std::nullopt; return u && u->rate && equalValues(mul({factor_, e}), substitute(e, x, add({var(x), w->T})), m.env).ok; };
+            if (repeats(f) && repeats(g) && repeats(h)) { T = w->T; rate = w->rate; m.notes = saved; return; }
+        }
+        m.notes = saved;
+        // seni e coseni di ax+b soltanto: allora un passo fisso basta a non perdere giri
+        double longest = 0, shortest = Inf;
+        E turnOf;
+        bool plain = true;
+        const std::function<void(const E&)> walk = [&](const E& e) {
+            if (e->op == Op::Fn && (e->text == "sin" || e->text == "cos" || e->text == "tan") && containsVar(e, x)) {
+                const E t = m.period(e, x);
+                const auto v = t ? constantValue(t, m.env) : std::nullopt;
+                if (!v) { plain = false; return; }
+                if (*v > longest) { longest = *v; turnOf = t; }
+                shortest = std::min(shortest, *v);
+                return;
+            }
+            for (const E& a : e->args) walk(a);
+        };
+        walk(f);
+        const double least = m.env.angle == AngleUnit::Radian ? 12.5 : m.env.angle == AngleUnit::Degree ? 720 : 800;
+        const long long n = longest > 0 ? std::max(2LL, std::llround(std::ceil(least / longest - 1e-9))) : 0;
+        m.notes = saved;
+        if (!plain || !turnOf || static_cast<double>(n) * longest / shortest > 60) return;
+        spanHigh = m.simplest(mul({num(n), turnOf}));
+        spanLow = m.simplest(neg(spanHigh));
+        to = *constantValue(spanHigh, m.env);
+        from = -to;
+        m.notes = saved;
+    }
+
     void run() {
         item("Funzione", rel("=", var("y"), f));
         T = m.period(f, x);
@@ -864,6 +1060,7 @@ struct Study {
             const E step = P ? m.simplest(sub(substitute(f, x, add({var(x), P})), f)) : nullptr;
             if (step && !containsVar(step, x) && m.verified(add({f, step}), substitute(f, x, add({var(x), P})))) { T = P; shift = step; }
         }
+        if (!T && !shift && (contains(f, Op::Fn, "sin") || contains(f, Op::Fn, "cos") || contains(f, Op::Fn, "tan"))) mixed();
         if (T) { turn = *constantValue(T, m.env); if (x == "k") letter = "n"; }
         domain();
         if (m.details.back().link == Link::Missing && m.details.back().note.find("nessun valore reale") != std::string::npos) return;
