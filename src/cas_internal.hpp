@@ -87,6 +87,7 @@ public:
     E inequality(const E& relation, const std::string& x);
     E domain(const E& f, const std::string& x);
     E system(const std::vector<E>& equations, std::vector<std::string> unknowns);
+    E mixedSystem(const std::vector<E>& relations, const std::vector<std::string>& unknowns);   // v1.35.0: con disequazioni (cas_more.cpp)
     E numericSolve(const E& lhs, const E& rhs, const std::string& x, const E* from, const E* to);
     static bool elementary(const E& e);               // nessuna funzione speciale, rootof o forma non calcolata
     static bool readable(const E& e);

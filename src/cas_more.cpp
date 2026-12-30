@@ -121,6 +121,68 @@ E Machine::differential(const E& equation, const std::string& x, const std::stri
     return logical(Op::Or, r);
 }
 
+// ---------------------------------------------------------------- sistemi con disequazioni (v1.35.0, CA-69)
+// Una incognita: l'intersezione, con lo studio del segno di region(). Piu' incognite: le equazioni
+// devono dare un numero finito di punti, o lasciarne libera una sola.
+E Machine::mixedSystem(const std::vector<E>& relations, const std::vector<std::string>& unknowns) {
+    std::vector<E> equations, others;
+    for (const E& e : relations) {
+        if (e->op != Op::Rel && e->op != Op::And && e->op != Op::Or) throw Failure{"Argument ERROR: un sistema \xC3\xA8 fatto di equazioni e disequazioni", e->pos, e->len};
+        (e->op == Op::Rel && e->text == "=" ? equations : others).push_back(e);
+    }
+    std::vector<std::string> names;
+    for (const E& e : relations) collectVars(e, names);
+    if (unknowns.size() == 1) {
+        if (names.size() > 1) throw Refusal{"Sistema di disequazioni con parametri: non disponibile"};
+        return inequality(logical(Op::And, relations), unknowns[0]);
+    }
+    if (equations.empty()) throw Refusal{"Disequazioni in pi\xC3\xB9 incognite: non disponibile (la soluzione \xC3\xA8 una regione del piano)"};
+    const E all = system(equations, unknowns);
+    const Refusal uncertain{"Risultato non verificato"};
+    std::vector<E> kept;
+    std::size_t dropped = 0;
+    for (const E& branch : all->op == Op::Or ? all->args : std::vector<E>{all}) {
+        const std::vector<E> values = branch->op == Op::And ? branch->args : std::vector<E>{branch};
+        const E here = [&] { E r = logical(Op::And, others); for (const E& v : values) r = substitute(r, v->args[0]->text, v->args[1]); return r; }();
+        std::vector<std::string> left;
+        collectVars(here, left);
+        if (left.empty()) {
+            // il segno esatto di ogni confronto: 1 vero, 0 falso, -1 non si sa
+            const std::function<int(const E&)> truth = [&](const E& r) -> int {
+                if (r->op == Op::And || r->op == Op::Or) {
+                    const int stop = r->op == Op::Or;
+                    bool lost = false;
+                    for (const E& a : r->args) { const int t = truth(a); if (t == stop) return stop; lost = lost || t < 0; }
+                    return lost ? -1 : 1 - stop;
+                }
+                const Sign s = sign(sub(r->args[0], r->args[1]));
+                if (s == Sign::Undefined) return 0;
+                if (s == Sign::Unknown) return -1;
+                const int q = static_cast<int>(s);
+                return r->text == "=" ? q == 0 : r->text == NotEqual ? q != 0 : r->text == "<" ? q < 0 : r->text == ">" ? q > 0 : r->text == LessEqual ? q <= 0 : q >= 0;
+            };
+            const int t = truth(here);
+            if (t < 0) throw uncertain;
+            if (t) kept.push_back(branch); else ++dropped;
+            continue;
+        }
+        if (left.size() > 1 || std::find(unknowns.begin(), unknowns.end(), left[0]) == unknowns.end()) throw Refusal{"Sistema non disponibile: restano pi\xC3\xB9 incognite o parametri liberi"};
+        try {
+            const E where = inequality(here, left[0]);
+            std::vector<E> v = values;
+            if (where->op == Op::And) v.insert(v.end(), where->args.begin(), where->args.end()); else v.push_back(where);
+            kept.push_back(logical(Op::And, v));
+            // il valore libero ora e' limitato: la nota «qualsiasi» non vale piu'
+            notes.erase(std::remove_if(notes.begin(), notes.end(), [](const std::string& s) { return s.find("qualsiasi: infinite") != std::string::npos; }), notes.end());
+            note("infinite soluzioni");
+        } catch (const Message& w) { if (w.text.find("Vera") == 0) kept.push_back(branch); else ++dropped; }
+    }
+    notes.erase(std::remove_if(notes.begin(), notes.end(), [&](const std::string& s) { return s.find(" soluzioni") != std::string::npos && std::isdigit(static_cast<unsigned char>(s[0])); }), notes.end());
+    if (kept.empty()) throw Message{"Nessuna soluzione reale", ""};
+    if (dropped) note(std::to_string(dropped) + (dropped == 1 ? " soluzione delle equazioni scartata dalle disequazioni" : " soluzioni delle equazioni scartate dalle disequazioni"));
+    return logical(Op::Or, kept);
+}
+
 // ---------------------------------------------------------------- numeri complessi
 E Machine::rectangular(const E& z) {
     std::vector<std::string> names;

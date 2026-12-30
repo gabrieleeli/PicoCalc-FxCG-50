@@ -228,12 +228,18 @@ ast::NodePtr parseExpression(const std::string& expression, unsigned integerBase
 //    engine: risposte del motore, dove una parola intera sconosciuta e' un nome (n_0) o una
 //    funzione (rootof). Il numero di token arriva a maxTokens; l'annidamento resta quello.
 struct SymbolicNames {
-    struct Name { const char* name; std::uint8_t minArgs, maxArgs; };   // maxArgs 0: una costante
+    // maxArgs 0: una costante. attached (v1.35.0): un nome solo davanti a «(», altrove lettere.
+    struct Name { const char* name; std::uint8_t minArgs, maxArgs; bool attached{false}; };
+    struct Alias { const char* word; const char* name; };               // «grad» -> gradient, per i messaggi
     const Name* names{nullptr};
     std::size_t count{0};
     const std::vector<std::string>* functions{nullptr};
     bool engine{false};
     std::size_t maxTokens{320};
+    const Alias* aliases{nullptr};
+    std::size_t aliasCount{0};
+    const char* alias(const std::string& word) const noexcept;
+    const char* similar(const std::string& word) const noexcept;        // il nome piu' vicino, nullptr se non c'e'
     const Name* find(const std::string& word) const noexcept;
     bool isFunction(const std::string& word) const;
 };

@@ -36,6 +36,13 @@ constexpr Name kCommands[] = {
     {"study", 1, 2}, {"steps", 1, 3}, {"det", 1, 1}, {"inverse", 1, 1}, {"transpose", 1, 1}, {"rank", 1, 1}, {"eigenval", 1, 1},
     {"dsolve", 1, 6}, {"cexpand", 1, 1}, {"polar", 1, 1}, {"croots", 2, 2}};
 constexpr std::size_t kNameCount = sizeof kNames / sizeof kNames[0], kCommandCount = sizeof kCommands / sizeof kCommands[0];
+// Nomi di altri programmi o in italiano, per «forse …(»
+constexpr SymbolicNames::Alias kAliases[] = {
+    {"integral", "int"}, {"derivative", "diff"}, {"derivative2", "diff"}, {"integrate", "int"}, {"integra", "int"}, {"integrale", "int"}, {"deriva", "diff"}, {"derivata", "diff"}, {"differentiate", "diff"}, {"lim", "limit"}, {"limite", "limit"},
+    {"risolvi", "solve"}, {"fattorizza", "factor"}, {"scomponi", "factor"}, {"semplifica", "simplify"}, {"sviluppa", "expand"}, {"normal", "together"}, {"partfrac", "apart"},
+    {"somma", "sum"}, {"product", "prod"}, {"serie", "taylor"}, {"series", "taylor"}, {"dominio", "domain"}, {"studio", "study"}, {"passaggi", "steps"}, {"sistema", "system"},
+    {"desolve", "dsolve"}, {"mcd", "gcd"}, {"mcm", "lcm"}, {"sen", "sin"}, {"seno", "sin"}, {"sinus", "sin"}, {"coseno", "cos"}, {"arcsin", "asin"}, {"arccos", "acos"}, {"arctan", "atan"}, {"arcsen", "asin"}, {"evalf", "approx"},
+    {"eigenvals", "eigenval"}, {"eigenvalues", "eigenval"}, {"autovalori", "eigenval"}, {"trasposta", "transpose"}, {"inversa", "inverse"}, {"rango", "rank"}, {"determinant", "det"}};
 struct Table {
     Name all[kNameCount + kCommandCount];
     constexpr Table() : all{} {
@@ -387,6 +394,8 @@ E parseText(const std::string& input, const Names& names, bool* decimal, std::si
     table.names = kTable.all;
     table.count = kNameCount + kCommandCount;
     table.functions = &names.functions;
+    table.aliases = kAliases;
+    table.aliasCount = sizeof kAliases / sizeof kAliases[0];
     table.maxTokens = tokens;
     ParseOptions options;
     options.symbolic = &table;

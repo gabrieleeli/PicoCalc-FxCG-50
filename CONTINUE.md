@@ -2,9 +2,12 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
+> **v1.35.0 IN CORSO — «CAS completo», solo sulla Pimoroni Pico Plus 2 W.** Branch
+> `claude/hopeful-noether-rvgjho`; stato in §2.0c.
+>
 > **v1.34.0 FATTA — modalità CAS, fase B (da Base ad Available), solo sulla Pimoroni Pico
-> Plus 2 W.** Branch `claude/optimistic-thompson-f7kczy`, PR #20 verso `main` **da unire dal
-> proprietario**; tag `v1.34.0` solo con la sua conferma. Stato in §2.0b. **Manca la misura dei
+> Plus 2 W.** Branch `claude/optimistic-thompson-f7kczy`, **unita in `main` con la PR #20**
+> (`7418488`). Stato in §2.0b. **Manca la misura dei
 > tempi sulla scheda** (HW-607, HW-626…HW-630).
 >
 > **v1.33.0 FATTA — modalità CAS, fase A (Base), solo sulla Pimoroni Pico Plus 2 W, con il
@@ -158,8 +161,9 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.31.0 | **Memory, System e Link** (cap. 11–13) alla parità → Available | **fatta** (PR #17 unita, `58a7eeb`, tag `v1.31.0`) |
 | v1.32.0 | **Distribution** (cap. 18 della guida 3.60) alla parità → Available | **fatta** (PR #18 unita, `6629ac2`; tag `v1.32.0` pubblicato) |
 | v1.33.0 | **CAS**, fase A: calcolo simbolico con Giac → **Base** | **fatta** (PR #19 unita, `b017130`; tag `v1.33.0` pubblicato); tempi sulla scheda da misurare |
-| v1.34.0 | **CAS**, fase B: STUDY, STEPS, matrici, equazioni differenziali, sistemi non lineari, complessi, CATALOG, eActivity, Python, collegamenti con le altre modalità → Available | **fatta** (PR #20 da unire; tag con la conferma del proprietario); tempi sulla scheda da misurare |
-| v1.35.0 | chiusura: revisione completa e recap | proposta in `docs/ROADMAP.md`, da confermare |
+| v1.34.0 | **CAS**, fase B: STUDY, STEPS, matrici, equazioni differenziali, sistemi non lineari, complessi, CATALOG, eActivity, Python, collegamenti con le altre modalità → Available | **fatta** (PR #20 unita, `7418488`); tempi sulla scheda da misurare |
+| v1.35.0 | **CAS completo**: correzioni, passaggi, parte universitaria | in corso (§2.0c) |
+| v1.36.0 | chiusura: revisione completa e recap | proposta in `docs/ROADMAP.md`, da confermare |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
 (niente codice, grafica o testi copiati da Casio); `ANALISI_FONTI_v<ver>.md`
@@ -494,6 +498,19 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
+### 2.0c Stato del branch `claude/hopeful-noether-rvgjho` (v1.35.0 in corso) — «CAS completo»
+
+Obiettivo: 14 punti della richiesta del proprietario, voci CA-67…CA-96 in
+`docs/reports/ANALISI_FONTI_v1.35.0.md` (scritta prima del codice). Base `main` = `7418488`
+(v1.34.0, PR #20 unita). Build di riferimento della v1.34.0 nel worktree `/home/user/ref134`
+(Plus 9 788 304 B, Pico 2 W 1 965 784 B, come BUILD_STATUS). La revisione finale passa alla v1.36.0.
+
+| Punto | Che cosa | Stato |
+|---|---|---|
+| 1 | nomi sconosciuti (CA-67): `symbolicWord` in `src/expression.cpp`, `SymbolicNames::alias/similar`; `cas_c_test` | fatto |
+| 3 | sistemi di disequazioni e misti (CA-69): `Machine::mixedSystem` in `src/cas_more.cpp`; `cas_c_test` | fatto |
+
+
 ### 2.0b Stato del branch `claude/optimistic-thompson-f7kczy` (v1.34.0 fatta) — CAS, fase B
 
 Obiettivo: CA-12 generale, CA-51…CA-60 e i collegamenti CA-61…CA-66
@@ -587,7 +604,7 @@ Utili dopo:
 - Con un orologio fermo (test, simulatore) i lavori a passi cedono solo per unità: per
   questo `CasApp` dà anche `unitsPerStep`.
 
-### 2.0fin Chiusura (v1.35.0, proposta, da confermare)
+### 2.0fin Chiusura (v1.36.0, proposta, da confermare)
 
 Obiettivo proposto: revisione completa e recap, nessuna modalità nuova.
 

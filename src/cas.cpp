@@ -678,7 +678,7 @@ struct Interpreter {
         std::vector<E> a;
         for (const E& x : call->args) a.push_back(run(x));
         Assumptions scope{m, {}};
-        if (f != "domain" && !(a.size() == 2 && f == "solve" && a[1]->op == Op::List)) assume(a, scope);
+        if (f != "domain" && f != "system" && !(a.size() == 2 && f == "solve" && a[1]->op == Op::List)) assume(a, scope);
         const auto arg = [&](std::size_t i) -> const E* { return i < a.size() ? &a[i] : nullptr; };
         const auto tooMany = [&](std::size_t n) { if (a.size() > n) throw Failure{"Argument ERROR: " + f + " numero di argomenti errato", call->pos, call->len}; };
         const auto each = [&](const std::function<E(const E&)>& g) -> E {      // anche sui due lati di un'equazione
@@ -1025,7 +1025,11 @@ struct Interpreter {
         if (x.empty()) throw Failure{"Argument ERROR: servono le incognite"};
         return x;
     }
-    E linearSystem(const std::vector<E>& equations, const std::vector<E>& given) const { return m.system(equations, unknownsOf(equations, given)); }
+    E linearSystem(const std::vector<E>& equations, const std::vector<E>& given) const {
+        const std::vector<std::string> x = unknownsOf(equations, given);
+        const bool plainEquations = std::all_of(equations.begin(), equations.end(), [](const E& e) { return e->op == Op::Rel && (e->text == "=" || e->text == Approx); });
+        return plainEquations ? m.system(equations, x) : m.mixedSystem(equations, x);
+    }
 
     // steps(comando): il risultato e' quello del comando, i passaggi vanno in m.details.
     E explained(const E& call) {
