@@ -3,7 +3,7 @@
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
 > **v1.35.0 FATTA — «CAS completo», solo sulla Pimoroni Pico Plus 2 W.** Branch
-> `claude/hopeful-noether-rvgjho`, PR aperta verso `main`: **unione e tag li decide il
+> `claude/hopeful-noether-rvgjho`, PR #21 aperta verso `main`: **unione e tag li decide il
 > proprietario**. Stato in §2.0c. **Manca la misura dei tempi sulla scheda** (HW-651).
 >
 > **v1.34.0 FATTA — modalità CAS, fase B (da Base ad Available), solo sulla Pimoroni Pico
@@ -163,7 +163,7 @@ commit su `main`** in fast-forward («PicoCalc FxCG-50 v<ver>: <contenuto>»).
 | v1.32.0 | **Distribution** (cap. 18 della guida 3.60) alla parità → Available | **fatta** (PR #18 unita, `6629ac2`; tag `v1.32.0` pubblicato) |
 | v1.33.0 | **CAS**, fase A: calcolo simbolico con Giac → **Base** | **fatta** (PR #19 unita, `b017130`; tag `v1.33.0` pubblicato); tempi sulla scheda da misurare |
 | v1.34.0 | **CAS**, fase B: STUDY, STEPS, matrici, equazioni differenziali, sistemi non lineari, complessi, CATALOG, eActivity, Python, collegamenti con le altre modalità → Available | **fatta** (PR #20 unita, `7418488`); tempi sulla scheda da misurare |
-| v1.35.0 | **CAS completo**: correzioni, passaggi, parte universitaria | **fatta** (§2.0c), PR da unire; tempi sulla scheda da misurare |
+| v1.35.0 | **CAS completo**: correzioni, passaggi, parte universitaria | **fatta** (§2.0c), PR #21 da unire; tempi sulla scheda da misurare |
 | v1.36.0 | chiusura: revisione completa e recap | proposta in `docs/ROADMAP.md`, da confermare |
 
 Regole fisse: manuale fx-CG50 v3.60 solo come descrizione del comportamento
@@ -499,7 +499,7 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.0c Stato del branch `claude/hopeful-noether-rvgjho` (v1.35.0 fatta, PR da unire) — «CAS completo»
+### 2.0c Stato del branch `claude/hopeful-noether-rvgjho` (v1.35.0 fatta, PR #21 da unire) — «CAS completo»
 
 Obiettivo: 14 punti della richiesta del proprietario, voci CA-67…CA-96 in
 `docs/reports/ANALISI_FONTI_v1.35.0.md` (scritta prima del codice). Base `main` = `7418488`
