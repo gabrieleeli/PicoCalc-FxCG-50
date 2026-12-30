@@ -556,6 +556,7 @@ E Machine::sum(const E& f, const std::string& k, const E& a, const E& b, bool pr
     };
     if (infinity(b) > 0) {
         if (!from) throw none;
+        if (others.size() == 1 && !product) { const auto keep = trail; const E v = powerSum(f, k, a, others[0]); if (explaining) toldLast("Somma", v); else trail = keep; return v; }      // v1.35.0
         if (!others.empty()) throw none;
         const auto s1 = partial(*from, *from + 401, env), s2 = partial(*from, *from + 802, env), s3 = partial(*from, *from + 1605, env);
         // il termine non tende a zero (a uno per un prodotto): non converge

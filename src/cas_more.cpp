@@ -29,6 +29,11 @@ E Machine::differential(const E& equation, const std::string& x, const std::stri
     };
     const auto saved = notes;
     E known;
+    // un secondo membro a tratti con le condizioni in 0: la trasformata di Laplace
+    if (initial.size() > 1 && isNum(initial[0], 0) && (contains(equation, Op::Fn, "piecewise") || contains(equation, Op::Fn, "abs") || contains(equation, Op::Fn, "sign"))) {
+        try { const E r = laplaceSolve(equation, x, y, std::vector<E>(initial.begin() + 1, initial.end())); note("con la trasformata di Laplace"); return r; }
+        catch (const Refusal&) { notes = saved; trail.clear(); } catch (const Message&) { notes = saved; trail.clear(); }
+    }
     try { known = basicDifferential(equation, x, y, initial); }
     catch (const Refusal&) { notes = saved; }
     // una soluzione con floor, sign, im… che l'equazione non ha: meglio il nostro metodo

@@ -519,6 +519,8 @@ Obiettivo: 14 punti della richiesta del proprietario, voci CA-67…CA-96 in
 | 10 | vettori (CA-82): `dot cross norm angle proj`, scritti `{1,2,3}` o `[[1,2,3]]`; `cas_linear_test` | fatto |
 | 11 | più variabili (CA-83…CA-87): `src/cas_multi.cpp`; i passaggi stanno in `Machine::trail` (`told`, `toldLast`); `limit2` risponde solo con due cammini diversi o una maggiorazione in polari; `cas_multi_test` | fatto |
 | 12 | sistemi polinomiali con 3 o più equazioni (CA-88): `src/cas_polysystem.cpp` (sostituzione, fattori, base di Groebner, Newton per le mancanti); corretto un «Infinite soluzioni» falso di `system(x^2*y=1,x*y^2=1)` | fatto |
+| 13 | serie (CA-89…CA-91): `converge`, `radius`, `sum` con una lettera, `fourier`: `src/cas_series.cpp`; `cas_series_test` | fatto |
+| 14 | trasformate (CA-92…CA-94): `laplace`, `ilaplace`, `lapsolve`, `ftransf`: `src/cas_transform.cpp`, tabella nostra (Giac dà laplace(√t)=0), `Machine::segments` per i tratti; `dsolve` con un secondo membro a tratti e condizioni in 0 passa da qui; `cas_transform_test` | fatto |
 
 ### 2.0b Stato del branch `claude/optimistic-thompson-f7kczy` (v1.34.0 fatta) — CAS, fase B
 

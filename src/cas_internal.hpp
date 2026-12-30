@@ -19,7 +19,7 @@ enum class G : std::uint8_t {
     LnExpand, LnCollect, Gcd, Lcm, Quo, Rem, Diff, Integrate, IntegrateBetween, Limit, LimitSide, Taylor, Sum, Product,
     Solve, LinSolve, Determinant, Resultant, Coefficients, Assume, Purge, ExpandLn,
     Inverse, Rank, Desolve, Real, Imaginary,            // v1.34.0
-    DeterminantMinors, Groebner                         // v1.35.0
+    DeterminantMinors, Groebner, Laplace, InverseLaplace                        // v1.35.0
 };
 
 // Esiti che non sono un risultato: chi li lancia ha gia' scritto il messaggio.
@@ -51,6 +51,7 @@ struct Roots {
     E region;                          // |x|+|x−2| = 2: un intervallo intero di soluzioni
 };
 
+struct Segment { E from, to; double lo, hi; E g; };       // v1.35.0: un tratto con la sua formula
 struct IntegralRange { std::string x; E a, b; };     // v1.35.0 (CA-87)
 // v1.35.0 (CA-80): un autovalore con la base del suo spazio
 struct EigenSpace {
@@ -162,6 +163,24 @@ public:
     E criticalPoints(const E& f, const std::vector<std::string>& v);
     E lagrange(const E& f, const E& constraint, const std::vector<std::string>& v);
     E iterated(const E& f, const std::vector<IntegralRange>& ranges);
+    // ---- v1.35.0: serie (cas_series.cpp)
+    bool alternating(const E& a, const std::string& k, E& b);
+    E tail(const E& f, const std::string& k, bool* none = nullptr);
+    int character(const E& term, const std::string& k, std::string& why);
+    E converges(const E& term, const std::string& k);
+    E powerInterval(const E& term, const std::string& k, const std::string& x, bool& all, std::vector<std::string>& remarks);
+    E radius(const E& term, const std::string& k, const std::string& x);
+    E powerSum(const E& term, const std::string& k, const E& from, const std::string& x);
+    E fourierSeries(const E& f, const std::string& x, const E& a, const E& b);
+    // ---- v1.35.0: trasformate (cas_transform.cpp)
+    std::vector<Segment> segments(const E& f, const std::string& x, const E& a, const E& b, const char* what);
+    E laplaceOf(const E& f, const std::string& t, const std::string& s, std::vector<E>& rates, bool tell);
+    E laplace(const E& f, const std::string& t, const std::string& s);
+    E inverseRational(const E& R, const std::string& s, const std::string& t, bool tell);
+    E inverseLaplaceOf(const E& F, const std::string& s, const std::string& t, bool tell);
+    E inverseLaplace(const E& F, const std::string& s, const std::string& t);
+    E laplaceSolve(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial);
+    E fourierTransform(const E& f, const std::string& x, const std::string& w);
     E polynomialSystem(const std::vector<E>& relations, const std::vector<std::string>& unknowns);    // v1.35.0 (cas_polysystem.cpp)
     E nonlinear(const std::vector<E>& equations, const std::vector<std::string>& unknowns);
     E differential(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial);

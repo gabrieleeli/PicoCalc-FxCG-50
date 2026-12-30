@@ -196,7 +196,7 @@ constexpr Command kGiac[] = {
     {G::Resultant, "resultant", false, ""}, {G::Coefficients, "symb2poly", false, ""}, {G::Assume, "assume", false, ""}, {G::Purge, "purge", false, ""},
     {G::ExpandLn, "expexpand", false, ""}, {G::Inverse, "inv", false, ""}, {G::Rank, "rank", false, ""}, {G::Desolve, "desolve", false, ""},
     {G::Real, "re", false, ""}, {G::Imaginary, "im", false, ""},
-    {G::DeterminantMinors, "det_minor", false, ""}, {G::Groebner, "gbasis", true, ",plex"}};
+    {G::DeterminantMinors, "det_minor", false, ""}, {G::Groebner, "gbasis", true, ",plex"}, {G::Laplace, "laplace", false, ""}, {G::InverseLaplace, "ilaplace", false, ""}};
 const Command& commandOf(G g) {
     for (const Command& c : kGiac) if (c.id == g) return c;
     return kGiac[0];
@@ -921,6 +921,48 @@ struct Interpreter {
             if (u.size() != v.size()) throw Failure{"Dimension ERROR: vettori di dimensioni diverse", call->pos, call->len};
             return f == "dot" ? m.dotProduct(u, v) : f == "cross" ? m.crossProduct(u, v) : f == "angle" ? m.vectorAngle(u, v) : m.projection(u, v);
         }
+        // ---- v1.35.0: serie
+        if (f == "converge" || f == "radius") {
+            plain(a[0]);
+            std::vector<std::string> v;
+            collectVars(a[0], v);
+            const auto has = [&](const char* n) { return std::find(v.begin(), v.end(), n) != v.end(); };
+            const std::string k = a.size() > 1 ? variableOf(a[0], &a[1]) : has("k") ? "k" : has("n") ? "n" : variableOf(a[0], nullptr, "k");
+            if (f == "converge") { tooMany(2); return m.converges(a[0], k); }
+            tooMany(3);
+            v.erase(std::remove(v.begin(), v.end(), k), v.end());
+            if (a.size() < 3 && v.size() != 1) throw Failure{"Argument ERROR: radius(a,k,x)", call->pos, call->len};
+            return m.radius(a[0], k, a.size() > 2 ? variableOf(a[0], &a[2]) : v[0]);
+        }
+        if (f == "fourier") {
+            if (a.size() != 4 && a.size() != 1) throw Failure{"Argument ERROR: fourier(f,x,a,b)", call->pos, call->len};
+            plain(a[0]);
+            return m.fourierSeries(a[0], variableOf(a[0], arg(1)), a.size() > 2 ? a[2] : neg(constant("pi")), a.size() > 3 ? a[3] : constant("pi"));
+        }
+        if (f == "laplace" || f == "ilaplace" || f == "ftransf") {
+            tooMany(3); plain(a[0]);
+            const char* const from = f == "ilaplace" ? "s" : f == "laplace" ? "t" : "x";
+            std::vector<std::string> v;
+            collectVars(a[0], v);
+            std::string x = std::find(v.begin(), v.end(), from) != v.end() ? from : "x";
+            if (a.size() > 1 || (!v.empty() && std::find(v.begin(), v.end(), x) == v.end())) x = variableOf(a[0], arg(1));
+            else if (v.empty()) x = from;
+            std::string to = f == "ilaplace" ? "t" : f == "laplace" ? "s" : "w";
+            if (a.size() > 2) { if (a[2]->op != Op::Var) throw Failure{"Argument ERROR: la terza \xC3\xA8 la nuova variabile", a[2]->pos, a[2]->len}; to = a[2]->text; }
+            if (to == x || std::find(v.begin(), v.end(), to) != v.end()) throw Failure{"Argument ERROR: la lettera " + to + " \xC3\xA8 gi\xC3\xA0 usata: " + f + "(f," + x + ",z)", call->pos, call->len};
+            return f == "laplace" ? m.laplace(a[0], x, to) : f == "ilaplace" ? m.inverseLaplace(a[0], x, to) : m.fourierTransform(a[0], x, to);
+        }
+        if (f == "lapsolve") {
+            std::vector<std::string> v;
+            collectVars(a[0], v);
+            std::string y, x;
+            for (const auto& n : v) if (n.back() == '\'') { y = n.substr(0, n.find('\'')); break; }
+            if (y.empty()) throw Failure{"Argument ERROR: lapsolve vuole un'equazione con y'", a[0]->pos, a[0]->len};
+            std::size_t first = 1;
+            if (a.size() > 1 && a[1]->op == Op::Var && (a[1]->text == "x" || a[1]->text == "t")) { x = a[1]->text; first = 2; }
+            if (x.empty()) x = y == "x" || std::find(v.begin(), v.end(), "t") != v.end() ? "t" : "x";
+            return m.laplaceSolve(a[0], x, y, std::vector<E>(a.begin() + static_cast<std::ptrdiff_t>(first), a.end()));
+        }
         // ---- v1.35.0: piu' variabili
         const auto vectorArg = [&](const E& e) { return e->op == Op::List ? e->args : std::vector<E>{e}; };
         if (f == "gradient" || f == "hessian") { tooMany(2); plain(a[0]); const auto v = m.variablesOf(a[0], arg(1)); if (v.empty()) throw Failure{"Argument ERROR: servono le variabili, come {x,y}", call->pos, call->len}; return f == "gradient" ? m.gradient(a[0], v) : m.hessian(a[0], v); }
@@ -1182,7 +1224,8 @@ struct Interpreter {
         const std::string f = product ? "matrix" : relation || c->op == Op::List ? "solve" : named ? c->text : "";
         static const char* const more[] = {"matrix", "det", "inverse", "rank", "simplify", "domain", "dsolve",
                                              "rref", "kernel", "image", "charpoly", "eigenvec", "diagonal", "dot", "cross", "norm", "angle", "proj",
-                                             "gradient", "hessian", "jacobian", "diverg", "curl", "tangent", "limit2", "critical", "lagrange", "int2", "int3"};                // v1.35.0
+                                             "gradient", "hessian", "jacobian", "diverg", "curl", "tangent", "limit2", "critical", "lagrange", "int2", "int3",
+                                             "converge", "radius", "sum", "fourier", "laplace", "ilaplace", "lapsolve", "ftransf"};   // v1.35.0
         const bool known = std::any_of(std::begin(more), std::end(more), [&](const char* k) { return f == k; });
         if (known) return explainedMore(f, c);
         if (f != "factor" && f != "diff" && f != "derivative" && f != "int" && f != "integral" && f != "limit" && f != "solve" && f != "system")

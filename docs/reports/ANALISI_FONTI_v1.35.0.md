@@ -73,9 +73,9 @@ Un gruppo di test per voce, almeno 15 esercizi per ogni punto della richiesta.
 | CA-89 | 13 | `converge(a,k)`: termine generale, rapporto, radice, confronto asintotico, Leibniz, integrale | somme parziali | `cas_series_test` |
 | CA-90 | 13 | `radius(a,k,x)`: raggio, intervallo, estremi; `sum` di serie di potenze con l'intervallo | somma parziale dentro il raggio | `cas_series_test` |
 | CA-91 | 13 | `fourier(f,x,a,b)`: a₀, aₙ, bₙ sul periodo [a,b] | coefficienti con la quadratura per più n | `cas_series_test` |
-| CA-92 | 14 | `laplace`, `ilaplace` | integrale numerico per più s; andata e ritorno | `cas_series_test` |
-| CA-93 | 14 | `lapsolve(eq,y0,…)`: equazione con condizioni in 0, con Y(s) scritta | soluzione nell'equazione e condizioni | `cas_ode_test` |
-| CA-94 | 14 | `ftransf(f,x,w)` delle funzioni comuni; convenzione F(ω)=∫f·e^(−iωx)dx | quadratura per più ω | `cas_series_test` |
+| CA-92 | 14 | `laplace`, `ilaplace` | integrale numerico per più s; andata e ritorno | `cas_transform_test` |
+| CA-93 | 14 | `lapsolve(eq,y0,…)`: equazione con condizioni in 0, con Y(s) scritta | soluzione nell'equazione e condizioni | `cas_transform_test` |
+| CA-94 | 14 | `ftransf(f,x,w)` delle funzioni comuni; convenzione F(ω)=∫f·e^(−iωx)dx | quadratura per più ω | `cas_transform_test` |
 | CA-95 | 7 | passaggi dei comandi della parte 3 dove esiste un procedimento da libro | come sopra | `cas_steps_test` |
 | CA-96 | — | menu, CATALOG con esempio calcolato, `docs/CAS.md`, eActivity, Python, Program; Examination | ogni strada bloccata | `cas_flow_b_test` |
 
