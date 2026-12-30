@@ -86,7 +86,7 @@ derivate, limiti e integrali numerici; li usa anche il fuzzer.
 | E5 | `cas_detail` | riferimento a un albero temporaneo: crash | copia | schermate, ASan |
 | E6 | `cas_convert` | «(a o b) o c» con parentesi inutili | uniti | schermate |
 | E7 | `cas_steps_factor` | `__int128` non esiste sull'ARM a 32 bit: il firmware non compilava | 64 bit con il controllo dell'overflow | build della Plus |
-| E8 | giudice dei test | con e^x per x→∞ il giudice usciva dai double e dava per falso un passaggio vero | tiene l'ultimo valore finito; due limiti infiniti dello stesso segno sono uguali | trovato da `fuzz_cas`; due casi in `cas_steps_test` |
+| E8 | giudice dei test | con e^x per x→∞ il giudice usciva dai double e dava per falso un passaggio vero | tiene l'ultimo valore finito; due limiti infiniti dello stesso segno sono uguali | trovato da `fuzz_cas`; due casi in `cas_steps_test`, sette in `fuzz_cas_judge_*` |
 | E9 | Conic Graphs, Geometry → CAS | la modalità usava la propria schermata dopo che l'apertura del CAS l'aveva liberata | il CAS si apre quando il tasto è finito (`Context::openPendingCas`), per tutte le modalità | `cas_flow_b_test` con ASan |
 
 ## 6. Che cosa non è verificato e che cosa non fa
@@ -119,7 +119,23 @@ Un test della fase A è cambiato perché è cambiata la funzione: CA-41 si aspet
 sistema non lineare fosse rifiutato, ora controlla la soluzione. `cas_flow_test` aspetta STUDY
 su F4 e `eactivity_test` una striscia in più. Nessun test tolto.
 
-**Fuzzing** @FUZZ@
+**Fuzzing** (almeno 300 s per corsa, ASan e UBSan, corse in parallelo). `fuzz_cas` ora inventa
+esercizi di scuola con i passaggi, studi di funzione, matrici, sistemi, numeri complessi e testi
+per i collegamenti, e li fa controllare dai giudici dei test. **Codice finale, quattro corse
+(330–346 s): 12 720 prove, nessun artefatto**; circa 79 000 in tutto, contando le corse di prova.
+Per strada ha dato nove segnalazioni: tutte falsi allarmi dei giudici (limiti infiniti, limiti che
+convergono come 1/ln x, un polo preso per uno zero), corretti; sette sono in
+`tests/fixtures/fuzz/fuzz_cas_judge_*`. **Nessun risultato o passaggio falso del CAS, nessun
+crash, nessun timeout.**
+
+Gli altri harness toccati, senza artefatti: `fuzz_ui` 16 138 (312 s), `fuzz_conic` 2 054 358
+(308 s), `fuzz_geometry` 58 478 (304 s), `fuzz_equation` 411 875 (321 s), `fuzz_eactivity` 725
+(302 s, tasti) e 3 859 385 (304 s, solo documenti), `fuzz_mainmem` 41 093 (317 s), `fuzz_memsys` 5 321
+(307 s), `fuzz_python` 1 002 899 (309 s), `fuzz_program` 1 049 262 (309 s), `fuzz_c` 416 579
+(308 s), `fuzz_cpp` 362 676 (310 s), `fuzz_cs` 494 513 (310 s), `fuzz_java` 454 500 (308 s),
+`fuzz_dual` 15 925 (318 s); prima dell'ultima correzione, che riguarda solo l'apertura delle
+modalità: `fuzz_expr` 322 386 (314 s), `fuzz_workspace` 869 541 (306 s), `fuzz_modes` 2 827 236
+(308 s), `fuzz_typedfile` 31 438 753 (311 s).
 
 **Pila da 48 KB**: 367 comandi (tutti gli studi, i passaggi e gli esempi del CATALOG) compilati
 per ARM Linux a 32 bit con qemu-arm: al massimo **17 828 B** su 49 152

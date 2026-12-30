@@ -33,7 +33,7 @@ tempi del CAS non sono misurati.
 | ThreadSanitizer (`--tsan`) | superato (`mem_pools_tsan`) | superato |
 | Relay AI (Python, `unittest`) | 15/15 | — |
 | Riferimenti | `tools/cas_reference.py --check` (423 esercizi) e `third_party/giac/update.sh --check`: uguali | — |
-| Fuzzing | @FUZZB@; dettagli nel [rapporto](reports/SVILUPPO_v1.34.0.md#7-test-fuzzing-simulatore) | — |
+| Fuzzing | `fuzz_cas` esteso, codice finale: 12 720 prove in quattro corse da almeno 330 s, nessun artefatto; altri 18 harness toccati, almeno 300 s ciascuno, nessun artefatto; dettagli nel [rapporto](reports/SVILUPPO_v1.34.0.md#7-test-fuzzing-simulatore) | — |
 | ARM con qemu | `tools/cas_probe/run_arm.sh`: 184 interruzioni, 587 arresti a un'allocazione qualsiasi, 0 calcoli successivi sbagliati; sei suite del CAS verdi a 32 bit con la pila di 48 KB | — |
 | Compatibilità | record della v1.34.0 letto, modificato e riscritto dal codice di `b017130` e riletto: foglio identico, anche con studi e passaggi; documento eActivity e record della v1.33.0 letti dalla v1.34.0 | come prima |
 | Simulatore (`tools/sim_compare.py`) | **587 schermate**: 526 identiche alla v1.33.0, **33 nuove** (571–603, guardate una per una), 28 rifatte | 541 schermate: 539 identiche alla v1.33.0, due diverse solo nella cifra della versione |
