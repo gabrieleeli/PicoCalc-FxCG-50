@@ -150,8 +150,10 @@ public:
         std::string input;
         bool run{false};
         AppId from{AppId::MainMenu};
+        bool pending{false};                                             // da aprire finito il tasto
     };
     CasRequest casRequest;
+    void openPendingCas();                                               // solo AppManager
     void openCas(const std::string& input, bool run);
     void returnTo(AppId id);                                             // la modalita' riprende dalla schermata in cui era
 #endif

@@ -85,7 +85,9 @@ derivate, limiti e integrali numerici; li usa anche il fuzzer.
 | E4 | `cas_study` | x^(3−3x) dichiarava dominio x>0 e intersezione y=0 | l'intersezione guarda il dominio dichiarato | `cas_study_test` |
 | E5 | `cas_detail` | riferimento a un albero temporaneo: crash | copia | schermate, ASan |
 | E6 | `cas_convert` | «(a o b) o c» con parentesi inutili | uniti | schermate |
-@ERR@
+| E7 | `cas_steps_factor` | `__int128` non esiste sull'ARM a 32 bit: il firmware non compilava | 64 bit con il controllo dell'overflow | build della Plus |
+| E8 | giudice dei test | con e^x per x→∞ il giudice usciva dai double e dava per falso un passaggio vero | tiene l'ultimo valore finito; due limiti infiniti dello stesso segno sono uguali | trovato da `fuzz_cas`; due casi in `cas_steps_test` |
+| E9 | Conic Graphs, Geometry → CAS | la modalità usava la propria schermata dopo che l'apertura del CAS l'aveva liberata | il CAS si apre quando il tasto è finito (`Context::openPendingCas`), per tutte le modalità | `cas_flow_b_test` con ASan |
 
 ## 6. Che cosa non è verificato e che cosa non fa
 
@@ -100,3 +102,55 @@ derivate, limiti e integrali numerici; li usa anche il fuzzer.
 - `dsolve` non fa le equazioni omogenee, di Bernoulli, esatte, né i coefficienti variabili del
   2º ordine; i sistemi non lineari sono di due equazioni.
 
+## 7. Test, fuzzing, simulatore
+
+| Prova | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest | **127/127** | **56/56** |
+| ASan + UBSan | @ASANP@ | @ASAN2@ |
+| TSan | @TSANP@ | @TSAN2@ |
+| Relay | 15/15 | — |
+
+Test nuovi (solo Plus): `cas_study_test` (65 controlli), `cas_steps_test` (278), `cas_b_test`
+(251), `cas_flow_b_test` (725). `tools/cas_reference.py --check`: 423 esercizi, file uguale.
+`third_party/giac/update.sh --check`: originali più `fxai.patch`; Giac non è cambiato.
+
+Un test della fase A è cambiato perché è cambiata la funzione: CA-41 si aspettava che un
+sistema non lineare fosse rifiutato, ora controlla la soluzione. `cas_flow_test` aspetta STUDY
+su F4 e `eactivity_test` una striscia in più. Nessun test tolto.
+
+**Fuzzing** @FUZZ@
+
+**Pila da 48 KB**: 367 comandi (tutti gli studi, i passaggi e gli esempi del CATALOG) compilati
+per ARM Linux a 32 bit con qemu-arm: al massimo **17 828 B** su 49 152
+(`study((x^3-1)/x^2)`); `cas_steps_test`, `cas_study_test`, `cas_b_test`, `cas_test`,
+`cas_reference_test` e `cas_port_test` danno gli stessi risultati. Chi chiama il CAS da Python o
+Program usa al più 1 992 B della propria pila (margine di Python: 4 096 B).
+`tools/cas_probe/run_arm.sh` sull'oggetto del firmware: 184 interruzioni, 587 arresti a
+un'allocazione qualsiasi, nessun calcolo successivo sbagliato.
+
+**Simulatore**: 587 schermate della Plus: 526 identiche alla v1.33.0, **33 nuove** (571–603,
+guardate una per una), 28 rifatte per un cambiamento voluto: 23 del CAS fra la 541 e la 570 (F4
+STUDY, le pagine dei tasti, `dsolve` nel menu), 115 (una striscia in più), 177 (→ CAS in Edit),
+237 (le funzioni CAS di Program), 295 e 485 (la versione). `cas_v133.txt` ha due F6 in più per
+la quarta pagina.
+
+**Ritorno alla v1.33.0** (con il codice di `b017130` compilato per il PC): un foglio senza
+passaggi si legge (3 righe su 3); con uno studio la v1.33.0 parte dal foglio vuoto, conserva la
+sezione e la riscrive; in tutti e due i casi la v1.34.0 ritrova il foglio identico.
+
+## 8. Firmware e memoria
+
+| | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Immagine | **9 788 208 B** (+595 200) | **1 965 784 B**, come la v1.33.0 |
+| Margine al budget | 4 352 822 B (budget 14 141 030 B) | 98 600 B (budget 2 064 384 B) |
+| RAM statica | +60 B | invariata |
+| Memoria del CAS | invariata: 48 KB di SRAM, 1 MB di PSRAM, 48 KB di pila, solo mentre serve | — |
+| Frame di stack nuovo più grande | `cas::EvalTask::run` 1 080 B | — |
+| Warning | **nessuno** (compilazione da zero) | nessuno (da zero) |
+
+**Raspberry Pi Pico 2 W**: rispetto alla build di `b017130` cambiano **4 byte**, la cifra della
+versione in quattro stringhe; i 6 146 simboli hanno gli stessi indirizzi. 541 schermate di tutti
+gli script confrontate tra i due simulatori: diverse solo la 295 e la 483, nella cifra della
+versione.

@@ -1,7 +1,42 @@
-# Build status — v1.33.0 (CAS, fase A, sulla Plus; Pico 2 W invariato)
+# Build status — v1.34.0 (CAS, fase B, sulla Plus; Pico 2 W invariato)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.33.0" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.34.0" descrivono le build delle versioni precedenti.
+
+## v1.34.0 — branch `claude/optimistic-thompson-f7kczy`
+
+Build con `scripts/build.sh --board <scheda>` (Release, stesse opzioni della v1.33.0), Pico SDK
+2.2.0, `gcc-arm-none-eabi` 13.2.1. CAS Available solo sulla Plus
+([reports/SVILUPPO_v1.34.0.md](reports/SVILUPPO_v1.34.0.md)). **Nessuna prova su hardware**; i
+tempi del CAS non sono misurati.
+
+> **Raspberry Pi Pico 2 W congelato**: 1 965 784 byte, **identico alla v1.33.0** salvo
+> **4 byte**, la cifra della versione in quattro stringhe (build di riferimento da `b017130`);
+> i 6 146 simboli di `arm-none-eabi-nm` hanno gli stessi indirizzi.
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (19 577 344 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 932 160 byte) |
+| Partizione | invariata (0x000000–0xEFBFFF, record 0xEFF000) | 2 MB, invariata |
+| Immagine flash | **9 788 208 byte** (`__flash_binary_end` = `0x10955B30`) = 62 % della partizione; budget 90 % = 14 141 030 B: restano **4 352 822 B**; **+595 200 byte** sulla v1.33.0 | **1 965 784 byte**; budget 2 064 384 B: restano **98 600 B** |
+| RAM statica | `__end__` = `0x20050F84`, **+60 B** | invariata |
+| Frame di stack | massimo invariato `conicmath::recognize` **4 576 B**; `cas::EvalTask::run` 1 080 B; pila del CAS: 17 828 B su 49 152 nel caso peggiore provato | invariati |
+| Warning | **nessuno** (compilazione da zero) | nessuno (da zero) |
+| SHA-256 dell'UF2 locale | `@SHAP@` | `@SHA2@` |
+
+### Test
+
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | **127/127** (nuovi: `cas_study_test`, `cas_steps_test`, `cas_b_test`, `cas_flow_b_test`) | **56/56** |
+| AddressSanitizer + UBSan (`--sanitize`) | @ASANP@ | @ASAN2@ |
+| ThreadSanitizer (`--tsan`) | @TSANP@ | @TSAN2@ |
+| Relay AI (Python, `unittest`) | 15/15 | — |
+| Riferimenti | `tools/cas_reference.py --check` (423 esercizi) e `third_party/giac/update.sh --check`: uguali | — |
+| Fuzzing | @FUZZB@; dettagli nel [rapporto](reports/SVILUPPO_v1.34.0.md#7-test-fuzzing-simulatore) | — |
+| ARM con qemu | `tools/cas_probe/run_arm.sh`: 184 interruzioni, 587 arresti a un'allocazione qualsiasi, 0 calcoli successivi sbagliati; sei suite del CAS verdi a 32 bit con la pila di 48 KB | — |
+| Compatibilità | record della v1.34.0 letto, modificato e riscritto dal codice di `b017130` e riletto: foglio identico, anche con studi e passaggi; documento eActivity e record della v1.33.0 letti dalla v1.34.0 | come prima |
+| Simulatore (`tools/sim_compare.py`) | **587 schermate**: 526 identiche alla v1.33.0, **33 nuove** (571–603, guardate una per una), 28 rifatte | 541 schermate: 539 identiche alla v1.33.0, due diverse solo nella cifra della versione |
 
 ## v1.33.0 — branch `claude/tender-albattani-7r2pmf`
 
