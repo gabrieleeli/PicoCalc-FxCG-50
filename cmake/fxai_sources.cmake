@@ -255,8 +255,8 @@ endif()
 # Unlicense), solo sulla Pimoroni Pico Plus 2 W. Giac e src/cas_port.cpp, l'unico sorgente che
 # lo include, si collegano in un oggetto a parte (cmake/fxai_giac.cmake).
 fxai_feature(MODE CAS BOARDS PICO_PLUS_2W SYMBOLS CasApp 2fx3cas fxcas_malloc
-  SOURCES src/cas_memory.cpp src/cas_state.cpp src/cas.cpp src/cas_convert.cpp src/cas_solve.cpp src/cas_calculus.cpp src/cas_verify.cpp src/cas_bench.cpp
-          src/apps/cas_app.cpp src/apps/cas_view.cpp)
+  SOURCES src/cas_memory.cpp src/cas_state.cpp src/cas.cpp src/cas_convert.cpp src/cas_solve.cpp src/cas_calculus.cpp src/cas_study.cpp src/cas_verify.cpp src/cas_bench.cpp
+          src/apps/cas_app.cpp src/apps/cas_view.cpp src/apps/cas_detail.cpp)
 if(FXAI_MODE_CAS)
   include(${FXAI_ROOT}/cmake/fxai_giac.cmake)
   fxai_giac_object(FXAI_GIAC_OBJECT)
@@ -313,7 +313,7 @@ set(FXAI_PLUS_UI_SIZE_SOURCES
   ${FXAI_ROOT}/src/apps/equation_app.cpp ${FXAI_ROOT}/src/apps/matrix_editor.cpp ${FXAI_ROOT}/src/apps/link_app.cpp
   ${FXAI_ROOT}/src/apps/financial_app.cpp ${FXAI_ROOT}/src/apps/picture_plot_app.cpp ${FXAI_ROOT}/src/apps/distribution_app.cpp
   ${FXAI_ROOT}/src/apps/distribution_functions.cpp ${FXAI_ROOT}/src/apps/graph_pictures.cpp
-  ${FXAI_ROOT}/src/apps/cas_app.cpp ${FXAI_ROOT}/src/apps/cas_view.cpp
+  ${FXAI_ROOT}/src/apps/cas_app.cpp ${FXAI_ROOT}/src/apps/cas_view.cpp ${FXAI_ROOT}/src/apps/cas_detail.cpp
   ${FXAI_ROOT}/src/apps/dyna_app.cpp ${FXAI_ROOT}/src/apps/recursion_app.cpp ${FXAI_ROOT}/src/apps/spreadsheet_app.cpp
   ${FXAI_ROOT}/src/apps/spreadsheet_forms.cpp ${FXAI_ROOT}/src/apps/spreadsheet_view.cpp
   # v1.30.0: lista dei file, Plot List e moduli di Picture Plot (AXTRANS, che disegna, resta a -O2)

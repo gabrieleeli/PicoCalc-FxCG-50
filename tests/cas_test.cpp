@@ -28,6 +28,12 @@ std::string show(const Result& r) {
     else s = "<" + r.message + ">";
     for (const auto& n : r.notes) s += " | " + n;
     for (const auto& n : r.choices) s += " ?" + n;
+    static const char* const kLink[] = {" ", "=", "<=>", "=>", ".", "-", "?"};
+    for (const auto& d : r.details) s += "\n    " + std::string(kLink[static_cast<int>(d.link)]) + " " + d.title + ": " + d.text + (d.also.empty() ? "" : "  <=>  " + d.also) + (d.note.empty() ? "" : "  [" + d.note + "]");
+    if (!r.plot.function.empty()) {
+        s += "\n    plot " + r.plot.function + "  x " + std::to_string(r.plot.xmin) + ".." + std::to_string(r.plot.xmax) + "  y " + std::to_string(r.plot.ymin) + ".." + std::to_string(r.plot.ymax);
+        for (const auto& k : r.plot.marks) s += "  " + std::to_string(k.kind) + "(" + std::to_string(k.x) + "," + std::to_string(k.y) + ")";
+    }
     return s;
 }
 

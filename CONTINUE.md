@@ -2,10 +2,13 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
+> **v1.34.0 IN CORSO — modalità CAS, fase B (da Base ad Available), solo sulla Pimoroni Pico
+> Plus 2 W.** Branch `claude/optimistic-thompson-f7kczy`; stato punto per punto in §2.0b.
+>
 > **v1.33.0 FATTA — modalità CAS, fase A (Base), solo sulla Pimoroni Pico Plus 2 W, con il
-> motore Giac modificato.** Branch `claude/tender-albattani-7r2pmf`, **PR #19 da unire**; tag
-> `v1.33.0` con la conferma del proprietario. **Manca la misura dei tempi sulla scheda**
-> (SYSTEM › DIAG › F3 CAS, HW-607). Prossima: **v1.34.0, CAS fase B** (§2.0).
+> motore Giac modificato.** Branch `claude/tender-albattani-7r2pmf`, **unita in `main` con la
+> PR #19** (`b017130`); tag `v1.33.0` con la conferma del proprietario. **Manca la misura dei
+> tempi sulla scheda** (SYSTEM › DIAG › F3 CAS, HW-607).
 >
 > **v1.32.0 FATTA — Distribution alla parità (capitolo 18 della guida 3.60),
 > Available, solo sulla Pimoroni Pico Plus 2 W; motore delle distribuzioni
@@ -489,7 +492,29 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.0 Stato del branch `claude/tender-albattani-7r2pmf` (v1.33.0 fatta, PR da unire) — modalità CAS, fase A
+### 2.0b Stato del branch `claude/optimistic-thompson-f7kczy` (v1.34.0 in corso) — CAS, fase B
+
+Obiettivo: CA-12 generale, CA-51…CA-60 e i collegamenti CA-61…CA-66
+(`docs/reports/ANALISI_FONTI_v1.34.0.md`, scritta prima del codice) → **Available** solo con la
+tabella completa. Base `main` = `b017130`; build di riferimento della v1.33.0 nel worktree
+`/home/user/ref133`. Se il tempo non basta si rimanda per primo CA-66.
+
+| Punto | Che cosa | Stato |
+|---|---|---|
+| 0 | analisi delle fonti e tabella delle voci | fatto |
+| 1 | **STUDY** (CA-54): `src/cas_study.cpp`, `src/apps/cas_detail.cpp`; `cas_study_test` (58 studi con le voci attese e un controllo indipendente), `cas_flow_b_test`; schermate 571–579 | fatto |
+| 2 | **STEPS** (CA-53): `src/cas_steps*.cpp` | in corso |
+| 3 | CA-12, 51, 52, 55, 56, 57 | da fare (la parte goniometrica di CA-52 c'è già: serviva a STUDY) |
+| 4 | CA-58, 59, 60 | da fare |
+| 5 | collegamenti CA-61…CA-66 | da fare |
+| 6 | chiusura: fuzzing, cancello, documenti, PR | da fare |
+
+Come funziona STUDY e STEPS: le righe stanno in `cas::Result::details` (testo canonico) e il
+grafico in `Result::plot`; la sezione `0x0118` e i `.pccas` passano alla **versione 2 solo se una
+riga ha voci o un grafico** (`cas::needsVersion2`), altrimenti si scrive ancora la 1. Il grafico
+ha una V-Window sua. `picocalc_sim` ha il comando `run N` (passi del ciclo) per i calcoli lunghi.
+
+### 2.0 Stato del branch `claude/tender-albattani-7r2pmf` (v1.33.0 fatta, unita con la PR #19) — modalità CAS, fase A
 
 Obiettivo: la modalità **CAS** (calcolo simbolico con **Giac modificato**), fase A →
 stato **Base**, solo sulla Pimoroni Pico Plus 2 W; voci CA-01…CA-50 ed esempi X1…X30 di

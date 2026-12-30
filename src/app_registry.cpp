@@ -72,8 +72,8 @@ const char* const kSrcPicturePlot[] = {"src/apps/picture_plot_app.cpp", "src/app
 const char* const kSrcPython[] = {"src/apps/python_app.cpp", "src/python_port.cpp", "src/python_modules.cpp", "src/python_files.cpp", nullptr};
 const char* const kSrcDistribution[] = {"src/apps/distribution_app.cpp", "src/apps/distribution_view.cpp", "src/apps/distribution_functions.cpp", "src/apps/graph_pictures.cpp", "src/distribution.cpp", nullptr};
 // v1.33.0: CAS (calcolo simbolico): Giac, cas_port.cpp e cas_memory.cpp stanno sotto cas.cpp (cmake/fxai_giac.cmake).
-const char* const kSrcCas[] = {"src/apps/cas_app.cpp", "src/apps/cas_view.cpp", "src/cas.cpp", "src/cas_state.cpp", "src/cas_convert.cpp",
-                               "src/cas_solve.cpp", "src/cas_calculus.cpp", "src/cas_verify.cpp", nullptr};
+const char* const kSrcCas[] = {"src/apps/cas_app.cpp", "src/apps/cas_view.cpp", "src/apps/cas_detail.cpp", "src/cas.cpp", "src/cas_state.cpp", "src/cas_convert.cpp",
+                               "src/cas_solve.cpp", "src/cas_calculus.cpp", "src/cas_study.cpp", "src/cas_verify.cpp", nullptr};
 constexpr AppStatus BaseStatus = AppStatus::Base;
 #else
 #define FXAI_SRC(name) nullptr
@@ -358,7 +358,7 @@ constexpr AppInfo kApps[AppCount] = {
     {AppId::Cas, "CAS", "P", rgb888To565(120, 40, 60), BaseStatus,
      "Calcolo simbolico esatto con il motore Giac: semplificare, scomporre, derivate, limiti, integrali, sviluppi, equazioni, disequazioni e sistemi, con il controllo automatico dei risultati",
      "Fase B (v1.34.0): passaggi, studio di funzione, sistemi non lineari, matrici simboliche, equazioni differenziali, striscia di eActivity e modulo Python.",
-     s::Expression | Ui | s::Storage | s::Files | Shell | s::StepTask | Core, d::Settings | d::Memory | d::Functions | d::Cas, linkTo(AppId::Graph), FXAI_SRC(Cas), Plus},
+     s::Expression | Ui | s::Storage | s::Files | Shell | s::StepTask | s::GraphCore | Core, d::Settings | d::Memory | d::Functions | d::Cas, linkTo(AppId::Graph), FXAI_SRC(Cas), Plus},
 #endif
 };
 

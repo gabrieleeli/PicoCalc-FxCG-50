@@ -938,6 +938,9 @@ std::vector<std::uint8_t> serializeWorkspace(const Workspace& ws, const SectionC
         if (newer || !c.present(ws)) continue;
         RecordSection sec;
         sec.id = c.id; sec.version = c.version;
+#if FXAI_MODE_CAS
+        if (c.written) sec.version = c.written(ws);
+#endif
         c.encode(ws, sec.data);
         sections.push_back(std::move(sec));
     }
@@ -2039,7 +2042,11 @@ void writeSection(Writer& w, const Workspace& ws, app::AppId app) {
     const SectionCodec* c = sectionCodec(app);
     std::vector<std::uint8_t> bytes;
     c->encode(ws, bytes);
+#if FXAI_MODE_CAS
+    w.u16(c->written ? c->written(ws) : c->version); w.u32(static_cast<std::uint32_t>(bytes.size()));
+#else
     w.u16(c->version); w.u32(static_cast<std::uint32_t>(bytes.size()));
+#endif
     w.out.insert(w.out.end(), bytes.begin(), bytes.end());
 }
 struct SectionBytes { std::uint16_t version{0}; const std::uint8_t* p{}; std::size_t n{0}; };

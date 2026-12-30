@@ -125,6 +125,12 @@ void Job::checkpoint() {
     throw port::detail::StopError{};
 }
 
+bool Job::recover() noexcept {
+    if (!g_job || g_job->stop_ == Stop::Break || g_job->stop_ == Stop::Time) return false;
+    g_job->stop_ = Stop::None;
+    return true;
+}
+
 port::Reply Job::run(const std::string& command, const port::Settings& settings) {
     port::Reply reply = attempt(command, settings);
     // Un errore interno di Giac (indice fuori da un vettore, abort) vale «non trovato»: chi ha
@@ -834,6 +840,11 @@ struct Interpreter {
             const std::size_t k = named ? 2 : 1;
             return m.numericSolve(eq->args[0], eq->args[1], x, arg(k), arg(k + 1));
         }
+        if (f == "study") {
+            tooMany(2); plain(a[0]);
+            m.study(a[0], variableOf(a[0], arg(1)));
+            throw Message{"Studio di funzione", ""};
+        }
         if (f == "domain") { plain(a[0]); return m.domain(a[0], variableOf(a[0], arg(1))); }
         if (f == "approx") {
             const E e = canonical(a[0]);
@@ -1101,6 +1112,8 @@ void EvalTask::run() {
         r.state = Result::State::Message;
         r.message = x.text;
         r.notes = m.notes;
+        r.details = std::move(m.details);
+        r.plot = std::move(m.plot);
     } catch (const Refusal& x) {
         r = Result{};
         r.state = Result::State::Refused;

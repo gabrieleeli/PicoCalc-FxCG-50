@@ -99,16 +99,27 @@ public:
     E taylor(const E& f, const std::string& x, const E& at, int order);
     E sum(const E& f, const std::string& k, const E& a, const E& b, bool product);
 
+    // ---- v1.34.0: studio di funzione (cas_study.cpp) e parti che servono anche altrove
+    std::vector<Detail> details;                      // STEPS e STUDY: vanno in Result::details
+    Plot plot;
+    void study(const E& f, const std::string& x);
+    static E simplerInput(const E& f);                // forma canonica senza semplificare: x²/x resta con il suo dominio
+    E region(const std::vector<Need>& needs, const E* relation, const std::string& x);
+    // Periodo di f in x (una funzione di soli seni, coseni e tangenti di x); nullptr se non ce n'e' uno.
+    E period(const E& f, const std::string& x);
+    // I valori di una famiglia a+kS dentro [0, T): esatti, in ordine.
+    std::vector<Root> members(const Root& family, const E& T);
+    bool definedNear(const E& f, const std::string& x, double at, int side);
+
 private:
     enum class LimitState : std::uint8_t { Value, Oscillates, Unknown };
     E primitiveHere(const E& f, const std::string& x);   // nell'unita' angolare di adesso
     LimitState oneSided(const E& f, const std::string& x, const E& at, int side, E& out);
-    bool definedNear(const E& f, const std::string& x, double at, int side);
     int limitTrend(const E& f, const std::string& x, const E& at, int side, const E& value);
     E flatRegion(const E& f, const std::string& x);
+    std::vector<E> circular(const E& f, const std::string& x);   // equazioni in sin x e cos x (t = sin x, cos x, tan(x/2))
     std::vector<E> candidates(const E& lhs, const E& rhs, const std::string& x);
     int accepts(const E& lhs, const E& rhs, const std::string& x, const E& value);
-    E region(const std::vector<Need>& needs, const E* relation, const std::string& x);
 };
 
 // Punto numerico di un'espressione costante; nessun valore se non e' reale e finita.

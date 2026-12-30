@@ -1924,6 +1924,9 @@ public:
         bool running{false}, menu{false};
         int scrollX{0}, scrollY{0};
         std::array<std::string, 6> fkeys;
+        int items{0}, focus{0};                         // v1.34.0: voci di STUDY o passaggi (screen: detail)
+        bool drawn{false};                              // grafico dello studio completo (screen: plot)
+        std::string caption;                            // punto scelto sul grafico
     };
     Probe probe(Context& ctx) const;
     struct View;

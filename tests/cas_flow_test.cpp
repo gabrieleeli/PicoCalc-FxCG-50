@@ -78,7 +78,7 @@ void fresh(Rig& r) {
 void typed(Rig& r) {
     SECTION("tasti veri: scrittura, potenze, Ans, comando diretto dal menu");
     fresh(r);
-    CHECK(fkeys(r, {"ALGEB", "CALC", "SOLVE", "", "MATH"}));
+    CHECK(fkeys(r, {"ALGEB", "CALC", "SOLVE", "STUDY", "MATH"}));          // v1.34.0: F4 e' STUDY
     r.type("x^4"); r.key(pk::Right); r.type("-5x^2"); r.key(pk::Right); r.type("+4");
     r.key(EXE); finish(r);
     CHECK(result(r, "x^4-5x^2+4") && P(r).input.empty());

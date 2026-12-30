@@ -33,6 +33,7 @@ const Command kCalculus[] = {
     {"\xCE\xA3  sum(f,k,a,b)", "sum(", false}, {"\xCE\xA0  prod(f,k,a,b)", "prod(", false}};
 const Command kSolve[] = {
     {"solve  equaz. e diseq.", "solve(", true}, {"system  sistema lineare", "system(", false}, {"nsolve  con i numeri", "nsolve(", true}, {"domain  dominio", "domain(", true}};
+const Command kStudy[] = {{"study  studio di funzione", "study(", true}};
 const char* const kMath[] = {"\xE2\x96\xA1/\xE2\x96\xA1  frazione", "\xE2\x88\x9A\xE2\x96\xA1  radice", "\xE2\x81\xBF\xE2\x88\x9A\xE2\x96\xA1  radice n-esima", "\xE2\x96\xA1^\xE2\x96\xA1  potenza",
                              "|\xE2\x96\xA1|  valore assoluto", "e^\xE2\x96\xA1", "ln(", "\xCF\x80", "\xE2\x88\x9E  infinito", "=", "\xE2\x89\xA4", "\xE2\x89\xA5", "\xE2\x89\xA0", "\xE2\x86\x92  memorizza", "Ans",
                              "i  unit\xC3\xA0 immaginaria", "piecewise(  a tratti"};
@@ -148,6 +149,9 @@ void finish(Context& ctx, V& v) {
         v.editing = -1;
         v.selected = -1;
         v.field.start(ctx, "");
+        // uno studio o dei passaggi appena calcolati si aprono subito
+        const int row = v.target < 0 ? static_cast<int>(st(ctx).history.size()) - 1 : v.target;
+        if (v.queue.empty() && !r.details.empty() && openDetail(ctx, v, row)) refreshBar(v);
     }
     nextQueued(ctx, v);
 }
@@ -171,23 +175,10 @@ int chosenRow(Context& ctx, const V& v) {
     const int i = v.selected >= 0 ? v.selected : static_cast<int>(h.size()) - 1;
     return i >= 0 && i < static_cast<int>(h.size()) ? i : -1;
 }
-// 3*x^2 -> 3x^2: come lo si scrive; davanti a e resta il segno (3e2 e' un numero).
-std::string tidyProducts(const std::string& s) {
-    std::string out;
-    for (std::size_t i = 0; i < s.size(); ++i) {
-        if (s[i] == '*' && i > 0 && i + 1 < s.size() && s[i + 1] != 'e' && s[i + 1] != 'E' && std::isalpha(static_cast<unsigned char>(s[i + 1]))) {
-            std::size_t k = i;
-            while (k > 0 && std::isdigit(static_cast<unsigned char>(s[k - 1]))) --k;
-            if (k < i && (k == 0 || std::strchr("+-(,={", s[k - 1]))) continue;
-        }
-        out += s[i];
-    }
-    return out;
-}
 void copyText(Context& ctx, const std::string& text) {
     NaturalEditor tmp;
     try {
-        tmp.setExpression(tidyProducts(text));
+        tmp.setExpression(cas::linear(text));
     } catch (const std::exception&) {
         ctx.toast("Risultato troppo lungo da copiare");
         return;
@@ -214,35 +205,7 @@ void copyResult(Context& ctx, V& v) {
     v.shell.showMenu("COPY", v.values, MenuCopy);
 }
 // In una riga Y libera: solo se Graph la legge con gli stessi valori.
-void graphResult(Context& ctx, V& v) {
-    const int i = chosenRow(ctx, v);
-    const Entry* e = i < 0 ? nullptr : &st(ctx).history[static_cast<std::size_t>(i)];
-    if (!e || e->result.state != ResultState::Value) { ctx.toast("Nessun risultato da disegnare"); return; }
-    cas::E f = cas::parseStored(e->result.text);
-    std::vector<std::string> names;
-    cas::collectVars(f, names);
-    const bool plain = f->op != cas::Op::Rel && f->op != cas::Op::And && f->op != cas::Op::Or && f->op != cas::Op::List;
-    if (!plain || names.size() > 1) { ctx.toast("GRAPH: serve una funzione di una variabile"); return; }
-    if (!names.empty()) f = cas::substitute(f, names[0], cas::var("x"));
-    const std::string text = tidyProducts(cas::text(f));
-    cas::Env env;
-    env.angle = optionsOf(ctx).angle;
-    int same = 0;
-    try {
-        const ast::NodePtr parsed = parseExpression(text);
-        for (double x : {0.7364, 1.8171, -0.4271, 2.4142, 3.7129, -1.3187, 5.2311}) {
-            EvalContext c;
-            c.memory = &ctx.ws.memory;
-            c.bind("x", x);
-            env.set("x", x);
-            const cas::Value want = cas::evaluate(f, env);
-            if (!want.ok()) continue;
-            const double got = evaluateReal(*parsed, c);
-            if (std::abs(got - want.real()) > 1e-8 * (1 + std::abs(got))) { same = -1; break; }
-            ++same;
-        }
-    } catch (const std::exception&) { same = -1; }
-    if (same <= 0) { ctx.toast("GRAPH: Graph non sa disegnare questa funzione"); return; }
+void writeFunction(Context& ctx, const std::string& text, AppId target) {
     for (std::size_t k = 0; k < ctx.ws.functions.size(); ++k) {
         if (!ctx.ws.functions[k].empty()) continue;
         GraphFunction g = emptyGraphFunction(k);
@@ -250,10 +213,26 @@ void graphResult(Context& ctx, V& v) {
         ctx.ws.functions[k] = std::move(g);
         ctx.markDirty();
         ctx.toast(("Y" + std::to_string(k + 1) + " memorizzata").c_str());
-        ctx.open(AppId::Graph);
+        ctx.open(target);
         return;
     }
     ctx.toast("Nessuna riga Y libera in Graph");
+}
+void graphResult(Context& ctx, V& v) {
+    const int i = chosenRow(ctx, v);
+    const Entry* e = i < 0 ? nullptr : &st(ctx).history[static_cast<std::size_t>(i)];
+    if (e && !e->result.plot.function.empty() && e->result.plot.function.find('\n') == std::string::npos) { writeFunction(ctx, e->result.plot.function, AppId::Graph); return; }
+    if (!e || e->result.state != ResultState::Value) { ctx.toast("Nessun risultato da disegnare"); return; }
+    cas::E f = cas::parseStored(e->result.text);
+    std::vector<std::string> names;
+    cas::collectVars(f, names);
+    const bool plain = f->op != cas::Op::Rel && f->op != cas::Op::And && f->op != cas::Op::Or && f->op != cas::Op::List;
+    if (!plain || names.size() > 1) { ctx.toast("GRAPH: serve una funzione di una variabile"); return; }
+    cas::Env env;
+    env.angle = optionsOf(ctx).angle;
+    const std::string text = cas::graphText(f, names.empty() ? "x" : names[0], env);
+    if (text.empty()) { ctx.toast("GRAPH: Graph non sa disegnare questa funzione"); return; }
+    writeFunction(ctx, text, AppId::Graph);
 }
 
 // ---------------------------------------------------------------- variabili, SET UP
@@ -368,6 +347,28 @@ void action(Context& ctx, V& v, int a) {
     case ActAlgebra: menu(v, kAlgebra, std::size(kAlgebra), "ALGEB", MenuAlgebra); break;
     case ActCalculus: menu(v, kCalculus, std::size(kCalculus), "CALC", MenuCalculus); break;
     case ActSolve: menu(v, kSolve, std::size(kSolve), "SOLVE", MenuSolve); break;
+    case ActStudy:
+        // sulla riga scelta che ha gia' delle voci: si riaprono
+        if (v.selected >= 0 && openDetail(ctx, v, v.selected)) { refreshBar(v); break; }
+        menu(v, kStudy, std::size(kStudy), "STUDY", MenuStudy);
+        break;
+    case ActPlot: if (openPlot(ctx, v)) refreshBar(v); else ctx.toast("Grafico non disponibile"); break;
+    case ActCopyItem: {
+        const cas::Result* r = detailResult(ctx, v);
+        if (r && v.focus < static_cast<int>(r->details.size()) && !r->details[static_cast<std::size_t>(v.focus)].text.empty()) copyText(ctx, r->details[static_cast<std::size_t>(v.focus)].text);
+        else ctx.toast("Niente da copiare in questa voce");
+        break;
+    }
+    case ActZoomIn: plotZoom(v, 2); break;
+    case ActZoomOut: plotZoom(v, 0.5); break;
+    case ActZoomOriginal: plotZoom(v, 0); break;
+    case ActMark: nextMark(v); break;
+    case ActToGraph: {
+        const cas::Result* r = detailResult(ctx, v);
+        if (r && r->plot.function.find('\n') != std::string::npos) ctx.toast("Una funzione a tratti non sta in una riga Y");
+        else if (r) writeFunction(ctx, r->plot.function, AppId::Graph);
+        break;
+    }
     case ActMath: v.shell.showMenu("MATH", std::vector<std::string>(std::begin(kMath), std::end(kMath)), MenuMath); break;
     case ActDecimal: {
         const int i = chosenRow(ctx, v);
@@ -424,6 +425,7 @@ void chosen(Context& ctx, V& v, int tag, int i) {
     if (tag == MenuAlgebra) applyCommand(ctx, v, kAlgebra[k]);
     if (tag == MenuCalculus) applyCommand(ctx, v, kCalculus[k]);
     if (tag == MenuSolve) applyCommand(ctx, v, kSolve[k]);
+    if (tag == MenuStudy) applyCommand(ctx, v, kStudy[k]);
     if (tag == MenuCopy && k < v.values.size()) copyText(ctx, v.values[k]);
     if (tag == MenuRecall && k < v.letters.size()) recall(ctx, v, v.letters[k]);
     if (tag == MenuVariable && k < v.shell.menu.items.size()) launch(ctx, v, v.input, v.shell.menu.items[k], v.target);
@@ -516,8 +518,9 @@ void CasApp::leave(Context&) {
 }
 
 bool CasApp::tick(Context& ctx) {
-    if (!v_ || !v_->runner.running()) return false;
+    if (!v_) return false;
     View& v = *v_;
+    if (!v.runner.running()) return plotTick(v);
     try {
         v.runner.tick([&ctx] { return ctx.now(); });
     } catch (...) {                                           // un'eccezione del nostro codice: il calcolo si perde, la sessione no
@@ -547,6 +550,17 @@ void CasApp::key(Context& ctx, const KeyEvent& ev) {
     const int a = v.shell.fkeys.key(ev, ctx.shift());
     if (a >= 0) { action(ctx, v, a); return; }
     if (a == FKeyBar::Handled) return;
+    if (v.page == Page::Plot) {
+        if (ev.is(Key::Exit)) { v.plot.reset(); v.page = Page::Detail; refreshBar(v); return; }
+        (void)plotKey(v, ev);
+        return;
+    }
+    if (v.page == Page::Detail) {
+        if (ev.is(Key::Exit)) { v.page = Page::Sheet; v.blocks.clear(); v.scrollX = v.scrollY = 0; v.detailRow = -1; refreshBar(v); return; }
+        if (ev.is(Key::Char) && ev.ctrl && (ev.ch == 'c' || ev.ch == 'C')) { action(ctx, v, ActCopyItem); return; }
+        (void)detailKey(v, ev);
+        return;
+    }
     if (ev.is(Key::Setup)) { openSetup(ctx, v); return; }
     if (v.page == Page::Vars) {
         if (ev.is(Key::Exit) || ev.is(Key::Vars)) { v.page = Page::Sheet; refreshBar(v); return; }
@@ -576,7 +590,11 @@ CasApp::Probe CasApp::probe(Context& ctx) const {
     Probe p;
     if (!v_) return p;
     const View& v = *v_;
-    p.screen = v.page == Page::Setup ? "setup" : v.page == Page::Vars ? "vars" : v.files.active() ? "files" : "sheet";
+    p.screen = v.page == Page::Setup ? "setup" : v.page == Page::Vars ? "vars" : v.files.active() ? "files" : v.page == Page::Detail ? "detail" : v.page == Page::Plot ? "plot" : "sheet";
+    p.items = static_cast<int>(v.blocks.size());
+    p.focus = v.focus;
+    p.drawn = v.page == Page::Plot && plotDone(v);
+    p.caption = plotCaption(v);
     p.input = v.field.text();
     p.selected = v.selected;
     p.editing = v.editing;

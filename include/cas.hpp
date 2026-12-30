@@ -45,6 +45,9 @@ public:
 
     // Dal corpo di un lavoro: un punto dei nostri cicli in cui fermarsi o cedere il controllo.
     static void checkpoint();
+    // Dopo un StopError preso dal corpo: vero (e si continua con un motore nuovo) se era la
+    // memoria, la pila o un numero troppo grande; AC e il tempo scaduto fermano sempre tutto.
+    static bool recover() noexcept;
     // Dal corpo di un lavoro: un comando di Giac. Un arresto lancia port::detail::StopError.
     static port::Reply run(const std::string& command, const port::Settings& settings);
     // Come run, ma un arresto per pila, memoria o numero troppo grande torna in reply.stop e il
@@ -67,6 +70,9 @@ private:
 };
 
 // ---------------------------------------------------------------- calcolo
+// Una funzione di x come testo per Graph, Table o una riga Y; "" se quel parser non la legge
+// con gli stessi valori.
+std::string graphText(const E& f, const std::string& x, const Env& env);
 // Un calcolo della modalita' CAS. La sessione non viene toccata: il risultato si legge alla
 // fine e lo applica il chiamante; con AC o con un errore resta tutto com'era.
 class EvalTask final : public step::Task {

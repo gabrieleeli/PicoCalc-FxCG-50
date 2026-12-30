@@ -30,7 +30,9 @@ constexpr Name kCommands[] = {
     {"subst", 2, 8}, {"trigexp", 1, 8}, {"trigred", 1, 8}, {"lnexp", 1, 8}, {"lncol", 1, 8},
     {"gcd", 2, 9}, {"lcm", 2, 9}, {"quo", 2, 3}, {"rem", 2, 3},
     {"diff", 1, 8}, {"int", 1, 8}, {"limit", 2, 8}, {"taylor", 1, 8}, {"sum", 2, 8}, {"prod", 2, 8},
-    {"solve", 1, 6}, {"system", 1, 12}, {"nsolve", 1, 4}, {"domain", 1, 2}, {"approx", 1, 1}};
+    {"solve", 1, 6}, {"system", 1, 12}, {"nsolve", 1, 4}, {"domain", 1, 2}, {"approx", 1, 1},
+    // v1.34.0
+    {"study", 1, 2}};
 constexpr std::size_t kNameCount = sizeof kNames / sizeof kNames[0], kCommandCount = sizeof kCommands / sizeof kCommands[0];
 struct Table {
     Name all[kNameCount + kCommandCount];
@@ -453,7 +455,7 @@ Parts partsOf(const E& e) {
             Rat r;
             E rest;
             split(f->args[1], r, rest);
-            if (r.n < 0 && !isConst(f->args[0], "e")) {
+            if (r.n < 0 && (!isConst(f->args[0], "e") || (r.n == -1 && r.d == 1 && !rest))) {
                 const E flipped = scaled(Rat{-r.n, r.d}, rest);
                 p.bottom.push_back(isNum(flipped, 1) ? f->args[0] : power(f->args[0], flipped));
                 return;
@@ -601,12 +603,27 @@ std::string human(const E& e) {
         if (std::isdigit(static_cast<unsigned char>(after))) { out += "\xC2\xB7"; continue; }
         std::size_t k = i;
         while (k > 0 && std::isdigit(static_cast<unsigned char>(s[k - 1]))) --k;
-        const bool number = k < i && (k == 0 || (!alnum(s[k - 1]) && s[k - 1] != '^'));
+        const bool sign = k >= 3 && static_cast<unsigned char>(s[k - 3]) == 0xE2 && static_cast<unsigned char>(s[k - 2]) == 0x89;   // ≠ ≤ ≥ ≈
+        const bool number = k < i && (k == 0 || sign || (!alnum(s[k - 1]) && s[k - 1] != '^'));
         const bool word = std::isalpha(static_cast<unsigned char>(after)) && i + 2 < s.size() && std::isalpha(static_cast<unsigned char>(s[i + 2]));
         if (!number && i > 0 && alnum(s[i - 1]) && (word || (k < i && alnum(after)))) out += ' ';
     }
     return out;
 }
+// 3*x^2 -> 3x^2: come lo si scrive; davanti a e resta il segno (3e2 e' un numero).
+std::string linear(const std::string& s) {
+    std::string out;
+    for (std::size_t i = 0; i < s.size(); ++i) {
+        if (s[i] == '*' && i > 0 && i + 1 < s.size() && s[i + 1] != 'e' && s[i + 1] != 'E' && std::isalpha(static_cast<unsigned char>(s[i + 1]))) {
+            std::size_t k = i;
+            while (k > 0 && std::isdigit(static_cast<unsigned char>(s[k - 1]))) --k;
+            if (k < i && (k == 0 || std::strchr("+-(,={", s[k - 1]))) continue;
+        }
+        out += s[i];
+    }
+    return out;
+}
+std::string linear(const E& e) { return linear(text(e)); }
 // La stessa espressione con i termini in un ordine fisso: per confrontare due scritture.
 std::string sortedKey(const E& e) {
     if (e->args.empty()) return e->text;
