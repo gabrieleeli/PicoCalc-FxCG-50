@@ -363,6 +363,9 @@ constexpr FxItem kFxItems[] = {
     {"text", "x, y, testo"}, {"graphY", "espressione"}, {"drawGraph", ""}, {"setColor", "colore"}, {"locate", "col, riga, valore"},
     {"clrText", ""}, {"getKey", ""}, {"waitKey", ""}, {"pause", ""}, {"getAns", ""}, {"stat1Var", "lista"}, {"normCD", "a, b, sigma, mu"},
     {"invNorm", "p, sigma, mu"}, {"tvmFV", "n, i, pv, pmt, p, c"},
+#if FXAI_MODE_CAS
+    {"cas", "comando"}, {"casValue", "comando"}, {"casNotes", ""},   // v1.34.0
+#endif
 };
 std::string fxName(code::Lang l, const char* camel) {
     std::string n = camel;
@@ -370,6 +373,10 @@ std::string fxName(code::Lang l, const char* camel) {
     case code::Lang::C: {
         if (n == "calcExact") return "fx_calc_exact";
         if (n == "tvmFV") return "fx_tvm_fv";
+#if FXAI_MODE_CAS
+        if (n == "casValue") return "fx_cas_value";
+        if (n == "casNotes") return "fx_cas_notes";
+#endif
         for (char& ch : n) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
         return "fx_" + n;
     }

@@ -2,6 +2,7 @@
 // Con cas_port.cpp e' l'unico file che conosce Giac: gli altri chiedono con Machine::ask.
 #include "cas_internal.hpp"
 #include "cas_steps.hpp"
+#include "exam_mode.hpp"
 #include <algorithm>
 #include <map>
 #include <new>
@@ -24,6 +25,22 @@ const char* stopMessage(Stop stop) noexcept {
     case Stop::Failure: return "Math ERROR: calcolo non riuscito";
     }
     return "";
+}
+
+const char* const BlockedText = "Examination: CAS non disponibile durante l'esame";
+bool allowed() noexcept { return !exam::active() || exam::allowed(app::AppId::Cas); }
+
+Lease::Lease() { if (!Engine::isOpen()) { Engine::open(); opened_ = true; } }
+Lease::~Lease() { if (opened_) Engine::close(); }
+
+Result runCommand(const std::string& input, const Options& options, const Memory& memory, const std::function<bool()>& pause, step::Clock clock, std::uint32_t timeMs) {
+    EvalTask task(input, memory, options, std::move(clock), {}, timeMs);
+    for (;;) {
+        step::Budget budget(400, 0, nullptr);
+        if (task.step(budget)) break;
+        if (pause && pause()) { task.cancelled(); break; }
+    }
+    return task.result();
 }
 
 // ---------------------------------------------------------------- motore
@@ -1121,6 +1138,7 @@ void EvalTask::run() {
         r.length = length;
     };
     try {
+        if (!allowed()) throw Failure{BlockedText};        // l'unico punto da cui passano tutte le strade
         Names names;
         for (const Definition& d : memory_.definitions) if (!d.parameters.empty()) names.functions.push_back(d.name);
         // espressione → nome

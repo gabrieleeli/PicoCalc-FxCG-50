@@ -6,6 +6,7 @@
 // step::Task con AC. Il nucleo puro e' in src/geometry*.cpp, il disegno in
 // geometry_view.cpp.
 #include "apps.hpp"
+#include "cas.hpp"
 #include "file_store.hpp"
 #include "font_renderer.hpp"
 #include "geometry.hpp"
@@ -25,7 +26,7 @@ namespace geoui {
 namespace {
 const char* const kFile[] = {"New", "Open", "Save as", "Key Help", "Option"};
 const char* const kView[] = {"Zoom Box", "Pan", "Scroll", "Zoom In", "Zoom Out", "Zoom to Fit", "Axes", "Grid"};
-const char* const kEdit[] = {"Undo/Redo", "Select All", "Deselect All", "Select Figure", "Delete", "Clear All"};
+const char* const kEdit[] = {"Undo/Redo", "Select All", "Deselect All", "Select Figure", "Delete", "Clear All", "\xE2\x86\x92 CAS"};
 const char* const kOption[] = {"Text", "Label", "Expression", "Number Format", "Clr Constraint", "Show All", "Hide", "Area Calc"};
 const char* const kProps[] = {"to the front", "to the back", "All TEXT", "Fade I/O", "Store Picture", "Recall Picture", "Clear Picture", "Format"};
 const char* const kDraw[] = {"Point", "Line Segment", "Infinite Line", "Ray", "Vector", "Circle", "Arc", "SemiCirc (Diam)", "3-Point Arc"};
@@ -610,6 +611,18 @@ void editChosen(Context& ctx, View& v, int item) {
         geo::remove(s, v.sel);
         v.sel.clear();
         changed(ctx, v);
+        return;
+    }
+    case 6: {                                                                   // v1.34.0 (CA-65)
+        if (v.sel.size() != 1) throw MathError("Argument ERROR: selezionare un solo oggetto");
+        double k[6];
+        const geo::Object* o = geo::find(s, v.sel[0]);
+        if (o && o->kind == geo::Kind::Function) {
+            const cas::Imported in = cas::importFunction(o->text, "x", ctx.ws.memory, true);
+            if (in.text.empty()) { ctx.toast("CAS: " + in.why, 2600); return; }
+            ctx.openCas(in.text, false);
+        } else if (geo::equationOf(s, v.sel[0], k)) ctx.openCas(cas::curveText(k), false);
+        else ctx.toast("CAS: scegliere una retta, una circonferenza, una conica o f(x)", 2600);
         return;
     }
     default: v.shell.confirm.open("Cancellare tutto? (non si puo' annullare)", ConfirmClearAll); return;

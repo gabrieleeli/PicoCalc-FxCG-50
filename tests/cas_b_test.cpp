@@ -4,6 +4,7 @@
 // Con "-" legge espressioni da stdin (#complex, #deg).
 #include "cas.hpp"
 #include "cas_expr.hpp"
+#include "cas_help.hpp"
 #include "font_renderer.hpp"
 #include "test_util.hpp"
 #include <algorithm>
@@ -292,6 +293,21 @@ void complexNumbers() {
     form("CA-57", "solve(x^2+2x+5=0)", "x=2*i-1 or x=-2*i-1");
     g_options.complexNumbers = false;
 }
+// CA-60: ogni comando ha la sua voce e ogni esempio da' il risultato scritto accanto
+void help() {
+    std::size_t n = 0;
+    const HelpItem* list = helpItems(n);
+    for (std::size_t i = 0; i < commandCount(); ++i) CHECK(helpFor(commandName(i)) != nullptr);
+    CHECK(n == commandCount());
+    for (std::size_t i = 0; i < n; ++i) {
+        const HelpItem& h = list[i];
+        if (i) CHECK(std::strcmp(list[i - 1].name, h.name) < 0);
+        CHECK(isCommandName(h.name) && std::string(h.example).find(std::string(h.name) + "(") == 0 && std::strlen(h.text) > 5 && std::string(h.syntax).find(h.name) == 0);
+        const Result r = calc(h.example);
+        const std::string got = r.state == RS::Value ? r.text : r.message;
+        if (got != h.result) fail("CA-60", h.example, r, h.result);
+    }
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -300,7 +316,7 @@ int main(int argc, char** argv) {
         for (std::string s; std::getline(std::cin, s);) { if (s == "#complex") { g_options.complexNumbers = !g_options.complexNumbers; continue; } std::cout << s << "  => " << show(calc(s)) << "\n" << std::flush; }
         return 0;
     }
-    factoring(); systems(); inequalities(); matrices(); differential(); complexNumbers();
+    factoring(); systems(); inequalities(); matrices(); differential(); complexNumbers(); help();
     Engine::close();
     return testutil::finish("cas_b_test");
 }

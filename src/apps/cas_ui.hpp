@@ -11,12 +11,12 @@
 
 namespace fx::app {
 namespace casui {
-enum class Page : std::uint8_t { Sheet, Setup, Vars, Files, Detail, Plot };
+enum class Page : std::uint8_t { Sheet, Setup, Vars, Files, Detail, Plot, Catalog };
 enum Act : int { ActAlgebra = 1, ActCalculus, ActSolve, ActMath, ActDecimal, ActCopy, ActGraph, ActVars, ActDeleteAll, ActOpen, ActSave, ActRecall,
                  ActInsert, ActDelete, ActClear, ActOk,
-                 ActMatrix, ActStudy, ActPlot, ActCopyItem, ActZoomIn, ActZoomOut, ActZoomOriginal, ActToGraph, ActMark };
-enum MenuTag : int { MenuAlgebra = 1, MenuCalculus, MenuSolve, MenuMath, MenuVariable, MenuCopy, MenuRecall, MenuStudy, MenuMatrix };
-enum ConfirmTag : int { ConfirmDeleteAll = 1, ConfirmClearVars, ConfirmOverwrite, ConfirmOpen, ConfirmDeleteEntry };
+                 ActMatrix, ActCatalog, ActExample, ActInsertCommand, ActTable, ActMatrixOut, ActMatrixIn, ActStudy, ActPlot, ActCopyItem, ActZoomIn, ActZoomOut, ActZoomOriginal, ActToGraph, ActMark };
+enum MenuTag : int { MenuAlgebra = 1, MenuCalculus, MenuSolve, MenuMath, MenuVariable, MenuCopy, MenuRecall, MenuStudy, MenuMatrix, MenuMatrixOut, MenuMatrixIn };
+enum ConfirmTag : int { ConfirmDeleteAll = 1, ConfirmClearVars, ConfirmOverwrite, ConfirmOpen, ConfirmDeleteEntry, ConfirmMatrix };
 
 // Una riga gia' impaginata: si rifa' quando cambia.
 struct Row {
@@ -62,6 +62,11 @@ struct CasApp::View {
     // v1.34.0: voci dello studio o passaggi della riga detailRow
     std::vector<casui::Block> blocks;
     int detailRow{-1}, focus{0};
+    AppId origin{AppId::MainMenu};                 // da dove si e' arrivati: EXIT ci torna
+    std::vector<char> matrices;                    // MAT->CAS: le matrici definite
+    CalcValue outgoing;                            // CAS->MAT: in attesa della lettera
+    char letter{0};
+    int catalog{0};                                // comando scelto in CATALOG
     std::shared_ptr<casui::PlotView> plot;
 };
 
@@ -73,6 +78,8 @@ Row layoutRow(const Context& ctx, const cas::Entry& e, int width);
 void ensureRows(const Context& ctx, V& v);
 constexpr int RowLeft = 20, RowRight = 313;
 inline int outputWidth() { return RowRight - RowLeft; }
+void drawCatalog(V& v, gfx::Canvas& c);            // CATALOG e aiuto (cas_detail.cpp)
+bool catalogKey(V& v, const KeyEvent& ev);
 // ---- STUDY e STEPS (cas_detail.cpp)
 bool openDetail(Context& ctx, V& v, int row);      // falso: la riga non ha voci
 const cas::Result* detailResult(const Context& ctx, const V& v);

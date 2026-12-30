@@ -84,7 +84,9 @@ constexpr std::uint32_t EActivityCore = 1u << 29;   // eactivity.hpp  documenti,
 // Base (foglio, coniche, TVM...). Ogni modalita' puo' includere solo l'header
 // del PROPRIO nucleo (modeCoreHeaders), non quello di un'altra modalita'.
 constexpr std::uint32_t ModeCore   = 1u << 30;
-constexpr std::uint32_t Count      = 31;
+// ---- v1.34.0: calcolo simbolico (cas.hpp) per le modalita' collegate al CAS. L'ultimo bit.
+constexpr std::uint32_t Cas        = 1u << 31;
+constexpr std::uint32_t Count      = 32;
 #else
 constexpr std::uint32_t ModeCore   = 0;          // Pico 2 W congelato: nessuna modalita' nuova
 constexpr std::uint32_t Count      = 30;

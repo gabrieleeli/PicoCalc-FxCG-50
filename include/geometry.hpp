@@ -281,6 +281,9 @@ enum class Spec : std::uint8_t { Triangle, Isosceles, Rectangle, Square, Ngon };
 struct Box { double x0{0}, y0{0}, x1{0}, y1{0}; };
 Id addSpec(State& s, Spec spec, Box box, Box fit, int n = 0);
 Id addFunction(State& s, const std::string& expression);
+// v1.34.0 (CA-65): k0x²+k1xy+k2y²+k3x+k4y+k5=0 della retta (o della retta di un segmento), della
+// circonferenza (o di un arco), della conica o del luogo riconosciuto. Interi primi tra loro se si puo'.
+bool equationOf(const State& s, Id id, double k[6]);
 Id addText(State& s, double x, double y, const std::string& text);
 Id addMeasureText(State& s, const MSpec& m, double x, double y);   // Paste (M20) e Attached Angle (C08)
 Id addExpression(State& s, double x, double y, const std::string& formula);  // O03

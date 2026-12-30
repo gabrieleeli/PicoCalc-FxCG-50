@@ -505,8 +505,8 @@ tabella completa. Base `main` = `b017130`; build di riferimento della v1.33.0 ne
 | 1 | **STUDY** (CA-54): `src/cas_study.cpp`, `src/apps/cas_detail.cpp`; `cas_study_test` (58 studi con le voci attese e un controllo indipendente), `cas_flow_b_test`; schermate 571–579 | fatto |
 | 2 | **STEPS** (CA-53): `src/cas_steps*.cpp` (scomposizioni, derivate, integrali, limiti, equazioni, disequazioni, sistemi lineari); `cas_steps_test`: 269 esercizi con passaggi, di cui 62 scomposizioni, con un controllo scritto a parte; schermate 580–586 | fatto |
 | 3 | CA-12, 51, 52, 55, 56, 57: `src/cas_matrix.cpp`, `src/cas_more.cpp`; `cas_b_test`; schermate 587–589 | fatto |
-| 4 | CA-58, 59, 60 | da fare |
-| 5 | collegamenti CA-61…CA-66 | da fare |
+| 4 | CA-58 (striscia `StripKind::Cas` = 25, fino a 56 modalità in `decodeParts`, fixture `eactivity_v1_33_0.inc` generata con i sorgenti della v1.33.0), CA-59 (`import cas`: `modcas.c`, `src/python_modules/cas.py`), CA-60 (CATALOG con un esempio calcolato per comando: `src/cas_help.cpp`); schermate 590, 591, 602, 603 | fatto |
+| 5 | CA-61…CA-65 (`src/cas_link.cpp`, `Context::openCas`/`returnTo`, OPTN di Graph, Equation, Conic Graphs; Edit di Geometry; quarta pagina dei tasti F del CAS) e CA-66 (`fx_cas`, `fx::cas`, `Fx.Cas`, `Fx.cas` in Program); prova di Examination per ogni strada in `cas_flow_b_test`; schermate 592–601 | fatto |
 | 6 | chiusura: fuzzing, cancello, documenti, PR | da fare |
 
 Come funziona STUDY e STEPS: le righe stanno in `cas::Result::details` (testo canonico) e il

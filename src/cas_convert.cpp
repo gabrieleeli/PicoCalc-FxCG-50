@@ -1,6 +1,7 @@
 // Espressioni del CAS: lettura dal parser unico, testo per Giac, testo canonico, albero per
 // il disegno e forma canonica (vedi cas_expr.hpp). Non include Giac.
 #include "cas_expr.hpp"
+#include "cas_help.hpp"
 #include "exact.hpp"
 #include <algorithm>
 #include <cmath>
@@ -214,6 +215,8 @@ bool rational(const E& e, std::int64_t& n, std::int64_t& d) {
 }
 
 // ---------------------------------------------------------------- lettura
+std::size_t commandCount() noexcept { return kCommandCount; }
+const char* commandName(std::size_t i) noexcept { return i < kCommandCount ? kCommands[i].name : ""; }
 bool isCommandName(const std::string& word) {
     for (const Name& n : kCommands) if (word == n.name) return true;
     return false;
@@ -750,7 +753,7 @@ struct Drawer {
         NodePtr out = row();
         for (std::size_t i = 0; i < e->args.size(); ++i) {
             if (i) append(*out, token(word));
-            append(*out, wrap(e->args[i], 2));
+            append(*out, e->op == Op::Or && e->args[i]->op == Op::Or ? joined(e->args[i], word) : wrap(e->args[i], 2));   // a o b o c, senza parentesi
         }
         return out;
     }

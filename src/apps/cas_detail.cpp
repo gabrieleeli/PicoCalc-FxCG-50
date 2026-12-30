@@ -1,6 +1,7 @@
 // CAS (v1.34.0): le voci di STUDY e i passaggi di STEPS a tutto schermo, e il grafico dello
 // studio, disegnato dal motore di Graph con una V-Window sua (quella di Graph non si tocca).
 #include "cas_ui.hpp"
+#include "cas_help.hpp"
 #include "graph_engine.hpp"
 #include "graph_view.hpp"
 #include "ui_kit.hpp"
@@ -144,6 +145,70 @@ void drawDetail(Context& ctx, V& v, gfx::Canvas& c) {
         c.resetClip();
     }
     if (total > room) ui::scrollBar(c, ui::ScreenW - 3, Top, room, total, room, v.scrollY);
+}
+
+// ---------------------------------------------------------------- CATALOG
+// In alto l'elenco dei comandi, in basso l'aiuto di quello scelto con il suo esempio.
+bool catalogKey(V& v, const KeyEvent& ev) {
+    std::size_t n = 0;
+    const cas::HelpItem* list = cas::helpItems(n);
+    const int last = static_cast<int>(n) - 1;
+    switch (ev.key) {
+    case Key::Up: v.catalog = v.catalog > 0 ? v.catalog - 1 : last; return true;
+    case Key::Down: v.catalog = v.catalog < last ? v.catalog + 1 : 0; return true;
+    case Key::Left: v.catalog = std::max(0, v.catalog - 8); return true;
+    case Key::Right: v.catalog = std::min(last, v.catalog + 8); return true;
+    case Key::Home: v.catalog = 0; return true;
+    case Key::End: v.catalog = last; return true;
+    case Key::Char:                                    // una lettera: il primo comando che comincia cosi' (o il seguente)
+        for (int k = 1; k <= last + 1; ++k) {
+            const int i = (v.catalog + k) % (last + 1);
+            if (list[i].name[0] == ev.ch) { v.catalog = i; return true; }
+        }
+        return true;
+    default: return false;
+    }
+}
+void drawCatalog(V& v, gfx::Canvas& c) {
+    drawModeHeader(c, "CATALOG del CAS");
+    std::size_t n = 0;
+    const cas::HelpItem* list = cas::helpItems(n);
+    constexpr int Rows = 8, RowH = 16;
+    const int first = std::clamp(v.catalog - Rows / 2, 0, std::max(0, static_cast<int>(n) - Rows));
+    for (int i = 0; i < Rows && first + i < static_cast<int>(n); ++i) {
+        const cas::HelpItem& h = list[first + i];
+        const int y = Top + 2 + i * RowH;
+        const bool on = first + i == v.catalog;
+        if (on) c.rect(0, y, ui::ScreenW - 5, RowH, SelectSoft, true);
+        ui::text(c, Left, y + 2, h.name, Ink, font::Face::Small);
+        ui::text(c, Left + 74, y + 2, h.group, Muted, font::Face::Small);
+        std::string part[1];
+        (void)ui::wrapText(h.text, 30, part, 1);
+        ui::text(c, Left + 116, y + 2, part[0].c_str(), on ? Ink : Muted, font::Face::Small);
+    }
+    ui::scrollBar(c, ui::ScreenW - 3, Top, Rows * RowH, static_cast<int>(n), Rows, first);
+    const cas::HelpItem& h = list[v.catalog];
+    int y = Top + 2 + Rows * RowH + 4;
+    c.hLine(0, y - 2, ui::ScreenW, StatusLine);
+    const auto lines = [&](const std::string& s, std::uint16_t color, std::size_t most) { std::string part[5]; const std::size_t k = ui::wrapText(s, 50, part, std::min<std::size_t>(most, 5)); for (std::size_t i = 0; i < k; ++i) { ui::text(c, Left, y, part[i].c_str(), color, font::Face::Small); y += 13; } };
+    lines(h.syntax, Accent, 2);
+    lines(h.text, Ink, 4);
+    y += 2;
+    ui::text(c, Left, y, "Esempio (F2 lo calcola)", Muted, font::Face::Small);
+    y += 14;
+    try {
+        const ast::NodePtr t = cas::tree(cas::parseShown(h.example));
+        const math::Size s = math::measure(*t);
+        c.setClip({Left, y, Right - Left, Bottom - y});
+        math::draw(c, math::layout(*t, Left, y + 1 + s.baseline, s.width + 400, s.height + 100), palette(Ink));
+        y += s.height + 4;
+        if (*h.result && std::string(h.name) != "study") {
+            const ast::NodePtr r = cas::tree(cas::parseShown(h.result));
+            const math::Size z = math::measure(*r);
+            math::draw(c, math::layout(*r, std::max(Left + 20, Right - z.width - 4), y + 1 + z.baseline, z.width + 400, z.height + 100), palette(Accent));
+        }
+        c.resetClip();
+    } catch (const std::exception&) { c.resetClip(); }
 }
 
 // ---------------------------------------------------------------- grafico

@@ -73,7 +73,7 @@ const char* const kSrcPython[] = {"src/apps/python_app.cpp", "src/python_port.cp
 const char* const kSrcDistribution[] = {"src/apps/distribution_app.cpp", "src/apps/distribution_view.cpp", "src/apps/distribution_functions.cpp", "src/apps/graph_pictures.cpp", "src/distribution.cpp", nullptr};
 // v1.33.0: CAS (calcolo simbolico): Giac, cas_port.cpp e cas_memory.cpp stanno sotto cas.cpp (cmake/fxai_giac.cmake).
 const char* const kSrcCas[] = {"src/apps/cas_app.cpp", "src/apps/cas_view.cpp", "src/apps/cas_detail.cpp", "src/cas.cpp", "src/cas_state.cpp", "src/cas_convert.cpp",
-                               "src/cas_solve.cpp", "src/cas_calculus.cpp", "src/cas_matrix.cpp", "src/cas_more.cpp", "src/cas_study.cpp", "src/cas_steps.cpp", "src/cas_steps_factor.cpp", "src/cas_steps_integral.cpp", "src/cas_steps_solve.cpp", "src/cas_steps_system.cpp", "src/cas_verify.cpp", nullptr};
+                               "src/cas_solve.cpp", "src/cas_calculus.cpp", "src/cas_help.cpp", "src/cas_link.cpp", "src/cas_matrix.cpp", "src/cas_more.cpp", "src/cas_study.cpp", "src/cas_steps.cpp", "src/cas_steps_factor.cpp", "src/cas_steps_integral.cpp", "src/cas_steps_solve.cpp", "src/cas_steps_system.cpp", "src/cas_verify.cpp", nullptr};
 constexpr AppStatus BaseStatus = AppStatus::Base;
 #else
 #define FXAI_SRC(name) nullptr
@@ -94,6 +94,12 @@ constexpr std::uint32_t RunDynaData = 0;
 constexpr std::uint32_t RunDynaLink = 0;
 #endif
 
+// v1.34.0: i collegamenti verso il CAS (CA-61, CA-62, CA-65), solo dove c'e'.
+#if FXAI_BOARD_PICO_PLUS_2W
+constexpr std::uint32_t CasService = s::Cas, CasLink = linkTo(AppId::Cas);
+#else
+constexpr std::uint32_t CasService = 0, CasLink = 0;
+#endif
 constexpr AppInfo kApps[AppCount] = {
     {AppId::RunMatrix, "Run-Matrix", "1", rgb888To565(232, 96, 30), AppStatus::Available,
      "Calcoli e risultati: input Math o Line, risultati esatti e decimali, matrici, vettori e liste con l'editor MAT/VCT e i CSV, schermate MatAns/ListAns, cronologia modificabile, variabili, Base-N intera, simboli ingegneristici, Simp, DMS, comandi grafici disegnati da Graph",
@@ -150,9 +156,9 @@ constexpr AppInfo kApps[AppCount] = {
 #else
      "Grafici Y=, r=, parametrici, X=, disequazioni (Y1..Y20); trace, zoom, V-Window, sketch, G-Solve, modify, memorie, PICT, progetti .pcgraph su microSD",
 #endif
-     nullptr, s::Expression | Ui | s::MathRender | s::Storage | s::GraphCore | s::Files,
+     nullptr, s::Expression | Ui | s::MathRender | s::Storage | s::GraphCore | s::Files | CasService,
      d::Settings | d::Memory | d::Functions | d::View | d::Table | d::Lists | d::Graph,
-     linkTo(AppId::Table) | linkTo(AppId::RunMatrix), kGraphSrc},
+     linkTo(AppId::Table) | linkTo(AppId::RunMatrix) | CasLink, kGraphSrc},
 #if FXAI_BOARD_PICO_PLUS_2W
     // v1.26.0: parita' con le sezioni 5-42...5-44 (docs/reports/ANALISI_FONTI_v1.26.0.md, DG-01...DG-40).
     {AppId::DynaGraph, "Dyna Graph", "6", rgb888To565(40, 110, 220), AppStatus::Available,
@@ -205,8 +211,8 @@ constexpr AppInfo kApps[AppCount] = {
      nullptr,
      // v1.27.0: V-Window, Setup e sfondo di Graph (GraphCore, Graph, Files); COPY di Modify scrive una riga
      // della lista di Graph (Functions).
-     s::Expression | Ui | s::Solvers | s::Storage | Shell | s::Graph2D | s::GraphCore | s::Files | Core,
-     d::Settings | d::Memory | d::View | d::Functions | d::Graph | d::Conic, 0, FXAI_SRC(Conic), Plus},
+     s::Expression | Ui | s::Solvers | s::Storage | Shell | s::Graph2D | s::GraphCore | s::Files | s::Cas | Core,
+     d::Settings | d::Memory | d::View | d::Functions | d::Graph | d::Conic, CasLink, FXAI_SRC(Conic), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::ConicGraphs, "Conic Graphs", "9", rgb888To565(30, 140, 170), AppStatus::Planned,
      "Parabole, circonferenze, ellissi e iperboli in forma cartesiana, polare e parametrica",
@@ -215,14 +221,14 @@ constexpr AppInfo kApps[AppCount] = {
 #endif
     {AppId::Equation, "Equation", "A", rgb888To565(240, 140, 20), AppStatus::Available,
      "SIML (2-6 incognite) e POLY (grado 2-6) con coefficienti esatti e complessi, soluzioni esatte, molteplicita' e Infinitely Many Solutions; SOLVER su qualsiasi variabile con Lower/Upper; disequazioni (estensione)",
-     nullptr, s::Expression | s::Exact | Ui | s::MathRender | s::RunCore | s::Solvers | s::Storage | s::EquationCore,
-     d::Settings | d::Memory | d::Equation, 0, kEquationSrc},
+     nullptr, s::Expression | s::Exact | Ui | s::MathRender | s::RunCore | s::Solvers | s::Storage | s::EquationCore | CasService,
+     d::Settings | d::Memory | d::Equation, CasLink, kEquationSrc},
 #if FXAI_BOARD_PICO_PLUS_2W
     // v1.21.0: parita' con il capitolo 8 nei quattro linguaggi (docs/reports/ANALISI_FONTI_v1.21.0.md).
     {AppId::Program, "Program", "B", rgb888To565(170, 160, 20), AppStatus::Available,
      "Programmi C, C++, C# e Java interpretati dal sorgente, salvati come file standard sulla microSD (PICOCALC/CODE, progetti = cartelle, pacchetti Java = sottocartelle): gestore dei file (NEW dai modelli con password, EDIT, DEL, DEL-ALL, SEARCH, RENAME, COPY, MOVE, password con '*', RECENT; senza SD un file senza nome); editor con numeri di riga, evidenziazione, rientro, JUMP con MATCH, parentesi senza compagna in rosso, trova/sostituisci uno per volta o tutti, MENU dei costrutti e delle funzioni fx, CHAR, annulla; RUN e DEBUG passo passo con variabili, CALLS e punti d'interruzione; librerie in PICOCALC/LIB (LIB: INSTALL dal Wi-Fi o dalla SD, UPDATE, REMOVE, VERIFY); libreria fx; errori con file, riga e colonna",
      nullptr,
-     s::Expression | Ui | s::Storage | Shell | s::TextEdit | s::StepTask | s::Binding | s::Interp | s::GraphCmd | s::Network | s::Hardware | Core,
+     s::Expression | Ui | s::Storage | Shell | s::TextEdit | s::StepTask | s::Binding | s::Interp | s::GraphCmd | s::Network | s::Hardware | s::Cas | Core,
      d::Settings | d::Memory | d::Lists | d::Program | RunDynaData, linkTo(AppId::Graph) | RunDynaLink, FXAI_SRC(Program), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::Program, "Program", "B", rgb888To565(170, 160, 20), AppStatus::Planned,
@@ -291,8 +297,8 @@ constexpr AppInfo kApps[AppCount] = {
      nullptr,
      // Files: Pict 1-20 (Store/Recall Picture); MathCore: f(x) sempre in radianti;
      // Lists: STORE > LIST e STAT della tabella; StepTask: animazioni e risolutore.
-     s::Expression | Ui | s::Storage | Shell | s::Files | s::MathCore | s::StepTask | Core, d::Settings | d::Memory | d::Lists | d::Geometry,
-     linkTo(AppId::Statistics), FXAI_SRC(Geometry), Plus},
+     s::Expression | Ui | s::Storage | Shell | s::Files | s::MathCore | s::StepTask | s::Cas | Core, d::Settings | d::Memory | d::Lists | d::Geometry,
+     linkTo(AppId::Statistics) | CasLink, FXAI_SRC(Geometry), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::Geometry, "Geometry", "H", rgb888To565(50, 110, 210), AppStatus::Planned,
      "Costruzioni geometriche (punti, rette, circonferenze, poligoni) e misure",
@@ -335,7 +341,7 @@ constexpr AppInfo kApps[AppCount] = {
     {AppId::Python, "Python", "L", rgb888To565(40, 120, 180), AppStatus::Available,
      "MicroPython (cap. 17): script .py in PICOCALC/CODE/PY con RUN, OPEN, NEW, SHELL, DELETE, SEARCH; editor con FILE, SYMBOL, CHAR, COMMAND, OPERAT, JUMP, SEARCH e rientro automatico; CATALOG; SHELL con la storia; moduli math, random, casioplot (384x192), turtle, matplotl; import dalla cartella e da LIB/PY",
      nullptr,
-     s::Widgets | s::Editor | s::Storage | Shell | s::TextEdit | s::StepTask | s::Hardware | s::Interp | Core, d::Settings | d::Python, 0, FXAI_SRC(Python), Plus},
+     s::Widgets | s::Editor | s::Storage | Shell | s::TextEdit | s::StepTask | s::Hardware | s::Interp | s::Cas | Core, d::Settings | d::Python, 0, FXAI_SRC(Python), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::Python, "Python", "L", rgb888To565(40, 120, 180), AppStatus::Planned,
      "Script MicroPython con heap separato e output sul display",
@@ -358,7 +364,8 @@ constexpr AppInfo kApps[AppCount] = {
     {AppId::Cas, "CAS", "P", rgb888To565(120, 40, 60), BaseStatus,
      "Calcolo simbolico esatto con il motore Giac: semplificare, scomporre, derivate, limiti, integrali, sviluppi, equazioni, disequazioni e sistemi, con il controllo automatico dei risultati",
      "Fase B (v1.34.0): passaggi, studio di funzione, sistemi non lineari, matrici simboliche, equazioni differenziali, striscia di eActivity e modulo Python.",
-     s::Expression | Ui | s::Storage | s::Files | Shell | s::StepTask | s::GraphCore | Core, d::Settings | d::Memory | d::Functions | d::Cas, linkTo(AppId::Graph), FXAI_SRC(Cas), Plus},
+     s::Expression | Ui | s::Storage | s::Files | Shell | s::StepTask | s::GraphCore | s::MathCore | Core, d::Settings | d::Memory | d::Functions | d::Matrices | d::Cas,
+     linkTo(AppId::Graph) | linkTo(AppId::Table), FXAI_SRC(Cas), Plus},
 #endif
 };
 
@@ -408,6 +415,9 @@ const char* const kHDiag[] = {"diagnostics.hpp", nullptr};
 const char* const kHGraph3D[] = {"graph3d.hpp", "graph3d_model.hpp", "limits.hpp", nullptr};
 const char* const kHGraphCmd[] = {"graph_commands.hpp", nullptr};
 const char* const kHEquation[] = {"equation.hpp", nullptr};
+#if FXAI_BOARD_PICO_PLUS_2W
+const char* const kHCas[] = {"cas.hpp", nullptr};                                          // v1.34.0
+#endif
 const char* const kHTypedFiles[] = {"typed_files.hpp", nullptr};
 const char* const kHModeShell[] = {"mode_shell.hpp", nullptr};
 const char* const kHTextEdit[] = {"text_editor.hpp", nullptr};
@@ -447,6 +457,7 @@ const ServiceInfo kServices[service::Count] = {
     {s::EActivityCore, "EActivityCore", kHEActivity},
 #if FXAI_BOARD_PICO_PLUS_2W
     {s::ModeCore, "ModeCore", kHModeCore, Plus},
+    {s::Cas, "Cas", kHCas, Plus},
 #endif
 };
 const char* const kDataNames[data::Count] = {"settings", "memory", "history", "functions", "view", "table", "lists", "equation", "chat", "graph", "graph3d", "matrices", "strings", "eactivity",
@@ -537,6 +548,9 @@ bool serviceCompiled(std::uint32_t bit) noexcept {
     case service::Graph2D: return features::kGraph2D;
     case service::Binding: return features::kBinding;
     case service::Interp: return features::kInterp;
+#if FXAI_BOARD_PICO_PLUS_2W
+    case service::Cas: return features::kCas;
+#endif
     default: return true;
     }
 }
@@ -579,7 +593,7 @@ const char* const* modeCoreHeaders(AppId id) noexcept {
     static const char* const pp[] = {"picture_plot.hpp", "picture_plot_ui.hpp", "pict.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
     static const char* const py[] = {"python_port.hpp", "python_files.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
     static const char* const dm[] = {"distribution.hpp", "distribution_ui.hpp", "graph_pictures.hpp", "exam_mode.hpp", "ui_language.hpp", "mode_codec.hpp", "limits.hpp", nullptr};   // v1.32.0
-    static const char* const cs[] = {"cas.hpp", "cas_expr.hpp", "cas_state.hpp", "cas_verify.hpp", "cas_ui.hpp", "cas_internal.hpp", "cas_steps.hpp", "cas_port.hpp", "exact.hpp", "solvers.hpp", "mode_codec.hpp", "limits.hpp", nullptr};   // v1.33.0
+    static const char* const cs[] = {"cas.hpp", "cas_expr.hpp", "cas_state.hpp", "cas_verify.hpp", "cas_ui.hpp", "cas_internal.hpp", "cas_steps.hpp", "cas_help.hpp", "cas_port.hpp", "exact.hpp", "memory.hpp", "solvers.hpp", "exam_mode.hpp", "mode_codec.hpp", "limits.hpp", nullptr};   // v1.33.0
     static const char* const none[] = {nullptr};
     switch (id) {
     case AppId::Spreadsheet: return sheet;

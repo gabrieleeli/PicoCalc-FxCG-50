@@ -323,6 +323,30 @@ bool niceQuadric(const cm::Quadric& q, double k[6], double tol) {
     if (ana::integerCoefficients(k, 6, n)) for (int i = 0; i < 6; ++i) k[i] = static_cast<double>(n[i]);
     return true;
 }
+} // namespace detail
+bool equationOf(const State& s, Id id, double k[6]) {
+    using namespace detail;
+    const Object* o = find(s, id);
+    if (!o || !o->g.ok) return false;
+    cm::Quadric q;
+    Curve c;
+    cm::Fit f;
+    const auto round = [&](double x, double y, double r) { q = {1, 0, 1, -2 * x, -2 * y, x * x + y * y - r * r}; };
+    double tol = EpsShow;
+    if (o->kind == Kind::Conic) { if (!opQuadric(s, id, q)) return false; }
+    else if (o->kind == Kind::Locus) {
+        if (!locusFit(*o, f)) return false;
+        tol = LocusTol;
+        if (f.kind == cm::FitKind::Line) q = {0, 0, 0, f.line.a, f.line.b, f.line.c};
+        else if (f.kind == cm::FitKind::Circle) round(f.c.x, f.c.y, f.r);
+        else if (f.kind == cm::FitKind::Conic) q = f.q;
+        else return false;
+    } else if (!curveOf(s, *o, c)) return false;
+    else if (c.line) q = {0, 0, 0, c.d.y, -c.d.x, c.d.x * c.p.y - c.d.y * c.p.x};
+    else round(c.c.x, c.c.y, c.r);
+    return niceQuadric(q, k, tol);
+}
+namespace detail {
 std::string quadricText(const cm::Quadric& q, std::uint8_t fmt, double tol) {
     double k[6];
     if (!niceQuadric(q, k, tol)) return "Undefined";

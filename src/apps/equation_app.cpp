@@ -7,6 +7,9 @@
 // stessi modelli 2D di Run-Matrix. Il calcolo e' in equation.hpp.
 #include "apps.hpp"
 #include "equation.hpp"
+#if FXAI_MODE_CAS
+#include "cas.hpp"
+#endif
 #include "math_renderer.hpp"
 #include "run_matrix.hpp"
 #include "solvers.hpp"
@@ -80,6 +83,9 @@ std::string cut(const std::string& s, std::size_t glyphs) {
 // ---------------------------------------------------------------- stato
 void EquationApp::enter(Context& ctx) {
     editing_ = false;
+#if FXAI_MODE_CAS
+    casMenu_.close();
+#endif
     // v1.16.0: strisce Solver, Simul Equation e Poly Equation di eActivity.
     if (ctx.inStrip(AppId::Equation) && !ctx.resuming()) {
         const std::uint8_t e = ctx.strip().entry;
@@ -168,8 +174,60 @@ void EquationApp::openCoefficients(Context&) {
     screen_ = Screen::Coefficients;
 }
 
+#if FXAI_MODE_CAS
+// v1.34.0 (CA-62): l'equazione o il sistema com'e' scritto, con i coefficienti esatti.
+void EquationApp::openCas(Context& ctx, bool steps) {
+    const EquationState& e = ctx.ws.equation;
+    std::string text, note;
+    std::vector<std::string> c;
+    const auto put = [&](const eq::Number& n) { c.push_back(n.isZero() ? "0" : eq::editText(n)); };
+    if (mode_ == Mode::Simultaneous) {
+        static const char* const names[] = {"x", "y", "z", "t", "u", "v"};
+        const std::size_t n = e.unknowns;
+        for (const eq::Number& v : e.simCoefficients()) put(v);
+        text = cas::systemText(c, std::vector<std::string>(names, names + n));
+        if (n > 3) note = "X1, X2\xE2\x80\xA6 = " + std::string("x, y, z, t, u, v").substr(0, 3 * n - 2);
+    } else if (mode_ == Mode::Polynomial || mode_ == Mode::Inequality) {
+        const bool inequality = mode_ == Mode::Inequality;
+        if (inequality) for (std::size_t i = 0; i <= e.ineqDegree; ++i) put(e.inequality[i]);
+        else for (const eq::Number& v : e.polyCoefficients()) put(v);
+        if (c[0] == "0") throw MathError("Ma ERROR: il coefficiente a deve essere diverso da 0");
+        static const char* const ops[] = {">", "<", "\xE2\x89\xA5", "\xE2\x89\xA4"};
+        text = cas::polynomialText(c, inequality ? ops[e.ineqRelation & 3] : "=");
+    } else {
+        if (vars_.empty()) { ctx.toast("CAS: manca l'equazione", 2600); return; }
+        char v = vars_.front();
+        if (solverRow_ >= 1 && solverRow_ <= static_cast<int>(vars_.size())) v = vars_[static_cast<std::size_t>(solverRow_ - 1)];
+        else if (std::find(vars_.begin(), vars_.end(), e.solverVariable) != vars_.end()) v = e.solverVariable;
+        const std::string name(1, v);
+        const std::size_t at = e.solverExpr.find('=');
+        const cas::Imported left = cas::importFunction(e.solverExpr.substr(0, at), name.c_str(), ctx.ws.memory);
+        const cas::Imported right = at == std::string::npos ? cas::Imported{"0", "", ""} : cas::importFunction(e.solverExpr.substr(at + 1), name.c_str(), ctx.ws.memory);
+        if (left.text.empty() || right.text.empty()) { ctx.toast("CAS: " + (left.text.empty() ? left.why : right.why), 2600); return; }
+        text = "solve(" + left.text + "=" + right.text + "," + cas::casVariable(name) + ")";
+        note = left.replaced;
+        if (note.empty()) note = right.replaced;
+        else if (!right.replaced.empty() && right.replaced != left.replaced) note += ", " + right.replaced;
+    }
+    if (steps) text = "steps(" + text + ")";
+    ctx.openCas(text, steps);
+    if (!note.empty()) ctx.toast(note, 2600);
+}
+#endif
 void EquationApp::key(Context& ctx, const KeyEvent& ev) {
     EquationState& e = ctx.ws.equation;
+#if FXAI_MODE_CAS
+    if (casMenu_.open) {
+        const int pick = casMenu_.key(ev);
+        if (pick != -1) casMenu_.close();
+        if (pick >= 0) openCas(ctx, pick == 1);
+        return;
+    }
+    if (ev.is(Key::Optn) && !editing_ && screen_ != Screen::Menu && screen_ != Screen::ChooseSize) {
+        casMenu_.show("OPTN", {"\xE2\x86\x92 CAS", "\xE2\x86\x92 CAS: passaggi"});
+        return;
+    }
+#endif
     switch (screen_) {
     case Screen::Menu: {
         if (ev.is(Key::Up)) { menuSel_ = (menuSel_ + 3) % 4; return; }
@@ -761,10 +819,13 @@ void EquationApp::draw(Context& ctx, gfx::Canvas& c) {
         else { const char* k[6] = {"2", "3", "4", "5", "6", nullptr}; ui::softKeys(c, k); }
         return;
     }
-    case Screen::Coefficients: drawCoefficients(ctx, c); return;
-    case Screen::Solutions: drawSolutions(ctx, c); return;
-    case Screen::SolverTable: drawSolver(ctx, c); return;
-    case Screen::SolverResult: drawSolverResult(ctx, c); return;
+    case Screen::Coefficients: drawCoefficients(ctx, c); break;
+    case Screen::Solutions: drawSolutions(ctx, c); break;
+    case Screen::SolverTable: drawSolver(ctx, c); break;
+    case Screen::SolverResult: drawSolverResult(ctx, c); break;
     }
+#if FXAI_MODE_CAS
+    if (casMenu_.open) casMenu_.draw(c);
+#endif
 }
 } // namespace fx::app

@@ -143,6 +143,18 @@ public:
     oldflash::Report oldFlash;
     std::string oldFlashNotice;
 #endif
+#if FXAI_MODE_CAS
+    // ---- v1.34.0: passaggio al CAS da un'altra modalita' (CA-61, CA-62, CA-65). Il testo va nella
+    // riga di scrittura (run: si calcola subito); EXIT dal foglio torna a `from`.
+    struct CasRequest {
+        std::string input;
+        bool run{false};
+        AppId from{AppId::MainMenu};
+    };
+    CasRequest casRequest;
+    void openCas(const std::string& input, bool run);
+    void returnTo(AppId id);                                             // la modalita' riprende dalla schermata in cui era
+#endif
 #if FXAI_SERVICE_MEMSYS
     // ---- v1.31.0
     // Vero durante enter() di SYSTEM aperto con SHIFT MENU: il modulo SET UP di sempre;

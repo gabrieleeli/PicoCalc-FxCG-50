@@ -203,7 +203,10 @@ struct Study {
         guarded("Intersezione con l'asse y", [&] {
             const E at0 = substitute(f, x, num(0));
             const Value v = value(f, 0);
-            if (v.state == Value::State::Undefined) { say("Intersezione con l'asse y", "nessuna: 0 non \xC3\xA8 nel dominio"); return; }
+            // x^(3-3x): il double di 0^3 esiste, ma il dominio dichiarato e' x>0
+            std::vector<Need> list;
+            for (const Need& n : needF) list.push_back({n.kind, substitute(n.u, x, num(0))});
+            if (v.state == Value::State::Undefined || lives(list) == 0) { say("Intersezione con l'asse y", "nessuna: 0 non \xC3\xA8 nel dominio"); return; }
             const E y = m.simplest(at0);
             if (!Machine::readable(y) || !constantValue(y, m.env)) throw Refusal{"f(0) non trovata"};
             item("Intersezione con l'asse y", rel("=", var("y"), y));

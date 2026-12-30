@@ -1,0 +1,45 @@
+// Generatore della fixture eactivity_v1_33_0.inc (sorgenti della v1.33.0: main b017130).
+// Compilato contro fxai_core della v1.33.0 (FXAI_TEST_BOARD=PICO_PLUS_2W): un documento .pceact
+// con una riga di testo, una di calcolo e una striscia per ogni tipo che si apre, con i dati
+// delle modalita' (foglio, Y1, funzione di Geometry…) e, in coda, un record con il foglio del
+// CAS (sezione 0x0118 v1). La v1.34.0 li deve leggere uguali.
+#include "eactivity.hpp"
+#include "file_store.hpp"
+#include "typed_files.hpp"
+#include "workspace.hpp"
+#include <cstdio>
+#include <memory>
+using namespace fx;
+static void dump(const char* name, const std::vector<std::uint8_t>& b) {
+    std::printf("static const unsigned char %s[] = {\n", name);
+    for (std::size_t i = 0; i < b.size(); ++i) std::printf("%u,%s", b[i], i % 40 == 39 ? "\n" : "");
+    std::printf("};\n");
+}
+int main() {
+    auto ws = std::make_unique<Workspace>();
+    ws->functions[0].expr = "sin(x)"; ws->functions[0].selected = true;
+    ws->sheet.sheet.setNumber(sheet::Ref{0, 1}, 2);
+    ws->sheet.sheet.setFormula(sheet::Ref{1, 1}, "=A1*3");
+    ws->distribution.row = 3;
+    eact::Document d;
+    d.lines.push_back(eact::Line::textLine("FISICA"));
+    d.lines.push_back(eact::Line::calcLine("1+2"));
+    for (std::size_t i = 0; i < eact::StripKindCount; ++i) {
+        const auto kind = static_cast<eact::StripKind>(i);
+        if (!eact::stripAvailable(kind)) continue;
+        eact::Line l;
+        l.kind = eact::LineKind::Strip;
+        l.text = eact::stripInfo(kind).name;
+        l.strip = static_cast<std::uint8_t>(i);
+        if (!eact::stripParts(kind).empty()) l.data = encodeParts(*ws, eact::stripParts(kind));
+        d.lines.push_back(l);
+    }
+    std::printf("// Generato da gen_eactivity_v1_33_0.cpp.txt con i sorgenti della v1.33.0: non modificare.\n");
+    dump("kEactivityV1330", files::encodeTypedFile(files::FileType::EActivity, eact::encode(d)));
+    cas::Entry e; e.input = "factor(x^2-1)"; e.result.state = cas::Result::State::Value; e.result.text = "(x-1)*(x+1)"; e.result.notes = {"nota"};
+    ws->cas.history.push_back(e);
+    ws->cas.memory.definitions.push_back({"f", {"x"}, "x^2-1"});
+    ws->cas.memory.ans = "(x-1)*(x+1)"; ws->cas.showConstant = false; ws->cas.file = "prova";
+    dump("kRecordV1330", serializeWorkspace(*ws));
+    return 0;
+}

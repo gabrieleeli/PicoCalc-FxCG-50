@@ -4,3 +4,5 @@ SRC_USERMOD_C += $(PICOCALC_MOD_DIR)/modcasioplot.c
 SRC_USERMOD_C += $(PICOCALC_MOD_DIR)/modrandom.c
 # v1.22.0: eval(), exec() e compile() con il controllo dell'UTF-8 (derivati da py/builtinevex.c)
 SRC_USERMOD_C += $(PICOCALC_MOD_DIR)/pcevex.c
+# v1.34.0: ingresso verso il CAS (scritto per il progetto)
+SRC_USERMOD_C += $(PICOCALC_MOD_DIR)/modcas.c

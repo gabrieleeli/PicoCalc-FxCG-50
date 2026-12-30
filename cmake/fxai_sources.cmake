@@ -233,7 +233,7 @@ file(GLOB _fxai_mp_py RELATIVE ${FXAI_ROOT} ${FXAI_ROOT}/third_party/micropython
 list(SORT _fxai_mp_py)
 set(FXAI_MICROPYTHON_C ${_fxai_mp_py}
   third_party/micropython/micropython_embed/shared/runtime/gchelper_generic.c
-  third_party/micropython/usermod/picocalc/modcasioplot.c third_party/micropython/usermod/picocalc/modrandom.c
+  third_party/micropython/usermod/picocalc/modcasioplot.c third_party/micropython/usermod/picocalc/modrandom.c third_party/micropython/usermod/picocalc/modcas.c
   third_party/micropython/usermod/picocalc/pcevex.c
   third_party/micropython/usermod/picocalc/pyglue.c)
 fxai_feature(MODE PYTHON       BOARDS PICO_PLUS_2W SYMBOLS PythonApp pc_py_glue SOURCES src/python_port.cpp src/python_modules.cpp src/python_files.cpp src/apps/python_app.cpp ${FXAI_MICROPYTHON_C})
@@ -255,7 +255,7 @@ endif()
 # Unlicense), solo sulla Pimoroni Pico Plus 2 W. Giac e src/cas_port.cpp, l'unico sorgente che
 # lo include, si collegano in un oggetto a parte (cmake/fxai_giac.cmake).
 fxai_feature(MODE CAS BOARDS PICO_PLUS_2W SYMBOLS CasApp 2fx3cas fxcas_malloc
-  SOURCES src/cas_memory.cpp src/cas_state.cpp src/cas.cpp src/cas_convert.cpp src/cas_solve.cpp src/cas_calculus.cpp src/cas_matrix.cpp src/cas_more.cpp src/cas_study.cpp src/cas_steps.cpp src/cas_steps_factor.cpp src/cas_steps_integral.cpp src/cas_steps_solve.cpp src/cas_steps_system.cpp src/cas_verify.cpp src/cas_bench.cpp
+  SOURCES src/cas_memory.cpp src/cas_state.cpp src/cas.cpp src/cas_convert.cpp src/cas_solve.cpp src/cas_calculus.cpp src/cas_help.cpp src/cas_link.cpp src/cas_matrix.cpp src/cas_more.cpp src/cas_study.cpp src/cas_steps.cpp src/cas_steps_factor.cpp src/cas_steps_integral.cpp src/cas_steps_solve.cpp src/cas_steps_system.cpp src/cas_verify.cpp src/cas_bench.cpp
           src/apps/cas_app.cpp src/apps/cas_view.cpp src/apps/cas_detail.cpp)
 if(FXAI_MODE_CAS)
   include(${FXAI_ROOT}/cmake/fxai_giac.cmake)

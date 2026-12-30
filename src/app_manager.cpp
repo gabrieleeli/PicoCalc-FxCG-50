@@ -60,6 +60,19 @@ void Context::beginStrip(AppId owner, AppId target, std::uint8_t entry) {
         throw;
     }
 }
+#if FXAI_MODE_CAS
+void Context::openCas(const std::string& input, bool run) {
+    if (strip_.active) { toast("CAS: non da una striscia di eActivity"); return; }
+    casRequest = CasRequest{input, run, manager_.activeId_};
+    try { manager_.open(AppId::Cas); } catch (...) { casRequest = CasRequest{}; throw; }
+    casRequest = CasRequest{};                                       // presa in enter(), o rifiutata (Examination)
+}
+void Context::returnTo(AppId id) {
+    resuming_ = true;
+    try { manager_.open(id); } catch (...) { resuming_ = false; throw; }
+    resuming_ = false;
+}
+#endif
 void Context::leaveSetup() {
     const AppId back = manager_.setupReturn_;
     manager_.setupReturn_ = AppId::MainMenu;

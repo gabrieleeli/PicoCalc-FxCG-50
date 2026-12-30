@@ -152,7 +152,7 @@ int main() {
         // E03: nomi dei documenti (8 caratteri A-Z 0-9 { } ' ~)
         CHECK(eact::validName("FISICA") && eact::validName("A{1}'~") && !eact::validName("fisica") && !eact::validName("TOOLONGNAME") && !eact::validName(""));
         // E37/E46/E47: tabella dei 24 tipi di striscia e disponibilita' per scheda
-        CHECK(eact::StripKindCount == 24 + (FXAI_MODE_DISTRIBUTION ? 1 : 0));        // v1.32.0: Distribution, solo Plus
+        CHECK(eact::StripKindCount == 24 + (FXAI_MODE_DISTRIBUTION ? 1 : 0) + (FXAI_MODE_CAS ? 1 : 0));   // v1.32.0: Distribution, v1.34.0: CAS; solo Plus
         // v1.32.0: i dati di ogni striscia che si apre si rileggono (Distribution e' la 24a modalita').
         for (std::size_t i = 0; i < eact::StripKindCount; ++i) {
             const auto kind = static_cast<eact::StripKind>(i);

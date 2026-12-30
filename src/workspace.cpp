@@ -1942,7 +1942,7 @@ bool decodeParts(Workspace& ws, const std::uint8_t* data, std::size_t size) {
 #endif
     std::vector<Item> items;
 #if FXAI_BOARD_PICO_PLUS_2W
-    std::uint32_t seen = 0;
+    std::uint64_t seen = 0;                              // v1.34.0: 64 bit, le modalita' sono piu' di 24 (CAS, id 24)
 #else
     std::uint8_t seen = 0;
 #endif
@@ -1959,9 +1959,9 @@ bool decodeParts(Workspace& ws, const std::uint8_t* data, std::size_t size) {
         }
 #endif
 #if FXAI_BOARD_PICO_PLUS_2W
-        // Parti delle modalita' Base: bit 8 + (id - ModeBase), al piu' 24 modalita' (v1.32.0: anche Distribution, id 23).
-        const bool modePart = modePartCodec(id) != nullptr && id - part::ModeBase < 24;
-        const std::uint32_t bit = modePart ? (1u << (8 + id - part::ModeBase)) : (id < part::Count ? 1u << id : 0u);
+        // Parti delle modalita' Base: bit 8 + (id - ModeBase), al piu' 56 modalita' (v1.34.0: anche CAS, id 24).
+        const bool modePart = modePartCodec(id) != nullptr && id - part::ModeBase < 56;
+        const std::uint64_t bit = modePart ? (std::uint64_t{1} << (8 + id - part::ModeBase)) : (id < part::Count ? std::uint64_t{1} << id : 0u);
         if (!r.ok || id == 0 || bit == 0 || (seen & bit) || !r.need(len)) return false;
         seen |= bit;
 #else
