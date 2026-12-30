@@ -47,6 +47,9 @@
 #if FXAI_MODE_DISTRIBUTION
 #include "distribution.hpp"
 #endif
+#if FXAI_MODE_CAS
+#include "cas_state.hpp"
+#endif
 #if FXAI_SERVICE_MEMSYS
 #include "system_state.hpp"
 #endif
@@ -413,6 +416,9 @@ struct Workspace final : NameResolver, CollectionResolver, ServiceResolver {
 #endif
 #if FXAI_MODE_DISTRIBUTION
     dmode::State distribution;                  // modalita' Base Distribution
+#endif
+#if FXAI_MODE_CAS
+    cas::State cas;                             // v1.33.0: CAS (sezione 0x0118)
 #endif
 #if FXAI_SERVICE_UNITS
     ConversionState conversion;                 // v1.22.1: CONVERSION (sezione 0x0113)

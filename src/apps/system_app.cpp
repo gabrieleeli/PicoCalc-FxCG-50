@@ -3,6 +3,9 @@
 // List File 1-6 and Sub Name (v1.12.0),
 // backlights, Wi-Fi and AI relay configuration, device information and reset.
 #include "apps.hpp"
+#if FXAI_MODE_CAS
+#include "cas_bench.hpp"
+#endif
 #include "board_config.hpp"
 #include "diagnostics.hpp"
 #include "mem_pools.hpp"
@@ -144,6 +147,9 @@ void SystemApp::apply(Context& ctx) {
 #if FXAI_SERVICE_MEMSYS
 void SystemApp::leave(Context& ctx) {
     // Il modulo si applica uscendo; dalle schermate nuove ogni scelta e' gia' applicata.
+#if FXAI_MODE_CAS
+    casBench_.reset();
+#endif
     if (!v_) { try { apply(ctx); } catch (...) {} }
     leavePages();
 }
@@ -186,6 +192,18 @@ void SystemApp::key(Context& ctx, const KeyEvent& ev) {
     }
 #endif
     if (diag_) {
+#if FXAI_MODE_CAS
+        // v1.33.0: F3 esegue X1…X30 (PROGETTO_CAS.md §4.1) e mostra i millisecondi; AC interrompe.
+        if (casBench_ && casBench_->running()) {
+            if (ev.is(Key::AC) || ev.is(Key::Exit)) { casBench_->cancel(); showCasBench(); }
+            return;
+        }
+        if (ev.is(Key::F3)) {
+            diagLines_.clear(); diagTop_ = 0;
+            casBench_ = std::make_unique<cas::Bench>([&ctx]() { return ctx.now(); });
+            return;
+        }
+#endif
         if (ev.is(Key::Exit) || ev.is(Key::F1)) {
             diag_ = false;
 #if FXAI_SERVICE_MEMSYS
@@ -216,6 +234,21 @@ void SystemApp::key(Context& ctx, const KeyEvent& ev) {
     // Choice changes take effect immediately (angle/display shown in the status bar).
     if (consumed && (ev.is(Key::Left) || ev.is(Key::Right))) apply(ctx);
 }
+
+#if FXAI_MODE_CAS
+void SystemApp::showCasBench() {
+    diagLines_.clear();
+    for (const auto& l : casBench_->lines()) diagLines_.emplace_back(l.ok, l.text);
+    diagTop_ = std::max(0, static_cast<int>(diagLines_.size()) - (casBench_->running() ? 14 : 16));
+}
+bool SystemApp::casTick() {
+    if (!diag_ || !casBench_ || !casBench_->running()) return false;
+    const std::size_t before = casBench_->lines().size();
+    casBench_->tick();
+    if (casBench_->lines().size() != before || !casBench_->running()) showCasBench();
+    return true;
+}
+#endif
 
 // DIAG: memory/PSRAM/flash/display (v1.9.0), microSD and GRAPH (v1.8.0)
 // self-tests, also printed on the USB serial port.
@@ -284,7 +317,13 @@ void SystemApp::draw(Context& ctx, gfx::Canvas& c) {
         c.rect(0, top, ui::ScreenW, 18, SelectSoft, true);
         int fails = 0;
         for (const auto& l : diagLines_) fails += l.first ? 0 : 1;
+#if FXAI_MODE_CAS
+        const bool casRunning = casBench_ && casBench_->running();
+        const std::string head = casRunning ? "CAS X1â¦X30: in corso (AC: ferma)" :
+                                 fails ? "DIAGNOSTICA: " + std::to_string(fails) + " errori" : std::string("DIAGNOSTICA: tutto OK");
+#else
         const std::string head = fails ? "DIAGNOSTICA: " + std::to_string(fails) + " errori" : std::string("DIAGNOSTICA: tutto OK");
+#endif
         ui::text(c, 6, top + 2, head.c_str(), fails ? Error : Ink);
         int y = top + 22;
         for (int i = diagTop_; i < static_cast<int>(diagLines_.size()) && y < ui::ContentBottom - 26; ++i) {
@@ -296,7 +335,11 @@ void SystemApp::draw(Context& ctx, gfx::Canvas& c) {
             y += 2;
         }
         ui::text(c, 6, ui::ContentBottom - 22, "Risultati anche su USB seriale: righe [DIAG]", Muted, font::Face::Small);
+#if FXAI_MODE_CAS
+        const char* k[6] = {"BACK", "RIPETI", "CAS", nullptr, nullptr, nullptr};
+#else
         const char* k[6] = {"BACK", "RIPETI", nullptr, nullptr, nullptr, nullptr};
+#endif
         ui::softKeys(c, k);
         return;
     }

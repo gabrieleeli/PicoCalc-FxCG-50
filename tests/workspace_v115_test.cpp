@@ -239,7 +239,9 @@ int main() {
                                  // v1.29.0: colori dei dati delle liste (0x0002) con Spreadsheet.
                                  features::kSpreadsheet +
                                  // v1.31.0: SYSTEM (0x0003) sulla Plus.
-                                 features::kMemSys;
+                                 features::kMemSys +
+                                 // v1.33.0: CAS (0x0118) sulla Plus.
+                                 features::kCas;
         CHECK(n == (features::kEActivity ? 1u : 0u) + base);
     }
     return testutil::finish("workspace_v115_test");

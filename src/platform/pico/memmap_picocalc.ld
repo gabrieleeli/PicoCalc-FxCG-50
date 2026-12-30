@@ -107,6 +107,10 @@ SECTIONS
         . = ALIGN(4);
     } > FLASH
 
+    fxcas_init : {
+        KEEP(*(fxcas_init))
+    } > FLASH
+
     /* Note the boot2 section is optional, and should be discarded if there is
        no reference to it *inside* the binary, as it is not called by the
        bootrom. (The bootrom performs a simple best-effort XIP setup and
@@ -204,6 +208,15 @@ SECTIONS
     } > RAM AT> FLASH
     PROVIDE(__data_end__ = .);
 
+    /* v1.33.0, Pico Plus 2 W only: global variables of the CAS engine (third_party/giac).
+     * They are not initialised at boot: src/cas_memory.cpp copies and clears them every
+     * time the CAS mode opens or closes, and runs the constructors in fxcas_init. Empty
+     * (and absent) in the Pico 2 W image. */
+    fxcas_data : {
+        *(fxcas_data)
+    } > RAM AT> FLASH
+    PROVIDE(__fxcas_data_load = LOADADDR(fxcas_data));
+
     /* __etext is (for backwards compatibility) the name of the .data init source pointer (...) */
     __etext = LOADADDR(.data);
 
@@ -215,6 +228,10 @@ SECTIONS
         *(.tcommon)
 
         __tls_end = .;
+    } > RAM
+
+    fxcas_bss (NOLOAD) : {
+        *(fxcas_bss)
     } > RAM
 
     .bss (NOLOAD) : {

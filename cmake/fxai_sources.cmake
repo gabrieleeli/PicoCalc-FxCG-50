@@ -251,6 +251,16 @@ if(FXAI_MODE_PYTHON)
     COMPILE_DEFINITIONS "${_fxai_mp_defs}"
     INCLUDE_DIRECTORIES "${FXAI_ROOT}/third_party/micropython;${FXAI_ROOT}/third_party/micropython/micropython_embed")
 endif()
+# v1.33.0: modalita' CAS con il motore Giac modificato (third_party/giac, GPL3; libtommath,
+# Unlicense), solo sulla Pimoroni Pico Plus 2 W. Giac e src/cas_port.cpp, l'unico sorgente che
+# lo include, si collegano in un oggetto a parte (cmake/fxai_giac.cmake).
+fxai_feature(MODE CAS BOARDS PICO_PLUS_2W SYMBOLS CasApp 2fx3cas fxcas_malloc
+  SOURCES src/cas_memory.cpp src/cas_state.cpp src/cas.cpp src/cas_convert.cpp src/cas_solve.cpp src/cas_calculus.cpp src/cas_verify.cpp src/cas_bench.cpp
+          src/apps/cas_app.cpp src/apps/cas_view.cpp)
+if(FXAI_MODE_CAS)
+  include(${FXAI_ROOT}/cmake/fxai_giac.cmake)
+  fxai_giac_object(FXAI_GIAC_OBJECT)
+endif()
 list(APPEND FXAI_CORE_SOURCES ${FXAI_FEATURE_SOURCES})
 # v1.24.0: nel firmware della Pimoroni Pico Plus 2 W LittleFS non c'e' piu' (ne' il file
 # system che formatta, flash_fs.cpp, ne' il lettore in sola lettura della v1.23.0): la
@@ -303,6 +313,7 @@ set(FXAI_PLUS_UI_SIZE_SOURCES
   ${FXAI_ROOT}/src/apps/equation_app.cpp ${FXAI_ROOT}/src/apps/matrix_editor.cpp ${FXAI_ROOT}/src/apps/link_app.cpp
   ${FXAI_ROOT}/src/apps/financial_app.cpp ${FXAI_ROOT}/src/apps/picture_plot_app.cpp ${FXAI_ROOT}/src/apps/distribution_app.cpp
   ${FXAI_ROOT}/src/apps/distribution_functions.cpp ${FXAI_ROOT}/src/apps/graph_pictures.cpp
+  ${FXAI_ROOT}/src/apps/cas_app.cpp ${FXAI_ROOT}/src/apps/cas_view.cpp
   ${FXAI_ROOT}/src/apps/dyna_app.cpp ${FXAI_ROOT}/src/apps/recursion_app.cpp ${FXAI_ROOT}/src/apps/spreadsheet_app.cpp
   ${FXAI_ROOT}/src/apps/spreadsheet_forms.cpp ${FXAI_ROOT}/src/apps/spreadsheet_view.cpp
   # v1.30.0: lista dei file, Plot List e moduli di Picture Plot (AXTRANS, che disegna, resta a -O2)
@@ -337,6 +348,10 @@ foreach(_s ${FXAI_CORE_SOURCES})
   file(RELATIVE_PATH _rel ${FXAI_ROOT} ${_s})
   list(APPEND FXAI_COMPILED_SOURCES ${_rel})
 endforeach()
+if(FXAI_MODE_CAS)
+  list(APPEND FXAI_COMPILED_SOURCES src/cas_port.cpp)
+  list(APPEND FXAI_CORE_SOURCES ${FXAI_GIAC_OBJECT})
+endif()
 
 # Device-only sources: the global operator new that routes every C++
 # allocation through the memory pools (host tests link it explicitly where

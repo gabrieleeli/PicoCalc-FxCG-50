@@ -130,6 +130,10 @@ void drawAppIcon(gfx::Canvas& c, AppId id, int x, int y, int w, int h, bool avai
         c.hLine(x + 6, y + 34, 44, W);
         break;
     }
+    case AppId::Cas:                                   // v1.33.0
+        txt(x + 5, y + 3, "\xE2\x88\xAB" "f dx", font::Face::Medium);
+        txt(x + 8, y + 21, "x=\xE2\x88\x9A" "2", font::Face::Medium);
+        break;
 #endif
     default: break;
     }

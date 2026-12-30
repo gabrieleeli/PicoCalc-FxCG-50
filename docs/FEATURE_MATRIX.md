@@ -1,4 +1,10 @@
-# Feature matrix — v1.32.0
+# Feature matrix — v1.33.0
+
+La v1.33.0 aggiunge la modalità **CAS** (stato **Base**, fase A), solo sulla **Pimoroni
+Pico Plus 2 W**: calcolo simbolico con il motore Giac modificato, voci CA-01…CA-50
+([reports/PROGETTO_CAS.md](reports/PROGETTO_CAS.md), [CAS.md](CAS.md),
+[reports/SVILUPPO_v1.33.0.md](reports/SVILUPPO_v1.33.0.md)). Il **Raspberry Pi Pico 2 W**
+è identico alla v1.32.0 salvo la versione. Nessuna voce è provata su hardware.
 
 La v1.32.0 porta **Distribution** alla parità con il capitolo 18 della fx-CG50, solo
 sulla **Pimoroni Pico Plus 2 W** (**Available**), e colma sette lacune di Statistics ›
@@ -328,7 +334,7 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 
 | Funzione | Stato |
 |---|---|
-| Menu principale a icone (23 modalità sul Pico 2 W, 24 sulla Plus con Distribution dalla v1.18.0; accesso diretto 1–9/A–N, O; v1.19.0: Geometry senza il segno Base) | TESTED ON SIMULATOR (accesso diretto verificato da architecture_test; screenshot 172 rigenerato) |
+| Menu principale a icone (23 modalità sul Pico 2 W, 25 sulla Plus con Distribution dalla v1.18.0 e CAS dalla v1.33.0; accesso diretto 1–9/A–N, O, P; v1.19.0: Geometry senza il segno Base) | TESTED ON SIMULATOR (accesso diretto verificato da architecture_test; screenshot 172 rigenerato) |
 | Segno delle modalità Base (triangolo ambra sull'icona, «EXE: apri (base)»; solo Pimoroni Pico Plus 2 W) | TESTED ON SIMULATOR (v1.17.0, screenshot 128) |
 | Inizializzazione di ogni modalità aperta: avvio a freddo, dopo SYSTEM › RESET, record v11 valido/corrotto/troncato, solo SRAM, memoria quasi esaurita (Memory ERROR senza crash), microSD assente/presente; barra F1–F6, uscita con MENU e dalle strisce, nessuna perdita dell'allocatore, stato dopo uscita, rientro e riavvio | TESTED ON HOST (v1.17.0, `apps_init_test`, due profili) |
 | Registro delle modalità (stato, servizi, dati, collegamenti) e test di architettura | TESTED ON HOST |
@@ -554,6 +560,12 @@ Nessuna voce è COMPLETE e il progetto **non** ha la parità con la fx-CG50.
 | Python (v1.22.0): SHELL con la storia di 200 righe, righe del risultato fino a 509 caratteri, evidenziazione e copia, «SHELL Initialized», `input()`, AC; errori in rosso con file e riga, EXIT alla riga dell'errore nell'editor (PY-40…PY-47, PY-70, PY-71) | TESTED ON SIMULATOR | `python_flow_test`, `python_test`; screenshot 249–251, 255 |
 | Python (v1.22.0): casioplot sulla tela di 384 × 192 punti ridotta di 5/6, tre dimensioni del testo, colori controllati; turtle (geometria = `turtle.TNavigator` di CPython) e matplotl (`plot`, `scatter`, `bar`, `hist`, `boxplot`, `text`, `arrow`, assi e tacche automatici; alias `matplotlib.pyplot`) (PY-50…PY-56, PY-66, PY-67) | TESTED ON SIMULATOR | `python_test` (tabella di CPython), `python_flow_test`; screenshot 147, 252–254 |
 | Python (v1.22.0): MicroPython a livello EXTRA_FEATURES (f-string, testo unicode, complessi, `collections`, `random` con il seme dall'orologio), `import` dalla cartella dello script e da `PICOCALC/LIB/PY` con le maiuscole come CPython, sorgenti UTF-8 controllati (anche `exec`/`eval`/`compile`), librerie `frazioni` e `statistica`; sezione `0x0114` v2 (PY-60…PY-68, PY-80) | TESTED ON HOST | `python_test` (corpus di 6 programmi = CPython 3.13), `libraries_test`, `base_modes_test`, `fuzz_python`; differenze DP1–DP14 in [reports/SVILUPPO_v1.22.0.md](reports/SVILUPPO_v1.22.0.md) |
+| CAS (v1.33.0, **Base**, solo Plus): numeri esatti, forma canonica, algebra, logaritmi, trigonometria (CA-01…CA-20; CA-12 solo fattor comune, prodotti notevoli e quadratiche) | TESTED ON SIMULATOR | `cas_test`, `cas_reference_test` (423 esercizi contro SymPy e mpmath); screenshot 540–544; [CAS.md](CAS.md) |
+| CAS: derivate, limiti, sviluppi, integrali, somme (CA-21…CA-34) | TESTED ON SIMULATOR | `cas_test`, `cas_reference_test`, `fuzz_cas`; screenshot 545–552 |
+| CAS: equazioni, disequazioni, sistemi lineari, dominio (CA-35…CA-43) | TESTED ON SIMULATOR | `cas_test`, `cas_reference_test`, `fuzz_cas`; screenshot 548, 566, 569 |
+| CAS: AC, memoria, pila e tempo con un tetto, memoria restituita uscendo (CA-44, CA-45) | TESTED ON HOST | `cas_port_test` (352 interruzioni, 1 468 arresti a un'allocazione qualsiasi), `cas_flow_test`, `apps_init_test`; screenshot 557–558 |
+| CAS: foglio, ricalcolo, scorrimento, record `0x0118`, `.pccas`, MEMORY, COPY, GRAPH, VARS, SET UP, Examination (CA-46…CA-50) | TESTED ON SIMULATOR | `cas_flow_test`, `memory_manager_test`, `typed_files_test`; screenshot 551–570 |
+| SYSTEM › DIAG › CAS: X1…X30 con millisecondi, pila e memoria | TESTED ON HOST | `system_diag_test`; i tempi sulla scheda **non sono misurati** |
 | Distribution (v1.32.0, Available, solo Plus): otto distribuzioni, Tail X≤ ≤X≤ X≥ X=, DETAIL, valori per distribuzione (DS-01…DS-25) | TESTED ON SIMULATOR | `distribution_test`, `distribution_flow_test`; screenshot 509–511; [DISTRIBUTION.md](DISTRIBUTION.md) |
 | Distribution: p, code, calcolo inverso di ogni Tail (DS-26…DS-37) | TESTED ON SIMULATOR | `distribution_test`, `dist_math_test` contro mpmath; screenshot 519 |
 | Distribution: grafico con la formula modificabile, barre o area, EDIT/VIEW, Tail da OPTN, G⇔T, V-WIN, limiti di 18-11, colori, SET UP, sfondo, PICTURE, Fade I/O, BGV-WIN (DS-38…DS-75) | TESTED ON SIMULATOR | `distribution_flow_test`; screenshot 512–520, 523–536 |

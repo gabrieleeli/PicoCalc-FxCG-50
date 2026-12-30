@@ -285,6 +285,11 @@ public:
     explicit Lexer(const std::string& s,unsigned base=10,bool integer=false,bool cells=false,const std::vector<std::string>* bound=nullptr):s_(s),base_(base),integer_(integer),cells_(cells),bound_(bound){
         if(s_.size()>60000)throw MathError("Memory ERROR: espressione troppo lunga");
     }
+#if FXAI_MODE_CAS
+    Lexer(const std::string& s,const SymbolicNames& symbolic):s_(s),symbolic_(&symbolic){
+        if(s_.size()>60000)throw MathError("Memory ERROR: espressione troppo lunga");
+    }
+#endif
     std::vector<Tok> run(){
         std::vector<Tok> out;
         while(true){
@@ -301,6 +306,9 @@ public:
             if(cells_&&(std::isalpha(c)||c=='$'||c=='?')&&cellReference(out))continue;
 #else
             if(cells_&&(std::isalpha(c)||c=='$')&&cellReference(out))continue;
+#endif
+#if FXAI_MODE_CAS
+            if(symbolic_&&(std::isalpha(c)||c=='_')){symbolicWord(out);continue;}
 #endif
             if(std::isalpha(c)||c=='_'){
                 // Base-N esadecimale: le cifre A-F sono numeri anche attaccate agli
@@ -345,6 +353,36 @@ private:
     bool integer_{false};
     bool cells_{false};
     const std::vector<std::string>* bound_{nullptr};
+#if FXAI_MODE_CAS
+    const SymbolicNames* symbolic_{nullptr};
+    // Una parola del CAS: i nomi dell'elenco (il piu' lungo da ogni posizione), poi una lettera
+    // per variabile. Nelle risposte del motore una parola e' un nome solo.
+    void symbolicWord(std::vector<Tok>& out){
+        const std::size_t b=p_;
+        while(p_<s_.size()&&(std::isalnum(static_cast<unsigned char>(s_[p_]))||s_[p_]=='_'))++p_;
+        const std::string raw=s_.substr(b,p_-b);
+        const auto word=[&](std::size_t k,std::size_t len,const std::string& text){
+            if(text=="and")out.push_back({TT::Op,{},'&',at(b+k),at(len)});
+            else if(text=="or")out.push_back({TT::Op,{},'|',at(b+k),at(len)});
+            else out.push_back({TT::Ident,text,0,at(b+k),at(len)});
+        };
+        if(symbolic_->engine||raw=="and"||raw=="or"||symbolic_->find(raw)){word(0,raw.size(),raw);return;}
+        for(std::size_t k=0;k<raw.size();){
+            std::size_t best=0;
+            for(std::size_t len=raw.size()-k;len>=2;--len){
+                const std::string piece=raw.substr(k,len);
+                if(piece=="and"||piece=="or"||symbolic_->find(piece)){best=len;break;}
+            }
+            if(best){word(k,best,raw.substr(k,best));k+=best;continue;}
+            if(std::isdigit(static_cast<unsigned char>(raw[k]))){
+                std::size_t e=k;while(e<raw.size()&&std::isdigit(static_cast<unsigned char>(raw[e])))++e;
+                out.push_back({TT::Num,raw.substr(k,e-k),0,at(b+k),at(e-k)});k=e;continue;
+            }
+            if(raw[k]=='_')throw SyntaxError("Syntax ERROR: _ fuori da un nome",static_cast<int>(b+k),1);
+            out.push_back({TT::Ident,raw.substr(k,1),0,at(b+k),1});++k;
+        }
+    }
+#endif
     static std::uint16_t at(std::size_t p){return static_cast<std::uint16_t>(p);}
 #if FXAI_MODE_SPREADSHEET
     // Una cella in p (lettera, numero di riga 1..999, $ facoltativi, v1.29.0 anche
@@ -663,6 +701,12 @@ private:
             {"\xE2\x88\xA0",TT::Op,'A',nullptr},{"\xCA\xB3",TT::Op,'R',nullptr},{"\xE1\xB5\x8D",TT::Op,'G',nullptr},
             {"\xE2\x80\xB2",TT::Op,'\'',nullptr},{"\xE2\x80\xB3",TT::Op,'"',nullptr},
         };
+#if FXAI_MODE_CAS
+        if(symbolic_){
+            if(s_.compare(p_,3,"\xE2\x88\x9E")==0){out.push_back({TT::Ident,"inf",0,at(p_),3});p_+=3;return;}
+            if(s_.compare(p_,3,"\xE2\x89\x88")==0){out.push_back({TT::Op,{},'~',at(p_),3});p_+=3;return;}
+        }
+#endif
         // ▶[unita']: destinazione di una conversione metrica (10[cm]▶[in]).
         if(s_.compare(p_,4,"\xE2\x96\xB6[")==0){
             const std::size_t e=s_.find(']',p_+4);
@@ -691,6 +735,12 @@ public:
         // t_ always ends with an End token.
         if(t_.size()>MaxExpressionTokens+1)throw MathError("Memory ERROR: espressione troppo lunga",t_[MaxExpressionTokens].pos,t_[MaxExpressionTokens].len);
     }
+#if FXAI_MODE_CAS
+    Parser(std::vector<Tok> t,const SymbolicNames& symbolic):t_(std::move(t)),symbolic_(&symbolic){
+        const std::size_t limit=symbolic.maxTokens;
+        if(t_.size()>limit+1)throw MathError("Memory ERROR: espressione troppo lunga",t_[limit].pos,t_[limit].len);
+    }
+#endif
     ast::NodePtr run(){
         if(t_.size()==1)throw SyntaxError("Syntax ERROR: espressione vuota",0,0);
         auto n=expr();
@@ -747,7 +797,38 @@ private:
         const Tok& k=peek();
         return k.type==TT::Num||k.type==TT::Ident||k.type==TT::Ref||(k.type==TT::Op&&(k.op=='('||k.op=='['||k.op=='{'));
     }
+#if FXAI_MODE_CAS
+    const SymbolicNames* symbolic_{nullptr};
+    bool atFunction() const {
+        if(peek().type!=TT::Ident)return false;
+        if(!symbolic_)return isFunctionName(peek().text);
+        const SymbolicNames::Name* n=symbolic_->find(peek().text);
+        return n&&n->maxArgs>0;
+    }
+    // Un nome in un testo del CAS: comando o funzione dell'elenco, funzione dell'utente,
+    // altrimenti una variabile o una costante.
+    ast::NodePtr symbolicAtom(const Tok& k,std::size_t s){
+        const SymbolicNames::Name* name=symbolic_->find(k.text);
+        const bool listed=name&&name->maxArgs>0;
+        const bool opened=isOp('(');
+        if(!listed&&!(opened&&(symbolic_->engine||symbolic_->isFunction(k.text))))return span(ast::make(ast::Kind::Token,k.text),s);
+        auto call=ast::make(ast::Kind::Call,k.text);
+        if(eat('(')){
+            if(!isOp(')')){do{call->children.push_back(expr());}while(eat(','));}
+            if(!eat(')')&&peek().type!=TT::End)throw error("Syntax ERROR: manca ) in "+k.text);
+        }else{
+            if(name->minArgs>1)throw errorAt("Syntax ERROR: "+k.text+" richiede parentesi",k);
+            call->children.push_back(implicitProduct(true));
+        }
+        const std::size_t count=call->children.size();
+        if(count==0||(listed&&(count<name->minArgs||count>name->maxArgs)))
+            throw SyntaxError("Argument ERROR: "+k.text+" numero di argomenti errato",k.pos,static_cast<int>(t_[i_-1].pos+t_[i_-1].len)-k.pos);
+        call->flags=flagsOf(*call);
+        return span(call,s);
+    }
+#else
     bool atFunction() const {return peek().type==TT::Ident&&isFunctionName(peek().text);}
+#endif
     // Lowest priorities (fx-CG50 order): Or/Xor < And < relational operators < + -.
     ast::NodePtr expr(){
         const std::size_t s=i_;
@@ -771,6 +852,9 @@ private:
         for(;;){
             bool matched=false;
             for(char op:{'=','n','<','>','l','g'})if(eat(op)){n=bin(op,n,addSub(),s);matched=true;break;}
+#if FXAI_MODE_CAS
+            if(!matched&&symbolic_&&eat('~')){n=bin('~',n,addSub(),s);matched=true;}
+#endif
             if(!matched)return n;
         }
     }
@@ -989,6 +1073,9 @@ private:
         if(k.type==TT::Ref)return memoryReference();
         if(k.type==TT::Ident){
             ++i_;
+#if FXAI_MODE_CAS
+            if(symbolic_)return symbolicAtom(k,s);
+#endif
             if(!k.text.empty()&&k.text[0]=='@'){
                 // Y1, Y1(x), Y1(Y2), Y1(A=2): optional arguments in parentheses.
                 auto call=ast::make(ast::Kind::Call,k.text);
@@ -3848,10 +3935,23 @@ ast::NodePtr parseExpression(const std::string& expression){
     return Parser(Lexer(expression).run()).run();
 }
 ast::NodePtr parseExpression(const std::string& expression,const ParseOptions& options){
+#if FXAI_MODE_CAS
+    if(options.symbolic)return Parser(Lexer(expression,*options.symbolic).run(),*options.symbolic).run();
+#endif
     if(!options.cellReferences&&!options.boundNames)return parseExpression(expression,options.integerBase);
     if(options.integerBase!=0)throw std::invalid_argument("celle o nomi legati e Base-N insieme");
     return Parser(Lexer(expression,10,false,options.cellReferences,options.boundNames).run()).run();
 }
+#if FXAI_MODE_CAS
+const SymbolicNames::Name* SymbolicNames::find(const std::string& word) const noexcept{
+    for(std::size_t i=0;i<count;++i)if(word==names[i].name)return &names[i];
+    return nullptr;
+}
+bool SymbolicNames::isFunction(const std::string& word) const{
+    if(functions)for(const std::string& f:*functions)if(f==word)return true;
+    return false;
+}
+#endif
 bool isCellVariableName(const std::string& lowerName) noexcept{try{return cellName(lowerName);}catch(...){return false;}}
 bool isCellRangeName(const std::string& lowerName) noexcept{try{return rangeName(lowerName);}catch(...){return false;}}
 #if FXAI_MODE_SPREADSHEET

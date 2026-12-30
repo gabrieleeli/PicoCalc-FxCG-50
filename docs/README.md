@@ -1,9 +1,13 @@
 # Documentazione
 
-## Documenti attuali (v1.32.0)
+## Documenti attuali (v1.33.0)
 
 | Documento | Contenuto |
 |---|---|
+| [CAS.md](CAS.md) | v1.33.0 (Plus): guida della modalità CAS |
+| [reports/SVILUPPO_v1.33.0.md](reports/SVILUPPO_v1.33.0.md) | v1.33.0: che cosa cambia e dove, copertura, errori trovati (anche in Giac), firmware e memoria, cancello |
+| [HARDWARE_TEST_v1.33.0.md](HARDWARE_TEST_v1.33.0.md) | collaudo della v1.33.0: tempi del CAS, AC, memoria, leggibilità, Pico 2 W invariato (HW-607…HW-625) |
+| [releases/v1.33.0.md](releases/v1.33.0.md) | note di rilascio della v1.33.0 |
 | [reports/ANALISI_FONTI_v1.32.0.md](reports/ANALISI_FONTI_v1.32.0.md) | v1.32.0: Distribution, voci DS-01…DS-81 dal capitolo 18 della guida 3.60, estensioni EX, lacune ST di Statistics › DIST, difetti N1–N7 misurati, decisioni, voci V1–V11, risposte D-1…D-7 |
 | [reports/SVILUPPO_v1.32.0.md](reports/SVILUPPO_v1.32.0.md) | v1.32.0: che cosa cambia e dove, copertura, precisione, errori con i test, firmware e memoria, cancello |
 | [DISTRIBUTION.md](DISTRIBUTION.md) | v1.32.0 (Plus): guida di Distribution alla parità |
@@ -89,6 +93,7 @@
 | [FILE_FORMATS.md](FILE_FORMATS.md) | file tipizzati delle modalità: cartelle, estensioni, intestazione con CRC, testo UTF-8, regole dei nomi, ricerca; contenuto dei documenti eActivity `.pceact` (v1.16.0), dei file delle modalità Base, dei pacchetti `.pclink` e delle trame di Link (v1.17.0) |
 | [HARDWARE_TEST_v1.15.0.md](HARDWARE_TEST_v1.15.0.md) | collaudo delle fondamenta della v1.15.0 (aggiornamento del record dalla v1.14.0, mappa della flash, MEMORY › FILES, TABLE sul guscio, 3D sul runner, controlli del build; HW-190…HW-201) |
 | [reports/RECAP_v1.14.0.md](reports/RECAP_v1.14.0.md) | recap del progetto alla v1.14.0 e parità con la fx-CG50 modalità per modalità (3 complete, 2 quasi, 3 parziali, 10 con solo il modello, Python assente, E-CON4 non realizzabile) |
+| [reports/PROGETTO_CAS.md](reports/PROGETTO_CAS.md) | progetto della modalità CAS (calcolo simbolico, solo Plus): scelte, tabella CA-01…CA-60, esempi di accettazione, architettura, fasi, domande aperte; nessun codice ancora |
 | [BUILD_STATUS.md](BUILD_STATUS.md) | ambiente di build, audit della v1.5.4, risultati di build e test, cosa non è verificato |
 | [FEATURE_MATRIX.md](FEATURE_MATRIX.md) | stato di ogni funzione (NOT STARTED … TESTED ON SIMULATOR … TESTED ON HARDWARE) |
 | [GRAPH_PARITY.md](GRAPH_PARITY.md) | GRAPH: audit della v1.7.0 e matrice di parità voce per voce con il capitolo 5 del manuale fx-CG50 |

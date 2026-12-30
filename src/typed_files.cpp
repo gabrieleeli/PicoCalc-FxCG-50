@@ -31,6 +31,7 @@ const char* const kConicExt[] = {".pcconic", nullptr};
 const char* const kFinExt[] = {".pcfin", nullptr};
 const char* const kLinkExt[] = {".pclink", nullptr};
 const char* const kMemoryExt[] = {".pcmem", nullptr};
+const char* const kCasExt[] = {".pccas", nullptr};
 constexpr FileTypeInfo kTypes[FileTypeCount] = {
     {FileType::EActivity, "eActivity", "PICOCALC/EACT", kEactExt, true, fourcc('P', 'C', 'E', 'A'), 1, 8, limits::kEActivityDocumentBytes, b::Both},
     {FileType::Program, "Program", "PICOCALC/PROG", kProgExt, false, 0, 1, 8, limits::kTextFileBytes, b::PicoPlus2W},
@@ -76,6 +77,8 @@ constexpr FileTypeInfo kTypes[FileTypeCount] = {
     {FileType::Link, "Link", "PICOCALC/LINK", kLinkExt, true, fourcc('P', 'C', 'L', 'K'), 1, 8, 8u * 1024u * 1024u, b::PicoPlus2W},
     // v1.31.0: voci della memoria principale o BACKUP (main_memory.hpp), in qualsiasi cartella.
     {FileType::Memory, "Memory", "PICOCALC/MEM", kMemoryExt, true, fourcc('P', 'C', 'M', 'M'), 1, 8, 1024u * 1024u, b::PicoPlus2W},
+    // v1.33.0: una sessione del CAS (gli stessi dati della sezione 0x0118).
+    {FileType::Cas, "CAS", "PICOCALC/CAS", kCasExt, true, fourcc('P', 'C', 'C', 'A'), 1, 8, 256u * 1024u, b::PicoPlus2W},
 };
 #else   // Pico 2 W congelato: la tabella della v1.16.0
 const char* const kEactExt[] = {".pceact", nullptr};
@@ -129,6 +132,7 @@ bool fileTypeAvailable(FileType type) noexcept {
     case FileType::Financial: return features::kFinancial;
     case FileType::Link: return features::kLink;
     case FileType::Memory: return features::kMemSys;
+    case FileType::Cas: return features::kCas;
 #endif
     default: return false;
     }

@@ -5,7 +5,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 B="$(cd "${1:?cartella di build}" && pwd)"; T="${2:-300}"
-C="$B/corpus"; mkdir -p "$C"/{expr,ws,csv,pcg,eq,ui,g3d,tf,te,prog,ea,sheet,link,modes,py,stats,geo,sheetui,c,cpp,cs,java,libjson,http,cstore,conv,dual,oldf,rec,dyna,conic,fin,pp,mm,ms,dist}
+C="$B/corpus"; mkdir -p "$C"/{expr,ws,csv,pcg,eq,ui,g3d,tf,te,prog,ea,sheet,link,modes,py,stats,geo,sheetui,c,cpp,cs,java,libjson,http,cstore,conv,dual,oldf,rec,dyna,conic,fin,pp,mm,ms,dist,cas}
 "$B/gen_seeds" "$C"
 # Espressioni dalle stringhe dei test (primo byte: modo 0 = Comp).
 grep -ohE '"[^"\\]{2,80}"' "$ROOT"/tests/*_test.cpp | sort -u | head -3000 | sed 's/^"//; s/"$//' |
@@ -88,6 +88,15 @@ printf '\004\000\043\013\031\002\043\005\043\007\004\043\013\003\043\013\034\021
 for f in "$ROOT"/tests/fixtures/fuzz/fuzz_dist_*; do if [ -f "$f" ]; then cp "$f" "$C/dist/"; fi; done   # casi gia' trovati
 [ -x "$B/fuzz_dist" ] && run fuzz_dist dist 300
 [ -x "$B/fuzz_dist" ] && FXAI_FUZZ_DIST_CORE=1 run fuzz_dist dist 300 fuzz_dist_core   # solo motore e nucleo
+# v1.33.0: CAS (testo, comandi costruiti dai byte, sezione 0x0118, tasti)
+i=0; for t in 'factor(x^4-5x^2+4)' 'simplify((x^2-1)/(x-1))' 'diff(x^2sin(x),x)' 'int(x*e^x,x)' 'int(1/x,x,-1,1)' 'solve(2sin(x)=1,x)' 'solve(abs(x-1)<3,x)' \
+  'limit(sin(x)/x,x,0)' 'taylor(ln(1+x),x,0,5)' 'sum(k^2,k,1,n)' 'system(x+y=3,x-y=1)' 'x^2-1→f(x)' '0.1+0.2' 'domain(sqrt(x-1)/(x-3),x)' 'solve(a*x=b,x)' 'nsolve(cos(x)=x,x)'; do
+  printf '\000\002\000%s' "$t" > "$C/cas/t$i"; printf '\001\021\010%s' "$t" > "$C/cas/u$i"; i=$((i+1)); done
+for c in 0 1 2 3 4 5 6 7 8 9 10 11 12 14 16 19 20 21 22 23; do printf "\\002\\002\\000\\$(printf %03o $c)\\144\\011\\003\\160\\002\\225\\001\\005" > "$C/cas/c$c"; done
+printf '\010\001\014\005\010\006\047\023\041\047\037\047\047\030\023\024\053' > "$C/cas/k1"; printf '\011\024\047\000\017\047\035\041\043\053\034\053\060' > "$C/cas/k2"
+for f in "$ROOT"/tests/fixtures/fuzz/fuzz_cas_*; do if [ -f "$f" ]; then cp "$f" "$C/cas/"; fi; done   # casi gia' trovati
+[ -x "$B/fuzz_cas" ] && run fuzz_cas cas 200
+[ -x "$B/fuzz_cas" ] && FXAI_FUZZ_CAS_CORE=1 run fuzz_cas cas 200 fuzz_cas_core   # solo calcoli e sezione
 # v1.19.0 (solo Pico Plus 2 W): sezione e file .pcgeo (v1 della v1.17.0 e v2), sequenze di comandi
 python3 - "$ROOT/tests/fixtures/geometry_v1_17_0.inc" "$C/geo" <<'PY'
 import re, sys

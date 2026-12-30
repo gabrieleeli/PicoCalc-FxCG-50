@@ -1,0 +1,396 @@
+diff -ru a/src/first.h b/src/first.h
+--- a/src/first.h	2026-12-30 00:26:17.737817676 +0000
++++ b/src/first.h	2026-12-30 00:26:17.755874597 +0000
+@@ -463,8 +463,10 @@
+ #endif // USE_GMP_REPLACEMENTS
+ 
+ #ifndef FXCG
++#ifndef FXAI_CAS // FXAI: assert e' in compat/fxai_giac.h e lancia, non chiude il programma
+ #include <cassert>
+ #endif
++#endif
+ 
+ class init_gmp_memory 
+ {
+diff -ru a/src/gen.cc b/src/gen.cc
+--- a/src/gen.cc	2026-12-30 00:26:17.737974261 +0000
++++ b/src/gen.cc	2026-12-30 00:26:17.762528663 +0000
+@@ -895,6 +895,7 @@
+ 
+   gen::gen(const mpz_t & m) { 
+     if (int(mpz_sizeinbase(m,2))>MPZ_MAXLOG2){
++      fxai_cas_too_big(); // FXAI: mai undef al posto di un numero grande
+       type=0;
+ #if 1
+       *this=undef;
+@@ -1253,6 +1254,7 @@
+     }
+     else {
+       if (l>MPZ_MAXLOG2){
++        fxai_cas_too_big(); // FXAI: mai undef al posto di un numero grande
+ 	type=0;
+ #if 1
+ 	*this=undef;
+@@ -1295,6 +1297,7 @@
+     }
+     else {
+       if (l>MPZ_MAXLOG2){
++        fxai_cas_too_big(); // FXAI: mai undef al posto di un numero grande
+ 	g.type=0;
+ #if 1
+ 	g=undef;
+@@ -1322,6 +1325,7 @@
+     }
+     else {
+       if (l>MPZ_MAXLOG2){
++        fxai_cas_too_big(); // FXAI: mai undef al posto di un numero grande
+ 	type=0;
+ #if 1
+ 	*this=undef;
+@@ -7868,6 +7872,7 @@
+     gen b;
+     if (base.type<=_ZINT && has_evalf(base,b,0,context0) && !is_inf(b) &&
+ 	is_greater(abs(exponent*log(abs(b,context0),context0),context0),powlog2float,context0)){
++      fxai_cas_too_big(); // FXAI: mai un messaggio al posto di un numero grande
+       return gensizeerr("Exponent overflow");
+       *logptr(context0) << "Exponent overflow" << '\n';
+       if (is_strictly_greater(1,abs(b,context0),context0))
+@@ -12086,6 +12091,7 @@
+ 
+   gen factorial(unsigned long int i){
+     if (i>(unsigned long int)FACTORIAL_SIZE_LIMIT){
++      fxai_cas_too_big(); // FXAI: mai +oo al posto di un numero grande
+ #ifndef NO_STDEXCEPT
+       setstabilityerr();
+ #endif
+@@ -12100,6 +12106,7 @@
+     if (i>(unsigned long int)FACTORIAL_SIZE_LIMIT){
+       double d=std::min(j,i-j)*std::log10(double(i));
+       if (d>2*FACTORIAL_SIZE_LIMIT){
++	fxai_cas_too_big(); // FXAI: mai undef al posto di un numero grande
+ #ifndef NO_STDEXCEPT
+ 	setstabilityerr();
+ #endif
+@@ -12129,6 +12136,7 @@
+     if (i>(unsigned long int)FACTORIAL_SIZE_LIMIT){
+       double d=j*std::log10(double(i));
+       if (d>2*FACTORIAL_SIZE_LIMIT){
++	fxai_cas_too_big(); // FXAI: mai undef al posto di un numero grande
+ #ifndef NO_STDEXCEPT
+ 	setstabilityerr();
+ #endif
+@@ -13076,9 +13084,11 @@
+     free(s);
+     return res;
+     */
++    if (mpz_sizeinbase(a,2)>size_t(MAX_PRINTABLE_ZINT)*10/3) // FXAI: contare le cifre decimali e' gia' una conversione, lunga e senza AC
++      fxai_cas_too_big();
+     size_t l=mpz_sizeinbase (a, 10) + 2;
+     if (l>unsigned(MAX_PRINTABLE_ZINT))
+-      return "Integer_too_large_for_display";
++      fxai_cas_too_big(); // FXAI: mai un testo al posto del numero
+ #if defined( VISUALC ) || defined( BESTA_OS )
+     ALLOCA(char, s, l); //s = ( char * )alloca( l );
+ #else
+@@ -13091,9 +13101,11 @@
+   }
+ 
+   string hexa_print_ZINT(const mpz_t & a){
++    if (mpz_sizeinbase(a,2)>size_t(MAX_PRINTABLE_ZINT)*10/3) // FXAI: contare le cifre decimali e' gia' una conversione, lunga e senza AC
++      fxai_cas_too_big();
+     size_t l=mpz_sizeinbase (a, 16) + 2;
+     if (l>unsigned(MAX_PRINTABLE_ZINT))
+-      return "Integer_too_large";
++      fxai_cas_too_big(); // FXAI: mai un testo al posto del numero
+ #if defined( VISUALC ) || defined( BESTA_OS )
+     ALLOCA(char, s, l);//char * s = ( char * )alloca( l );
+ #else
+@@ -13125,7 +13137,7 @@
+   string octal_print_ZINT(const mpz_t & a){
+     size_t l=mpz_sizeinbase (a, 8) + 2;
+     if (l>unsigned(MAX_PRINTABLE_ZINT))
+-      return "Integer_too_large";
++      fxai_cas_too_big(); // FXAI: mai un testo al posto del numero
+ #if defined( VISUALC ) || defined( BESTA_OS )
+     ALLOCA(char, s, l);//char * s = ( char * )alloca( l );
+ #else
+@@ -13156,7 +13168,7 @@
+   string binary_print_ZINT(const mpz_t & a){
+     size_t l=mpz_sizeinbase (a, 2) + 2;
+     if (l>unsigned(MAX_PRINTABLE_ZINT))
+-      return "Integer_too_large";
++      fxai_cas_too_big(); // FXAI: mai un testo al posto del numero
+ #if defined( VISUALC ) || defined( BESTA_OS )
+     ALLOCA(char, s, l);//char * s = ( char * )alloca( l );
+ #else
+diff -ru a/src/global.cc b/src/global.cc
+--- a/src/global.cc	2026-12-30 00:26:17.738127073 +0000
++++ b/src/global.cc	2026-12-30 00:26:17.766982379 +0000
+@@ -7459,7 +7459,7 @@
+ 	    if (p.first!=p.second && p.first!=builtin_lexer_functions_end()){
+ 	      res = p.first->second;
+ 	      res.subtype=1;
+-	      res=gen(int(builtin_lexer_functions_[p.first-builtin_lexer_functions_begin()]+p.first->second.val));
++	      res=gen(int((longlong) builtin_lexer_functions_[p.first-builtin_lexer_functions_begin()]+p.first->second.val)); // FXAI: conversione esplicita, clang a 64 bit la pretende (archive_restore non si usa)
+ 	      res=gen(*res._FUNCptr);
+ 	    }
+ #endif
+@@ -8171,7 +8171,7 @@
+ #if !defined NSPIRE_NEWLIB || defined KHICAS
+ 	  res=0;
+ 	  int pos=int(p.first-builtin_lexer_functions_begin());
+-#if defined KHICAS && !defined SDL_KHICAS && !defined x86_64 && !defined __ARM_ARCH_ISA_A64 && !defined __MINGW_H
++#if defined FXAI_CAS || defined KHICAS && !defined SDL_KHICAS && !defined x86_64 && !defined __ARM_ARCH_ISA_A64 && !defined __MINGW_H // FXAI: la tabella e' la stessa anche sul PC
+ 	  const unary_function_ptr * at_val=*builtin_lexer_functions_[pos];
+ #else
+ 	  size_t val=builtin_lexer_functions_[pos];
+diff -ru a/src/help.cc b/src/help.cc
+--- a/src/help.cc	2026-12-30 00:26:17.738250360 +0000
++++ b/src/help.cc	2026-12-30 00:26:17.770316838 +0000
+@@ -81,7 +81,7 @@
+   };
+ 
+   const static_help_t static_help[]={
+-#if defined NSPIRE_NEWLIB || (defined NUMWORKS && !defined NUMWORKS_SLOTB ) || ( !defined(KHICAS) && !defined POCKETCAS) || defined HPG1 || defined HPG2
++#if !defined FXAI_CAS && (defined NSPIRE_NEWLIB || (defined NUMWORKS && !defined NUMWORKS_SLOTB ) || ( !defined(KHICAS) && !defined POCKETCAS) || defined HPG1 || defined HPG2) // FXAI: testi di aiuto fuori (826 KB)
+ #include "static_help.h"
+ #else
+     { "", { "", "", "", "",""}, "", "", "" },
+@@ -712,7 +712,7 @@
+     return (is1.chaine<is2.chaine);
+   }
+ 
+-  const char default_helpfile[]=giac_aide_location; // help filename
++  const char default_helpfile[]=""; // FXAI: nessun file di aiuto
+   const int HELP_MAXLENSIZE = 1600; // less than 20 lines of 80 chars
+ 
+ #ifdef TICE
+diff -ru a/src/index.h b/src/index.h
+--- a/src/index.h	2026-12-30 00:26:17.738372963 +0000
++++ b/src/index.h	2026-12-30 00:26:17.777810242 +0000
+@@ -21,7 +21,9 @@
+ #include "vector.h"
+ #include <iostream>
+ #include <string>
++#ifndef FXAI_CAS // FXAI: assert e' in compat/fxai_giac.h e lancia, non chiude il programma
+ #include <cassert>
++#endif
+ 
+ //////////////////////////////////////////
+ /// this commented and the old put back due to build issues... temporary change to get build going
+diff -ru a/src/input_lexer.ll b/src/input_lexer.ll
+--- a/src/input_lexer.ll	2026-12-30 00:26:17.738397160 +0000
++++ b/src/input_lexer.ll	2026-12-30 00:26:17.779987501 +0000
+@@ -1021,14 +1021,14 @@
+ 	}
+       }
+ #endif // RTOS_THREADX
+-#ifdef NUMWORKS
++#if defined NUMWORKS && !defined FXAI_CAS // FXAI: nessun limite di 4096 caratteri
+       char lexer_string[4096];
+ #else
+       string lexer_string;
+ #endif
+       {
+ 	string s(s_orig);
+-#ifdef NUMWORKS
++#if defined NUMWORKS && !defined FXAI_CAS // FXAI
+ 	if (s.size()>=sizeof(lexer_string)-100)
+ 	  s="Parse_string_too_large";
+ #endif
+@@ -1305,7 +1305,7 @@
+ 	if (debug_infolevel>2)
+ 	  CERR << "lexer " << ss << '\n';
+ 	s.clear();
+-#ifdef NUMWORKS
++#if defined NUMWORKS && !defined FXAI_CAS // FXAI
+ 	ss += " \n ÿ";
+ 	if (ss.size()>sizeof(lexer_string)-1)
+ 	  ss = "Parse_string_too_large";
+@@ -1317,7 +1317,7 @@
+       }
+       yylex_init(&scanner);
+       yyset_extra(contextptr, scanner);
+-#ifdef NUMWORKS
++#if defined NUMWORKS && !defined FXAI_CAS // FXAI
+       currently_scanned(contextptr)=lexer_string;
+       YY_BUFFER_STATE state=yy_scan_string(lexer_string,scanner);
+ #else
+@@ -1352,7 +1352,7 @@
+ #if defined NSPIRE 
+       g= gen(int((*builtin_lexer_functions_())[i]+builtin_lexer_functions[i]._FUNC_));
+ #else
+-      g= gen(int(builtin_lexer_functions_[i]+builtin_lexer_functions[i]._FUNC_));
++      g= gen(int((longlong) builtin_lexer_functions_[i]+builtin_lexer_functions[i]._FUNC_)); // FXAI: conversione esplicita, clang a 64 bit la pretende (non si usa)
+ #endif
+       g= gen(*g._FUNCptr);
+       return true;
+diff -ru a/src/input_parser.yy b/src/input_parser.yy
+--- a/src/input_parser.yy	2026-12-30 00:26:17.738421413 +0000
++++ b/src/input_parser.yy	2026-12-30 00:26:17.781082684 +0000
+@@ -30,6 +30,7 @@
+  */
+ %pure-parser
+ %parse-param {void * scanner}
++%lex-param {void * scanner} // FXAI: bison recente non usa piu' YYLEX_PARAM
+ %{
+ #include "giacPCH.h"
+ #ifdef HAVE_CONFIG_H
+diff -ru a/src/intg.cc b/src/intg.cc
+--- a/src/intg.cc	2026-12-30 00:26:17.738441891 +0000
++++ b/src/intg.cc	2026-12-30 00:26:17.782141388 +0000
+@@ -3487,6 +3487,7 @@
+ 	gen num=nd[0],den=nd[1];
+ 	vecteur propf=lvarx(den,gen_x);
+ 	gen_sort_f(propf.begin(),propf.end(),islesscomplexthanf);
++	if (propf.empty()) nd=0; else // FXAI: denominatore senza x
+ 	nd=_quorem(makesequence(num,den,propf.back()),contextptr);
+ 	if (nd.type==_VECT && nd._VECTptr->size()==2){
+ 	  gen q=nd[0],r=nd[1];
+diff -ru a/src/kdisplay.h b/src/kdisplay.h
+--- a/src/kdisplay.h	2026-12-30 00:26:17.738585219 +0000
++++ b/src/kdisplay.h	2026-12-30 00:26:17.790719042 +0000
+@@ -584,7 +584,7 @@
+   
+ #define is_wchar(c) ((c == 0x7F) || (c == 0xF7) || (c == 0xF9) || (c == 0xE5) || (c == 0xE6) || (c == 0xE7))
+ #ifndef HP39
+-#define printf(s) Console_Output((const char *)s);
++#define printf(...) ((void)0) // FXAI: nessuna console (printf non deve essere un'istruzione completa)
+ #endif
+ 
+   int Console_DelStr(char *str, int end_pos, int n);
+diff -ru a/src/monomial.h b/src/monomial.h
+--- a/src/monomial.h	2026-12-30 00:26:17.739046718 +0000
++++ b/src/monomial.h	2026-12-30 00:26:17.806202601 +0000
+@@ -25,7 +25,9 @@
+ #include <cmath>
+ #include <map>
+ #include <string>
++#ifndef FXAI_CAS // FXAI: assert e' in compat/fxai_giac.h e lancia, non chiude il programma
+ #include <cassert>
++#endif
+ #ifdef USTL
+ #include <pair>
+ #endif
+diff -ru a/src/poly.h b/src/poly.h
+--- a/src/poly.h	2026-12-30 00:26:17.739364994 +0000
++++ b/src/poly.h	2026-12-30 00:26:17.817528205 +0000
+@@ -2187,6 +2187,7 @@
+       y.TSub(w.derivative(),y); // y=y-w.derivative();
+       // y=sum_{i>=k+1} (i-(k+1)) p_i' * pi_{j!=i, j>=k+1} p_j
+       k++;
++      if (k>p.lexsorted_degree()+2) fxai_cas_bad_access(); // FXAI: con un coefficiente indefinito (1/0) il ciclo non finiva
+     }
+     if (!Tis_one(w))
+       v.push_back(facteur< tensor<T> >(w,k));
+diff -ru a/src/sym2poly.cc b/src/sym2poly.cc
+--- a/src/sym2poly.cc	2026-12-30 00:26:17.739985914 +0000
++++ b/src/sym2poly.cc	2026-12-30 00:26:17.841402978 +0000
+@@ -3223,7 +3223,7 @@
+       sort0(l);
+       if (!L.empty() && debug_infolevel)
+ 	*logptr(contextptr) << gettext("Making implicit assumption for sqrt argument ") << L << "\n";
+-      if (contextptr && contextptr->previous)
++      if (!contextptr || contextptr->previous) // FXAI: senza contesto un'ipotesi non si puo' ricordare
+ 	L.clear(); // otherwise ggbsort(x):=sort(x); r:=[sqrt(a)/a,1]; ggbsort(r); VARS(); keeps implicit assumption a>=0 globally
+       for (unsigned k=0;k<L.size();++k)
+ 	giac_assume(L[k],contextptr);
+diff -ru a/src/usual.cc b/src/usual.cc
+--- a/src/usual.cc	2026-12-30 00:26:17.740305163 +0000
++++ b/src/usual.cc	2026-12-30 00:26:17.856806979 +0000
+@@ -3635,6 +3635,7 @@
+ #endif
+ 	return ans;
+       } // end if (contextptr)
++      return ans; // FXAI: senza contesto il valore finirebbe nella variabile stessa, che per le lettere e' una costante (in flash)
+       if (contains(lidnt(a),b)){
+ 	if (a.is_symb_of_sommet(at_when) || a.is_symb_of_sommet(at_ifte) || a.is_symb_of_sommet(at_program))
+ 	  *logptr(contextptr) << b.print(contextptr)+gettext(": recursive definition") << '\n';
+@@ -11584,7 +11585,7 @@
+ 
+   const define_tab2_alias_gen(alias_rad2deg_e_tab,_INT_,0,180,_SYMB,0,&inv_pi_symb);
+   const define_alias_ref_vecteur2(rad2deg_e_refv,alias_rad2deg_e_tab);
+-  const define_alias_ref_symbolic( rad2deg_e_symb ,(size_t)&_prod,_VECT,_SEQ__VECT,&rad2deg_e_refv);
++  const define_alias_ref_symbolic( rad2deg_e_symb ,(size_t)&__prod,_VECT,_SEQ__VECT,&rad2deg_e_refv); // FXAI: era &_prod, crash nelle derivate delle inverse
+   const define_alias_gen(alias_rad2deg_e,_SYMB,0,&rad2deg_e_symb);
+   const gen & rad2deg_e = *(const gen *)&alias_rad2deg_e;
+ 
+@@ -11597,11 +11598,12 @@
+   //grad
+   const define_tab2_alias_gen(alias_rad2grad_e_tab, _INT_, 0, 200, _SYMB, 0, &inv_pi_symb);
+   const define_alias_ref_vecteur2(rad2grad_e_refv, alias_rad2grad_e_tab);
+-  const define_alias_ref_symbolic(rad2grad_e_symb, (size_t)&_prod, _VECT, _SEQ__VECT, &rad2grad_e_refv);
++  const define_alias_ref_symbolic(rad2grad_e_symb, (size_t)&__prod, _VECT, _SEQ__VECT, &rad2grad_e_refv); // FXAI: era &_prod, crash nelle derivate delle inverse
+   const define_alias_gen(alias_rad2grad_e, _SYMB, 0, &rad2grad_e_symb);
+   const gen & rad2grad_e = *(const gen *)&alias_rad2grad_e;
+ 
+-  const define_tab2_alias_gen(alias_grad2rad_e_tab, _IDNT, 0, &ref_pi, _SYMB, 0, &inv_180_symb);
++  const define_alias_ref_symbolic( inv_200_symb,alias_at_inv,_INT_,0,200); // FXAI: era 180 anche per i gradianti
++  const define_tab2_alias_gen(alias_grad2rad_e_tab, _IDNT, 0, &ref_pi, _SYMB, 0, &inv_200_symb);
+   const define_alias_ref_vecteur2(grad2rad_e_refv, alias_grad2rad_e_tab);
+   const define_alias_ref_symbolic(grad2rad_e_symb, (size_t)&__prod, _VECT, _SEQ__VECT, &grad2rad_e_refv);
+   const define_alias_gen(alias_grad2rad_e, _SYMB, 0, &grad2rad_e_symb);
+diff -ru a/src/vecteur.cc b/src/vecteur.cc
+--- a/src/vecteur.cc	2026-12-30 00:26:17.740426506 +0000
++++ b/src/vecteur.cc	2026-12-30 00:26:17.859190748 +0000
+@@ -3189,7 +3189,7 @@
+   }
+ 
+   void multmatvecteur(const matrice & a,const vecteur & b,vecteur & res){
+-#ifndef HP39
++#if !defined HP39 && !defined NO_RTTI // FXAI: usa dynamic_cast
+     vector<int> B; gen x;
+     int btype=gf_char2_vecteur2vectorint(b,B,x);
+     if (btype>0){
+diff -ru a/src/vector.h b/src/vector.h
+--- a/src/vector.h	2026-12-30 00:26:17.740582995 +0000
++++ b/src/vector.h	2026-12-30 00:26:17.861590974 +0000
+@@ -81,15 +81,13 @@
+ 	return;
+       }
+       if (_taille<=0){ // dyn alloc the vector
+-	_taille=(_taille?-_taille:immvector_max);
+ 	n=nextpow2(n);
+-	_Tp * _newbegin = new _Tp[n];
+-	if (_taille<immvector_max){
+-	  for (int i=0;i<_taille;++i){
+-	    _newbegin[i] = ((_Tp *)_tab)[i];
+-	  }
++	_Tp * _newbegin = new _Tp[n]; // FXAI: prima di cambiare _taille, perche' new puo' lanciare (AC, memoria finita)
++	for (int i=0;i<-_taille;++i){
++	  _newbegin[i] = ((_Tp *)_tab)[i];
+ 	}
+ 	_free_tab();
++	_taille=(_taille?-_taille:immvector_max);
+ 	_begin_immediate_vect=_newbegin;
+ 	_endalloc_immediate_vect=_begin_immediate_vect+n;
+ 	return;
+@@ -216,12 +214,14 @@
+     const_reverse_iterator rend() const { return _taille>0?_begin_immediate_vect-1:((_Tp *) _tab)-1;}
+     size_t size() const { return _abs(_taille); }
+     size_t capacity() const { return _taille<0?(sizeof(int)*IMMEDIATE_VECTOR)/sizeof(_Tp):_endalloc_immediate_vect-_begin_immediate_vect;}
+-    _Tp & front() { return *begin(); }
+-    _Tp & back() { return *rbegin(); }
+-    _Tp & operator [](size_t i) { return *(begin()+i); }
+-    const _Tp & front() const { return *begin(); }
+-    const _Tp & back() const { return *rbegin(); }
+-    const _Tp & operator [](size_t i) const { return *(begin()+i); }
++    // FXAI: un indice fuori dal vettore ferma il calcolo invece di leggere memoria a caso
++    size_t _checked(size_t i) const { if (i>=size()) fxai_cas_bad_access(); return i; }
++    _Tp & front() { return *(begin()+_checked(0)); }
++    _Tp & back() { _checked(0); return *rbegin(); }
++    _Tp & operator [](size_t i) { return *(begin()+_checked(i)); }
++    const _Tp & front() const { return *(begin()+_checked(0)); }
++    const _Tp & back() const { _checked(0); return *rbegin(); }
++    const _Tp & operator [](size_t i) const { return *(begin()+_checked(i)); }
+     void push_back(const _Tp & p0){ 
+       if (_taille<=0){ 
+ 	if (unsigned(-_taille)<(sizeof(int)*IMMEDIATE_VECTOR)/sizeof(_Tp)){
+@@ -255,6 +255,7 @@
+       ++_taille;
+     }
+     _Tp pop_back(){ 
++      _checked(0); // FXAI
+       if (_taille<=0){
+ 	if (_taille) ++_taille;
+ 	_Tp res=*( ((_Tp *) _tab) -_taille);

@@ -12,7 +12,7 @@ Lo stato funzionale di ogni voce è in [FEATURE_MATRIX.md](FEATURE_MATRIX.md).
 ## 1. Il registro: una sola fonte di verità
 
 `include/app_registry.hpp` + `src/app_registry.cpp` contengono una tabella con
-le 23 modalità del menu principale (24 sulla Pimoroni Pico Plus 2 W dalla v1.18.0, con Distribution in coda all'enum). Per ognuna dichiarano:
+le 23 modalità del menu principale (25 sulla Pimoroni Pico Plus 2 W: Distribution dalla v1.18.0 e CAS dalla v1.33.0, in coda all'enum). Per ognuna dichiarano:
 
 | Campo | Significato |
 |---|---|
@@ -217,6 +217,7 @@ record resta lo stato di lavoro.
 | AI Chat | `AiChatApp` | chat con Claude/ChatGPT tramite relay | Network, Editor | Settings, Chat | System |
 | Symbols | `SymbolsApp` | guida dei simboli; v1.22.1, solo Plus: 7 pagine COSTANTI con scorrimento ([PHYSICAL_CONSTANTS.md](PHYSICAL_CONSTANTS.md)) | Help | — | — |
 | Distribution (v1.32.0, **Available**, solo Plus) | `DistributionApp` (`distribution_app.cpp`, `_view.cpp`, `_functions.cpp`) + nucleo `distribution.cpp` (ModeCore) e `GraphPictures` (`graph_pictures.cpp`: sfondo, PICTURE, Fade I/O, BGV-WIN) | capitolo 18: otto distribuzioni, Tail, grafico, calcolo inverso, colori; estensioni e le 24 funzioni — [DISTRIBUTION.md](DISTRIBUTION.md); motore `dist_math` comune a Statistics, `calc_library` e `dist_core` | Expression, Widgets, Editor, Format, Stats, Storage, GraphCore, Files, ModeShell, TypedFiles, StepTask, ModeCore |
+| CAS (v1.33.0, **Base**, solo Plus) | `CasApp` (`cas_app.cpp` tasti e calcoli, `cas_view.cpp` disegno) + nucleo `cas.cpp`, `cas_convert.cpp`, `cas_solve.cpp`, `cas_calculus.cpp`, `cas_verify.cpp`, `cas_state.cpp`; sotto, la porta `cas_port.cpp` (l'unico file che include Giac) e `cas_memory.cpp` | `ModeCore`; calcoli come `step::Task` su una coroutine; [CAS.md](CAS.md) |
 | eActivity (v1.16.0, entrambe) | `EActivityApp` (`eactivity_app.cpp`) + nucleo `eactivity.cpp` | capitolo 10 della fx-CG50: elenco dei file e cartelle, righe di testo con espressioni Math, righe di calcolo (nucleo di Run-Matrix) e ricalcolo fino alla riga di stop, colori, marcatori, memo, immagini, strisce, Notes, memorie per file, SAVE/SAVE·AS/OPT/CAPACITY | Expression, Exact, Editor, MathRender, Format, Widgets, RunCore, Storage, Files, TypedFiles, ModeShell, TextEdit, StepTask, EActivityCore | Settings, Memory, Matrices, Lists (memorie del file), EActivity; le parti delle strisce solo con `encodeParts`/`decodeParts`/`resetPart` | Run-Matrix, Graph, Table, Statistics, Equation, 3D Graph (sessione da striscia del `Context`) |
 
 ### Modalità Base (v1.17.0, solo Pimoroni Pico Plus 2 W)

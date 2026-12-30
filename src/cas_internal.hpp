@@ -1,0 +1,122 @@
+#pragma once
+// Interno del CAS (v1.33.0): cio' che cas.cpp, cas_solve.cpp e cas_calculus.cpp condividono.
+// Ogni comando di Giac sta nella tabella di cas.cpp (enum G): gli altri file non conoscono
+// la sua sintassi.
+#include "cas.hpp"
+#include "cas_expr.hpp"
+#include "cas_verify.hpp"
+#include <cmath>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace fx::cas {
+
+// Comandi di Giac usati (cas.cpp, kGiac).
+enum class G : std::uint8_t {
+    Eval, Simplify, Normal, Expand, Factor, FactorInteger, PartFrac, Collect, TrigExpand, TrigLinear, TrigCollect,
+    LnExpand, LnCollect, Gcd, Lcm, Quo, Rem, Diff, Integrate, IntegrateBetween, Limit, LimitSide, Taylor, Sum, Product,
+    Solve, LinSolve, Determinant, Resultant, Coefficients, Assume, Purge, ExpandLn
+};
+
+// Esiti che non sono un risultato: chi li lancia ha gia' scritto il messaggio.
+struct Message { std::string text; std::string canonical; };          // «diverge», «non esiste…»: e' la risposta
+struct Refusal { std::string text; };                                 // «Nessuna forma chiusa trovata»: input invariato
+struct Failure { std::string title; int position{-1}, length{0}; };   // Syntax ERROR, Argument ERROR…
+struct AskVariable { std::vector<std::string> names; };
+
+// Condizione perche' un'espressione esista: u≠0, u>0, u≥0.
+struct Need {
+    enum class Kind : std::uint8_t { NonZero, Positive, NonNegative };
+    Kind kind;
+    E u;
+};
+enum class Sign : std::int8_t { Negative = -1, Zero = 0, Positive = 1, Undefined = 2, Unknown = 3 };
+
+struct Root {
+    E value;
+    double at{0};
+    bool approximate{false};           // valore ≈
+    bool family{false};                // contiene k (intero qualsiasi)
+};
+struct Roots {
+    std::vector<Root> list;
+    std::vector<E> rejected;           // candidate che non soddisfano l'equazione
+    bool all{false};                   // ogni x dove l'equazione esiste
+    bool numeric{false};               // trovate anche solo con il metodo numerico: possono mancarne
+    E region;                          // |x|+|x−2| = 2: un intervallo intero di soluzioni
+};
+
+class Machine {
+public:
+    explicit Machine(const Options& options);
+
+    const Options& options;
+    Env env;                           // unita' angolare e modo complesso, nessuna variabile
+    std::vector<std::string> notes;
+    std::vector<E> conditions;         // ipotesi del comando (x>0)
+
+    void note(const std::string& s);
+    // Risposta di Giac come espressione; nullptr se non si legge. raw: il testo originale.
+    E ask(G command, const std::vector<E>& args, std::string* raw = nullptr);
+    // Come ask, per un passaggio di cui si puo' fare a meno: se il motore finisce la pila o la
+    // memoria (certe semplificazioni di Giac non finiscono) si riparte e si va avanti senza.
+    E attempt(G command, const std::vector<E>& args);
+    port::Settings settings;
+
+    // ---- confronti
+    bool verified(const E& original, const E& result, bool mayShrink = false);
+    Sign sign(const E& constant);                     // segno esatto di un'espressione senza variabili
+    bool zero(const E& e);                            // identicamente nulla
+    // La piu' semplice tra quelle controllate; nullptr se nessuna passa.
+    E best(const E& original, const std::vector<E>& candidates, bool mayShrink = false);
+    E simplest(const E& e);                           // semplifica con ogni mezzo sicuro
+
+    // ---- esistenza
+    void needs(const E& e, std::vector<Need>& out);
+    static E condition(const Need& n);
+    void noteLostConditions(const E& original, const E& result);   // «con x≠1»
+    void noteParameters(const E& result, const std::string& except);   // «a≠0»
+    bool impliedByAssumptions(const E& c) const;
+
+    // ---- soluzioni (cas_solve.cpp)
+    Roots solve(const E& lhs, const E& rhs, const std::string& x);
+    E solutionSet(Roots roots, const std::string& x);
+    E inequality(const E& relation, const std::string& x);
+    E domain(const E& f, const std::string& x);
+    E system(const std::vector<E>& equations, std::vector<std::string> unknowns);
+    E numericSolve(const E& lhs, const E& rhs, const std::string& x, const E* from, const E* to);
+    static bool elementary(const E& e);               // nessuna funzione speciale, rootof o forma non calcolata
+    static bool readable(const E& e);
+
+    // ---- analisi (cas_calculus.cpp)
+    E derivative(const E& f, const std::string& x, int order);
+    void noteCorners(const E& f, const std::string& x, int order);
+    E primitive(const E& f, const std::string& x);
+    E definite(const E& f, const std::string& x, const E& a, const E& b);
+    E limit(const E& f, const std::string& x, const E& at, int side);
+    E taylor(const E& f, const std::string& x, const E& at, int order);
+    E sum(const E& f, const std::string& k, const E& a, const E& b, bool product);
+
+private:
+    enum class LimitState : std::uint8_t { Value, Oscillates, Unknown };
+    E primitiveHere(const E& f, const std::string& x);   // nell'unita' angolare di adesso
+    LimitState oneSided(const E& f, const std::string& x, const E& at, int side, E& out);
+    bool definedNear(const E& f, const std::string& x, double at, int side);
+    int limitTrend(const E& f, const std::string& x, const E& at, int side, const E& value);
+    E flatRegion(const E& f, const std::string& x);
+    std::vector<E> candidates(const E& lhs, const E& rhs, const std::string& x);
+    int accepts(const E& lhs, const E& rhs, const std::string& x, const E& value);
+    E region(const std::vector<Need>& needs, const E* relation, const std::string& x);
+};
+
+// Punto numerico di un'espressione costante; nessun valore se non e' reale e finita.
+std::optional<double> constantValue(const E& e, const Env& env);
+bool isPolynomial(const E& e, const std::string& x);
+extern const char* const NotEqual;
+extern const char* const LessEqual;
+extern const char* const GreaterEqual;
+extern const char* const Approx;
+
+} // namespace fx::cas

@@ -56,6 +56,10 @@ inline std::unique_ptr<Workspace> filled() {
     w.geometry.fade = 20;
     w.pictplot.points.push_back({1, 2});
     w.link.lastName = "PRIMA"; w.link.sent = 2;
+#if FXAI_MODE_CAS
+    { cas::Entry e; e.input = "factor(x^2-1)"; e.result.state = cas::Result::State::Value; e.result.text = "(x-1)*(x+1)"; w.cas.history.push_back(e); }
+    w.cas.memory.ans = "(x-1)*(x+1)"; w.cas.memory.definitions.push_back({"f", {"x"}, "x^2"}); w.cas.showConstant = false;
+#endif
     w.system.userName = "Utente"; w.system.organization = "Scuola";
     return p;
 }

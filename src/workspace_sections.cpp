@@ -293,6 +293,13 @@ const SectionCodec kCodecs[] = {
      [](Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) { return dmode::decode(ws.distribution, d, n); },
      [](Workspace& ws) { dmode::reset(ws.distribution); }},
 #endif
+#if FXAI_MODE_CAS
+    // v1.33.0: sezione 0x0118 v1 (cronologia, definizioni, Ans, opzioni: solo testo canonico).
+    {modeId(app::AppId::Cas), cas::SectionVersion, [](const Workspace& ws) { return !(ws.cas == cas::State{}); },
+     [](const Workspace& ws, std::vector<std::uint8_t>& out) { cas::encode(ws.cas, out); },
+     [](Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) { return cas::decode(ws.cas, d, n); },
+     [](Workspace& ws) { ws.cas = cas::State{}; }},
+#endif
     {0, 0, nullptr, nullptr, nullptr},   // segnaposto (non contato)
 };
 } // namespace

@@ -82,10 +82,10 @@ int main() {
         CHECK(e.maxBytes == limits::kEActivityDocumentBytes);
         const char* folders[] = {"PICOCALC/EACT", "PICOCALC/PROG", "PICOCALC/SHEET", "PICOCALC/PY", "PICOCALC/GEOM", "PICOCALC/PPLOT",
                                  "PICOCALC/DYNA", "PICOCALC/RECUR", "PICOCALC/CONIC", "PICOCALC/FIN", "PICOCALC/LINK",
-                                 "PICOCALC/MEM"};   // v1.17.0: gli ultimi solo sulla Plus
+                                 "PICOCALC/MEM", "PICOCALC/CAS"};   // v1.17.0: gli ultimi solo sulla Plus; v1.33.0: CAS
         // v1.17.0: un tipo esiste solo dove c'e' la sua modalita'.
         const bool modeOf[] = {features::kEActivity, features::kProgram, features::kSpreadsheet, features::kPython, features::kGeometry, features::kPicturePlot,
-                               features::kDynaGraph, features::kRecursion, features::kConicGraphs, features::kFinancial, features::kLink, features::kMemSys};
+                               features::kDynaGraph, features::kRecursion, features::kConicGraphs, features::kFinancial, features::kLink, features::kMemSys, features::kCas};
         for (std::size_t i = 0; i < files::FileTypeCount; ++i) {
             const auto t = static_cast<FileType>(i);
             const files::FileTypeInfo& info = files::fileType(t);

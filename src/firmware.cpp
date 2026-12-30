@@ -65,6 +65,9 @@ struct Firmware::Apps {
 #if FXAI_MODE_DISTRIBUTION
     app::DistributionApp distribution;
 #endif
+#if FXAI_MODE_CAS
+    app::CasApp cas;
+#endif
 };
 
 namespace { constexpr std::uint32_t AutosaveDelayMs = 2500; }
@@ -123,6 +126,9 @@ void Firmware::registerApps() {
 #endif
 #if FXAI_MODE_DISTRIBUTION
         &apps_->distribution,
+#endif
+#if FXAI_MODE_CAS
+        &apps_->cas,
 #endif
         nullptr};
     for (app::App* a : base) {

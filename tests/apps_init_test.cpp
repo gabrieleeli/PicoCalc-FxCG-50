@@ -124,6 +124,11 @@ std::vector<Mode> modes() {
     m.push_back({AppId::Distribution, [](Rig& r) { r.key(pk::F6); r.key(pk::Enter); r.key(pk::F1); r.settle(); r.key(pk::Esc); r.key(pk::Esc); r.key(pk::Esc); r.key(pk::Enter); r.key(pk::Enter); r.settle(); r.key(pk::Esc); r.key(pk::Esc); },
                  [](Workspace& w) { return str(w.distribution.kind) + str(w.distribution.hasResult) + str(w.distribution.lastResult); }, -1});
 #endif
+#if FXAI_MODE_CAS
+    // v1.33.0: CAS: un calcolo di Giac, SET UP, VARS; la sonda: la cronologia
+    m.push_back({AppId::Cas, [](Rig& r) { r.enter("factor(12)"); for (int i = 0; i < 400 && !r.error(); ++i) { board::host::advance(5); if (!r.fw.step()) break; } r.settle(); r.key(pk::F10); r.key(pk::Esc); r.key(pk::F9); r.key(pk::Esc); },
+                 [](Workspace& w) { return str(w.cas.history.size()) + (w.cas.history.empty() ? "" : w.cas.history[0].result.text); }, -1});
+#endif
 #if FXAI_MODE_PYTHON
     // v1.22.0: F4 SHELL (capitolo 17), una riga, EXIT all'elenco; la sonda: cartella, ultimo script, migrazione
     m.push_back({AppId::Python, [](Rig& r) { r.key(pk::F4); r.enter("1+2"); r.settle(); r.key(pk::Esc); },
@@ -352,7 +357,8 @@ int main() {
     }
     CHECK(open == all.size());
     // v1.18.0: sulla Plus anche Distribution (Base).
-    CHECK(open == (board::config::kIsPicoPlus2W ? 12u + 10u + (features::kDistribution ? 1u : 0u) : 12u) || !board::config::kIsPicoPlus2W);
+    // v1.33.0: e il CAS (Base).
+    CHECK(open == (board::config::kIsPicoPlus2W ? 12u + 10u + (features::kDistribution ? 1u : 0u) + (features::kCas ? 1u : 0u) : 12u) || !board::config::kIsPicoPlus2W);
 #if FXAI_MODE_RECURSION
     // v1.24.0: Recursion e' Available (niente triangolo ambra nel menu principale).
     CHECK(appInfo(AppId::Recursion).status == AppStatus::Available && appInfo(AppId::Recursion).missing == nullptr);

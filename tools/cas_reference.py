@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""Riferimento indipendente del CAS (v1.33.0): esercizi con la risposta di SymPy e mpmath.
+
+    python3 tools/cas_reference.py            rifa' tests/cas_reference_cases.inc
+    python3 tools/cas_reference.py --check    dice se il file e' quello che si rigenera
+                                              (codice 77 se SymPy non c'e': il test si salta)
+
+SymPy serve solo sul PC (provata la 1.13.3) e NON e' un oracolo: per X29 di PROGETTO_CAS.md
+da' una soluzione fuori dal dominio. Per questo ogni risposta si controlla anche con i
+numeri qui dentro, e soluzioni, disequazioni e domini vengono da una ricerca numerica che
+non usa SymPy per niente.
+
+Tipi: E  stesso valore dell'espressione data
+      P  primitiva: F(b)-F(a) = valore (quadratura di mpmath)
+      N  un numero
+      S  soluzioni reali in un intervallo, in ordine
+      R  insieme: per ogni punto, dentro (1) o fuori (0)
+"""
+import random
+import re
+import sys
+from pathlib import Path
+
+OUT = Path(__file__).resolve().parent.parent / "tests" / "cas_reference_cases.inc"
+try:
+    import mpmath as mp
+    import sympy as sp
+except ImportError:
+    print("cas_reference: SymPy o mpmath assenti, controllo saltato")
+    sys.exit(77)
+
+x, y, n, k, a = sp.symbols("x y n k a", real=True)
+mp.mp.dps = 30
+rng = random.Random(20261229)
+cases = []
+
+
+def text(e):
+    """Un'espressione di SymPy nella sintassi della PicoCalc."""
+    s = re.sub(r"\bE\b", "e", str(e)).replace("**", "^").replace("log(", "ln(").replace("Abs(", "abs(").replace("exp(", "e^(")
+    return s.replace("oo", "∞").replace(" ", "")
+
+
+def f_of(e, v=x):
+    return sp.lambdify(v, e, "mpmath")
+
+
+def same(p, q, points=(0.7364, 1.8171, 2.4142, 3.7129, 5.2311)):
+    """Controllo numerico di una risposta di SymPy."""
+    for v in points:
+        subs = {x: mp.mpf(v), y: mp.mpf(v) / 3 + 1, a: mp.mpf(2.3), n: 3, k: 2}
+        u, w = sp.N(p.subs(subs), 25), sp.N(q.subs(subs), 25)
+        if u.is_finite and w.is_finite and u.is_real and w.is_real and abs(u - w) > 1e-15 * (1 + abs(u)):
+            raise SystemExit(f"SymPy si contraddice: {p} e {q} in {v}: {u} {w}")
+
+
+def case(kind, command, expected):
+    cases.append((kind, command, expected))
+
+
+def expression(command, answer, original=None):
+    if original is not None:
+        same(original, answer)
+    case("E", command, text(answer))
+
+
+def number(command, value):
+    case("N", command, mp.nstr(mp.mpf(value), 17))
+
+
+def poly(degree, lo=-5, hi=5):
+    c = [rng.randint(lo, hi) for _ in range(degree + 1)]
+    c[0] = c[0] or 1
+    return sum(c[i] * x ** (degree - i) for i in range(degree + 1))
+
+
+# ---------------------------------------------------------------- algebra
+for _ in range(30):                                   # prodotti di fattori interi: si devono ritrovare
+    p = sp.expand(sp.prod([rng.choice([poly(1), poly(1), poly(2)]) for _ in range(rng.randint(2, 4))]))
+    if not p.has(x):
+        continue
+    expression(f"factor({text(p)})", sp.factor(p), p)
+for _ in range(16):
+    p = rng.choice([poly(1), poly(2), x + y, x - 2 * y]) ** rng.randint(2, 4) * poly(1)
+    expression(f"expand({text(p)})", sp.expand(p), p)
+for _ in range(20):
+    p, q = poly(rng.randint(1, 3)), sp.prod([x - rng.randint(-4, 4) for _ in range(2)])
+    expression(f"apart({text(p)}/({text(q)}))" if p.is_Atom or p.is_Pow else f"apart(({text(p)})/({text(q)}))", sp.apart(p / q, x), p / q)
+for _ in range(20):
+    c = poly(1)
+    p, q = sp.expand(c * poly(2)), sp.expand(c * poly(1))
+    if not q.has(x):
+        continue
+    expression(f"simplify(({text(p)})/({text(q)}))", sp.cancel(p / q))
+for _ in range(14):
+    c = poly(1) * poly(1)
+    p, q = sp.expand(c * poly(1)), sp.expand(c * poly(1))
+    g = sp.gcd(p, q)
+    if g.has(x):
+        case("G", f"gcd({text(p)},{text(q)})", text(g))
+for _ in range(12):
+    p, q = poly(4), poly(2)
+    d, r = sp.div(p, q, x)
+    expression(f"quo({text(p)},{text(q)})", d)
+    expression(f"rem({text(p)},{text(q)})", r)
+for t in [sp.sqrt(50), sp.sqrt(18) + sp.sqrt(8), 1 / (sp.sqrt(5) - 2), sp.sqrt(7 + 4 * sp.sqrt(3)), sp.Rational(3, 7) - sp.Rational(5, 14),
+          sp.cos(sp.pi / 8), sp.sin(7 * sp.pi / 6), sp.tan(5 * sp.pi / 12), sp.acos(-sp.sqrt(3) / 2), sp.atan(1) * 4, sp.log(32) / sp.log(4), sp.cbrt(54)]:
+    number(text(t), sp.N(t, 25))
+for t in [sp.sin(3 * x), sp.cos(2 * x), sp.sin(x + y), sp.cos(x - y)]:
+    expression(f"trigexp({text(t)})", sp.expand_trig(t), t)
+for t in [sp.sin(x) ** 2, sp.cos(x) ** 3, sp.sin(x) * sp.cos(x), sp.sin(2 * x) * sp.cos(3 * x), sp.cos(x) ** 4]:
+    expression(f"trigred({text(t)})", t)
+
+# ---------------------------------------------------------------- derivate
+inner = [2 * x + 1, x ** 2, x ** 2 + 1, 3 * x, sp.sqrt(x), x - 2]
+outer = [sp.sin, sp.cos, sp.exp, lambda u: sp.log(u ** 2 + 1), sp.atan, lambda u: 1 / (u ** 2 + 2), sp.sinh]
+for _ in range(45):
+    u, v = rng.choice(outer)(rng.choice(inner)), rng.choice([sp.Integer(1), x, x ** 2, rng.choice(outer)(x), poly(2)])
+    f = u * v if rng.random() < .7 else u + v
+    expression(f"diff({text(f)},x)", sp.diff(f, x))
+for f, o in [(x ** 5 * sp.exp(x), 3), (sp.sin(2 * x), 4), (sp.log(x), 3), (1 / (x + 1), 5), (x ** 7 - x ** 3, 4), (sp.sqrt(x), 2)]:
+    expression(f"diff({text(f)},x,{o})", sp.diff(f, x, o))
+
+# ---------------------------------------------------------------- limiti (valore anche numerico)
+oo = sp.oo
+for f, p, s in [((sp.exp(2 * x) - 1) / x, 0, ""), (sp.tan(x) / x, 0, ""), ((sp.sqrt(x + 4) - 2) / x, 0, ""), ((1 + x) ** (1 / x), 0, ""), (sp.log(1 + 3 * x) / x, 0, ""),
+                ((x ** 3 - 8) / (x - 2), 2, ""), ((sp.cos(x) - 1) / x ** 2, 0, ""), ((sp.exp(x) - sp.exp(-x)) / sp.sin(x), 0, ""), ((x - sp.sin(x)) / x ** 3, 0, ""),
+                ((2 * x ** 2 - x) / (3 * x ** 2 + 5), oo, ""), ((x ** 2 + 1) / sp.exp(x), oo, ""), (sp.log(x) / x, oo, ""), ((1 - 3 / x) ** x, oo, ""), (x * sp.sin(2 / x), oo, ""),
+                (sp.sqrt(4 * x ** 2 + x) - 2 * x, oo, ""), ((x + 1) / (x - 1), oo, ""), (sp.sqrt(x) * sp.log(x), 0, "+"), (x ** x, 0, "+"), ((sp.sqrt(1 + x) - sp.sqrt(1 - x)) / x, 0, ""),
+                ((x ** 4 - 1) / (x ** 3 - 1), 1, ""), (sp.sin(5 * x) / sp.sin(2 * x), 0, ""), (sp.atan(2 * x) / x, 0, ""), ((3 ** x - 1) / x, 0, ""), (x ** 3 * sp.exp(-x), oo, "")]:
+    v = sp.limit(f, x, p, s or ("-" if p == oo else "+"))
+    if p == oo:
+        near = f_of(f)(mp.mpf(10) ** 7 if not f.has(sp.exp) else mp.mpf(200))
+    else:
+        near = f_of(f)(mp.mpf(p) + mp.mpf(10) ** -12)
+    if abs(near - sp.N(v, 25)) > 5e-3:
+        raise SystemExit(f"limite dubbio: {f} in {p}: {v} {near}")
+    number(f"limit({text(f)},x,{text(sp.sympify(p))}{',1' if s else ''})", sp.N(v, 25))
+
+# ---------------------------------------------------------------- integrali
+integrands = [x ** 3 - 2 * x + 1, 1 / (x + 3), 1 / (2 * x + 1) ** 2, x / (x ** 2 + 1), (x + 1) / (x ** 2 + 2 * x + 5), 1 / (x ** 2 + 9), 1 / (x ** 2 - 25), x ** 2 / (x + 1),
+              1 / (x ** 2 * (x + 1)), (x ** 2 + 2) / (x * (x + 1) * (x + 2)), 1 / (x ** 3 + x), (2 * x + 1) / (x ** 2 + x + 1) ** 2, 1 / (x ** 4 + 4 * x ** 2 + 3), x ** 3 / (x ** 2 + 4),
+              sp.exp(-2 * x), x * sp.exp(3 * x), x ** 3 * sp.exp(-x), x * sp.exp(-x ** 2), sp.exp(sp.sqrt(x)), sp.exp(x) / (sp.exp(x) + 2), 2 ** x,
+              sp.log(x), x * sp.log(x), sp.log(x) ** 2, sp.log(x) / x ** 2, sp.log(x ** 2 + 1), sp.log(x + 2) / (x + 2),
+              sp.sin(x) ** 3, sp.cos(x) ** 2, sp.sin(2 * x) * sp.cos(x), x * sp.sin(x), x ** 2 * sp.cos(2 * x), sp.sin(x) * sp.exp(sp.cos(x)), sp.exp(-x) * sp.cos(2 * x), sp.tan(x) / 2,
+              sp.sin(x) / (1 + sp.cos(x) ** 2), sp.cos(x) / (2 + sp.sin(x)), sp.sin(x) ** 2 * sp.cos(x) ** 2, sp.atan(x), x * sp.atan(x), sp.asin(x / 9), sp.sinh(2 * x),
+              sp.sqrt(x + 1), x * sp.sqrt(x ** 2 + 1), x / sp.sqrt(x ** 2 + 3), 1 / sp.sqrt(x ** 2 + 4), 1 / sp.sqrt(16 - x ** 2), sp.sqrt(9 - x ** 2), sp.sqrt(x ** 2 + 2), 1 / (sp.sqrt(x) * (1 + x)),
+              (sp.sqrt(x) + 1) ** 2, 1 / (1 + sp.sqrt(x + 1)), x / (x + 1) ** 3, 1 / (sp.exp(x) + sp.exp(-x)), sp.log(x) / sp.sqrt(x), x ** 2 * sp.exp(x) * 3]
+for f in integrands:
+    lo, hi = mp.mpf("0.3"), mp.mpf("1.4")
+    case("P", f"int({text(f)},x)", mp.nstr(mp.quad(f_of(f), [lo, hi]), 17))
+for f, lo, hi in [(x ** 2 + 1, 0, 3), (1 / x, 1, sp.E), (sp.sin(x), 0, sp.pi), (sp.cos(x) ** 2, 0, sp.pi / 2), (x * sp.exp(-x), 0, oo), (1 / (x ** 2 + 4), -oo, oo), (sp.log(x), 0, 1),
+                  (1 / sp.sqrt(x), 0, 4), (sp.sqrt(1 - x ** 2), -1, 1), (1 / x ** 3, 2, oo), (sp.Abs(x - 1), 0, 3), (x / (x ** 2 + 1) ** 2, 0, oo), (sp.exp(-x) * sp.sin(x), 0, oo),
+                  (1 / (x ** 2 + 2 * x + 2), -oo, oo), (sp.atan(x), 0, 1), (x ** 3 - x, -1, 1), (1 / sp.sqrt(4 - x ** 2), 0, 2), (sp.exp(sp.sin(x)), 0, 1), (sp.sin(x) / x, 1, 2), (sp.log(x) / x ** 2, 1, oo)]:
+    points = [mp.mpf(-mp.inf) if lo == -oo else sp.N(lo, 25), mp.mpf(mp.inf) if hi == oo else sp.N(hi, 25)]
+    if f.has(sp.Abs):
+        points.insert(1, 1)
+    if hi == oo:
+        points.insert(-1, max(10, points[0] + 5))
+    number(f"int({text(f)},x,{text(sp.sympify(lo))},{text(sp.sympify(hi))})", mp.quad(f_of(f), points))
+
+# ---------------------------------------------------------------- sviluppi, somme
+for f, p, o in [(sp.sin(x), 0, 7), (sp.cos(2 * x), 0, 6), (sp.exp(x) / (1 - x), 0, 5), (sp.log(1 + x), 0, 6), (sp.sqrt(1 + x), 0, 4), (1 / (1 + x ** 2), 0, 8), (sp.atan(x), 0, 7), (sp.exp(sp.sin(x)), 0, 4),
+                (sp.tan(x), 0, 5), (sp.log(x), 2, 3), (sp.exp(x), 1, 4), (1 / x, 3, 3), (sp.sqrt(x), 4, 3), (sp.cos(x), sp.pi / 3, 3), (x ** 3 + 2 * x, 1, 3)]:
+    expression(f"taylor({text(f)},x,{text(sp.sympify(p))},{o})", sp.series(f, x, p, o + 1).removeO())
+for f in [k ** 3 + k, 2 * k + 1, k * (k + 1), 3 ** k, k * 2 ** k, 1 / (k * (k + 2))]:
+    s = sp.simplify(sp.summation(f, (k, 1, n)))
+    for v in (1, 2, 5, 9):
+        if abs(sum(sp.N(f.subs(k, i), 25) for i in range(1, v + 1)) - sp.N(s.subs(n, v), 25)) > 1e-12:
+            raise SystemExit(f"somma dubbia: {f}: {s}")
+    case("I", f"sum({text(f)},k,1,n)", text(s))
+for f, v in [(1 / k ** 4, mp.zeta(4)), (sp.Rational(1, 3) ** k, mp.mpf("0.5")), (1 / (k * (k + 1)), 1), (sp.Rational(2, 3) ** k * k, 6)]:
+    number(f"sum({text(f)},k,1,∞)", v)
+
+
+# ---------------------------------------------------------------- soluzioni: ricerca numerica, senza SymPy
+def roots(f, lo, hi, steps=6000):
+    out = []
+
+    def value(v):
+        try:
+            r = mp.mpmathify(f(v))
+            return r.real if abs(mp.im(r)) < mp.mpf(10) ** -25 and mp.isfinite(r) else None
+        except (ValueError, ZeroDivisionError):
+            return None
+    grid = [mp.mpf(lo) + (mp.mpf(hi) - lo) * i / steps + mp.mpf("1e-9") / 3 for i in range(steps + 1)]
+    vals = [value(v) for v in grid]
+    for i in range(1, steps + 1):
+        p, q = vals[i - 1], vals[i]
+        if p is not None and q is not None and p * q < 0:
+            u, w, fu = grid[i - 1], grid[i], p
+            for _ in range(90):
+                m = (u + w) / 2
+                fm = value(m)
+                if fm is None:
+                    break
+                if fu * fm <= 0:
+                    w = m
+                else:
+                    u, fu = m, fm
+            r = (u + w) / 2
+            if value(r) is not None and abs(value(r)) < 1e-12:
+                out.append(r)
+        if i > 1 and None not in (vals[i - 2], p, q) and abs(p) < abs(vals[i - 2]) and abs(p) < abs(q) and vals[i - 2] * q > 0 and abs(p) < 1e-3:
+            u, w = grid[i - 2], grid[i]                 # radice doppia: minimo di |f|
+            for _ in range(200):
+                m1, m2 = u + (w - u) / 3, w - (w - u) / 3
+                if abs(value(m1)) < abs(value(m2)):
+                    w = m2
+                else:
+                    u = m1
+            m = (u + w) / 2
+            if abs(value(m)) < 1e-25:
+                out.append(m)
+    return out
+
+
+def solutions(equation, lo, hi):
+    """equation: testo della PicoCalc; le funzioni in Python la calcolano davvero, dominio compreso."""
+    left, right = equation.split("=")
+    f = compiled(f"({left})-({right})")
+    r = roots(f, lo, hi)
+    case("S", f"solve({equation},x)", f"{lo},{hi};" + ",".join(mp.nstr(v, 14) for v in r))
+
+
+def compiled(s):
+    p = s.replace("^", "**").replace("π", "pi").replace("e**", "E**")
+    env = {"sin": mp.sin, "cos": mp.cos, "tan": mp.tan, "ln": lambda v: mp.log(v) if v > 0 else mp.nan, "sqrt": lambda v: mp.sqrt(v) if v >= 0 else mp.nan, "abs": abs, "pi": mp.pi, "E": mp.e,
+           "asin": lambda v: mp.asin(v) if abs(v) <= 1 else mp.nan}
+    code = compile(p, s, "eval")
+    return lambda v: eval(code, env, {"x": v})
+
+
+for _ in range(16):
+    r = sorted({rng.randint(-6, 6) for _ in range(rng.randint(1, 4))})
+    solutions(f"{text(sp.expand(rng.choice([1, 2, -3]) * sp.prod([x - v for v in r])))}=0", -20, 20)
+for q in ["x^2-7=0", "2*x^2+3*x-4=0", "x^2+x+1=0", "x^4-7*x^2+12=0", "x^4-3*x^2+1=0", "x^3-4*x+2=0", "x^3+x-1=0", "x^5+2*x-3=0", "x^6-9*x^3+8=0", "(2*x-1)^2=9",
+          "1/x+1/(x+1)=1", "x/(x-1)=3/(x+1)", "(x^2-4)/(x-2)=5", "(x^2-4)/(x-2)=4", "2/(x^2-1)=1/(x-1)", "sqrt(x+7)=x-5", "sqrt(2*x-1)=sqrt(x+3)", "sqrt(x+1)+sqrt(x)=3", "x-sqrt(x)=6",
+          "sqrt(x^2-3)=1-x", "abs(2*x-3)=5", "abs(x)=x+4", "abs(x^2-4)=3*x", "abs(x+1)+abs(x-3)=6", "e^(x+1)=7", "3^x=1/9", "e^(2*x)-e^x-6=0", "2^(x+1)+2^x=24", "e^x+e^(-x)=4",
+          "ln(x+2)=1", "2*ln(x)=ln(x+6)", "ln(x)-ln(x-1)=ln(3)", "ln(x^2)=2", "ln(x)^2-3*ln(x)+2=0", "x*ln(x)=0", "x^2*e^x-4*e^x=0", "x*e^x=2", "e^x=3-x"]:
+    solutions(q, -30, 60 if "sqrt" in q or "ln" in q else 30)
+for q in ["sin(x)=0", "cos(x)=1/2", "sin(x)=sqrt(3)/2", "tan(x)=-1", "2*cos(x)^2-1=0", "sin(x)^2=1/4", "sin(3*x)=0", "cos(2*x)=cos(x)", "sin(x)=-cos(x)", "2*sin(x)*cos(x)=1", "tan(x)^2=3",
+          "sin(x)+sin(2*x)=0", "cos(x)=2/5", "sqrt(3)*sin(x)+cos(x)=1"]:
+    solutions(q, -10, 10)
+
+
+# ---------------------------------------------------------------- disequazioni e domini: verita' in tanti punti
+def region(command, test, edges):
+    points = sorted({mp.mpf(p) + mp.mpf(d) for p in edges for d in (0, "-0.01", "0.01")} | {mp.mpf(p) for p in ("-50.3", "-7.7", "-3.3", "-1.7", "-0.6", "0.4", "1.6", "2.3", "3.7", "6.1", "41.9")})
+    out = []
+    for p in points:
+        try:
+            t = bool(test(p))
+        except (ValueError, ZeroDivisionError):
+            t = False
+        out.append(f"{mp.nstr(p, 12)}:{int(t)}")
+    case("R", command, ",".join(out))
+
+
+def nan(v):
+    return v != v
+
+
+for q, edges in [("x^2-5*x+6<0", (2, 3)), ("x^2-5*x+6≥0", (2, 3)), ("x^3-4*x≤0", (-2, 0, 2)), ("(x-1)*(x+2)*(x-4)>0", (-2, 1, 4)), ("(x+1)/(x-3)<0", (-1, 3)), ("(x+1)/(x-3)≤0", (-1, 3)),
+                 ("1/x<2", (0, 0.5)), ("(x^2-9)/(x-1)≥0", (-3, 1, 3)), ("x^2+4*x+4>0", (-2,)), ("x^2+4*x+4≤0", (-2,)), ("abs(x-2)≤3", (-1, 5)), ("abs(2*x+1)>5", (-3, 2)), ("abs(x)<x+2", (-1,)),
+                 ("x/(x+1)>1/2", (-1, 1)), ("x^4-5*x^2+4<0", (-2, -1, 1, 2)), ("(x-1)^2*(x+3)≥0", (-3, 1)), ("3*x-7≤2*x+1", (8,)), ("1/(x-1)>1/(x+1)", (-1, 1)), ("x^2<=2*x".replace("<=", "≤"), (0, 2)), ("x^3>=8".replace(">=", "≥"), (2,))]:
+    op = next(o for o in ("≤", "≥", "<", ">") if o in q)
+    left, right = (compiled(s) for s in q.split(op))
+    test = {"<": lambda v, p=left, r=right: p(v) < r(v), ">": lambda v, p=left, r=right: p(v) > r(v),
+            "≤": lambda v, p=left, r=right: p(v) <= r(v) + mp.mpf(10) ** -25 and not nan(p(v)), "≥": lambda v, p=left, r=right: p(v) >= r(v) - mp.mpf(10) ** -25 and not nan(p(v))}[op]
+    region(f"solve({q},x)", test, edges)
+for q, edges in [("sqrt(x-2)", (2,)), ("1/(x^2-4)", (-2, 2)), ("ln(3-x)", (3,)), ("sqrt(x)/(x-1)", (0, 1)), ("ln(x)/(x-2)", (0, 2)), ("sqrt(x^2-9)", (-3, 3)), ("1/sqrt(x+1)", (-1,)), ("ln((x-1)/(x+2))", (-2, 1)),
+                 ("sqrt(5-abs(x))", (-5, 5)), ("asin(x-1)", (0, 2)), ("sqrt(ln(x))", (1,)), ("1/ln(x)", (0, 1)), ("sqrt(x+3)+ln(4-x)", (-3, 4)), ("1/(x^3-x)", (-1, 0, 1))]:
+    g = compiled(q)
+    region(f"domain({q},x)", lambda v, g=g: mp.isfinite(g(v)) and not nan(g(v)), edges)
+
+lines = ["// Generato da tools/cas_reference.py (SymPy, mpmath): non modificare a mano.\n"]
+for kind, command, expected in cases:
+    lines.append('{\'%s\', "%s", "%s"},\n' % (kind, command, expected))
+result = "".join(lines)
+if "--check" in sys.argv:
+    if OUT.read_text(encoding="utf-8") != result:
+        old = OUT.read_text(encoding="utf-8").splitlines()
+        for i, (p, q) in enumerate(zip(old, result.splitlines())):
+            if p != q:
+                print(f"riga {i + 1}:\n  file      {p}\n  rigenerato {q}")
+                break
+        sys.exit("cas_reference: il file non e' quello rigenerato")
+    print(f"cas_reference: {len(cases)} esercizi, file aggiornato")
+else:
+    OUT.write_text(result, encoding="utf-8")
+    print(f"cas_reference: {len(cases)} esercizi in {OUT}")
