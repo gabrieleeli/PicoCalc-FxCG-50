@@ -57,7 +57,8 @@ Block blockOf(const cas::Detail& d) {
             b.body = cas::tree(cas::parseShown(d.text));
             if (!d.also.empty()) {
                 b.body->children.push_back(ast::make(ast::Kind::Token, "  \xE2\x87\x94  "));
-                for (auto& c : cas::tree(cas::parseShown(d.also))->children) b.body->children.push_back(c);
+                const ast::NodePtr also = cas::tree(cas::parseShown(d.also));
+                for (const auto& c : also->children) b.body->children.push_back(c);
             }
         } catch (const std::exception&) { b.note.push_back(d.text.substr(0, 50)); }
     }

@@ -166,7 +166,7 @@ void drawSheet(Context& ctx, V& v, gfx::Canvas& c) {
     if (total > room) ui::scrollBar(c, ui::ScreenW - 3, areaTop, room, total, room, areaTop - first);
     if (v.rows.empty() && v.field.empty() && !running) {
         ui::text(c, RowLeft, areaTop + 14, "Calcolo simbolico esatto.", Ink);
-        const char* const help[] = {"Scrivi un'espressione e premi EXE:", "  x^4-5x\xC2\xB2+4   poi F1 factor", "  diff(x\xC2\xB2sin(x))   int(x e^x)", "  solve(x\xC2\xB2=2)   limit(sin(x)/x,x,0)", "Ogni lettera \xC3\xA8 una variabile: xy = x per y."};
+        const char* const help[] = {"Scrivi un'espressione e premi EXE:", "  x^4-5x\xC2\xB2+4   poi F1 factor", "  diff(x\xC2\xB2sin(x))   int(x e^x)", "  solve(x\xC2\xB2=2)   limit(sin(x)/x,x,0)", "F4: studio di funzione e passaggi.", "Ogni lettera \xC3\xA8 una variabile: xy = x per y."};
         int ty = areaTop + 40;
         for (const char* s : help) { ui::text(c, RowLeft, ty, s, Muted, font::Face::Small); ty += 16; }
     }

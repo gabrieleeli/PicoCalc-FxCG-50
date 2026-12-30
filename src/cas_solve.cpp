@@ -474,7 +474,16 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
                 const E v = tidy(mul({num(static_cast<long long>(k)), inv(num(d)), unit == 1.0 ? num(1) : constant("pi")}));
                 const int ok = accepts(lhs, rhs, x, v);
                 if (ok == 1) { s.value = v; s.at = k * unit / d; s.approximate = false; }
-                else if (ok == 0 && unit == 1.0 && std::abs(k / d - r) < 1e-12) jump = true;   // un salto attraverso lo zero, non una radice
+                else if (ok == 0) {
+                    // (x²−1)/(x−1) = 2: il cambio di segno e' proprio nel punto che l'equazione
+                    // esclude (o in un salto), quindi non e' una radice
+                    const double point = k * unit / d, h = 1e-5 * std::max(1.0, std::abs(point));
+                    Env side = env;
+                    const auto at = [&](double v_) { side.set(x, v_); const Value y = evaluate(f, side); return y.ok() ? y.real() : std::nan(""); };
+                    const double a_ = at(point - h), b_ = at(point + h);
+                    const double zero_ = point - h * (a_ + b_) / (b_ - a_);              // dove la retta tra i due valori fa zero
+                    if (std::abs(point - r) < 1e-12 || (((a_ < 0 && b_ > 0) || (a_ > 0 && b_ < 0)) && std::abs(zero_ - point) < 1e-8 * std::max(1.0, std::abs(point)))) jump = true;
+                }
             }
         if (jump) { skipped = true; continue; }
         out.list.push_back(s);

@@ -503,7 +503,7 @@ tabella completa. Base `main` = `b017130`; build di riferimento della v1.33.0 ne
 |---|---|---|
 | 0 | analisi delle fonti e tabella delle voci | fatto |
 | 1 | **STUDY** (CA-54): `src/cas_study.cpp`, `src/apps/cas_detail.cpp`; `cas_study_test` (58 studi con le voci attese e un controllo indipendente), `cas_flow_b_test`; schermate 571–579 | fatto |
-| 2 | **STEPS** (CA-53): `src/cas_steps*.cpp` | in corso |
+| 2 | **STEPS** (CA-53): `src/cas_steps*.cpp` (scomposizioni, derivate, integrali, limiti, equazioni, disequazioni, sistemi lineari); `cas_steps_test`: 269 esercizi con passaggi, di cui 62 scomposizioni, con un controllo scritto a parte; schermate 580–586 | fatto |
 | 3 | CA-12, 51, 52, 55, 56, 57 | da fare (la parte goniometrica di CA-52 c'è già: serviva a STUDY) |
 | 4 | CA-58, 59, 60 | da fare |
 | 5 | collegamenti CA-61…CA-66 | da fare |

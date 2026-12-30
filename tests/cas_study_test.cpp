@@ -5,6 +5,7 @@
 #include "cas.hpp"
 #include "cas_expr.hpp"
 #include "math_engine.hpp"
+#include "font_renderer.hpp"
 #include "test_util.hpp"
 #include <algorithm>
 #include <cmath>
@@ -30,6 +31,20 @@ std::string show(const Result& r) {
     std::string s = r.message + r.text;
     for (const auto& d : r.details) s += "\n      " + line(d);
     return s;
+}
+// Ogni carattere dei titoli e delle note esiste nel font piccolo dello schermo.
+std::string missingGlyph(const Result& r) {
+    for (const Detail& d : r.details)
+        for (const std::string& s : {d.title, d.note})
+            for (std::size_t i = 0; i < s.size();) {
+                const unsigned char c = static_cast<unsigned char>(s[i]);
+                const int n = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+                std::uint32_t u = n == 1 ? c : c & (0xFFu >> (n + 1));
+                for (int k = 1; k < n; ++k) u = u << 6 | (static_cast<unsigned char>(s[i + static_cast<std::size_t>(k)]) & 0x3F);
+                if (!font::hasGlyph(font::Face::Small, u)) return "carattere senza glifo in: " + s;
+                i += static_cast<std::size_t>(n);
+            }
+    return {};
 }
 struct Want { const char* title; const char* text; };        // text: inizio di "testo [nota]"
 struct Case { const char* f; std::vector<Want> want; int missing{0}; };
@@ -140,6 +155,7 @@ std::string audit(const std::string& text, const Result& r) {
 int report(const Case& c) {
     const Result r = calc("study(" + std::string(c.f) + ")");
     std::string bad = audit(c.f, r);
+    if (bad.empty()) bad = missingGlyph(r);
     int missing = 0;
     std::map<std::string, std::size_t> used;
     for (const Detail& d : r.details) missing += d.link == Link::Missing;

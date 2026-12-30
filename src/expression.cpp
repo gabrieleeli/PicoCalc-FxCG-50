@@ -360,7 +360,12 @@ private:
     void symbolicWord(std::vector<Tok>& out){
         const std::size_t b=p_;
         while(p_<s_.size()&&(std::isalnum(static_cast<unsigned char>(s_[p_]))||s_[p_]=='_'))++p_;
-        const std::string raw=s_.substr(b,p_-b);
+        std::string raw=s_.substr(b,p_-b);
+        // L'editor scrive «Solve(» come in Run-Matrix (v1.34.0): davanti a una parentesi e' il comando.
+        if(!symbolic_->engine&&p_<s_.size()&&s_[p_]=='('&&!symbolic_->find(raw)){
+            const std::size_t k=raw.rfind("Solve");
+            if(k!=std::string::npos&&k+5==raw.size()&&symbolic_->find("solve"))raw[k]='s';
+        }
         const auto word=[&](std::size_t k,std::size_t len,const std::string& text){
             if(text=="and")out.push_back({TT::Op,{},'&',at(b+k),at(len)});
             else if(text=="or")out.push_back({TT::Op,{},'|',at(b+k),at(len)});

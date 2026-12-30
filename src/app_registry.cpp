@@ -73,7 +73,7 @@ const char* const kSrcPython[] = {"src/apps/python_app.cpp", "src/python_port.cp
 const char* const kSrcDistribution[] = {"src/apps/distribution_app.cpp", "src/apps/distribution_view.cpp", "src/apps/distribution_functions.cpp", "src/apps/graph_pictures.cpp", "src/distribution.cpp", nullptr};
 // v1.33.0: CAS (calcolo simbolico): Giac, cas_port.cpp e cas_memory.cpp stanno sotto cas.cpp (cmake/fxai_giac.cmake).
 const char* const kSrcCas[] = {"src/apps/cas_app.cpp", "src/apps/cas_view.cpp", "src/apps/cas_detail.cpp", "src/cas.cpp", "src/cas_state.cpp", "src/cas_convert.cpp",
-                               "src/cas_solve.cpp", "src/cas_calculus.cpp", "src/cas_study.cpp", "src/cas_verify.cpp", nullptr};
+                               "src/cas_solve.cpp", "src/cas_calculus.cpp", "src/cas_study.cpp", "src/cas_steps.cpp", "src/cas_steps_factor.cpp", "src/cas_steps_integral.cpp", "src/cas_steps_solve.cpp", "src/cas_steps_system.cpp", "src/cas_verify.cpp", nullptr};
 constexpr AppStatus BaseStatus = AppStatus::Base;
 #else
 #define FXAI_SRC(name) nullptr
@@ -579,7 +579,7 @@ const char* const* modeCoreHeaders(AppId id) noexcept {
     static const char* const pp[] = {"picture_plot.hpp", "picture_plot_ui.hpp", "pict.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
     static const char* const py[] = {"python_port.hpp", "python_files.hpp", "mode_codec.hpp", "limits.hpp", nullptr};
     static const char* const dm[] = {"distribution.hpp", "distribution_ui.hpp", "graph_pictures.hpp", "exam_mode.hpp", "ui_language.hpp", "mode_codec.hpp", "limits.hpp", nullptr};   // v1.32.0
-    static const char* const cs[] = {"cas.hpp", "cas_expr.hpp", "cas_state.hpp", "cas_verify.hpp", "cas_ui.hpp", "cas_internal.hpp", "cas_port.hpp", "exact.hpp", "solvers.hpp", "mode_codec.hpp", "limits.hpp", nullptr};   // v1.33.0
+    static const char* const cs[] = {"cas.hpp", "cas_expr.hpp", "cas_state.hpp", "cas_verify.hpp", "cas_ui.hpp", "cas_internal.hpp", "cas_steps.hpp", "cas_port.hpp", "exact.hpp", "solvers.hpp", "mode_codec.hpp", "limits.hpp", nullptr};   // v1.33.0
     static const char* const none[] = {nullptr};
     switch (id) {
     case AppId::Spreadsheet: return sheet;

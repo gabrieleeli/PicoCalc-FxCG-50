@@ -113,10 +113,38 @@ void study(std::unique_ptr<Rig>& h) {
     h->key(EXIT); h->key(EXIT);
     calc(*h, "study(a x)"); CHECK(h->error()); h->closeError();
 }
+void steps(Rig& r) {
+    SECTION("CA-53: STEPS dai tasti: ultima riga, riga scelta, Ans, rifiuto");
+    fresh(r);
+    calc(r, "x^2-5x+6"); calc(r, "factor(Ans)");
+    r.key(pk::F4); r.key(pk::Down); r.key(EXE); finish(r);
+    CHECK(P(r).screen == "detail" && same(last(r).input, "steps(factor((x^2-5x+6)))") && same(last(r).result.text, "(x-3)*(x-2)"));
+    CHECK(P(r).items == 2 && detail(r, "Trinomio speciale") && same(P(r).fkeys[0], "") && same(P(r).fkeys[1], "COPY"));
+    r.key(pk::Down); r.key(pk::F2); CHECK(same(toast(r), "Copiato: CTRL V per incollare"));
+    r.key(EXIT); CHECK(P(r).screen == "sheet" && S(r).history.size() == 3);
+    CHECK(same(S(r).memory.ans, "(x-3)*(x-2)"));                             // Ans e' il risultato, non i passaggi
+    calc(r, "solve(sqrt(x+3)=x+1)");
+    r.key(pk::Up); r.key(pk::F4); CHECK(P(r).menu); r.key(pk::Down); r.key(EXE); finish(r);
+    CHECK(P(r).screen == "detail" && detail(r, "Verifica nell'equazione di partenza") && detail(r, "Verifica")->note.find("x=-2") != std::string::npos);
+    r.key(EXIT);
+    // una strada che non c'e': resta il risultato e lo dice, senza aprire la schermata
+    calc(r, "steps(int(1/sqrt(x^2+4)))");
+    CHECK(P(r).screen == "sheet" && last(r).result.state == RS::Value && last(r).result.details.empty() && last(r).result.notes.back().find("passaggi non trovati") == 0);
+    calc(r, "steps((x-1)*(x+2)>0)");                                          // righe «A ⇔ B»
+    CHECK(P(r).screen == "detail" && P(r).items == 4);
+    for (int i = 0; i < 4; ++i) r.key(pk::Down);
+    r.key(EXIT);
+    calc(r, "steps(diff(x^2))"); r.key(EXIT);
+    CHECK(same(last(r).result.text, "2*x"));
+    // «x → f(x)» non ha passaggi
+    calc(r, "x^2\xE2\x86\x92" "f(x)");
+    r.key(pk::F4); r.key(pk::Down); r.key(EXE); CHECK(toast(r).find("STEPS") == 0);
+}
 } // namespace
 
 int main() {
     auto r = std::make_unique<Rig>();
     study(r);
+    steps(*r);
     return testutil::finish("cas_flow_b_test");
 }

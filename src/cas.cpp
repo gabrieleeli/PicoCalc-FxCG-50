@@ -1,6 +1,7 @@
 // CAS: lavori a passi, motore, tabella dei comandi di Giac, comandi dell'utente (vedi cas.hpp).
 // Con cas_port.cpp e' l'unico file che conosce Giac: gli altri chiedono con Machine::ask.
 #include "cas_internal.hpp"
+#include "cas_steps.hpp"
 #include <algorithm>
 #include <map>
 #include <new>
@@ -826,10 +827,7 @@ struct Interpreter {
         if (f == "solve") return solving(a, call);
         if (f == "system") {
             std::vector<E> equations, unknowns;
-            for (const E& x : a) {
-                if (x->op == Op::List) for (const E& y : x->args) (y->op == Op::Var ? unknowns : equations).push_back(y);
-                else (x->op == Op::Var ? unknowns : equations).push_back(x);
-            }
+            sorted(a, equations, unknowns);
             return linearSystem(equations, unknowns);
         }
         if (f == "nsolve") {
@@ -964,7 +962,13 @@ struct Interpreter {
         }
         return m.inequality(eq, x);
     }
-    E linearSystem(const std::vector<E>& equations, const std::vector<E>& given) const {
+    static void sorted(const std::vector<E>& a, std::vector<E>& equations, std::vector<E>& unknowns) {
+        for (const E& x : a) {
+            if (x->op == Op::List || x->op == Op::And) for (const E& y : x->args) (y->op == Op::Var ? unknowns : equations).push_back(y);
+            else (x->op == Op::Var ? unknowns : equations).push_back(x);
+        }
+    }
+    std::vector<std::string> unknownsOf(const std::vector<E>& equations, const std::vector<E>& given) const {
         if (equations.empty()) throw Failure{"Argument ERROR: servono le equazioni del sistema"};
         std::vector<std::string> x;
         for (const E& u : given) {
@@ -978,11 +982,70 @@ struct Interpreter {
             if (x.size() > equations.size() && x.size() > 6) throw Failure{"Argument ERROR: indicare le incognite"};
         }
         if (x.empty()) throw Failure{"Argument ERROR: servono le incognite"};
-        return m.system(equations, x);
+        return x;
+    }
+    E linearSystem(const std::vector<E>& equations, const std::vector<E>& given) const { return m.system(equations, unknownsOf(equations, given)); }
+
+    // steps(comando): il risultato e' quello del comando, i passaggi vanno in m.details.
+    E explained(const E& call) {
+        const E& c = call->args[0];
+        const bool relation = isRelation(c), named = c->op == Op::Fn && (isCommandName(c->text) || c->text == "integral" || c->text == "derivative");
+        const std::string f = relation || c->op == Op::List ? "solve" : named ? c->text : "";
+        if (f != "factor" && f != "diff" && f != "derivative" && f != "int" && f != "integral" && f != "limit" && f != "solve" && f != "system")
+            throw Failure{"Argument ERROR: steps vuole factor, diff, int, limit, solve, system o un'equazione", c->pos, c->len};
+        std::vector<E> a;
+        if (relation) a.push_back(c); else for (const E& x : c->args) a.push_back(run(x));
+        if (relation) for (std::size_t i = 1; i < call->args.size(); ++i) a.push_back(call->args[i]);
+        const E inner = relation ? fn("solve", a) : fn(f, a);
+        while (a.size() > 1 && isCondition(a.back())) a.pop_back();        // le ipotesi restano in m.conditions
+        const auto variable = [&](const E& e, std::size_t i) { return variableOf(e, i < a.size() && a[i]->op == Op::Var ? &a[i] : nullptr); };
+        E result;
+        std::string message;
+        std::optional<Message> said;
+        try { result = command(inner); } catch (const Message& w) { said = w; message = w.text; }
+        if (f == "factor") {
+            if (isRelation(a[0])) throw Failure{"Argument ERROR: serve un'espressione", c->pos, c->len};
+            m.explain([&](Steps& s) { s.factor(a[0], result); });
+        } else if (f == "diff") {
+            const std::string x = variable(a[0], 1);
+            const int order = a.size() > 2 ? integerOf(a[2], 0, 20, "ordine") : 1;
+            m.explain([&](Steps& s) { s.derivative(a[0], x, order, result); });
+        } else if (f == "derivative") {
+            if (a.size() > 1) m.explain([&](Steps&) { throw NoSteps{}; });
+            else m.explain([&](Steps& s) { s.derivative(a[0], variable(a[0], 9), 1, result); });
+        } else if (f == "int" || f == "integral") {
+            const std::string x = variable(a[0], f == "int" ? 1 : 9);
+            const std::size_t k = f == "int" ? 2 : 1;
+            const bool bounds = a.size() > k + 1;
+            m.explain([&](Steps& s) { s.integral(a[0], x, bounds ? &a[k] : nullptr, bounds ? &a[k + 1] : nullptr, result); });
+        } else if (f == "limit") {
+            const bool named_ = a.size() >= 3 && a[1]->op == Op::Var;
+            const std::string x = variableOf(a[0], named_ ? &a[1] : nullptr);
+            const E at = named_ ? a[2] : a[1]->op == Op::Rel ? a[1]->args[1] : a[1];
+            const std::size_t k = named_ ? 3 : 2;
+            const int side = a.size() > k ? integerOf(a[k], -1, 1, "lato") : 0;
+            m.explain([&](Steps& s) { s.limit(a[0], x, at, side, result, message); });
+        } else if (f == "system") {
+            std::vector<E> equations, unknowns;
+            sorted(a, equations, unknowns);
+            const std::vector<std::string> x = unknownsOf(equations, unknowns);
+            m.explain([&](Steps& s) { s.system(equations, x, result, message); });
+        } else {
+            const E eq = isRelation(a[0]) ? a[0] : rel("=", a[0], num(0));
+            const std::string x = variable(eq, 1);
+            m.explain([&](Steps& s) {
+                if (a[0]->op == Op::List || a.size() > 2) throw NoSteps{};
+                if (eq->op == Op::Rel && eq->text == "=") s.equation(eq->args[0], eq->args[1], x, result, message);
+                else s.inequality(eq, x, result, message);
+            });
+        }
+        if (said) throw *said;
+        return result;
     }
 
     // Valuta i comandi dall'interno; un'espressione senza comandi resta com'e'.
     E run(const E& e) {
+        if (isFn(e, "steps")) return explained(e);
         if (e->op == Op::Fn && (isCommandName(e->text) || e->text == "integral" || e->text == "derivative" || e->text == "derivative2")) return command(e);
         if (e->args.empty()) return e;
         std::vector<E> args;
@@ -1107,6 +1170,7 @@ void EvalTask::run() {
             r.primitive = false;
         }
         r.notes = m.notes;
+        r.details = std::move(m.details);
     } catch (const Message& x) {
         r = Result{};
         r.state = Result::State::Message;

@@ -103,6 +103,7 @@ public:
     std::vector<Detail> details;                      // STEPS e STUDY: vanno in Result::details
     Plot plot;
     void study(const E& f, const std::string& x);
+    void explain(const std::function<void(class Steps&)>& write);   // STEPS (cas_steps.cpp): riempie details, o dice che non ci sono
     static E simplerInput(const E& f);                // forma canonica senza semplificare: x²/x resta con il suo dominio
     E region(const std::vector<Need>& needs, const E* relation, const std::string& x);
     // Periodo di f in x (una funzione di soli seni, coseni e tangenti di x); nullptr se non ce n'e' uno.

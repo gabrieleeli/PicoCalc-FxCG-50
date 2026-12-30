@@ -33,7 +33,7 @@ const Command kCalculus[] = {
     {"\xCE\xA3  sum(f,k,a,b)", "sum(", false}, {"\xCE\xA0  prod(f,k,a,b)", "prod(", false}};
 const Command kSolve[] = {
     {"solve  equaz. e diseq.", "solve(", true}, {"system  sistema lineare", "system(", false}, {"nsolve  con i numeri", "nsolve(", true}, {"domain  dominio", "domain(", true}};
-const Command kStudy[] = {{"study  studio di funzione", "study(", true}};
+const Command kStudy[] = {{"study  studio di funzione", "study(", true}, {"steps  passaggi dell'ultima riga", "steps(", true}};
 const char* const kMath[] = {"\xE2\x96\xA1/\xE2\x96\xA1  frazione", "\xE2\x88\x9A\xE2\x96\xA1  radice", "\xE2\x81\xBF\xE2\x88\x9A\xE2\x96\xA1  radice n-esima", "\xE2\x96\xA1^\xE2\x96\xA1  potenza",
                              "|\xE2\x96\xA1|  valore assoluto", "e^\xE2\x96\xA1", "ln(", "\xCF\x80", "\xE2\x88\x9E  infinito", "=", "\xE2\x89\xA4", "\xE2\x89\xA5", "\xE2\x89\xA0", "\xE2\x86\x92  memorizza", "Ans",
                              "i  unit\xC3\xA0 immaginaria", "piecewise(  a tratti"};
@@ -162,7 +162,26 @@ void execute(Context& ctx, V& v) {
     launch(ctx, v, text, "", v.editing);
 }
 
+// steps( su una riga del foglio: il comando della riga com'era, con Ans scritto per esteso.
+void explainRow(Context& ctx, V& v, int row) {
+    const auto& h = st(ctx).history;
+    std::string text = h[static_cast<std::size_t>(row)].input;
+    if (text.find("\xE2\x86\x92") != std::string::npos) { ctx.toast("STEPS: non per una riga che memorizza"); return; }
+    std::string ans;
+    for (int i = row - 1; i >= 0 && ans.empty(); --i) { const cas::Result& r = h[static_cast<std::size_t>(i)].result; if (r.state == ResultState::Value && r.stored.name.empty()) ans = r.text; }
+    for (std::size_t i = 0; (i = text.find("Ans", i)) != std::string::npos;) {
+        const std::string with = "(" + cas::linear(ans) + ")";
+        text.replace(i, 3, with);
+        i += with.size();
+    }
+    if (text.compare(0, 6, "steps(") != 0) text = "steps(" + text + ")";
+    launch(ctx, v, text, h[static_cast<std::size_t>(row)].variable, -1);
+}
 void applyCommand(Context& ctx, V& v, const Command& c) {
+    if (!std::strcmp(c.insert, "steps(") && v.field.empty() && !st(ctx).history.empty()) {
+        explainRow(ctx, v, v.selected >= 0 ? v.selected : static_cast<int>(st(ctx).history.size()) - 1);
+        return;
+    }
     if (!std::strcmp(c.insert, "@integral")) { v.field.editor().insertIntegral(); return; }
     if (!v.field.empty() || st(ctx).memory.ans.empty()) { v.field.editor().insertText(c.insert); return; }
     if (c.direct) { launch(ctx, v, std::string(c.insert) + "Ans)", "", -1); return; }
