@@ -118,6 +118,10 @@ public:
     E eigenvalues(const E& m);
     E nonlinear(const std::vector<E>& equations, const std::vector<std::string>& unknowns);
     E differential(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial);
+    E basicDifferential(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial);
+    E differentialSystem(const E& first, const E& second, std::string t, const std::vector<E>& initial);   // v1.35.0 (cas_ode.cpp)
+    std::vector<Detail> trail;                        // passaggi dell'ultima equazione differenziale
+    bool explaining{false};                           // si calcola per steps(…)
     E rectangular(const E& z);                        // a+bi
     E polarForm(const E& z);                          // r·e^(iθ), θ in radianti
     E complexRoots(const E& z, int n);

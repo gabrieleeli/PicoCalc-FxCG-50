@@ -899,6 +899,12 @@ struct Interpreter {
         if (f == "transpose") { tooMany(1); return m.transposed(a[0]); }
         if (f == "rank") { tooMany(1); return m.rank(a[0]); }
         if (f == "eigenval") { tooMany(1); return m.eigenvalues(a[0]); }
+        if (f == "dsolve" && a.size() > 1 && isRelation(a[0]) && isRelation(a[1])) {       // v1.35.0: due equazioni
+            std::string t;
+            std::vector<E> initial(a.begin() + 2, a.end());
+            if (!initial.empty() && initial.size() != 3 && initial[0]->op == Op::Var) { t = initial[0]->text; initial.erase(initial.begin()); }
+            return m.differentialSystem(a[0], a[1], t, initial);
+        }
         if (f == "dsolve") {
             std::string x, y;
             std::vector<E> initial;
@@ -1078,9 +1084,12 @@ struct Interpreter {
         E result;
         std::string message;
         std::optional<Message> said;
+        m.explaining = true;
         try { result = f == "matrix" ? m.matrices(run(c)) : command(fn(f, a)); } catch (const Message& w) { said = w; message = w.text; }
         const auto notes = m.notes;
         const auto matrix = [&] { return m.matrixArgument(a[0], false); };
+        if (!m.trail.empty()) { m.details = m.trail; if (said) throw *said; return result; }
+        if (f == "dsolve") m.explain([&](Steps&) { throw NoSteps{}; });
         if (f == "matrix") m.explain([&](Steps& s) { s.matrixProduct(run(c), result); });
         if (f == "det") m.explain([&](Steps& s) { s.determinant(matrix(), result); });
         if (f == "inverse") m.explain([&](Steps& s) { s.inverse(matrix(), result, message); });
@@ -1097,7 +1106,7 @@ struct Interpreter {
         const bool relation = isRelation(c), named = c->op == Op::Fn && (isCommandName(c->text) || c->text == "integral" || c->text == "derivative");
         const bool product = !relation && !named && containsMatrix(c) && !isMatrix(c);
         const std::string f = product ? "matrix" : relation || c->op == Op::List ? "solve" : named ? c->text : "";
-        static const char* const more[] = {"matrix", "det", "inverse", "rank", "simplify", "domain"};                // v1.35.0
+        static const char* const more[] = {"matrix", "det", "inverse", "rank", "simplify", "domain", "dsolve"};                // v1.35.0
         const bool known = std::any_of(std::begin(more), std::end(more), [&](const char* k) { return f == k; });
         if (known) return explainedMore(f, c);
         if (f != "factor" && f != "diff" && f != "derivative" && f != "int" && f != "integral" && f != "limit" && f != "solve" && f != "system")

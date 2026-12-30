@@ -1,13 +1,43 @@
 // CAS: equazioni differenziali e numeri complessi (v1.34.0, CA-56 e CA-57; vedi
 // cas_internal.hpp). Una soluzione si sostituisce nell'equazione, una radice si eleva a potenza.
 #include "cas_internal.hpp"
+#include "cas_ode.hpp"
 #include <algorithm>
 #include <cmath>
 
 namespace fx::cas {
 
 // ---------------------------------------------------------------- equazioni differenziali
+// Prima la strada della v1.34.0 (lineari, separabili, 2° ordine a coefficienti costanti, con i suoi
+// risultati), poi i metodi di cas_ode.cpp; con `explaining` si scrivono anche i passaggi.
 E Machine::differential(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial) {
+    trail.clear();
+    const std::string y1 = y + "'", y2 = y + "''";
+    const auto ode = [&](const E* known) {
+        Ode o(*this, x, y);
+        o.order = containsVar(equation, y2) ? 2 : 1;
+        o.shown = equation;
+        o.equation = tidy(substitute(substitute(sub(equation->args[0], equation->args[1]), y2, var("w_2")), y1, var("w_1")));
+        const auto saved = notes;
+        const E r = o.run(initial, known);
+        if (known) { notes = saved; trail = std::move(o.trail); return *known; }
+        trail = std::move(o.trail);
+        note(o.kind);
+        if (initial.empty()) note(o.order == 1 ? "C_1 costante qualsiasi" : "C_1 e C_2 costanti qualsiasi");
+        std::stable_partition(notes.begin(), notes.end(), [&](const std::string& s) { return s == o.kind; });
+        return r;
+    };
+    const auto saved = notes;
+    E known;
+    try { known = basicDifferential(equation, x, y, initial); }
+    catch (const Refusal&) { notes = saved; }
+    // una soluzione con floor, sign, im… che l'equazione non ha: meglio il nostro metodo
+    for (const char* n : {"floor", "ceil", "sign", "im", "re", "arg", "conj"}) if (known && contains(known, Op::Fn, n) && !contains(equation, Op::Fn, n)) { known = nullptr; notes = saved; }
+    if (!known) return ode(nullptr);
+    if (explaining) { try { (void)ode(&known); } catch (const Refusal&) { trail.clear(); } catch (const Message&) { trail.clear(); } }
+    return known;
+}
+E Machine::basicDifferential(const E& equation, const std::string& x, const std::string& y, const std::vector<E>& initial) {
     const std::string y1 = y + "'", y2 = y + "''";
     if (equation->op != Op::Rel || equation->text != "=") throw Failure{"Argument ERROR: dsolve vuole un'equazione con " + y1, equation->pos, equation->len};
     const int order = containsVar(equation, y2) ? 2 : containsVar(equation, y1) ? 1 : 0;
@@ -75,6 +105,20 @@ E Machine::differential(const E& equation, const std::string& x, const std::stri
             for (E* e : {&l, &r}) { if (d2) *e = substitute(*e, y2, d2); *e = substitute(*e, y1, d1); *e = substitute(*e, y, g); }
             return verified(l, r, true);
         };
+        // ln(e^x−e^C) non da' le soluzioni con C>0: e^C diventa una costante qualsiasi (v1.35.0)
+        {
+            const std::function<E(const E&)> loose = [&](const E& e) -> E {
+                if (e->op == Op::Pow && isConst(e->args[0], "e") && e->args[1]->op == Op::Var && e->args[1]->text == "C_1") return var("C_1");
+                if (e->args.empty()) return e;
+                std::vector<E> a;
+                for (const E& c : e->args) a.push_back(loose(c));
+                if (e->op == Op::Mul && a.size() == 2 && isNum(a[0], -1) && a[1]->op == Op::Var && a[1]->text == "C_1") return a[1];
+                return std::make_shared<Expr>(e->op, e->text, std::move(a));
+            };
+            const std::function<bool(const E&)> outside = [&](const E& e) { return e->op == Op::Pow && isConst(e->args[0], "e") && e->args[1]->op == Op::Var ? false : (e->op == Op::Var && e->text == "C_1") || std::any_of(e->args.begin(), e->args.end(), outside); };
+            const E wide = outside(s) ? s : loose(s);
+            if (!same(wide, s) && residual(wide)) s = wide;
+        }
         if (constants.size() != static_cast<std::size_t>(order) || !residual(s)) continue;
         if (initial.empty()) { out.push_back(s); continue; }
         // condizioni iniziali: un sistema nelle costanti
