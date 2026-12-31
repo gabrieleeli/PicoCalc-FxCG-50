@@ -12,6 +12,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -160,6 +161,48 @@ void solverTimeOut() {
     CHECK_NEAR(eq::solveFor("x^2=2", 'X', 0, 10, ctx).value, std::sqrt(2.0), 1e-12);
     CHECK_NEAR(eq::solveFor("integral(x^2,0,a)=9", 'A', 0, 10, ctx).value, 3.0, 1e-9);
 }
+
+// ---------------------------------------------------------------- R-18: posizione di un errore nel secondo membro
+void errorPosition() {
+    auto position = [](const char* e) {
+        try { (void)eq::solverVariables(e); } catch (const SyntaxError& x) { return x.where.position; }
+        return -1;
+    };
+    CHECK(position("x^2=3+)") == 6 && position("x^2=3+5)") == 7);      // prima 2 e 3
+    CHECK(position("x)=3") == 1);
+}
+#if FXAI_BOARD_PICO_PLUS_2W
+// ---------------------------------------------------------------- R-17: strisce scritte dalle versioni vecchie
+struct Raw {
+    Bytes b;
+    Raw& u8(std::uint8_t v) { b.push_back(v); return *this; }
+    Raw& u16(std::uint16_t v) { return u8(static_cast<std::uint8_t>(v)).u8(static_cast<std::uint8_t>(v >> 8)); }
+    Raw& u32(std::uint32_t v) { return u16(static_cast<std::uint16_t>(v)).u16(static_cast<std::uint16_t>(v >> 16)); }
+    Raw& f64(double v) { std::uint8_t x[8]; std::memcpy(x, &v, 8); b.insert(b.end(), x, x + 8); return *this; }
+};
+// Una striscia con la sola parte della modalita': u8 numero, u8 id, u32 lunghezza, u8 id, dati.
+Bytes stripOf(app::AppId id, const Bytes& payload) {
+    const auto which = static_cast<std::uint8_t>(part::ModeBase + static_cast<std::uint8_t>(id));
+    Raw r;
+    r.u8(1).u8(which).u32(static_cast<std::uint32_t>(payload.size() + 1)).u8(which);
+    r.b.insert(r.b.end(), payload.begin(), payload.end());
+    return r.b;
+}
+void oldStrips() {
+    Workspace w;
+    // Conics della v1.17.0: u8 1, modello, A B H K R
+    const Bytes conics = stripOf(app::AppId::ConicGraphs, Raw{}.u8(1).u8(4).f64(1).f64(1).f64(2).f64(-1).f64(3).b);
+    CHECK(decodeParts(w, conics.data(), conics.size()) && w.conic.get('H') == 2 && w.conic.get('K') == -1 && w.conic.get('R') == 3);
+    // Financial della v1.17.0: u8 1, begin, otto numeri, sei numeri di date, flussi
+    Raw f;
+    f.u8(1).u8(1);
+    for (double v : {30.0, 5.0, 1000.0, 7.0, 1.0, 12.0, 4.0, 6.0}) f.f64(v);
+    for (double v : {1.0, 2.0, 2020.0, 3.0, 4.0, 2021.0}) f.f64(v);
+    f.u16(2).f64(-100).f64(60);
+    const Bytes financial = stripOf(app::AppId::Financial, f.b);
+    CHECK(decodeParts(w, financial.data(), financial.size()) && w.financial.smplI == 5 && w.financial.pendingCash.size() == 2);
+}
+#endif
 } // namespace
 
 int main() {
@@ -167,5 +210,9 @@ int main() {
     unreadableRecord();
     breakStopsCalculation();
     solverTimeOut();
+    errorPosition();
+#if FXAI_BOARD_PICO_PLUS_2W
+    oldStrips();
+#endif
     return testutil::finish("fixes_v1360_test");
 }

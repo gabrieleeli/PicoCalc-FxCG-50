@@ -105,6 +105,11 @@ files::Status load(files::FileSystem& fs, const std::string& name, std::vector<s
 // lunghezze, numero di liste e budget della scheda prima di scrivere).
 // Restituisce il numero di liste caricate.
 std::size_t loadLists(Workspace& ws, std::size_t first, const Table& t);
+#if FXAI_SERVICE_STATFULL
+// v1.36.0 (3-18, 3-19), LOAD > LIST: le colonne si scrivono dalla riga `row` (da 0) e le altre celle
+// restano; LOAD > FILE azzera prima tutte le liste.
+std::size_t mergeLists(Workspace& ws, std::size_t first, std::size_t row, const Table& t);
+#endif
 // File -> Mat (vectors == false) o Vct della memoria slot (0..25), con i
 // controlli di storeMatrix / storeVector.
 void loadMatrix(Workspace& ws, bool vectors, std::size_t slot, const Table& t);

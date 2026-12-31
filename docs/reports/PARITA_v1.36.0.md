@@ -23,6 +23,7 @@ righe con «due schede» (errori veri del motore comune).
 | C2-07 | 0^0: Math ERROR | α-15 | diversa: 1 | corretta, due schede |
 | C2-08 | ˣ√y con un indice qualsiasi diverso da 0 | α-15 | diversa: solo interi da 2 a 99 | corretta, due schede |
 | C2-10 | AC ferma d/dx, d²/dx², ∫, Σ, Solve, FMin, FMax | 2-27…2-35 | mancante: calcolatrice bloccata | aggiunta, due schede (R-03) |
+| C2-11 | SolveN: «No Solution» senza soluzioni; «More solutions may exist.» con dieci | 2-28 | diversa: «Can't Solve!»; nessun avviso | corretta (il messaggio sulle due schede) |
 | C2-09 | aritmetica, frazioni, √ e π, Fix, Sci, Norm, Eng, ENG, funzioni, random, Pol, Rec, GCD, LCM, MOD, logica, ▶Simp, SolveN, basi, Mat, Vct, conversioni | 2-1…2-66 | presente | esempi della guida in prova |
 
 **Più larghi della calcolatrice** (restano): sin, cos e tan oltre 9×10⁹ gradi, dove la fx-CG50 dà
@@ -54,3 +55,97 @@ Math ERROR (α-14); Σ e ∫ annidate, che la guida vieta (2-29…2-35).
 | C8-T | comandi TEST in Run-Matrix (OneSampleZTest … TwoWayANOVA): List Ans, Mat Ans, VARS | 6-32, 8-46…8-49 | mancante | aggiunta: OPTN › STAT › TEST, CATALOG |
 | — | StatGraph, 20 tipi, SELECT, 1-VAR, 2-VAR, 12 regressioni, residui, COPY, x̂, ŷ, P( Q( R( t(, test, intervalli | 6-1…6-50 | presente | — |
 | — | DIST | 6-50…6-65 | presente (v1.32.0) | — |
+
+**Uguale ma scritto in altro modo**: con dati X e frequenze in lista, OnData segue la definizione e
+l'esempio di 6-14; il riassunto di 1-38 dice «maggiore di 1/4», in contrasto con 6-14.
+
+## Capitolo 1 — Uso di base
+
+Letto da 1-5 a 1-41. Nessuna voce mancante: parentesi colorate, replay (Line), CLIP, CATALOG con
+categorie, ricerca di otto lettere e ultimi sei comandi, menu MATH, INS come argomento, UNDO, DEL-LINE,
+cronologia che si ricalcola dalla riga cambiata, OPTN, VARS (tutte le voci di STAT, GRAPH, DYNA, TABLE,
+RECURSION, EQUATION, FINANCE, Str), SET UP, cattura dello schermo.
+
+| Voce | Pagina | Stato |
+|---|---|---|
+| codice QR del comando in CATALOG | 1-14 | non applicabile: porta al sito di Casio |
+| cronologia di 30 righe | 1-24 | più larga: 40 sul Raspberry Pi Pico 2 W, 200 sulla Pimoroni Pico Plus 2 W |
+| M/M nel Setup | 1-35 | solo nell'esame NL, come nella guida |
+| batteria scarica, RESTART | 1-40, 1-41 | dipende dalla PicoCalc, vedi HARDWARE.md |
+
+## Capitolo 3 — List
+
+| # | Voce | Pagina | v1.35.0 | v1.36.0 |
+|---|---|---|---|---|
+| C3-01 | più valori insieme in una cella, tra parentesi graffe: `{6,7,8}` | 3-2 | mancante | aggiunta |
+| C3-02 | FORMAT (SHIFT 5) sul colore di un dato o di tutta la lista | 3-6 | diversa: solo dal menu COLOR | aggiunta |
+| C3-03 | `List n[0]` richiama il sottonome | 3-5, 3-14 | mancante: errore di indice | aggiunta |
+| C3-04 | CSV › LOAD: LIST (dalla lista del cursore) o FILE (tutto il file di liste) | 3-19 | mancante: una sola forma | aggiunta |
+| C3-05 | CSV troppo grande: «Invalid Data Size» | 3-20 | diversa: Memory ERROR | corretta |
+| — | List Editor, SORT, List→Mat, Fill, Seq, Min, Max, Mean, Med, Aug, Sum, Prod, Cuml, %, ΔList, operazioni tra liste, file di liste, CSV SAVE·AS | 3-1…3-20 | presente | — |
+| — | numeri complessi nelle celle delle liste 1–26 | 3-2 | **resta diversa**: si accettano solo in Run-Matrix (List Ans e matrici); le liste salvate sono di numeri reali in tutti i record e nei file, e nessuna modalità di Statistics li usa | dichiarata |
+
+## Capitolo 4 — Equation
+
+Letto tutto. SIMUL 2–6, POLY 2–6, SOLVER, forme esatte, Infinitely Many Solutions, No Solution,
+radici ripetute e complesse, REPEAT, COPY: presenti. Nessuna voce mancante.
+
+## Capitolo 5 — Graph, Table, Recursion, Dyna Graph, Conics
+
+I due capitoli hanno due pagine di differenza tra 3.00 e 3.60. Ricontrollati: «Expression in use»,
+«Too Many Functions», linee ausiliarie, «Not Found», X/Y-BASE, colori dei grafici delle liste,
+modalità Dual, G-Solve, Sketch, Zoom, Recursion con WEB, Dyna con SPEED e Locus. Nessuna voce mancante;
+le differenze già dichiarate sono in [GRAPH_PARITY.md](../GRAPH_PARITY.md).
+
+## Capitolo 7 — Financial
+
+Le formule di TVM, Compound, Cash Flow, Amortization, Conversion, Cost/Sell/Margin, Days, Depreciation
+e Bonds sono state confrontate una per una con la 3.60: uguali. Nessuna modifica.
+
+## Capitolo 8 — Program
+
+La modalità interpreta C, C++, C# e Java invece del Basic Casio: scelta del proprietario (v1.21.0). Il
+gestore dei file (NEW, EDIT, DELETE, DEL-ALL, SEARCH, RENAME, password) segue 8-1…8-11. I comandi
+del capitolo che valgono anche in Run-Matrix ci sono, compresi quelli TEST (C8-T).
+
+## Capitoli 9, 11, 12, 13, 15 — Spreadsheet, Memory, System, Data Communication, Picture Plot
+
+Confrontate le parole dei capitoli nelle due guide: nessuna voce nuova rispetto alla 3.00, già analizzata
+nelle versioni 1.29.0, 1.31.0, 1.17.0 e 1.24.0.
+
+## Capitolo 10 — eActivity
+
+Riletto da 10-1 a 10-23: le barre dei tasti, i tipi di riga, MARKER e CHAR, i memo, le immagini con
+bordo, le 24 strisce, SHIFT ' e SHIFT , corrispondono. Nessuna voce mancante.
+
+| Voce | Pagina | Stato |
+|---|---|---|
+| file fino a circa 29 000 byte | 10-23 | più larga: 256 KB (24 KB sul Raspberry Pi Pico 2 W) |
+| immagini 384 × 216 e 384 × 192 | 10-14 | dipende dallo schermo: 320 punti di larghezza |
+| strisce E-CON4 | 10-17 | non applicabile: E-CON4 richiede l'hardware Casio |
+
+## Capitolo 14 — Geometry
+
+| # | Voce | Pagina | v1.35.0 | v1.36.0 |
+|---|---|---|---|---|
+| C14-01 | la prima lunghezza scritta (segmento, vettore, lato, circonferenza, arco) ridimensiona tutta la costruzione e la vista | 14-46 | diversa: si muoveva solo un vertice e la figura si schiacciava | corretta; non quando c'è un'equazione scritta (funzione, retta, circonferenza, conica), che non può cambiare |
+| C14-02 | `**` davanti all'area di una figura con i lati che si tagliano | 14-45 | mancante: un numero senza avviso | aggiunta |
+| C14-03 | Area Calc: si sceglie la figura con ◀ ▶, si scrive un calcolo con le aree, il risultato ha i nomi delle figure | 14-53, 14-54 | diversa: solo la somma delle figure già scelte | aggiunta; con le figure già scelte resta la somma |
+| — | Draw, Draw Spec, Construct, Transform, misure, blocchi, Expression, Number Format, animazioni, tracce, tabella, Store Picture | 14-1…14-66 | presente (v1.19.0) | — |
+
+Prima di questa versione il capitolo 14 era stato letto solo da un riassunto: ora la fonte è il PDF.
+
+## Capitolo 16 — 3D Graph; capitolo 18 — Distribution
+
+Già fatti con la 3.60 (v1.14.0 e v1.32.0).
+
+## Capitolo 17 — Python
+
+Riletto da 17-1 a 17-32 (la v1.22.0 aveva letto la 3.50): elenco dei file, editor, COMMAND, CATALOG con le
+stesse categorie, SHELL con «SHELL Initialized», `input` con il testo troncato, casioplot, ricerca. Nessuna
+voce mancante.
+
+## Appendici
+
+Tabella degli errori (α), intervalli dei calcoli (α-13…α-16) e modalità d'esame (β): lette per
+correggere C2-06…C2-08 e per il punto 3 della revisione.

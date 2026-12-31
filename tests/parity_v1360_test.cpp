@@ -4,6 +4,7 @@
 #include "app_rig.hpp"
 #include "dist_core.hpp"
 #include "expression.hpp"
+#include "geometry.hpp"
 #include "run_matrix.hpp"
 #include "stat_engine.hpp"
 #include "test_util.hpp"
@@ -308,6 +309,15 @@ void runMatrix(Rig& r) {
     Workspace& ws = r.ws();
     ws.history.clear();
     ws.settings = Settings{};
+    // 2-28: SolveN senza soluzioni e con piu' di dieci
+    {
+        const RunOutcome ten = runCalculation(ws, "solve_n(sin(x),x,0,3600)"), two = runCalculation(ws, "solve_n(x^2-5x-6)");
+        T("C2-11 SolveN: dieci soluzioni, forse altre", ten.moreSolutions && !two.moreSolutions);
+        std::string message;
+        try { (void)runCalculation(ws, "solve_n(x^2+1)"); } catch (const std::exception& e) { message = e.what(); }
+        T("C2-11 SolveN: No Solution", message.rfind("No Solution", 0) == 0);
+        ws.history.clear();
+    }
     ws.settings.angle = AngleMode::Degrees;
     ws.apply();
     auto shown = [&](const std::string& e) -> std::string {
@@ -363,6 +373,156 @@ void runMatrix(Rig& r) {
     for (const auto& s : same) is("C2-09 esempi", s.e, s.want);
     ws.history.clear();
 }
+
+// ================================================================ capitolo 3: liste
+void lists(Rig& r) {
+    Workspace& ws = r.ws();
+    files::RamFileSystem card(1u << 20);
+    board::host::setFileSystem(&card);
+    for (auto& l : ws.lists) l.clear();
+    StatisticsApp* st = openStat(r);
+    // 3-2: {6,7,8} in una cella
+    r.type("{6,7,8}"); r.key(pk::Enter);
+    T("C3-01 pi\xC3\xB9 valori insieme", !r.error() && ws.lists[0] == std::vector<double>({6, 7, 8}) && st->cursorRow() == 3);
+    // 3-5: FORMAT di un dato e di una lista
+    r.key(pk::Home); r.key(pk::Down);
+    r.key(pk::F7); r.type("5"); r.key(pk::Down); r.key(pk::Enter);             // Red
+    T("C3-02 colore di un dato", ws.listDataColor(ws.settings.listFile, 0, 1) == 1 && ws.listDataColor(ws.settings.listFile, 0, 0) != 1);
+    r.key(pk::Up); r.key(pk::Up); r.key(pk::Up);
+    r.key(pk::F7); r.type("5"); r.key(pk::Down); r.key(pk::Down); r.key(pk::Down); r.key(pk::Enter);   // Green
+    T("C3-02 colore della lista", ws.listDataColor(ws.settings.listFile, 0, 0) == 3 && ws.listDataColor(ws.settings.listFile, 0, 1) == 3);
+    // 3-5: List n[0] = sottonome
+    ws.setListName(0, "YEAR");
+    runCalculation(ws, "List 1[0]");
+    T("C3-03 List 1[0]", ws.history.back().text == "YEAR");
+    // 3-18, 3-19: CSV LOAD LIST dalla cella, FILE al posto di tutto; esempio di 3-19
+    const std::string text = "20,20,20\r\n30,30,30\r\n40,40,40\r\n";
+    std::string big; for (int i = 0; i < 1000; ++i) big += "1\n";
+    (void)card.makeDirs("PICOCALC/CSV");
+    (void)files::writeAtomic(card, "PICOCALC/CSV/A.csv", reinterpret_cast<const std::uint8_t*>(text.data()), text.size());
+    (void)files::writeAtomic(card, "PICOCALC/CSV/B.csv", reinterpret_cast<const std::uint8_t*>(big.data()), big.size());
+    for (int i = 0; i < 5; ++i) ws.lists[static_cast<std::size_t>(i)] = {1, 2, 3, 4};
+    st = openStat(r);
+    r.key(pk::Right);
+    r.key(pk::F6); r.key(pk::F6); r.key(pk::F5); r.key(pk::F1); r.key(pk::F1); r.key(pk::Enter);
+    const std::vector<double> kept = {1, 2, 3, 4}, merged = {20, 30, 40, 4};
+    T("C3-04 LOAD LIST", !r.error() && ws.lists[0] == kept && ws.lists[1] == merged && ws.lists[3] == merged && ws.lists[4] == kept);
+    r.key(pk::F2); r.key(pk::Enter);                                           // la barra resta su LIST e FILE
+    T("C3-04 LOAD FILE", !r.error() && ws.lists[0] == std::vector<double>({20, 30, 40}) && ws.lists[2].size() == 3 && ws.lists[3].empty() && ws.lists[4].empty());
+    r.key(pk::F2); r.key(pk::Down); r.key(pk::Enter);
+    T("C3-05 Invalid Data Size", r.error() && r.errorTitle() == "Invalid Data Size" && ws.lists[0].size() == 3);
+    r.closeError();
+    for (auto& l : ws.lists) l.clear();
+    ws.listDataColors.clear();
+    board::host::setFileSystem(nullptr);
+}
+// ---- capitolo 14: Geometry (14-45, 14-46, 14-53, 14-54)
+void geometry(Rig& r) {
+    r.home();
+    geo::State& s = r.ws().geometry;
+    s = geo::State{};
+    r.type("h");
+    GeometryApp* g = r.active<GeometryApp>();
+    T("C14 Geometry aperto", g != nullptr);
+    if (!g) return;
+    auto value = [&](geo::MType t, std::vector<geo::Id> ops) { return geo::measure(s, geo::MSpec{t, std::move(ops)}).v[0]; };
+    auto screenOf = [&](geo::Id p) {
+        double x, y;
+        const geo::Object* o = geo::find(s, p);
+        geo::toScreen(s.view, 320, 200, o->g.a[0], o->g.a[1], x, y);
+        return std::pair<double, double>{x, y};
+    };
+    // 14-46: la base di un triangolo portata a 120; gli altri lati e la vista cambiano nella stessa misura
+    const geo::Id a = geo::addPoint(s, -2, -1), b = geo::addPoint(s, 2, -1), c = geo::addPoint(s, 0, 2);
+    const geo::Id tri = geo::addPolygon(s, {a, b, c}, true);
+    const geo::Id far = geo::addPoint(s, 3, 3);
+    const geo::Id ab = s.objects[3].id, bc = s.objects[4].id;            // i lati nascono dopo i vertici
+    const geo::Id on = geo::addPointOn(s, ab, 1, -1);
+    const double bc0 = value(geo::MType::Distance, {bc}), area0 = value(geo::MType::Area, {tri});
+    const auto far0 = screenOf(far);
+    auto writeLength = [&](double x, double y, const char* text) {       // seleziona il lato, EXIT, valore, EXE
+        for (int i = 0; i < 400 && std::abs(g->pointerX() - x) > 1e-9; ++i) { const double before = g->pointerX(); r.key(before < x ? pk::Right : pk::Left); if ((before < x) != (g->pointerX() < x)) break; }
+        for (int i = 0; i < 400 && std::abs(g->pointerY() - y) > 1e-9; ++i) { const double before = g->pointerY(); r.key(before < y ? pk::Up : pk::Down); if ((before < y) != (g->pointerY() < y)) break; }
+        r.key(pk::Enter);
+        r.key(pk::Esc);
+        r.enter(text);
+        r.settle();
+        r.key(pk::Esc);
+        r.key(pk::Esc);
+        r.key(pk::Break);
+    };
+    writeLength(-1, -1, "120");
+    T("C14-01 la base vale 120", near(value(geo::MType::Distance, {ab}), 120));
+    T("C14-01 gli altri lati e l'area cambiano nella stessa scala", near(value(geo::MType::Distance, {bc}), 30 * bc0) && near(value(geo::MType::Area, {tri}), 900 * area0));
+    T("C14-01 anche gli altri oggetti", near(geo::find(s, far)->g.a[0], 90) && near(geo::find(s, far)->g.a[1], 90) && near(geo::find(s, on)->g.a[0], 30));
+    const auto far1 = screenOf(far);
+    T("C14-01 sullo schermo non si vede la differenza", std::abs(far1.first - far0.first) < 0.01 && std::abs(far1.second - far0.second) < 0.01);
+    // la seconda misura non ridimensiona piu': cambia solo il lato
+    writeLength(30, 45, "130");
+    T("C14-01 la seconda misura non ridimensiona", near(value(geo::MType::Distance, {ab}), 120, 1e-6) && near(geo::find(s, far)->g.a[0], 90));
+    // una funzione scritta non si puo' ridimensionare: si muove solo il segmento
+    {
+        geo::State t;
+        const geo::Id p = geo::addPoint(t, 0, 0), q = geo::addPoint(t, 1, 0);
+        const geo::Id seg = geo::addLine(t, geo::Kind::Segment, p, q);
+        geo::State u = t;
+        T("C14-01 fattore", geo::resizeFirst(t, geo::MSpec{geo::MType::Distance, {seg}}, 7) == 7 && geo::find(t, q)->g.a[0] == 7);
+        geo::addFunction(u, "x^2");
+        T("C14-01 con una funzione no", geo::resizeFirst(u, geo::MSpec{geo::MType::Distance, {seg}}, 7) == 1 && geo::find(u, q)->g.a[0] == 1);
+        // un punto su una bisettrice (direzione unitaria): resta al posto giusto
+        geo::State w;
+        const geo::Id o = geo::addPoint(w, 0, 0), e = geo::addPoint(w, 4, 0), f = geo::addPoint(w, 0, 3);
+        const geo::Id oe = geo::addLine(w, geo::Kind::Segment, o, e), of = geo::addLine(w, geo::Kind::Segment, o, f);
+        const auto bis = geo::construct(w, geo::Construct::AngleBisector, {oe, of});
+        const geo::Id m = geo::addPointOn(w, bis.at(0), 1.5, 1.5);
+        geo::resizeFirst(w, geo::MSpec{geo::MType::Distance, {oe}}, 40);
+        T("C14-01 punto su una bisettrice", near(geo::find(w, m)->g.a[0], 15) && near(geo::find(w, m)->g.a[1], 15));
+    }
+    // 14-45: ** davanti all'area di una figura intrecciata
+    {
+        geo::State t;
+        const geo::Id p = geo::addPoint(t, 0, 0), q = geo::addPoint(t, 2, 2), u = geo::addPoint(t, 2, 0), v = geo::addPoint(t, 0, 2);
+        const geo::Id cross = geo::addPolygon(t, {p, q, u, v}, true), plain = geo::addPolygon(t, {p, u, q, v}, true);
+        T("C14-02 ** sull'area intrecciata", geo::measureValueText(t, geo::MSpec{geo::MType::Area, {cross}}, 2).rfind("**", 0) == 0);
+        T("C14-02 un quadrato non intrecciato no", geo::measureValueText(t, geo::MSpec{geo::MType::Area, {plain}}, 2) == "4");
+    }
+    // 14-53: somma delle aree di due triangoli colorati
+    r.home();
+    s = geo::State{};
+    const geo::Id t1 = geo::addPolygon(s, {geo::addPoint(s, -3, 0), geo::addPoint(s, -1, 0), geo::addPoint(s, -2, 2)}, true);
+    const geo::Id t2 = geo::addPolygon(s, {geo::addPoint(s, 1, 0), geo::addPoint(s, 3, 0), geo::addPoint(s, 2, 3)}, true);
+    r.type("h");
+    g = r.active<GeometryApp>();
+    auto areaCalc = [&] { r.key(pk::F2); r.key(pk::Right); r.type("8"); };
+    areaCalc();
+    T("C14-03 senza Area Color: errore", r.error());
+    r.closeError();
+    geo::find(s, t1)->style.area = 1;
+    geo::find(s, t2)->style.area = 2;
+    areaCalc();
+    T("C14-03 si sceglie la figura", g->screenName() == "area-pick" && g->selection() == std::vector<geo::Id>{t1});
+    r.key(pk::Right);
+    T("C14-03 freccia: l'altra figura", g->selection() == std::vector<geo::Id>{t2});
+    r.key(pk::Right);
+    r.key(pk::Enter);                                   // @1 nel calcolo
+    T("C14-03 EXE: la figura entra nel calcolo", g->screenName() == "form");
+    r.type("+");
+    r.key(pk::Up);                                       // di nuovo alle figure
+    T("C14-03 freccia su: di nuovo alle figure", g->screenName() == "area-pick");
+    r.key(pk::Right);
+    r.key(pk::Enter);
+    r.key(pk::Enter);
+    const geo::Object& last = s.objects.back();
+    T("C14-03 calcolo posato", !r.error() && g->screenName() == "main" && last.kind == geo::Kind::Expression && last.text == "@1+@2");
+    T("C14-03 nomi delle figure e risultato", geo::measureText(s, last) == "\xCE\x94" "ABC+\xCE\x94" "DEF=5");
+    T("C14-03 le due aree sono sulle figure", geo::measureText(s, s.objects[s.objects.size() - 3]) == "Area=2" && geo::measureText(s, s.objects[s.objects.size() - 2]) == "Area=3");
+    const std::size_t count = s.objects.size();
+    areaCalc();
+    r.key(pk::Enter);
+    r.key(pk::Esc);
+    T("C14-03 EXIT annulla", s.objects.size() == count && g->screenName() == "main");
+    r.home();
+}
 } // namespace
 
 int main() {
@@ -372,5 +532,7 @@ int main() {
     statistics(r);
     testCommands(r);
     runMatrix(r);
+    lists(r);
+    geometry(r);
     return testutil::finish("parity_v1360_test");
 }

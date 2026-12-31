@@ -627,6 +627,9 @@ void RunMatrixApp::evaluate(Context& ctx) {
     resultScroll_ = 0;
     ctx.markDirty();
     if (!out.storedIn.empty()) ctx.toast("Memorizzato in " + out.storedIn);
+#if FXAI_BOARD_PICO_PLUS_2W
+    if (out.moreSolutions) ctx.toast("More solutions may exist.");     // v1.36.0: guida 3.60, 2-28
+#endif
     // Comando grafico (Plot, F-Line, Graph Y=...): GRAPH mostra il disegno, EXIT torna qui.
 #if FXAI_MODE_DYNAGRAPH
     // v1.26.0: DrawDyna apre il disegno di Dyna (EXIT torna qui); D SelOn, LocusOn... mostrano "Done".

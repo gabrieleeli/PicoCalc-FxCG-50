@@ -484,6 +484,17 @@ double area(const std::vector<V2>& v) {
     for (std::size_t i = 0; i < v.size(); ++i) a += cross(v[i], v[(i + 1) % v.size()]);
     return std::abs(a) / 2;
 }
+// v1.36.0 (guida 3.60, 14-45): lati non vicini che si tagliano; l'area di Gauss puo' non essere quella vera.
+bool selfCrossing(const std::vector<V2>& v) {
+    const std::size_t n = v.size();
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = i + 2; j < n; ++j) {
+            if (i == 0 && j == n - 1) continue;                    // lati vicini
+            const V2 a = v[i], b = v[i + 1], c = v[j], d = v[(j + 1) % n];
+            if (cross(b - a, c - a) * cross(b - a, d - a) < 0 && cross(d - c, a - c) * cross(d - c, b - c) < 0) return true;
+        }
+    return false;
+}
 double perimeter(const std::vector<V2>& v) {
     double p = 0;
     for (std::size_t i = 0; i < v.size(); ++i) p += norm(v[(i + 1) % v.size()] - v[i]);
@@ -1130,6 +1141,17 @@ std::string formatNumber(double v, std::uint8_t fmt) {
     std::snprintf(b, sizeof b, "%.10G", v);
     return b;
 }
+namespace {
+bool crossedArea(const State& s, const MSpec& m) {
+    if (m.type != MType::Area || m.ops.empty()) return false;
+    std::vector<V2> pts;
+    if (m.ops.size() == 1) {
+        const Object* x = o(s, m.ops[0]);
+        return x && x->kind == Kind::Polygon && polyVertices(s, *x, pts) && selfCrossing(pts);
+    }
+    return k(s, m.ops[0]) != Kind::Point && loop(s, m.ops, pts) && selfCrossing(pts);
+}
+} // namespace
 std::string measureValueText(const State& s, const MSpec& m, std::uint8_t fmt) {
     const Measurement r = measure(s, m);
     if (!r.ok) return "Undefined";
@@ -1139,14 +1161,36 @@ std::string measureValueText(const State& s, const MSpec& m, std::uint8_t fmt) {
     if (r.count == 2) return "(" + formatNumber(r.v[0], fmt) + ", " + formatNumber(r.v[1], fmt) + ")";
     std::string t = formatNumber(r.v[0], fmt);
     if (isAngle(m.type) && s.options.angle == 0) t += "\xC2\xB0";
+    if (crossedArea(s, m)) t = "**" + t;                           // v1.36.0 (14-45)
     return t;
 }
+namespace {
+// v1.36.0 (14-54): un'espressione di sole aree mostra i nomi delle figure, "ΔABC+ΔDEF=8".
+std::string areaNames(const State& s, const Object& p) {
+    std::string out;
+    for (std::size_t i = 0; i < p.text.size();) {
+        if (p.text[i] != '@') { out += p.text[i++]; continue; }
+        std::size_t j = i + 1;
+        unsigned n = 0;
+        while (j < p.text.size() && std::isdigit(static_cast<unsigned char>(p.text[j])) && n < 100000) n = n * 10 + static_cast<unsigned>(p.text[j++] - '0');
+        const Object* ref = nullptr;
+        for (Id id : p.parents) if (const Object* q = o(s, id)) if (q->kind == Kind::Measure && q->seq == n) ref = q;
+        if (!ref || static_cast<MType>(ref->flag) != MType::Area || ref->parents.size() != 1) return p.text;
+        const std::string name = shortName(s, ref->parents[0]);
+        if (name.empty()) return p.text;
+        const Object* fig = o(s, ref->parents[0]);
+        out += (fig && fig->kind == Kind::Polygon && fig->parents.size() == 3 ? "\xCE\x94" : "") + name;
+        i = j;
+    }
+    return out;
+}
+} // namespace
 std::string measureText(const State& s, const Object& p) {
     if (p.kind == Kind::Text) return p.text;
     const std::uint8_t fmt = p.fmt == 0xFF ? s.options.numFormat : p.fmt;
     if (p.kind == Kind::Expression) {
         const Measurement r = measure(s, MSpec{MType::Expression, {p.id}});
-        return p.text + "=" + (r.ok ? formatNumber(r.v[0], fmt) : std::string("Undefined"));
+        return areaNames(s, p) + "=" + (r.ok ? formatNumber(r.v[0], fmt) : std::string("Undefined"));
     }
     if (p.kind != Kind::Measure) return p.label;
     const MType t = static_cast<MType>(p.flag);
@@ -1283,6 +1327,42 @@ Lock prepareValue(const State& s, const MSpec& m, double v0, double v1) {
     if ((m.type == MType::SemiAxisA || m.type == MType::SemiAxisB || m.type == MType::ConicParam) && !(l.v[0] > 0)) fail("Math ERROR: valore non positivo");
     if (s.locks.size() >= MaxLocks && !isLocked(s, m)) fail("Memory ERROR: oltre 64 blocchi");
     return l;
+}
+double resizeFirst(State& s, const MSpec& m, double value) {
+    if ((m.type != MType::Distance && m.type != MType::Circumference) || m.ops.size() != 1) return 1;
+    for (const Lock& l : s.locks)
+        switch (l.m.type) {
+        case MType::Slope: case MType::Direction: case MType::Angle: case MType::Supplementary:
+        case MType::Incidence: case MType::Tangency: case MType::Congruence: break;       // non dipendono dalla scala
+        default: return 1;
+        }
+    for (const Object& x : s.objects)
+        if (x.kind == Kind::Function || x.def == Def::LineEq || x.def == Def::CircleEq || x.def == Def::ConicEq || x.def == Def::PencilParallel || x.def == Def::PencilCircle) return 1;
+    const Measurement now = measure(s, m);
+    if (!now.ok || now.count != 1 || !(now.v[0] > 0) || !(value > 0)) return 1;
+    const double f = value / now.v[0], scale = s.view.scale / f;
+    if (!std::isfinite(f) || std::abs(f - 1) < 1e-12 || !(scale >= MinScale && scale <= MaxScale)) return 1;
+    std::vector<std::pair<Id, V2>> on;                               // punti legati: dove devono finire
+    for (const Object& x : s.objects) if (x.def == Def::On && x.g.ok) on.emplace_back(x.id, f * pointOf(x.g));
+    for (Object& x : s.objects) {
+        // coordinate e lunghezze: gli altri parametri (angoli, rapporti, pendenze) non cambiano
+        const bool position = x.kind == Kind::Text || x.kind == Kind::Measure || x.kind == Kind::Expression;
+        if (position || x.def == Def::Free || x.def == Def::Translate || x.def == Def::RectVertex || x.def == Def::IsoApex)
+            for (double& w : x.vars) w *= f;
+    }
+    s.view.cx *= f;
+    s.view.cy *= f;
+    s.view.scale = scale;
+    recompute(s);
+    // il parametro di una retta con la direzione unitaria (bisettrice, tangente...) e' una lunghezza
+    for (const auto& [id, p] : on) {
+        Object* x = find(s, id);
+        double t, px, py;
+        if (!x || (x->g.ok && norm(pointOf(x->g) - p) * s.view.scale < 1e-9) || !project(s, x->parents[0], p.x, p.y, t, px, py)) continue;
+        x->vars[0] = t;
+        recompute(s, {id});
+    }
+    return f;
 }
 Lock prepareLock(const State& s, const MSpec& m) {
     checkSpec(s, m);

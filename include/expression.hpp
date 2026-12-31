@@ -140,6 +140,7 @@ public:
 // Facts about one evaluation that the caller may want to show.
 struct EvalInfo {
     bool numerical{};      // an iterative numerical method (integral, d/dx, SOLVE) produced the value
+    bool moreSolutions{};  // v1.36.0: SolveN si e' fermato alla decima soluzione (guida 3.60, 2-28)
     ErrorLocation error;   // sotto-espressione in valutazione quando e' stato lanciato un errore
 };
 

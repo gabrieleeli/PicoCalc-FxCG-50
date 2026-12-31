@@ -9,6 +9,13 @@
 #include <cstdio>
 #include <cstdlib>
 
+// Un file troppo grande: «Invalid Data Size» (2-48, 3-19; v1.36.0). Il Pico 2 W tiene il messaggio di prima.
+#if FXAI_BOARD_PICO_PLUS_2W
+#define FXAI_CSV_SIZE "Invalid Data Size: "
+#else
+#define FXAI_CSV_SIZE "Dimension ERROR: "
+#endif
+
 namespace fx::csv {
 namespace {
 [[noreturn]] void formatError(const std::string& what) { throw MathError("Format ERROR: " + what); }
@@ -122,10 +129,10 @@ void DecodeTask::startFields() {
     table_.cols = cols_;
     if (table_.rows == 0) formatError("file vuoto");
     if (table_.rows > maxRows_ || table_.cols > maxCols_)
-        throw DimensionError("Dimension ERROR: il file ha " + std::to_string(table_.rows) + " righe e " + std::to_string(table_.cols) +
+        throw DimensionError(FXAI_CSV_SIZE "il file ha " + std::to_string(table_.rows) + " righe e " + std::to_string(table_.cols) +
                              " colonne (massimo " + std::to_string(maxRows_) + " x " + std::to_string(maxCols_) + ")");
     if (table_.rows * table_.cols > maxCells_)
-        throw DimensionError("Dimension ERROR: il file ha " + std::to_string(table_.rows * table_.cols) + " celle (massimo " + std::to_string(maxCells_) + ")");
+        throw DimensionError(FXAI_CSV_SIZE "il file ha " + std::to_string(table_.rows * table_.cols) + " celle (massimo " + std::to_string(maxCells_) + ")");
     table_.cells.assign(table_.rows * table_.cols, 0.0);
     table_.present.assign(table_.rows * table_.cols, 0);
     at_ = 0;
@@ -222,10 +229,10 @@ Table decode(const std::uint8_t* data, std::size_t size, const Format& f, std::s
     t.cols = cols;
     if (t.rows == 0) formatError("file vuoto");
     if (t.rows > maxRows || t.cols > maxCols)
-        throw DimensionError("Dimension ERROR: il file ha " + std::to_string(t.rows) + " righe e " + std::to_string(t.cols) +
+        throw DimensionError(FXAI_CSV_SIZE "il file ha " + std::to_string(t.rows) + " righe e " + std::to_string(t.cols) +
                              " colonne (massimo " + std::to_string(maxRows) + " x " + std::to_string(maxCols) + ")");
     if (t.rows * t.cols > maxCells)
-        throw DimensionError("Dimension ERROR: il file ha " + std::to_string(t.rows * t.cols) + " celle (massimo " + std::to_string(maxCells) + ")");
+        throw DimensionError(FXAI_CSV_SIZE "il file ha " + std::to_string(t.rows * t.cols) + " celle (massimo " + std::to_string(maxCells) + ")");
     // 2) Campi.
     t.cells.assign(t.rows * t.cols, 0.0);
     t.present.assign(t.rows * t.cols, 0);
@@ -297,6 +304,30 @@ std::size_t loadLists(Workspace& ws, std::size_t first, const Table& t) {
     for (std::size_t c = 0; c < t.cols; ++c) ws.lists[first + c].swap(columns[c]);
     return t.cols;
 }
+#if FXAI_SERVICE_STATFULL
+std::size_t mergeLists(Workspace& ws, std::size_t first, std::size_t row, const Table& t) {
+    if (first >= Workspace::ListCount) throw MathError("Argument ERROR: List da 1 a 26");
+    if (first + t.cols > Workspace::ListCount || row + t.rows > Workspace::MaxListLength)
+        throw DimensionError("Invalid Data Size: " + std::to_string(t.rows) + " righe e " + std::to_string(t.cols) + " colonne non entrano da qui");
+    std::vector<std::vector<double>> columns;
+    std::size_t total = ws.listElements();
+    for (std::size_t c = 0; c < t.cols; ++c) {
+        const std::vector<double>& old = ws.lists[first + c];
+        std::size_t length = 0;
+        while (length < t.rows && t.has(length, c)) ++length;
+        for (std::size_t r = length; r < t.rows; ++r) if (t.has(r, c)) formatError("cella vuota dentro la colonna " + std::to_string(c + 1));
+        const std::size_t size = std::max(old.size(), length ? row + length : 0);
+        total = total - old.size() + size;
+        if (total > Workspace::MaxListElements) throw MathError("Memory ERROR: memoria delle liste piena (massimo " + std::to_string(Workspace::MaxListElements) + " elementi)");
+        std::vector<double> next = old;
+        next.resize(size, 0.0);
+        for (std::size_t r = 0; r < length; ++r) next[row + r] = t.at(r, c);
+        columns.push_back(std::move(next));
+    }
+    for (std::size_t c = 0; c < t.cols; ++c) ws.lists[first + c].swap(columns[c]);
+    return t.cols;
+}
+#endif
 void loadMatrix(Workspace& ws, bool vectors, std::size_t slot, const Table& t) {
     for (std::size_t i = 0; i < t.present.size(); ++i)
         if (!t.present[i]) formatError("una matrice non ha celle vuote (riga " + std::to_string(i / t.cols + 1) + ")");

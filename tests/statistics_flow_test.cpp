@@ -187,7 +187,7 @@ int main() {
         pageKey(r, st, 2, pk::F5); r.key(pk::F2); r.enter("V118");
         T("E13 CSV SAVE·AS", !r.error());
         clearLists(ws);
-        pageKey(r, st, 2, pk::F5); r.key(pk::F1); r.key(pk::Enter);
+        pageKey(r, st, 2, pk::F5); r.key(pk::F1); r.key(pk::F1); r.key(pk::Enter);   // v1.36.0: LOAD > LIST (guida 3.60, 3-18)
         T("E13 CSV LOAD", !r.error() && ws.lists[0] == std::vector<double>({1, 2}) && ws.lists[1] == std::vector<double>({3}));
         r.key(pk::Esc);
         r.home();

@@ -337,7 +337,10 @@ int main() {
         runCalculation(w, "[[1,2,3]]\xE2\x86\x92Vct C");
         runCalculation(w, "{1,2}\xE2\x86\x92List 3");
         runCalculation(w, "List 3+1");
-        CHECK_THROWS_AS(runCalculation(w, "[[1+i]]"), NonRealError);            // Real: errore, nessuna riga
+        // Real: un argomento reale con risultato non reale e' un errore, nessuna riga. v1.36.0: con
+        // `i` nell'espressione il conto e' complesso anche in Real (guida 3.60, 2-35)
+        CHECK_THROWS_AS(runCalculation(w, "[[ln(-2)]]"), NonRealError);
+        { Workspace real; runCalculation(real, "[[1+i]]"); CHECK(real.matrices.matAns.complex() && real.matrices.matAns.at(0) == Complex(1, 1)); }
         w.settings.complex = ComplexMode::Rectangular;
         runCalculation(w, "[[1+i,2]]\xE2\x86\x92Mat B");
         runCalculation(w, "Identity(8)");

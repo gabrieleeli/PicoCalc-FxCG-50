@@ -252,6 +252,7 @@ std::string toolPrompt(const View& v) {
     case Tool::Vector: return "Select Vector";
     case Tool::Center: return v.ttype == geo::TType::Rotation ? "Sel Rotation Center" : v.ttype == geo::TType::Dilation ? "Sel Dilation Center" : "Select Center Point";
     case Tool::ZoomBox: return v.corner ? "Zoom Box: secondo angolo" : "Zoom Box: primo angolo";
+    case Tool::AreaPick: return "Area Calc: \xE2\x97\x80 \xE2\x96\xB6 figura, EXE la aggiunge";
     case Tool::Pan: return "PAN: frecce, EXIT finisce";
     case Tool::Scroll: return "SCROLL: frecce, EXIT finisce";
     case Tool::Move: return "MOVE: frecce, EXE posa, AC annulla";

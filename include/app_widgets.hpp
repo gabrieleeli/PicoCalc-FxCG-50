@@ -54,6 +54,7 @@ public:
     std::vector<FormField> fields;
     int selected{0};
     bool editing() const noexcept { return editing_; }
+    const std::string& editText() const noexcept { return editor_.text(); }   // v1.36.0: il testo che si sta scrivendo
     // Up/Down select, Left/Right change choices, characters or EXE start editing,
     // EXE confirms (numbers are validated by evaluation). Returns true if consumed.
     bool key(Context& ctx, const KeyEvent& ev);

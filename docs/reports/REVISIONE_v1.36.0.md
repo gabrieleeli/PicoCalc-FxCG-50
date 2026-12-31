@@ -30,12 +30,41 @@ Build di riferimento nel worktree `/home/user/ref135` (`4602f73`, Pico SDK 2.2.0
 | R-03 | alta | `src/expression.cpp`, `src/firmware.cpp`, `board_pico.cpp` | Run-Matrix: `Σ(Σ(x,x,1,99999),y,1,99999)`, EXE: la calcolatrice non risponde più, nemmeno ad AC | nessuna domanda di arresto nel motore; la guida (2-28, 2-34, 2-35) dice che AC ferma il calcolo | il motore chiede di AC ogni 32 valutazioni di Σ, Π, ∫, d/dx, Solve, SolveN, FMin, FMax, Seq e del SOLVER; «Break» | `fixes_v1360_test` | corretto, sulle due schede; prontezza da misurare sulla scheda |
 | R-04 (A6) | media | `src/equation.cpp` | SOLVER con `SolveN(…)`, `FMin(…)` o `FMax(…)` nell'equazione: Time Out dopo decine di secondi sul PC | ogni prova ne contava una, ma ne costa migliaia | contano per 100; e AC ferma (R-03) | `fixes_v1360_test` | corretto |
 | R-05 | bassa | `src/apps/run_matrix_app.cpp` | cronologia piena (200 righe): ogni tasto costa 10 volte tanto; è il caso lento di `fuzz_eactivity` | a ogni tasto si rileggeva e si misurava tutta la cronologia | si tengono le altezze e si costruiscono solo le righe che si vedono | `run_matrix_test`, schermate uguali | corretto |
-| R-06 | alta | `src/stat_engine.cpp` | 1-VAR con frequenze decimali: Argument ERROR; con Q1Q3 Type OnData e n multiplo di 4, Q1 e Q3 sbagliati (dati 1 2 3 4: 1.5 e 3.5 invece di 1 e 3) | regole scritte nella v1.18.0 senza la guida 3.60 (6-13, 6-14) | frequenze decimali con la regola di 6-13; OnData si ferma sul dato | `statistics_test`, esempi di 6-13 e 6-14 | corretto |
+| R-06 | media | `src/stat_engine.cpp` | 1-VAR con frequenze decimali: Argument ERROR | regola scritta nella v1.18.0 senza la guida 3.60 (6-13) | frequenze decimali con la regola di 6-13; negative: Out of Domain | `statistics_test`, esempio di 6-13 | corretto |
 | R-07 | bassa | `src/apps/stat_plot.cpp` | xyLine con frequenza 0 sul primo dato: una linea parte dall'angolo dello schermo | il punto di partenza non c'era ancora | si unisce solo a un punto già disegnato | `parity_v1360_test` | corretto |
+| R-08 | alta | `src/stat_engine.cpp` | 1-VAR, Q1Q3 Type OnData con n multiplo di 4: dati 1 2 3 4 danno Q1 = 1.5 e Q3 = 3.5 invece di 1 e 3 | media di due dati anche dove la guida si ferma sul dato (6-14) | OnData prende il primo dato con frequenza cumulata almeno 1/4 e 3/4 | `statistics_test`, esempio di 6-14 | corretto |
+| R-09 | media | `src/expression.cpp` | `2∠30×3∠45` in r∠θ: errore; `10 nCr 4` scritto come sulla calcolatrice: Syntax ERROR | ∠ aveva la priorità del prodotto; nPr e nCr solo come funzioni | priorità della guida (2-3) | `parity_v1360_test` C2-01, C2-04 | corretto, sulle due schede |
+| R-10 | media | `src/expression.cpp`, `src/run_matrix.cpp` | Complex Mode Real: `ln(2i)` dà Non-Real ERROR invece di 0.693…+1.570…i | un argomento immaginario era rifiutato sempre (2-35, nota *1) | con `i` nell'espressione il conto è complesso; un argomento reale senza risultato reale resta un errore | `parity_v1360_test` C2-03 | corretto, sulle due schede |
+| R-11 | alta | `src/expression.cpp` | modi a+bi e r∠θ: `³√(−8)` con ˣ√ dà −2 invece di 1+1.732…i | radice reale usata anche nei modi complessi (2-36) | radice principale; in Real resta −2 | `parity_v1360_test` C2-02 | corretto, sulle due schede; ³√ in a+bi da confermare su una fx-CG50 vera |
+| R-12 | alta | `src/expression.cpp`, `src/run_matrix.cpp` | Input/Output Line: `2^3^2` dà 512 invece di 64 | la regola di Math valeva anche in Line (2-16) | in Line si legge da sinistra; in Math e nelle altre modalità 512 | `parity_v1360_test` C2-05 | corretto, sulle due schede |
+| R-13 | bassa | `src/expression.cpp` | non riprodotto dalla calcolatrice: il conto numerico rifiuta prima oltre 100 001 termini | nella forma esatta di Σ e Π la differenza dei limiti era fatta tra interi a 64 bit e poteva traboccare | la distanza si calcola in virgola mobile | lettura del codice | sospetto, tolto per prudenza |
+| R-14 | media | `src/expression.cpp` | `0^0` dà 1; Σ e Π con il primo limite maggiore dell'ultimo danno 0 e 1; ˣ√ con indice decimale: errore | regole diverse dalla guida (α-15, 2-34) | Math ERROR, Argument ERROR, indice qualsiasi diverso da 0 | `parity_v1360_test` C2-06…C2-08, `math_engine_test` | corretto, sulle due schede |
+| R-15 | media | `src/geometry_measure.cpp`, `src/apps/geometry_app.cpp` | Geometry: triangolo sullo schermo, base portata a 120: si sposta un solo vertice e la figura diventa piatta | si applicava lo spostamento minimo anche alla prima misura (14-46) | la prima lunghezza ridimensiona tutto | `parity_v1360_test` C14-01 | corretto |
+| R-16 | media | `src/eactivity.cpp` | eActivity: nel menu principale StatGraph1 è NPPlot; in una striscia Stat Graph nuova compare NPPlot, e cambiandolo in Hist cambia anche nel menu principale | la striscia portava solo le liste, non le impostazioni di Statistics (10-17, 10-19) | la striscia ha anche StatGraph, SET e SET UP; una striscia vecchia si apre come prima | `eactivity_test` | corretto |
+| R-17 | alta | `src/workspace.cpp` | documento eActivity con una striscia Conics scritta da una versione tra 1.17.0 e 1.26.0, o Financial tra 1.17.0 e 1.27.0: «Data ERROR: dati della striscia danneggiati» | la versione dei dati non era nella striscia e si leggeva sempre con quella nuova | la dice il primo byte dei dati | `fixes_v1360_test` | corretto; i dati nel file non erano stati toccati |
+| R-18 | bassa | `src/equation.cpp` | SOLVER: `x^2=3+)`: il cursore va sul terzo carattere invece che sulla parentesi | posizione contata nel secondo membro | si somma la lunghezza del primo membro | `fixes_v1360_test` | corretto, sulle due schede |
 
 ## Problemi già noti (CONTINUE.md §5)
 
-(si completa al punto 1)
+| Problema | Ancora vero? | Esito |
+|---|---|---|
+| record illeggibile dopo un ritorno a un firmware vecchio (A1) | sì | corretto, R-01 |
+| SOLVER con SolveN, FMin, FMax: Time Out dopo minuti (A6) | sì | corretto, R-04; AC ora ferma |
+| HypergeoPD con argomenti grandi (A2) | no, dalla v1.32.0 | chiuso |
+| risultati sotto 1E−99 in Run-Matrix (A3) | sì | accettato: la guida dà l'intervallo dei risultati (1-6, α-13) ma non dice che cosa mostra la calcolatrice; da confrontare con una fx-CG50 vera |
+| screenshot 01–05 e 09–11 (A4) | sì | accettato: documentazione storica, nessuna guida li usa come riferimento |
+| nessun collaudo (A5) | sì | solo su hardware: `docs/COLLAUDO_ESSENZIALE.md` |
+| `fuzz_eactivity` lento per `RunMatrixApp::draw` | sì | corretto, R-05 |
+| striscia Stat Graph senza gli StatGraph (v1.18.0) | sì | corretto, R-16 |
+| cartelle vecchie in `tools/picocalc_link.py` | in parte: mancava solo `.pccas` | corretto, R-02 |
+| build host con una modalità spenta | vedi sotto | vedi sotto |
+| un firmware ≤ 1.16.0 non legge il record v12 | sì | accettato: è il ritorno a una versione vecchia; dalla 1.36.0 in poi i dati nuovi non si perdono (R-01) |
+| ritorno a versioni vecchie che isolano le sezioni nuove (v1.19–v1.22) | sì | accettato: la sezione resta nel record e si ritrova tornando avanti |
+| Sin e Logistic: altro minimo locale su dati mal condizionati | sì | accettato: la guida non descrive il metodo |
+| record del Raspberry Pi Pico 2 W superato da molte chat | sì | accettato: avviso «Memoria flash piena» e dati di prima intatti |
+| certificati TLS senza data (nessun RTC) | sì | accettato: la catena e il nome si controllano, la scadenza no; vedi punto 5 |
+| `f_getfree` lento, settore singolo sulla microSD, scritture della flash che mascherano gli IRQ, ritardo di 16 ms della tastiera | sì | solo su hardware: servono misure |
+| tempi, leggibilità, colori, Wi-Fi, TLS, USB, PSRAM, coroutine di Python sul Cortex-M33 | sì | solo su hardware |
 
 ## Risultati attesi cambiati
 
@@ -43,3 +72,8 @@ Build di riferimento nel worktree `/home/user/ref135` (`4602f73`, Pico SDK 2.2.0
 |---|---|---|---|
 | `statistics_test`, `stat_reference.inc` | OnData: a 1/4 esatto la media di due dati | il dato | guida 3.60, 6-14 |
 | `statistics_test` | frequenza 1.5 rifiutata | accettata; rifiutata una negativa | guida 3.60, 6-2 e 6-13 |
+| `apps_init_test` | record illeggibile: si parte vuoti e si sovrascrive | avviso, salvataggi sospesi fino al RESET | R-01 |
+| `math_engine_test` | `root(2.5,16)` rifiutata | 3.0314331330208 (mpmath); rifiutato l'indice 0 | guida 3.60, α-15 |
+| `matrix_test` | `[[1+i]]` in Real: Non-Real ERROR | matrice complessa; `[[ln(−2)]]` resta un errore | guida 3.60, 2-35 |
+| `calc_v112_test` | SolveN senza soluzioni: «Can't Solve!» | «No Solution» | guida 3.60, 2-28 |
+| `statistics_flow_test` | CSV › LOAD apre subito i file | prima si sceglie LIST o FILE | guida 3.60, 3-19 |

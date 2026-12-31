@@ -3678,7 +3678,8 @@ private:
             xpp=xp;fpp=fp;xp=xc;fp=fc;
         }
         env.at=&n;
-        if(roots.empty())throw MathError("Can't Solve!: nessuna soluzione nell'intervallo");
+        if(roots.empty())throw MathError("No Solution: nessuna soluzione nell'intervallo");   // 2-28
+        if(roots.size()>=10&&env.ctx.info)env.ctx.info->moreSolutions=true;
         std::sort(roots.begin(),roots.end());
         for(double& r:roots)if(std::abs(r)<1e-13)r=0;
         return listFromDoubles(roots);

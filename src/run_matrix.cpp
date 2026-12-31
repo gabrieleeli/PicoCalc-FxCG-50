@@ -466,6 +466,16 @@ bool stringValue(const Workspace& ws, const std::string& expr, std::string& text
         text = ws.strings[static_cast<std::size_t>(n - 1)];
         return true;
     }
+#if FXAI_BOARD_PICO_PLUS_2W
+    // v1.36.0 (3-5): List n[0] e' il sottonome della lista.
+    if (t.size() >= 8 && t.compare(0, 4, "List") == 0 && t.compare(t.size() - 3, 3, "[0]") == 0) {
+        std::size_t i = 4;
+        while (i < t.size() && t[i] == ' ') ++i;
+        const std::string digits = t.substr(i, t.size() - 3 - i);
+        const int n = !digits.empty() && digits.size() <= 2 && std::all_of(digits.begin(), digits.end(), [](char c) { return c >= '0' && c <= '9'; }) ? std::atoi(digits.c_str()) : 0;
+        if (n >= 1 && n <= 26) { text = ws.listName(static_cast<std::size_t>(n - 1)); return true; }
+    }
+#endif
     return false;
 }
 // Comandi delle righe di una matrice (fx-CG50 Swap, *Row, *Row+, Row+):
@@ -628,6 +638,7 @@ RunOutcome evaluateStatement(Workspace& ws, const std::string& raw, const std::s
         if (!base && ctx.complexMode == ComplexMode::Real && hasImaginary(*tree, ctx)) { ctx.complexMode = ComplexMode::Rectangular; ctx.realArguments = true; }
         if (base) { ctx.integerBase = static_cast<std::uint8_t>(base); ctx.complexMode = ComplexMode::Real; }
         CalcValue value = evaluateAny(*tree, ctx);
+        out.moreSolutions = info.moreSolutions;
         const HistoryEntry* previous = answerEntry(ws, options.previous);
         if (value.isScalar()) scalarResult(ws, raw, *tree, ctx, info, target, value.scalar(), out, entry, simp, previous, base ? baseMode : 0);
         else {

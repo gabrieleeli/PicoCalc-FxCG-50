@@ -114,6 +114,7 @@ void endTool(Context& ctx, View& v, bool removeCreated) {
     v.created.clear();
     v.corner = false;
     v.pendingText.clear();
+    v.areaFigs.clear();
 }
 void startTool(Context& ctx, View& v, Tool t) {
     endTool(ctx, v, true);
@@ -266,12 +267,18 @@ void startAnimation(Context& ctx, View& v, bool repeat) {
     v.anim = std::make_unique<geo::AnimationTask>(s, repeat, !s.columns.empty());
     startJob(v, Job::Animate, *v.anim, step::Runner::Config{1, 0});
 }
-void startSolve(Context& ctx, View& v, const geo::Lock& l) {
+void startSolve(Context& ctx, View& v, const geo::Lock& l, bool written) {
     geo::State& s = st(ctx);
     v.jobStart.clear();
     geo::encode(s, v.jobStart);
     v.undo = v.jobStart;
     v.undoValid = true;
+    if (l.m.type == geo::MType::Distance || l.m.type == geo::MType::Circumference) {   // v1.36.0 (14-46)
+        const double f = v.sized || !written ? 1.0 : geo::resizeFirst(s, l.m, l.v[0]);
+        v.px *= f;
+        v.py *= f;
+        v.sized = v.sized || written;
+    }
     geo::putLock(s, l);
     v.solver = std::make_unique<geo::SolveTask>(s, std::vector<geo::Id>{});
     startJob(v, Job::Solve, *v.solver, step::Runner::Config{400, 20});
@@ -549,8 +556,18 @@ void optionChosen(Context& ctx, View& v, int item) {
         return;
     }
     default: {
-        // Area Calc (O08): le aree delle figure chiuse colorate scelte, incollate e sommate
+        // Area Calc (O08): le aree delle figure chiuse colorate scelte, incollate e sommate.
+        // v1.36.0 (14-53): senza selezione si scelgono una per volta e si scrive il calcolo
         std::vector<geo::Id> figs;
+        if (v.sel.empty()) {
+            for (const auto& o : s.objects) if (isAreaK(o.kind) && o.g.ok && !o.hidden && o.style.area != geo::NoArea) figs.push_back(o.id);
+            if (figs.empty()) throw MathError("Argument ERROR: nessuna figura con Area Color (FORMAT)");
+            startTool(ctx, v, Tool::AreaPick);
+            v.areaFigs = std::move(figs);
+            v.areaAt = 0;
+            v.sel.assign(1, v.areaFigs[0]);
+            return;
+        }
         for (geo::Id id : selectedOf(ctx, v, isAreaK)) if (geo::find(s, id)->style.area != geo::NoArea) figs.push_back(id);
         if (figs.empty()) throw MathError("Argument ERROR: selezionare figure chiuse con Area Color (FORMAT)");
         before(ctx, v);
@@ -636,6 +653,7 @@ void newConstruction(Context& ctx, View& v) {
     v.sel.clear();
     v.px = v.py = 0;
     v.undoValid = false;
+    v.sized = false;
     changed(ctx, v);
     loadBackground(ctx, v);
 }
@@ -857,7 +875,7 @@ void answer(Context& ctx, View& v, int tag) {
             changed(ctx, v);
             return;
         }
-        startSolve(ctx, v, geo::prepareValue(s, m, nums[0], two ? nums[1] : 0));
+        startSolve(ctx, v, geo::prepareValue(s, m, nums[0], two ? nums[1] : 0), true);
         return;
     }
     case AskFade: {
@@ -917,6 +935,7 @@ void confirmed(Context& ctx, View& v, int tag, bool yes) {
         s.options = keep; s.view = view; s.file = file;
         v.sel.clear();
         v.undoValid = false;                 // Clear All non si annulla (E06)
+        v.sized = false;
         changed(ctx, v);
         return;
     }
@@ -984,6 +1003,18 @@ void formDone(Context& ctx, View& v) {
         v.pendingText = t;
         break;
     }
+    case FormKind::AreaCalc: {                       // v1.36.0 (14-54): il calcolo in alto sullo schermo
+        const std::string t = f.fields[0].text;
+        if (t.empty()) { endTool(ctx, v, true); v.sel.clear(); break; }
+        double x, y;
+        geo::toPlane(s.view, ui::ScreenW, areaH(v), 8, 14, x, y);
+        if (v.created.empty()) before(ctx, v);
+        geo::addExpression(s, x, y, t);
+        endTool(ctx, v, false);
+        v.sel.clear();
+        changed(ctx, v);
+        break;
+    }
     case FormKind::Label: {
         if (v.sel.size() != 1) break;
         before(ctx, v);
@@ -997,7 +1028,11 @@ void formDone(Context& ctx, View& v) {
     v.formKind = FormKind::None;
 }
 void formKey(Context& ctx, View& v, const KeyEvent& ev) {
-    const bool single = v.formKind == FormKind::Text || v.formKind == FormKind::Label || v.formKind == FormKind::Expression;
+    const bool single = v.formKind == FormKind::Text || v.formKind == FormKind::Label || v.formKind == FormKind::Expression || v.formKind == FormKind::AreaCalc;
+    if (v.formKind == FormKind::AreaCalc) {          // v1.36.0: su torna alle figure (14-54); EXIT e AC annullano
+        if (ev.is(Key::Up)) { v.pendingText = v.form.editText(); v.screen = Screen::Main; v.formKind = FormKind::None; return; }
+        if (ev.is(Key::Exit) || (ev.is(Key::AC) && v.form.editText().empty())) { endTool(ctx, v, true); v.sel.clear(); v.screen = Screen::Main; v.formKind = FormKind::None; return; }
+    }
     if (ev.is(Key::AC) && !v.form.editing()) { v.screen = v.formKind == FormKind::Animation ? Screen::Animations : Screen::Main; v.formKind = FormKind::None; return; }
     if (v.formKind == FormKind::Window && ev.is(Key::F1) && !v.form.editing()) {     // INITIAL
         geo::View init;
@@ -1036,7 +1071,7 @@ void boxKey(Context& ctx, View& v, const KeyEvent& ev) {
     case 11:
         if (!geo::lockable(m.type)) throw MathError("Argument ERROR: misura non bloccabile");
         if (geo::isLocked(s, m)) { before(ctx, v); geo::unlock(s, m); ctx.markDirty(); return; }
-        startSolve(ctx, v, geo::prepareLock(s, m));
+        startSolve(ctx, v, geo::prepareLock(s, m), false);
         return;
     case 12: {
         // v1.25.0 (GA-64): anche le misure di solo testo si incollano e si aggiornano; Equation
@@ -1080,6 +1115,17 @@ void boxKey(Context& ctx, View& v, const KeyEvent& ev) {
 }
 
 // ---- strumenti: EXE nella zona di disegno
+// v1.36.0: dove posare l'area della figura (il centro dei vertici o della circonferenza).
+void areaCentre(const geo::State& s, geo::Id fig, double& x, double& y) {
+    const geo::Object* o = geo::find(s, fig);
+    x = y = 0;
+    if (!o) return;
+    if (o->kind != geo::Kind::Polygon) { x = o->g.a[0]; y = o->g.a[1]; return; }
+    for (geo::Id p : o->parents) if (const geo::Object* q = geo::find(s, p)) { x += q->g.a[0]; y += q->g.a[1]; }
+    const double n = static_cast<double>(std::max<std::size_t>(1, o->parents.size()));
+    x /= n;
+    y /= n;
+}
 void toolExe(Context& ctx, View& v) {
     geo::State& s = st(ctx);
     auto done = [&] { v.picks.clear(); v.created.clear(); changed(ctx, v); };
@@ -1188,6 +1234,25 @@ void toolExe(Context& ctx, View& v) {
         changed(ctx, v);
         return;
     }
+    case Tool::AreaPick: {                           // v1.36.0 (14-53): "@n" della figura nel calcolo
+        if (v.areaAt >= v.areaFigs.size()) return;
+        const geo::Id fig = v.areaFigs[v.areaAt];
+        const geo::Object* made = nullptr;
+        for (const auto& o : s.objects)
+            if (o.kind == geo::Kind::Measure && static_cast<geo::MType>(o.flag) == geo::MType::Area && o.parents == std::vector<geo::Id>{fig}) made = &o;
+        if (!made) {
+            if (v.created.empty()) before(ctx, v);
+            double x, y;
+            areaCentre(s, fig, x, y);
+            const geo::Id id = geo::addMeasureText(s, geo::MSpec{geo::MType::Area, {fig}}, x, y);
+            v.created.push_back(id);
+            made = geo::find(s, id);
+            ctx.markDirty();
+        }
+        v.pendingText += "@" + std::to_string(made->seq);
+        openTextForm(ctx, v, FormKind::AreaCalc, "Area Calc", v.pendingText);
+        return;
+    }
     case Tool::Pan: case Tool::Scroll: endTool(ctx, v, false); return;
     case Tool::Move: v.moveStart.clear(); endTool(ctx, v, false); return;
     default: return;
@@ -1287,6 +1352,7 @@ void GeometryApp::key(Context& ctx, const KeyEvent& ev) {
             s = std::move(t);
             v.sel.clear();
             v.undoValid = false;
+            v.sized = false;
             v.px = snap(s.view.cx, niceStep(s.view.scale));
             v.py = snap(s.view.cy, niceStep(s.view.scale));
             loadBackground(ctx, v);
@@ -1382,6 +1448,17 @@ void GeometryApp::key(Context& ctx, const KeyEvent& ev) {
         return;
     }
     if (a == FKeyBar::Handled) return;
+    if (v.tool == Tool::AreaPick) {                  // v1.36.0 (14-53): ◀ ▶ la figura, EXE nel calcolo, EXIT annulla
+        const std::size_t n = v.areaFigs.size();
+        if (ev.is(Key::Left)) v.areaAt = (v.areaAt + n - 1) % n;
+        else if (ev.is(Key::Right)) v.areaAt = (v.areaAt + 1) % n;
+        else if (ev.is(Key::Down) && !v.pendingText.empty()) { openTextForm(ctx, v, FormKind::AreaCalc, "Area Calc", v.pendingText); return; }
+        else if (ev.is(Key::Exe)) { toolExe(ctx, v); return; }
+        else if (ev.is(Key::Exit) || ev.is(Key::AC)) { endTool(ctx, v, true); v.sel.clear(); return; }
+        else return;
+        v.sel.assign(1, v.areaFigs[v.areaAt]);
+        return;
+    }
     if (ev.is(Key::Optn)) { v.box = BoxState::Focused; v.shell.fkeys.set(&kBoxBar); return; }
     // frecce
     const double step = niceStep(s.view.scale) * (ctx.shift() ? 4 : 1);
@@ -1486,6 +1563,7 @@ void GeometryApp::draw(Context& ctx, gfx::Canvas& c) {
         case FormKind::Animation: title = "Edit Animation (EXIT: OK)"; break;
         case FormKind::Text: title = "Text (EXE: posare)"; break;
         case FormKind::Label: title = "Label (al piu' 14 caratteri)"; break;
+        case FormKind::AreaCalc: title = "Area Calc (\xE2\x96\xB2 altra figura, EXE: posare)"; break;
         case FormKind::Expression: title = "Expression (@n = misura incollata)"; break;
         default: break;
         }
@@ -1543,6 +1621,7 @@ std::string GeometryApp::screenName() const {
     case Tool::PlaceExpression: return "place-expression";
     case Tool::SlopePoint: return "slope-point";
     case Tool::ConicPoints: return "conic-points";
+    case Tool::AreaPick: return "area-pick";
     default: return "main";
     }
 }

@@ -34,7 +34,7 @@ namespace {
 // ---------------------------------------------------------------- azioni dei tasti
 enum Act : int {
     ActSrtA = 1, ActSrtD, ActDel, ActDelAll, ActIns, ActAdd, ActColor, ActFile, ActJumpTop, ActJumpBottom, ActJumpRow, ActPcal,
-    ActCsvLoad, ActCsvSave, ActCsvSet,
+    ActCsvLoad, ActCsvLoadAll, ActCsvSave, ActCsvSet,
     ActGraph1, ActGraph2, ActGraph3, ActSelect, ActGraphSet,
     Act1Var, Act2Var, ActCalcSet,
     ActCopy, ActDraw, ActTrace, ActVWin, ActCalcRun,
@@ -106,7 +106,10 @@ const FKeyPage kDistPages[] = {
 const FKeyMenu kDistMenu{kDistPages, 2, nullptr};
 const FKeyPage kJumpPage{{{"TOP", ActJumpTop}, {"BOTTOM", ActJumpBottom}, {"ROW", ActJumpRow}, {}, {}, {}}};
 const FKeyMenu kJumpMenu{&kJumpPage, 1, nullptr};
-const FKeyPage kCsvPage{{{"LOAD", ActCsvLoad}, {"SAVE\xC2\xB7" "AS", ActCsvSave}, {"SET", ActCsvSet}, {}, {}, {}}};
+// LOAD (3-18): LIST dalla cella del cursore, FILE al posto di tutte le liste.
+const FKeyPage kCsvLoadPage{{{"LIST", ActCsvLoad}, {"FILE", ActCsvLoadAll}, {}, {}, {}, {}}};
+const FKeyMenu kCsvLoadMenu{&kCsvLoadPage, 1, nullptr};
+const FKeyPage kCsvPage{{{"LOAD", -1, &kCsvLoadMenu}, {"SAVE\xC2\xB7" "AS", ActCsvSave}, {"SET", ActCsvSet}, {}, {}, {}}};
 const FKeyMenu kCsvMenu{&kCsvPage, 1, nullptr};
 // E01: tre pagine dell'editor delle liste.
 const FKeyPage kListPages[] = {
@@ -222,7 +225,7 @@ bool isStatAction(int a) noexcept {
 struct StatisticsApp::View {
     ModeShell shell;
     FileDialog dialog;
-    bool saving{false};
+    bool saving{false}, loadAll{false};         // CSV: LOAD > FILE
     Screen screen{Screen::Lists};
     std::vector<Screen> back;                   // schermate da cui si e' arrivati (EXIT)
     // editor delle liste
@@ -1487,7 +1490,7 @@ void csvList(Context& ctx, View& v, bool save) {
     std::vector<std::string> names;
     const files::Status st = csv::list(*fs, names);
     if (st != files::Status::Ok) throw MathError(std::string("Storage ERROR: ") + files::statusMessage(st));
-    v.dialog.openList("CSV LOAD  da List " + std::to_string(v.col + 1), std::move(names));
+    v.dialog.openList(v.loadAll ? "CSV LOAD  tutte le liste" : "CSV LOAD  da List " + std::to_string(v.col + 1), std::move(names));
 }
 void csvChosen(Context& ctx, View& v) {
     files::FileSystem* fs = userFiles(ctx);
@@ -1503,9 +1506,15 @@ void csvChosen(Context& ctx, View& v) {
     std::vector<std::uint8_t> bytes;
     const files::Status st = csv::load(*fs, name, bytes);
     if (st != files::Status::Ok) throw MathError(std::string("Storage ERROR: ") + files::statusMessage(st));
-    const std::size_t first = static_cast<std::size_t>(v.col);
+    clampRow(ctx, v);
+    const std::size_t first = v.loadAll ? 0 : static_cast<std::size_t>(v.col), row = v.loadAll ? 0 : static_cast<std::size_t>(std::max(0, v.row));
     const csv::Table t = csv::decode(bytes.data(), bytes.size(), csv::formatOf(ctx.ws), Workspace::MaxListLength, Workspace::ListCount - first);
-    const std::size_t n = csv::loadLists(ctx.ws, first, t);
+    if (v.loadAll) {                              // il file e' gia' stato letto per intero: ora si possono azzerare
+        for (auto& l : ctx.ws.lists) l.clear();
+        for (auto& f : ctx.ws.statistics.listFormula) f.clear();
+        v.row = v.col = 0;
+    }
+    const std::size_t n = csv::mergeLists(ctx.ws, first, row, t);
     for (std::size_t i = first; i < first + n && i < 26; ++i) {
         ctx.ws.statistics.listFormula[i].clear();
 #if FXAI_MODE_SPREADSHEET
@@ -1573,7 +1582,7 @@ void listAction(Context& ctx, View& v, int a) {
     case ActJumpTop: v.row = 0; return;
     case ActJumpBottom: v.row = std::max(0, static_cast<int>(lengthOf(ctx, v.col)) - 1); return;
     case ActJumpRow: v.shell.ask.open("JUMP  riga", AskJumpRow); return;
-    case ActCsvLoad: csvList(ctx, v, false); return;
+    case ActCsvLoad: case ActCsvLoadAll: v.loadAll = a == ActCsvLoadAll; csvList(ctx, v, false); return;
     case ActCsvSave: csvList(ctx, v, true); return;
     case ActCsvSet: openCsvSet(ctx, v); return;
     case ActGraph1: case ActGraph2: case ActGraph3: startDraw(ctx, v, {static_cast<std::size_t>(a - ActGraph1)}); return;
@@ -1597,6 +1606,14 @@ void commitEdit(Context& ctx, View& v) {
     if (v.row == StatisticsApp::SubRow) { ctx.ws.setListName(static_cast<std::size_t>(v.col), t); ctx.markDirty(); v.row = 0; return; }
     if (v.row == StatisticsApp::HeadRow) { setFormula(ctx, v.col, t); return; }
     if (t.empty()) return;
+    // {6,7,8} (3-2): tutti i valori dalla cella in giu'.
+    if (t.front() == '{') {
+        const CalcValue values = evaluateAny(*parseExpression(t), ctx.ws.evalContext());
+        if (!values.isList() || values.complex()) throw MathError("Argument ERROR: una lista di numeri reali");
+        ctx.ws.checkListLength(static_cast<std::size_t>(v.col), static_cast<std::size_t>(v.row) + values.re.size());
+        for (double d : values.re) setCell(ctx, v, d);
+        return;
+    }
     setCell(ctx, v, evalNumber(ctx, t));
 }
 void startEdit(Context& ctx, View& v, const KeyEvent* first) {
@@ -1617,6 +1634,15 @@ void listsKey(Context& ctx, View& v, const KeyEvent& ev) {
     // 'LIST di eActivity: solo la modifica delle liste (la prima pagina non c'e').
     if (memoryListsStrip(ctx) && !v.shell.fkeys.inSubmenu() && v.shell.fkeys.page() == 0 &&
         (ev.is(Key::F1) || ev.is(Key::F2) || ev.is(Key::F3) || ev.is(Key::F4) || ev.is(Key::F5))) return;
+#if FXAI_MODE_SPREADSHEET
+    // SHIFT 5 FORMAT (3-5, 3-6): il colore del dato, o di tutta la lista dalla testa.
+    if (ctx.shift() && ev.isChar('5')) {
+        const std::size_t n = lengthOf(ctx, v.col);
+        if (n == 0 || v.row == StatisticsApp::SubRow || v.row >= static_cast<int>(n)) return;
+        v.shell.showMenu(v.row < 0 ? "FORMAT  List" : "FORMAT  dato", paletteNames(), v.row < 0 ? 1 : 5);
+        return;
+    }
+#endif
     const int a = v.shell.fkeys.key(ev, ctx.shift());
     if (a == FKeyBar::Handled) return;
     if (a >= 0) { listAction(ctx, v, a); return; }
@@ -1758,13 +1784,21 @@ void onMenu(Context& ctx, View& v, int tag, int choice) {
     }
     else if (tag == 2) { ctx.ws.selectListFile(static_cast<std::size_t>(choice)); ctx.markDirty(); recalcFormulas(ctx, false); }
     else if (tag == 3) {
-        if (choice == 0) csvList(ctx, v, false);
+        if (choice == 0) { v.loadAll = false; csvList(ctx, v, false); }
         else if (choice == 1) csvList(ctx, v, true);
         else if (choice == 2) openCsvSet(ctx, v);
         else v.shell.confirm.open("Delete All Lists?  (List 1-26)", 2);
     }
 #if FXAI_MODE_SPREADSHEET
     else if (tag == 4) recolorTrace(ctx, v, choice);
+    else if (tag == 5 && v.row >= 0 && static_cast<std::size_t>(v.row) < lengthOf(ctx, v.col)) {
+        const std::size_t list = static_cast<std::size_t>(v.col), n = lengthOf(ctx, v.col), file = ctx.ws.settings.listFile;
+        std::vector<std::uint8_t> colors(n);
+        for (std::size_t k = 0; k < n; ++k) colors[k] = ctx.ws.listDataColor(file, list, k);
+        colors[static_cast<std::size_t>(v.row)] = static_cast<std::uint8_t>(choice);
+        ctx.ws.listDataColors[static_cast<std::uint16_t>(file * 26 + list)] = std::move(colors);
+        ctx.markDirty();
+    }
 #endif
 }
 // Moduli con applicazione all'uscita (SET UP, SET di CALC, V-Window, SELECT, Start/Width).

@@ -2,9 +2,12 @@
 
 Documento di checkpoint per riprendere lo sviluppo esattamente da qui.
 
+> **v1.36.0 IN CORSO — revisione completa.** Branch `claude/stoic-meitner-cqdamx`. Stato in §2.0d;
+> errori in `docs/reports/REVISIONE_v1.36.0.md`, confronto con la guida 3.60 in
+> `docs/reports/PARITA_v1.36.0.md`.
+>
 > **v1.35.0 FATTA — «CAS completo», solo sulla Pimoroni Pico Plus 2 W.** Branch
-> `claude/hopeful-noether-rvgjho`, PR #21 aperta verso `main`: **unione e tag li decide il
-> proprietario**. Stato in §2.0c. **Manca la misura dei tempi sulla scheda** (HW-651).
+> `claude/hopeful-noether-rvgjho`, **unita in `main` con la PR #21** (`4602f73`). Stato in §2.0c. **Manca la misura dei tempi sulla scheda** (HW-651).
 >
 > **v1.34.0 FATTA — modalità CAS, fase B (da Base ad Available), solo sulla Pimoroni Pico
 > Plus 2 W.** Branch `claude/optimistic-thompson-f7kczy`, **unita in `main` con la PR #20**
@@ -499,7 +502,28 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 
 ## 2. Prossima sessione
 
-### 2.0c Stato del branch `claude/hopeful-noether-rvgjho` (v1.35.0 fatta, PR #21 da unire) — «CAS completo»
+### 2.0d Stato del branch `claude/stoic-meitner-cqdamx` (v1.36.0 in corso) — revisione completa
+
+Base `main` = `4602f73` (v1.35.0). Build di riferimento nel worktree `/home/user/ref135`
+(`git worktree add … 4602f73`, poi `tools/test_all.sh` e il firmware): serve per far fallire un test
+nuovo sulla v1.35.0 prima di correggere. Ordine del lavoro e regole: richiesta del proprietario
+(punti 1–6, verifica finale, consegna con PR verso `main`, **senza unirla e senza tag**).
+
+| Punto | Che cosa | Stato |
+|---|---|---|
+| 0 | letture, build di riferimento, numeri di partenza | fatto (REVISIONE, «Punto di partenza») |
+| 1 | problemi noti (§5) | fatto, tabella in REVISIONE; **manca** il build host con una modalità spenta per volta |
+| 2 | guida 3.60 capitolo per capitolo | fatto: PARITA, tutti i capitoli |
+| 3 | caccia agli errori, modalità per modalità | da fare |
+| 4 | CAS: almeno 200 esercizi nuovi, pila | da fare |
+| 5 | sicurezza | da fare |
+| 6 | documenti, recap, `docs/COLLAUDO_ESSENZIALE.md` | da fare |
+| fine | cancello completo, VERSION, rapporti, PR | da fare |
+
+Test nuovi: `tests/fixes_v1360_test.cpp` (errori, due schede) e `tests/parity_v1360_test.cpp` (voci della
+guida, Plus). Numerazione: errori da R-19, collaudo da HW-676, schermate da 634.
+
+### 2.0c Stato del branch `claude/hopeful-noether-rvgjho` (v1.35.0 fatta, unita con la PR #21) — «CAS completo»
 
 Obiettivo: 14 punti della richiesta del proprietario, voci CA-67…CA-96 in
 `docs/reports/ANALISI_FONTI_v1.35.0.md` (scritta prima del codice). Base `main` = `7418488`
@@ -648,7 +672,7 @@ Obiettivo proposto: revisione completa e recap, nessuna modalità nuova.
 Base: `main` dopo l'unione della PR; schermate e prove: numeri in §1. Prima cosa: build di riferimento della v1.32.0 in un worktree separato
 (dimensioni e SHA-256 in `docs/BUILD_STATUS.md`).
 
-### 2.0pre Stato del branch `claude/tender-planck-o9p9jt` (v1.32.0 fatta, PR da unire) — Distribution (capitolo 18)
+### 2.0pre Stato del branch `claude/tender-planck-o9p9jt` (v1.32.0 fatta, unita con la PR #18) — Distribution (capitolo 18)
 
 Obiettivo: **Distribution alla parità** con il capitolo 18 → Available, solo sulla
 Pimoroni Pico Plus 2 W. Base `main` = `58a7eeb` (merge della PR #17). Risposte del

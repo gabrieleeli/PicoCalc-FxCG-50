@@ -380,6 +380,11 @@ void putLock(State& s, const Lock& l);
 void unlock(State& s, const MSpec& m);
 double residual(const State& s, const Lock& l, std::size_t i) noexcept;
 std::size_t residualCount(const Lock& l) noexcept;
+// v1.36.0 (guida 3.60, 14-46): la prima lunghezza scritta (segmento, vettore, lato, circonferenza,
+// arco) ridimensiona tutta la costruzione e la vista: sullo schermo la figura resta uguale.
+// Restituisce il fattore, 1 se non si ridimensiona: c'e' gia' un blocco che dipende dalla scala,
+// oppure un'equazione scritta (funzione, retta, circonferenza, conica, fasci) che cambierebbe.
+double resizeFirst(State& s, const MSpec& m, double value);
 
 // Risolutore dei blocchi (§4.3): proiezione di Gauss-Newton a norma minima pesata.
 // Un'unita' di lavoro = un ricalcolo del grafo. AC (cancelled) rimette lo stato iniziale.

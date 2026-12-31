@@ -903,7 +903,9 @@ Sides parseSides(const std::string& equation) {
     const std::size_t at = equation.find('=');
     if (at == 0 || at + 1 >= equation.size()) throw SyntaxError("Syntax ERROR: manca un membro dell'equazione", static_cast<int>(at), 1);
     s.lhs = parseExpression(equation.substr(0, at));
-    s.rhs = parseExpression(equation.substr(at + 1));
+    // v1.36.0 (R-18): la posizione dell'errore e' quella nell'equazione intera, non nel secondo membro
+    try { s.rhs = parseExpression(equation.substr(at + 1)); }
+    catch (SyntaxError& e) { if (e.where.known()) e.where.position += static_cast<int>(at) + 1; throw; }
     s.hasEquals = true;
     return s;
 }

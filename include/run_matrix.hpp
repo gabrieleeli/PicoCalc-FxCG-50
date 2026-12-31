@@ -17,6 +17,7 @@ struct RunOutcome {
     bool exact{};               // the value has an exact form (fraction, surd, multiple of pi)
     ValueType type{ValueType::Scalar};   // List, Matrix o Vector per un risultato collezione
     std::string storedIn;       // "Mat A", "Vct B", "List 1", "Mat A[1,2]"... quando la freccia indica una memoria
+    bool moreSolutions{false};  // v1.36.0: SolveN ha dieci soluzioni e potrebbero essercene altre (2-28)
     bool graphics{false};       // comando grafico eseguito: va mostrata la schermata del grafico (GRAPH)
 };
 
