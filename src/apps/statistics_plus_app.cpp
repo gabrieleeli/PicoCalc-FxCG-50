@@ -1344,7 +1344,8 @@ void applySetForm(Context& ctx, View& v) {
     if (const int i = fieldIndex(f, "Graph Color"); i >= 0 && f.fields[static_cast<std::size_t>(i)].choices.size() > 1) {
         g.color = static_cast<std::uint8_t>(f.fields[static_cast<std::size_t>(i)].choice);
     }
-    for (const PartRow& r : partRows(g))
+    // Se e' cambiato il tipo le righe sono ancora quelle di prima, e «Paint Style» c'e' in piu' tipi.
+    if (g.type == before.type) for (const PartRow& r : partRows(g))
         if (const int i = fieldIndex(f, r.label); i >= 0 && f.fields[static_cast<std::size_t>(i)].choices.size() > 1) *r.value = static_cast<std::uint8_t>(f.fields[static_cast<std::size_t>(i)].choice);
     c8("Data", g.pieData); c8("Display", g.pieDisplay); c8("% Sto List", g.pieStore);
     c8("Data1", g.bar[0], 1); c8("Data2", g.bar[1]); c8("Data3", g.bar[2]); c8("Stick Style", g.stick);

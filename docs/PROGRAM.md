@@ -150,6 +150,10 @@ a 256 KB ciascuno e progetti fino a 1 MB.
   in ogni momento (anche durante l'input o in pausa). L'uscita scorre sul
   display (le tabulazioni ogni 4 colonne); F6 **GRAPH** mostra i disegni
   della libreria `fx`; F2 **EDIT** torna all'editor.
+- **Annidamento** (v1.36.0): si compila su una pila di 768 KB, che basta per somme di 250 termini, 50 livelli di
+  parentesi o di blocchi e 120 `else if`; oltre c'è «Stack ERROR» con la riga. In esecuzione, una libreria che
+  scende in più di circa 50 oggetti uno dentro l'altro (il testo di liste dentro liste, un confronto che ne chiama
+  un altro) dà «Nesting ERROR». Le chiamate del programma a sé stesso arrivano a 2 000.
 - **Input**: la riga con «?» raccoglie una riga di testo (`scanf`, `cin`,
   `Console.ReadLine`, `Scanner`, `BufferedReader.readLine`); **Ctrl+D** chiude
   l'input (EOF: `scanf` restituisce `EOF`, `cin` diventa falso, `ReadLine` e

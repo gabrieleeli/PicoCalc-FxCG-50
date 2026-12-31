@@ -409,11 +409,16 @@ e riporta gli errori della destinazione dopo `→` sulla freccia.
 | Limite | Valore | Errore |
 |---|---|---|
 | Token per espressione (`MaxExpressionTokens`) | 320 | Memory ERROR |
-| Livelli annidati: parentesi, segni, esponenti, argomenti (`MaxExpressionNesting`) | 32 | Stack ERROR |
+| Livelli annidati: parentesi, segni, esponenti, argomenti (`MaxExpressionNesting`) | 32, circa 450 B l'uno (v1.36.0; prima 1,1 KB, e 32 livelli non stavano nella pila) | Stack ERROR |
 | Funzioni di calcolo annidate (∫, d/dx, Σ, Π, SOLVE) | 4 | Stack ERROR |
 | Budget di stack per valutazione (`FXAI_EVAL_STACK_BUDGET`) | 16 KB sul firmware | Stack ERROR |
 | Modelli annidati nell'editor (`NaturalEditor::MaxTemplateDepth`) | 12 | Stack ERROR (modifica annullata) |
 | Nodi nell'editor (`NaturalEditor::MaxNodes`) | 400 | Memory ERROR (modifica annullata) |
+
+**v1.36.0**: AC ferma Σ, Π, ∫, d/dx, Solve, SolveN, FMin, FMax e Seq: il motore lo chiede ogni 32 valutazioni
+(`pollBreak`). ∫ divide il tratto con l'errore più grande e poi prova una formula per gli estremi singolari; se
+la tolleranza non si raggiunge dà Time Out. Pila misurata su ARM con le espressioni più annidate, compresi
+tasti, calcolo e disegno: 19 KB su 32.
 
 Le catene associative a sinistra (`1+2+3+…`, `2·x·y…`) sono valutate in modo
 iterativo: la ricorsione dipende dall'annidamento, non dalla lunghezza.

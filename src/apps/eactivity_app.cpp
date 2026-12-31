@@ -2040,7 +2040,7 @@ void EActivityApp::drawLine(Context& ctx, gfx::Canvas& c, int index, int y, int 
 
 void EActivityApp::drawDoc(Context& ctx, gfx::Canvas& c) {
     const bool notes = frames_.size() > 1;
-    std::string title = notes ? "Notes" : "eActivity  " + files::stem(fileName_) + (modified_ ? "*" : "");
+    std::string title = notes ? "Notes" : (markMode_ ? "" : "eActivity  ") + files::stem(fileName_) + (modified_ ? "*" : "");
     if (lower_) title += "  a\xE2\x87\x94" "A";
     if (markMode_) title += markMode_ == 1 ? "  MARKER" : "  CHAR";
     ui::StatusInfo st = ctx.status(title.c_str());

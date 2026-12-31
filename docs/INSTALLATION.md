@@ -1,13 +1,8 @@
-# Installazione — v1.13.1
+# Installazione
 
-> Il firmware non è ancora stato provato su una PicoCalc fisica (né con il
-> Pimoroni Pico Plus 2 W né con il Pico 2 W). Prima di usarlo, conservare una
-> copia del firmware attuale della propria scheda (se presente) e seguire il
-> collaudo in [HARDWARE_TEST_v1.13.1.md](HARDWARE_TEST_v1.13.1.md),
-> [HARDWARE_TEST_v1.13.0.md](HARDWARE_TEST_v1.13.0.md),
-> [HARDWARE_TEST_v1.11.0.md](HARDWARE_TEST_v1.11.0.md),
-> [HARDWARE_TEST_v1.10.0.md](HARDWARE_TEST_v1.10.0.md) e
-> [HARDWARE_TEST_v1.9.0.md](HARDWARE_TEST_v1.9.0.md).
+> Il firmware non è ancora stato provato su una PicoCalc, con nessuna delle due schede. Prima di usarlo
+> conservare una copia del firmware attuale, se c'è, e poi fare le prove di
+> [COLLAUDO_ESSENZIALE.md](COLLAUDO_ESSENZIALE.md).
 
 ## 1. Requisiti
 
@@ -24,8 +19,8 @@
 
 | Modulo | File compilato | File della release |
 |---|---|---|
-| Pimoroni Pico Plus 2 W | `picocalc_fxai_pico_plus_2w.uf2` | `picocalc_fxai_pico_plus_2w-v1.13.1.uf2` |
-| Raspberry Pi Pico 2 W | `picocalc_fxai_pico2w.uf2` | `picocalc_fxai_pico2w-v1.13.1.uf2` |
+| Pimoroni Pico Plus 2 W | `picocalc_fxai_pico_plus_2w.uf2` | `picocalc_fxai_pico_plus_2w-v<versione>.uf2` |
+| Raspberry Pi Pico 2 W | `picocalc_fxai_pico2w.uf2` | `picocalc_fxai_pico2w-v<versione>.uf2` |
 
 La GitHub Release contiene anche lo zip dei sorgenti e `SHA256SUMS`; i file
 sono compilati e verificati dal workflow `.github/workflows/release.yml`
@@ -47,18 +42,14 @@ di flash del Pico 2 W: configurazione non consigliata e non provata.
 Controllo dell'immagine prima della copia:
 
 ```bash
-picotool info -a picocalc_fxai_pico_plus_2w-v1.13.1.uf2   # "PicoCalc FX-CG50 AI", versione 1.13.1 (pico_plus_2w)
+picotool info -a picocalc_fxai_pico_plus_2w-v1.36.0.uf2   # "PicoCalc FX-CG50 AI", versione 1.36.0 (pico_plus_2w)
 sha256sum -c SHA256SUMS                            # se si usa il pacchetto di release
 ```
 
-Il workspace (impostazioni, variabili, liste, matrici e vettori, storia,
-grafici, 3D, conversazioni AI) è in un'area della flash che l'aggiornamento non
-tocca; i dati salvati da una v1.6.0–v1.13.0 vengono letti dalla v1.13.1 (record
-v9, stesso formato della v1.13.0; con i valori predefiniti per le novità: modalità Math, Mode Comp,
-Simplify Auto, CSV `,`/`.`, List 7–26 vuote, nessun sottonome, nessuna
-matrice nei record precedenti alla v1.10.0; dalla v1.12.0 in giù: List File 1
-con le liste esistenti, File 2–6 vuoti, Str 1–20 e f1–f20 vuote, variabili di
-modo ai valori iniziali):
+Lo stato di lavoro (impostazioni, variabili, liste, matrici, storia, grafici, conversazioni AI) è in un'area
+della flash che l'aggiornamento non tocca; i dati di ogni versione dalla v1.6.0 si leggono ancora. Se si torna
+a una versione più vecchia che non li sa leggere, dalla v1.36.0 i salvataggi si sospendono e i dati restano
+([STORAGE.md](STORAGE.md#record-scritto-da-unaltra-versione-v1360-le-due-schede)).
 
 - **Pico Plus 2 W**: 1 MB prima dell'ultimo settore. Dalla v1.23.0 tutti i
   file dell'utente sono sulla microSD: al primo avvio dopo l'aggiornamento i
@@ -74,7 +65,7 @@ modo ai valori iniziali):
 - **Pico 2 W**: gli ultimi 128 KB, come la v1.8.0: aggiornando da una v1.8.0
   i dati restano.
 
-Per ripartire da zero: SYSTEM → F5 (reset, conferma con EXE); Memory permette
+Per ripartire da zero: SYSTEM → F5 RESET (sulla Plus con le otto scelte di [SYSTEM.md](SYSTEM.md#reset)); Memory permette
 invece di cancellare singole categorie (storia, variabili, liste, funzioni,
 funzioni 3D, Equation, chat, matrici e vettori).
 
@@ -209,5 +200,5 @@ gli errori del relay (token, limiti, rifiuti) compaiono come messaggi leggibili.
 ## 5. Tasti principali
 
 Vedi la tabella nel [README](../README.md#tastiera-picocalc--fx-cg50). Nel menu
-principale `1`–`9` e `A`–`N` aprono la modalità; **Esc tenuto premuto** torna al
+principale `1`–`9` e `A`–`P` aprono la modalità; **Esc tenuto premuto** torna al
 menu da qualunque schermata.

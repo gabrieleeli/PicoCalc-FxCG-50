@@ -83,6 +83,9 @@ Vedi `relay/relay.example.json`: `devices` (nome + `token_sha256`), modelli,
 `max_reply_chars`, `rate_per_minute` (10), `rate_per_day` (300),
 `request_timeout_s` (120).
 
+Dalla v1.36.0 un cliente che si collega e non parla, o si ferma a metà della richiesta, viene chiuso dopo 20
+secondi e non blocca gli altri. `--verbose` scrive solo ciò che fa il relay: mai domande, risposte o chiavi.
+
 ## Firmware
 
 | Componente | Dettagli |

@@ -1,5 +1,47 @@
 # Changelog
 
+## v1.36.0 — revisione completa
+
+Base: `main` = `4602f73` (v1.35.0, PR #21). Nessuna modalità nuova. Errori, uno per riga:
+[reports/REVISIONE_v1.36.0.md](reports/REVISIONE_v1.36.0.md) (R-01…R-48); confronto con la guida 3.60:
+[reports/PARITA_v1.36.0.md](reports/PARITA_v1.36.0.md); rapporto:
+[reports/SVILUPPO_v1.36.0.md](reports/SVILUPPO_v1.36.0.md). **Nessuna prova su hardware fisico**: si comincia da
+[COLLAUDO_ESSENZIALE.md](COLLAUDO_ESSENZIALE.md), poi [HARDWARE_TEST_v1.36.0.md](HARDWARE_TEST_v1.36.0.md)
+(HW-676…HW-695).
+
+### Corretto, sulle due schede
+- **Dati persi**: un record scritto da una versione più nuova non si sovrascrive più, i salvataggi si sospendono
+  e un avviso lo dice; se la memoria finisce a metà di un tasto la calcolatrice non si blocca e nessun
+  documento resta a metà.
+- **Blocchi**: 20 o più parentesi annidate finivano la pila della scheda; AC ferma Σ, Π, ∫, d/dx, Solve, SolveN,
+  FMin, FMax, Seq e il SOLVER.
+- **Risultati falsi**: `³ˣ√`, `∠` e `nCr` con le priorità della guida, `2^3^2` in Line, `tan(90)` e `Arg` nei modi
+  complessi, ∫ con estremi singolari o intervalli enormi, `Solve` che si fermava su un residuo piccolo, radici
+  vicine o multiple di POLY, regressioni con gli anni come X, radici false in G-Solve.
+
+### Corretto, solo Pimoroni Pico Plus 2 W
+- **Program**: compilare una somma di 13 termini o un testo di 6 pezzi finiva la pila della scheda; tipo del
+  risultato di `<<` e `>>`; `uint` con una costante in C#; rami `#if` spenti di C#.
+- **CAS**: condizioni sulle soluzioni con un parametro, integrali di valori assoluti e parti intere, somme con i
+  fattoriali, `simplify` di radici.
+- **Statistics**: quartili OnData come nella guida, frequenze decimali. **Conic Graphs**: intercette vicine o
+  tangenti. **eActivity**: strisce Conics e Financial delle versioni 1.17.0–1.27.0.
+- **Relay**: un cliente muto non blocca gli altri; `--verbose` non scrive più le conversazioni.
+
+### Aggiunto per la parità con la guida 3.60 (solo Plus)
+- **Examination**: i quattro tipi IB, UK, NL e Texas, con i loro blocchi.
+- **Statistics**: colori delle parti dei grafici, Color Link per tipo, Y-CAL sulle regressioni, puntatore e p sul
+  grafico dei test, TRACE sull'interazione, ▶MAT, ANOVA con una lista per colonna.
+- **Run-Matrix**: comandi TEST, StdDev_σ e Variance_σ², Lower e Upper nelle distribuzioni discrete.
+- **List**: più valori in una cella, FORMAT, `List n[0]`, CSV su una lista o su tutto il file.
+- **Geometry**: la prima lunghezza ridimensiona tutta la figura, Area Calc con le formule.
+
+### Cambiato
+- In Examination Geometry, Picture Plot e 3D Graph sono bloccate (fino alla v1.35.0 si aprivano).
+- La sezione `0x0101` e i `.pcsheet` passano alla versione nuova solo se usano i colori nuovi; la sezione `0x0005`
+  c'è solo per un esame diverso da IB. Record e file vecchi si aprono come prima.
+- README, CONTINUE, ROADMAP e TESTING riscritti; le copie di prima sono in `docs/archive`.
+
 ## v1.35.0 — CAS completo
 
 Base: `main` = `7418488` (v1.34.0, PR #20). Funzioni nuove **solo sulla Pimoroni Pico Plus 2 W**;

@@ -121,6 +121,12 @@ void statistics(Rig& r) {
         T("C6-06 voci dei colori", all);
         r.key(pk::Esc);
     }
+    // scorrendo i tipi con ▶ ogni tipo tiene i suoi colori
+    ws.statistics.graphs[0].type = stats::GraphType::Scatter;
+    r.key(pk::F1); r.key(pk::F6);
+    for (int k = 0; k < static_cast<int>(stats::GraphType::Count); ++k) r.key(pk::Right);
+    r.key(pk::Esc);
+    T("C6-06 colori fermi cambiando tipo", ws.statistics.graphs[0].parts == stats::graphColors(ws.statistics.graphs[0].color));
     ws.statistics.graphs[0].type = stats::GraphType::Hist;
     r.key(pk::F1); r.key(pk::F6);
     setChoice(r, st, "Hist Area", 3); setChoice(r, st, "Paint Style", 0); setChoice(r, st, "Hist Border", stats::kNoBorder);

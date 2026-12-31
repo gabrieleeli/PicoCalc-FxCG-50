@@ -129,7 +129,6 @@ key RIGHT
 key RIGHT
 key DOWN
 key DOWN
-key DOWN
 key RIGHT
 key EXIT
 key F1

@@ -7,7 +7,7 @@ disegna GRAPH). Riferimento di comportamento: manuale fx-CG50, capitoli 1-3…1-
 (comandi). Stato per voce: [FEATURE_MATRIX.md](FEATURE_MATRIX.md).
 
 Novità della v1.13.0 (completamento di Run-Matrix, sezione
-[v1.13.0](#completamento-della-v1120) sotto): **CALC** completo (Solve con
+[v1.13.0](#completamento-della-v1130) sotto): **CALC** completo (Solve con
 limiti, SolveN, FMin, FMax, Σ con variabile e passo, d²/dx² anche come
 modello), **PROB** (Ran# n, RanList#, RanSamp#, P( Q( R( t( ), **STAT** (x̂ ŷ,
 24 distribuzioni, S-Dev, Var), **TVM**, **CONVERT**, **ʳ ᵍ ° ′ ″**, **∠** e
@@ -485,7 +485,7 @@ della calcolatrice.
 | Comando | Testo canonico | Esempio |
 |---|---|---|
 | Solve(f, stima[, inf, sup]), anche `a=b` | `solve(` | `solve(x^2=9,1)` → 3; senza soluzione `Iteration ERROR` |
-| SolveN(f[=g][, x][, inf, sup]) | `solve_n(` | `SolveN(x²−x−6)` → `{−2,3}` (fino a 10, List Ans); nessuna → `Can't Solve!`; senza limiti cerca tra ±10¹⁰ |
+| SolveN(f[=g][, x][, inf, sup]) | `solve_n(` | `SolveN(x²−x−6)` → `{−2,3}` (fino a 10, List Ans; con dieci: «More solutions may exist.»); nessuna → «No Solution»; senza limiti cerca tra ±10¹⁰ |
 | FMin / FMax(f, a, b[, n]) | `f_min(` `f_max(` | `FMin(x²−4x+9,1,4)` → `{2,5}` |
 | Σ(f, k, a, b[, n]), Π | `sum(` `prod(` | `Σ(k²−3k+5,k,3,6)` → 52; modello con il campo della variabile; al più 100 001 termini, estremi interi qualsiasi entro 1E100 (v1.13.1) |
 | d²/dx²(f, a) | `derivative2(` | modello Math a due campi |
@@ -500,6 +500,21 @@ della calcolatrice.
 | Pol( Rec( | | `{r,θ}`, `{x,y}` in List Ans |
 | r∠θ, ►r∠θ, ►a+bi | `∠` | `2∠90` = 2i; viste del risultato da OPTN › COMPLEX o RISULTATO |
 
+### Regole della guida 3.60 (v1.36.0)
+
+| Regola | Esempio |
+|---|---|
+| r∠θ, nPr e nCr prima di × e ÷ | `2∠30×3∠45` = 6∠75; `10 nCr 4` = 210 |
+| in **Line** le potenze si leggono da sinistra, in **Math** l'esponente sta in alto | `2^3^2` = 64 in Line, 512 in Math |
+| Complex Mode Real con `i` nell'espressione | `ln(2i)` = 0.693…+1.570…i; `ln(−2)` resta Non-Real ERROR |
+| nei modi a+bi e r∠θ la radice di un negativo è quella principale | `³ˣ√(−8)` = 1+1.732…i; in Real −2 |
+| `0^0`; Σ e Π con il primo limite maggiore dell'ultimo | Math ERROR; Argument ERROR |
+| **AC** ferma Σ, Π, ∫, d/dx, Solve, SolveN, FMin, FMax e Seq | «Break» |
+| al più 32 livelli di parentesi, esponenti e argomenti | poi Stack ERROR |
+
+Un integrale che non arriva alla precisione chiesta dà Time Out. Come avverte la guida (2-32), un picco
+stretto dentro un intervallo largo può sfuggire: meglio dividerlo.
+
 ### STAT, TVM, CONVERT
 
 - **x̂( ŷ(** (`x_hat`, `y_hat`): stime della regressione dell'ultimo calcolo
@@ -508,13 +523,16 @@ della calcolatrice.
   (`"L"`, `"R"`, `"C"`: centrale = due estremi), tPD, tCD, InvTCD, ChiPD, ChiCD,
   InvChiCD, FPD, FCD, InvFCD (code destre per gli inversi), BinomialPD/CD (con
   2 argomenti la lista per x = 0…n), InvBinomialCD, PoissonPD/CD, InvPoissonCD,
-  GeoPD/CD, InvGeoCD, HypergeoPD/CD, InvHypergeoCD; anche su liste.
+  GeoPD/CD, InvGeoCD, HypergeoPD/CD, InvHypergeoCD; anche su liste. Dalla v1.36.0 BinomialCD, PoissonCD, GeoCD e
+  HypergeoCD accettano Lower e Upper, InvNormCD la coda scritta −1, 1 o 0; i risultati vanno anche in VARS.
   Limiti di calcolo (v1.13.1): BinomialCD e InvBinomialCD n ≤ 10⁶,
   PoissonCD x ≤ 10⁶ e InvPoissonCD con risultato ≤ 10⁶ (oltre: Argument
   ERROR), HypergeoCD e InvHypergeoCD al più 10⁶ valori possibili; le inverse
   discrete sommano una sola volta (tempo lineare) e InvGeoCD usa la formula
   chiusa (anche con p minuscoli).
-- **S-Dev( Var(** con frequenze; **Mean( Median(** con frequenze; **Min/Max** di due liste.
+- **TEST** (OPTN › STAT › TEST, v1.36.0): OneSampleZTest … TwoWayANOVA come nel capitolo 8; i risultati
+  vanno in List Ans, Mat Ans e VARS.
+- **StdDev( Variance( StdDev_σ( Variance_σ²(** con frequenze (S-Dev( e Var( si leggono ancora); **Mean( Median(** con frequenze; **Min/Max** di due liste.
 - **TVM** (OPTN › TVM): Smpl_SI, Smpl_SFV, Cmpd_PV/FV/PMT/n/I%, Cash_NPV/IRR/PBP/NFV,
   Amt_BAL/INT/PRN/ΣINT/ΣPRN, Cnvt_EFF/APR, Cost, Sell, Margin, Days_Prd (anno
   di 365 giorni, pagamento a fine periodo, date 1902–2097).

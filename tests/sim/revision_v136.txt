@@ -1,0 +1,66 @@
+# v1.36.0 (revisione): messaggio e condizioni del CAS, colori delle parti e grafico di un test in Statistics,
+# Examination con i tipi della guida 3.60. Screenshot 634-639, profilo Pimoroni Pico Plus 2 W:
+#   build/host-pico_plus_2w/picocalc_sim /tmp/shots tests/sim/revision_v136.txt
+type 1
+type {1,2,2,3,3,3,4,4,5}->List 1
+key EXE
+# ---- CAS: soluzioni che riempiono un intervallo, soluzione con una condizione
+key MENU
+type p
+type solve(floor(x)=2,x)
+key EXE
+run 6000
+shot 634_cas_interval_message.png
+type solve((x-a)/(x+2)=0,x)
+key EXE
+run 6000
+shot 635_cas_condition.png
+key MENU
+# ---- Statistics: torta con i colori delle parti, poi il puntatore sul grafico di un test
+type 2
+key F1
+key F6
+key RIGHT
+key RIGHT
+key RIGHT
+key DOWN
+key DOWN
+key DOWN
+key DOWN
+key DOWN
+key DOWN
+key RIGHT
+key EXIT
+key F1
+key F1
+run 300
+wait 2000
+shot 636_statistics_pie_colors.png
+key EXIT
+key EXIT
+key EXIT
+type 2
+key F3
+key F1
+key F1
+key DOWN
+key DOWN
+type 2.4
+key EXE
+key F6
+run 300
+key F1
+shot 637_statistics_test_pointer.png
+key MENU
+# ---- Examination: scelta del tipo, poi una modalita' bloccata nell'esame UK
+type e
+key F3
+key F2
+shot 638_exam_types.png
+key F2
+key F1
+type 2
+key F1
+key EXIT
+type h
+shot 639_exam_uk_blocked.png
