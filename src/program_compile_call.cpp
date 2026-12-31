@@ -202,6 +202,7 @@ struct Candidate {
 EV Compiler::callOverloads(const std::vector<Function*>& fns, const std::vector<std::int32_t>& natives, const std::vector<TemplateDef*>& tmpls,
                            const std::vector<Node*>& args, const std::vector<TypeP>& targs, Pos at, bool receiverOnStack, TypeP receiver,
                            bool superCall, const std::string& what) {
+    guardStack();
     // Java: la chiamata (per i messaggi delle NullPointerException) e il suo ricevente
     Node* const callNode = javaCallNode_;
     javaCallNode_ = nullptr;
@@ -1033,6 +1034,7 @@ EV Compiler::unary(Node* n) {
 
 EV Compiler::assign(Node* n) { return assignImpl(n, true); }
 EV Compiler::assignImpl(Node* n, bool needValue) {
+    guardStack();
     const P op = static_cast<P>(n->op);
     EV r;
     // Java: x = ... non legge x (assegnazione definita)
@@ -1708,6 +1710,7 @@ void Compiler::collectCaptures(Node* body) {
 }
 
 bool Compiler::captureName(const std::string& nm, Pos at, EV& out) {
+    guardStack();
     LambdaCtx* lc = lambdas_.back();
     // gia' catturata?
     for (std::size_t i = 0; i < lc->captured.size(); ++i) {

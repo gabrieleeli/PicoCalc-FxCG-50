@@ -66,9 +66,9 @@ riga), VIEW (DETAIL per il testo lungo).
 ## Strisce
 
 **STRIP** mostra i 24 tipi del manuale (sulla Plus anche Distribution, v1.32.0, e CAS, v1.34.0); quelli di modalità che questa scheda
-non ha sono «non disponibile» (Conics, Recur, Dynamic Graph, Financial,
-SpreadSheet, Geometry, Picture Plot arriveranno solo sulla Pimoroni Pico Plus
-2 W; E-CON è External). La striscia va sopra la riga; si scrive il titolo (16
+non ha sono «non disponibile»: sul Raspberry Pi Pico 2 W Conics, Recur, Dynamic Graph,
+Financial, SpreadSheet, Geometry, Picture Plot, Distribution e CAS; E-CON su tutte e due (vuole il
+Data Logger). La striscia va sopra la riga; si scrive il titolo (16
 caratteri, EXE), poi EXE apre la modalità con i **dati della striscia**,
 separati da quelli del menu principale, e la barra di stato **azzurra**.
 SHIFT ' (o MENU) torna al documento e salva i dati nella striscia; SHIFT ,
@@ -86,6 +86,12 @@ testo lungo (JUMP, DEL-LINE, INSERT, MATH, CHAR, A⇔a; EXIT o SHIFT ' torna).
 | 3D Graph / 3D Graph Editor | 3D Graph: grafico / lista |
 | Distribution (solo Pimoroni Pico Plus 2 W, v1.32.0; estensione: il manuale non ha questa striscia) | Distribution con valori, Tail e colori propri; si riapre sulla schermata lasciata, il grafico si ricalcola ([DISTRIBUTION.md](DISTRIBUTION.md)) |
 | CAS (solo Pimoroni Pico Plus 2 W, v1.34.0; estensione) | CAS con un foglio, variabili e funzioni proprie del documento; GRAPH, TABLE e ▶MAT non partono da una striscia ([CAS.md](CAS.md)) |
+| Conics Graph / Conics Editor (solo Pimoroni Pico Plus 2 W) | Conic Graphs: grafico / modello e coefficienti ([CONIC_GRAPHS.md](CONIC_GRAPHS.md)) |
+| Recur Editor (solo Pimoroni Pico Plus 2 W) | Recursion con formule e impostazioni proprie ([RECURSION.md](RECURSION.md)) |
+| Dynamic Graph (solo Pimoroni Pico Plus 2 W) | Dyna Graph ([DYNA_GRAPH.md](DYNA_GRAPH.md)) |
+| Financial (solo Pimoroni Pico Plus 2 W) | Financial con valori propri ([FINANCIAL.md](FINANCIAL.md)) |
+| Geometry (solo Pimoroni Pico Plus 2 W) | Geometry con una figura propria ([GEOMETRY.md](GEOMETRY.md)) |
+| Picture Plot (solo Pimoroni Pico Plus 2 W) | Picture Plot con immagine e punti propri ([PICTURE_PLOT.md](PICTURE_PLOT.md)) |
 | SpreadSheet (solo Pimoroni Pico Plus 2 W; alla parità dalla v1.29.0) | Spreadsheet con un foglio proprio della striscia: celle, formati, condizioni, grafici e impostazioni stanno nel documento; niente NEW né Auto Save, OPEN copia un `.pcsheet` nella striscia e SAVE·AS ne esporta una copia ([SPREADSHEET.md](SPREADSHEET.md)) |
 
 ## Memorie e limiti

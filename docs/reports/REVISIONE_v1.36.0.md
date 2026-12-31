@@ -69,6 +69,10 @@ Build di riferimento nel worktree `/home/user/ref135` (`4602f73`, Pico SDK 2.2.0
 | R-42 | alta | `relay/picocalc_relay/server.py` | relay con `--cert`: ci si collega e si resta zitti (`nc host 8443`): nessun altro è più servito, senza limite di tempo | l'inizio del TLS avveniva nel ciclo che accetta i collegamenti | avviene nel thread di quel cliente, con 20 s di tempo; anche una richiesta a metà si chiude (408) | `test_tls_with_certificate_verification`, `test_slow_client_is_dropped` | corretto |
 | R-43 | media | `relay/picocalc_relay/server.py` | relay con `--verbose`: il testo delle domande e delle risposte finisce nel log, contro ciò che dice la documentazione | il livello DEBUG valeva anche per le librerie di Anthropic e OpenAI, che scrivono le richieste intere | `--verbose` vale solo per il relay | `test_verbose_never_logs_contents_or_keys` | corretto |
 | R-44 | bassa | `relay/picocalc_relay/server.py` | relay: una cronologia lunga con elementi che non sono oggetti dà 500 invece di 400 | manca un controllo | controllo | `test_malformed_history` | corretto |
+| R-45 | alta | `src/expression.cpp`, `include/cas_expr.hpp`, `src/cas*.cpp` | Run-Matrix (e Graph, Table, Spreadsheet, file `.pcgraph`…): 30 parentesi aperte e un numero, EXE. Il limite dichiarato è di 32 livelli, ma ogni livello chiede 1 112 B di pila: 35,6 KB su 32. Nel CAS `√(1+√(1+…` con 30 livelli arriva a 45,7 KB su 48 senza che il controllo se ne accorga | l'analizzatore aveva una funzione per ogni priorità e teneva errori e testi nella cornice; le funzioni nostre del CAS non guardavano la pila | un ciclo solo per gli operatori, il resto in funzioni a parte: circa 450 B per livello (14 KB in tutto); il CAS guarda la pila anche nelle sue funzioni, con 8 KB di riserva. Alberi ed errori identici in 960 000 analisi casuali | `fixes_v1360_test` (`nestedParentheses`); misure su ARM con qemu | corretto, sulle due schede; da provare sulla scheda (COLLAUDO, prova 10) |
+| R-46 | alta | `src/program_project.cpp`, `src/program_compile*.cpp`, `src/program_vm.cpp`, `src/program_lib_java*.cpp`, `src/program_regex.cpp` | Program: `r=a+a+…` con 13 termini, un testo Java con 6 pezzi, 15 parentesi, 15 `f(f(…`: la compilazione supera i 32 KB della pila principale e la calcolatrice si blocca. Dei nostri 88 programmi di prova 14 ne chiedono più di 27 KB. In esecuzione, `toString()` di 70 liste una dentro l'altra supera i 48 KB | si compilava sulla pila principale, con un limite di livelli (256) che non dice quanta pila serve | si compila su una pila di 768 KB nella PSRAM (48 KB senza PSRAM) e ogni funzione che scende guarda quanta ne resta: «Stack ERROR» o «Nesting ERROR» invece del blocco | `fixes_v1360_test` (`compileStack`, `nestedValues`); misure su ARM con qemu | corretto; tempi e PSRAM da provare sulla scheda (COLLAUDO, prova 11) |
+| R-47 | media | `src/program_lex.cpp` | Program C#: un file con molte direttive in un ramo `#if` spento fa cadere la compilazione; `#error` in un ramo spento la ferma | due funzioni si chiamavano a vicenda, un livello per direttiva; l'errore si dava prima di guardare il ramo | un ciclo; nel ramo spento `#error` non conta (uscita di mcs) | `fixes_v1360_test` (`inactiveBranch`) | corretto |
+| R-48 | bassa | `src/lib_manager.cpp`, `src/code_store.cpp` | copiare o cancellare in Program una cartella con più di cento cartelle una dentro l'altra, preparata sul PC: circa 30 KB di pila | nessun limite di profondità | al più 32 livelli, poi un errore | `fixes_v1360_test` (`deepFolders`) | corretto |
 
 ## Problemi già noti (CONTINUE.md §5)
 
@@ -90,6 +94,7 @@ Build di riferimento nel worktree `/home/user/ref135` (`4602f73`, Pico SDK 2.2.0
 | record del Raspberry Pi Pico 2 W superato da molte chat | sì | accettato: avviso «Memoria flash piena» e dati di prima intatti |
 | certificati TLS senza data (nessun RTC) | sì | accettato: la catena e il nome si controllano, la scadenza no; vedi punto 5 |
 | `f_getfree` lento, settore singolo sulla microSD, scritture della flash che mascherano gli IRQ, ritardo di 16 ms della tastiera | sì | solo su hardware: servono misure |
+| pila del CAS: 44 604 B su 49 152 (punto 4) | sì, ed era peggio: vedi R-45 | corretto; con il limite spostato in ogni punto dei calcoli si va oltre il controllo di 4,2 KB al più, e la riserva è di 8 KB; `tools/recursion_check.py` controlla che nessuna ricorsione del firmware sia senza limite |
 | tempi, leggibilità, colori, Wi-Fi, TLS, USB, PSRAM, coroutine di Python sul Cortex-M33 | sì | solo su hardware |
 
 ## Risultati attesi cambiati
@@ -104,3 +109,77 @@ Build di riferimento nel worktree `/home/user/ref135` (`4602f73`, Pico SDK 2.2.0
 | `calc_v112_test` | SolveN senza soluzioni: «Can't Solve!» | «No Solution» | guida 3.60, 2-28 |
 | `statistics_flow_test` | CSV › LOAD apre subito i file | prima si sceglie LIST o FILE | guida 3.60, 3-19 |
 | `cas_flow_b_test` | le strisce di Statistics della v1.33.0 si riscrivono con gli stessi byte | gli stessi dati, più la parte di Statistics | R-16 |
+| `cas_series_test` | «termine generale» di k!: criterio dell'ordine di grandezza | «il termine generale tende a +∞» | il limite di k! ora è noto (R-39), e il primo criterio dell'elenco documentato decide |
+| `link_v2_test`, `workspace_v115_test`, `cas_flow_b_test` | un tipo di Examination, con Geometry, Picture Plot e 3D Graph aperte | i quattro tipi, con i blocchi di ognuno | guida 3.60, β-1 |
+
+## Correzioni che valgono anche per il Raspberry Pi Pico 2 W
+
+Nessuna funzione nuova: sono errori del codice comune. L'immagine passa da 1 965 784 a @@PICO@@ B, con un
+limite di 2 064 384.
+
+- **Dati**: R-01 (record di un'altra versione), R-35 (memoria finita a metà di un tasto).
+- **Blocchi**: R-03 (AC ferma i calcoli lunghi), R-04, R-45 (tante parentesi).
+- **Risultati**: R-09…R-12, R-14 (regole della guida), R-18…R-28 (calcoli), R-27 (regressioni).
+- **Aspetto e rete**: R-05, R-31; R-36 (letta nel codice, da provare con il Wi-Fi).
+
+## Che cosa è stato controllato e che cosa no
+
+Confronti fatti in questa revisione, oltre alle prove automatiche. «Diversi» conta le differenze rimaste
+dopo le correzioni, escluse quelle dichiarate.
+
+| Modalità | Casi a confronto | Riferimento | Diversi |
+|---|---|---|---|
+| Run-Matrix | 44 000 reali, 54 000 complessi, 12 000 tra matrici, liste e Base-N, 33 000 numeri mostrati; 35 integrali; derivate, Σ, Solve | mpmath, SymPy, Python | 0; resta il picco stretto in ∫ (guida, 2-32) |
+| Statistics | regressioni, test e intervalli su dati piccoli, enormi, uguali, vicini | SciPy, statsmodels, mpmath | 0; sotto 1E−300 il risultato è 0 |
+| Distribution | 2 100 | mpmath, SciPy | 0 |
+| eActivity | gli stessi motori delle altre modalità; strisce nelle prove automatiche | — | 0 |
+| Spreadsheet | 62 471 celle e comandi con dati nuovi | riferimento in Python | 0 |
+| Graph, Table, Dyna Graph | 50 funzioni in G-Solve; i valori sono quelli di Run-Matrix | mpmath | 0 |
+| Recursion | tabelle e ragnatele rigenerate con dati nuovi | riferimento in Python | 0 |
+| Conic Graphs | 390 curve | riferimento in Python | 0 |
+| Equation | 2 579 polinomi e sistemi; 40 casi del SOLVER | SymPy, mpmath | 0 |
+| Program | 613 programmi a caso in C, C++ e Java, altri in C#, 88 del corpus | gcc, g++, mcs e Mono, javac | 0; Mono diverge da .NET oltre la quindicesima cifra |
+| Financial | 6 000 | Python con mpmath | 0 |
+| Geometry | 18 594 misure (punti notevoli, raggi, angoli, aree) | mpmath | 0 |
+| 3D Graph | 1 200 intersezioni di rette e piani, anche paralleli e coincidenti | mpmath | 0 |
+| Picture Plot | regressioni di Statistics; riferimento già nelle prove | Python | 0 |
+| Python | 12 400 espressioni | CPython | solo le differenze dichiarate di MicroPython |
+| CAS | 204 esercizi nuovi nelle prove, più circa 7 200 comandi a caso e 170 letti uno per uno | SymPy, mpmath | 0 |
+| Conversion | 518 unità | pint, il resto letto a mano | 0 |
+| Memory, System, Link, AI Chat, Symbols | nessun calcolo: flussi dai tasti, protocollo, file | — | — |
+
+**Interfaccia e stato**: 78 esplorazioni con 4 000 tasti a caso ciascuna in tutte le modalità, con la ricerca
+di testi tagliati o sovrapposti; 13 800 allocazioni fatte fallire a caso; 52 giri con la microSD tolta, piena
+o con file rovinati; ogni documento delle versioni vecchie presente nelle prove si apre ancora.
+
+**Pila**: `tools/recursion_check.py` ha guardato il grafo delle chiamate di 219 sorgenti (19 000 funzioni):
+140 ricorsioni, tutte con un limite. Restano fuori le chiamate attraverso puntatori a funzione e il codice
+di Giac, che guarda la pila a ogni allocazione. Su ARM (qemu) la pila principale arriva a 19 KB su 32 con le
+espressioni più annidate, quella del CAS si ferma al più 4,2 KB oltre il controllo, che ne lascia 8.
+
+**Sicurezza**
+
+| Che cosa | Prova | Esito |
+|---|---|---|
+| percorsi di Program, Python e delle librerie | `..`, nomi assoluti, nomi lunghi, archivi con percorsi falsi | non si esce da `PICOCALC` |
+| Program e Python | cicli senza fine, memoria e ricorsione senza limite, liste dentro liste | AC, «Memory ERROR» o «Nesting ERROR»; R-46, R-47, R-48 |
+| file rovinati | ogni formato, fuzzing | un messaggio; i dati di prima restano |
+| librerie scaricate | impronta SHA-256, risposta tagliata, certificato sbagliato | rifiutate |
+| USB e Link | trame false, lunghezze sbagliate, cavo staccato | rifiutate |
+| Wi-Fi e TLS | nome e catena del certificato controllati; risposta DNS non richiesta | R-36, solo letto |
+| relay | cliente muto, richieste sbagliate, testo delle domande nel log | R-42, R-43, R-44 |
+| chiavi e token | cercati in schermate, file, catture, backup, log e diagnostica | mai presenti |
+
+**Non controllato**: tutto ciò che si vede solo sulla PicoCalc (tempi, colori, tastiera, batteria, PSRAM,
+microSD, USB, Wi-Fi e TLS veri); il confronto con una fx-CG50 vera; le chiamate vere ad Anthropic e OpenAI.
+
+## Sospetti
+
+- `MOD` con un numero negativo: segue la guida, ma l'esempio non chiarisce il segno.
+- ˣ√ con indice dispari di un negativo nei modi complessi: radice principale (R-11), da confrontare.
+- R-13 e R-36: corretti per prudenza, mai riprodotti.
+
+## Proposte, non fatte
+
+GraphApp su `GraphPictures` e la traduzione completa in inglese: motivo, costo e consiglio in
+[ROADMAP](../ROADMAP.md), §3.

@@ -409,7 +409,8 @@ std::vector<std::string> dependents(files::FileSystem& fs, std::string_view lang
     }
     return out;
 }
-files::Status removeTree(files::FileSystem& fs, const std::string& path) {
+files::Status removeTree(files::FileSystem& fs, const std::string& path, int depth) {
+    if (depth > 32) return files::Status::InvalidName;          // la pila: una scheda preparata sul PC ne puo' avere 120
     files::Entry e;
     files::Status st = fs.stat(path, e);
     if (st != files::Status::Ok) return st;
@@ -418,7 +419,7 @@ files::Status removeTree(files::FileSystem& fs, const std::string& path) {
         st = fs.list(path, entries);
         if (st != files::Status::Ok) return st;
         for (const auto& c : entries) {
-            st = removeTree(fs, path + "/" + c.name);
+            st = removeTree(fs, path + "/" + c.name, depth + 1);
             if (st != files::Status::Ok) return st;
         }
     }

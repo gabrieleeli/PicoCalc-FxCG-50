@@ -189,6 +189,7 @@ struct Evaluator {
     }
 
     Value eval(const E& e) const {
+        guardStack();
         switch (e->op) {
         case Op::Num: case Op::Dec: return numeric(e);
         case Op::Var: {

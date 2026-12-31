@@ -264,6 +264,7 @@ std::vector<E> Machine::circular(const E& f, const std::string& x) {
 }
 
 Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
+    guardStack();
     Roots out;
     const E f = sub(lhs, rhs);
     std::vector<std::string> names;

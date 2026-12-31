@@ -187,6 +187,8 @@ public:
 
     // ------------------------------------------------------------ errori
     [[noreturn]] void error(const std::string& msg, ast::Pos at) const;
+    // Per le funzioni che scendono nei tipi (campi, classi basi, conversioni) senza passare da expr() (R-46).
+    void guardStack() const { if (ast::stackLow()) error("Stack ERROR: tipi troppo annidati", pos_); }
     [[noreturn]] void error(const std::string& msg, const ast::Node* n) const { error(msg, n ? n->pos : ast::Pos{}); }
     const std::string& name(ast::Sym s) const { return syms_[s]; }
 

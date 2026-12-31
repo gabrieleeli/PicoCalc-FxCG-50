@@ -23,7 +23,7 @@ using port::Stop;
 // Pila della coroutine di calcolo: 48 KB di SRAM sulla scheda (misurati fino a 14 KB);
 // sul PC le cornici a 64 bit e senza ottimizzazione sono piu' grandi.
 constexpr std::size_t StackBytes = sizeof(void*) == 8 ? 512u * 1024u : 48u * 1024u;
-constexpr std::size_t StackReserve = sizeof(void*) == 8 ? 64u * 1024u : 6u * 1024u;   // sotto: Stack ERROR
+constexpr std::size_t StackReserve = sizeof(void*) == 8 ? 64u * 1024u : 8u * 1024u;   // sotto: Stack ERROR (tools/cas_probe: oltre il controllo al piu' 4,2 KB)
 constexpr std::uint32_t DefaultTimeMs = 120000;                                        // poi Time Out
 
 // Messaggio mostrato per un arresto ("Memory ERROR: ...").
@@ -46,6 +46,7 @@ public:
 
     // Dal corpo di un lavoro: un punto dei nostri cicli in cui fermarsi o cedere il controllo.
     static void checkpoint();
+    [[noreturn]] static void stackExhausted();       // guardStack() (cas_expr.hpp): la pila e' finita
     // Dopo un StopError preso dal corpo: vero (e si continua con un motore nuovo) se era la
     // memoria, la pila o un numero troppo grande; AC e il tempo scaduto fermano sempre tutto.
     static bool recover() noexcept;

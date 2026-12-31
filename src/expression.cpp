@@ -821,15 +821,24 @@ private:
     // Every nested level (parentheses, function arguments, signs, exponents)
     // passes through unary() or powerOperand(); bounding it bounds the
     // recursion of the parser and of the evaluator.
+    // v1.36.0 (R-45): 32 livelli devono stare nella pila da 32 KB. Le funzioni che restano aperte mentre
+    // si scende (expr, polar, implicitProduct, unary, power, postfix, group, arguments) tengono solo i
+    // nodi: errori, nomi e nodi nuovi si costruiscono in funzioni a parte (FXAI_NOINLINE).
     struct Nest {
         int& d;
-        Nest(int& depth,const Tok& where):d(depth){
-            if(++d>MaxExpressionNesting){--d;throw MathError("Stack ERROR: troppi livelli annidati",where.pos,where.len);}
-        }
+        Nest(int& depth,const Tok& where):d(depth){if(++d>MaxExpressionNesting){--d;tooDeep(where);}}
         ~Nest(){--d;}
         Nest(const Nest&)=delete;
         Nest& operator=(const Nest&)=delete;
     };
+    [[noreturn]] FXAI_NOINLINE static void tooDeep(const Tok& where){throw MathError("Stack ERROR: troppi livelli annidati",where.pos,where.len);}
+    [[noreturn]] FXAI_NOINLINE void fail(const char* what) const {throw error(what);}
+    [[noreturn]] FXAI_NOINLINE void fail(const char* what,const std::string& name) const {throw error(what+name);}
+    [[noreturn]] FXAI_NOINLINE static void failOn(const char* what,const Tok& k){throw errorAt(what,k);}
+    [[noreturn]] FXAI_NOINLINE static void failAt(const char* before,const Tok& k,const char* after){throw errorAt(before+k.text+after,k);}
+    [[noreturn]] FXAI_NOINLINE void failArguments(const Tok& k) const {
+        throw SyntaxError("Argument ERROR: "+k.text+" numero di argomenti errato",k.pos,static_cast<int>(t_[i_-1].pos+t_[i_-1].len)-k.pos);
+    }
     const Tok& peek() const {return t_[i_];}
     bool isOp(char c) const {return peek().type==TT::Op&&peek().op==c;}
     bool eat(char c){if(isOp(c)){++i_;return true;}return false;}
@@ -857,6 +866,11 @@ private:
         n->flags=flagsOf(*n);
         return span(n,s);
     }
+    FXAI_NOINLINE void join(ast::NodePtr& a,char op,ast::NodePtr& b,std::size_t s) const {a=bin(op,std::move(a),std::move(b),s);}
+    FXAI_NOINLINE void negate(ast::NodePtr& a,std::size_t s) const {
+        auto n=ast::make(ast::Kind::Unary,"-");n->children={std::move(a)};n->flags=flagsOf(*n);a=span(n,s);
+    }
+    FXAI_NOINLINE ast::NodePtr token(const std::string& text,std::size_t s) const {return span(ast::make(ast::Kind::Token,text),s);}
     bool startsAtom() const {
         const Tok& k=peek();
         return k.type==TT::Num||k.type==TT::Ident||k.type==TT::Ref||(k.type==TT::Op&&(k.op=='('||k.op=='['||k.op=='{'));
@@ -876,83 +890,76 @@ private:
         const SymbolicNames::Name* name=symbolic_->find(k.text);
         const bool listed=name&&name->maxArgs>0;
         const bool opened=isOp('(');
-        if(!listed&&!(opened&&(symbolic_->engine||symbolic_->isFunction(k.text))))return span(ast::make(ast::Kind::Token,k.text),s);
+        if(!listed&&!(opened&&(symbolic_->engine||symbolic_->isFunction(k.text))))return token(k.text,s);
         auto call=ast::make(ast::Kind::Call,k.text);
-        if(eat('(')){
-            if(!isOp(')')){do{call->children.push_back(expr());}while(eat(','));}
-            if(!eat(')')&&peek().type!=TT::End)throw error("Syntax ERROR: manca ) in "+k.text);
-        }else{
-            if(name->minArgs>1)throw errorAt("Syntax ERROR: "+k.text+" richiede parentesi",k);
+        if(eat('('))arguments(*call,k.text);
+        else{
+            if(name->minArgs>1)failAt("Syntax ERROR: ",k," richiede parentesi");
             call->children.push_back(implicitProduct(true));
         }
         const std::size_t count=call->children.size();
-        if(count==0||(listed&&(count<name->minArgs||count>name->maxArgs)))
-            throw SyntaxError("Argument ERROR: "+k.text+" numero di argomenti errato",k.pos,static_cast<int>(t_[i_-1].pos+t_[i_-1].len)-k.pos);
+        if(count==0||(listed&&(count<name->minArgs||count>name->maxArgs)))failArguments(k);
         call->flags=flagsOf(*call);
         return span(call,s);
     }
 #else
     bool atFunction() const {return peek().type==TT::Ident&&isFunctionName(peek().text);}
 #endif
-    // Lowest priorities (fx-CG50 order): Or/Xor < And < relational operators < + -.
-    ast::NodePtr expr(){
-        const std::size_t s=i_;
-        auto n=logicAnd();
-        for(;;){
-            if(eat('|'))n=bin('|',n,logicAnd(),s);
-            else if(eat('x'))n=bin('x',n,logicAnd(),s);
-            else if(eat('X'))n=bin('X',n,logicAnd(),s);      // Xnor (Base-N)
-            else return n;
-        }
-    }
-    ast::NodePtr logicAnd(){
-        const std::size_t s=i_;
-        auto n=relation();
-        while(eat('&'))n=bin('&',n,relation(),s);
-        return n;
-    }
-    ast::NodePtr relation(){
-        const std::size_t s=i_;
-        auto n=addSub();
-        for(;;){
-            bool matched=false;
-            for(char op:{'=','n','<','>','l','g'})if(eat(op)){n=bin(op,n,addSub(),s);matched=true;break;}
+    // Priorita' degli operatori tra due operandi (ordine della fx-CG50): Or/Xor/Xnor < And < relazioni
+    // < + - < × ÷. 0: non e' uno di questi.
+    int binaryLevel() const {
+        if(peek().type!=TT::Op)return 0;
+        switch(peek().op){
+            case '|':case 'x':case 'X':return 1;                                       // X: Xnor (Base-N)
+            case '&':return 2;
+            case '=':case 'n':case '<':case '>':case 'l':case 'g':return 3;
 #if FXAI_MODE_CAS
-            if(!matched&&symbolic_&&eat('~')){n=bin('~',n,addSub(),s);matched=true;}
+            case '~':return symbolic_?3:0;
 #endif
-            if(!matched)return n;
+            case '+':case '-':return 4;
+            case '*':case '/':case '%':case 'q':case 'r':return 5;
+            default:return 0;
         }
     }
-    ast::NodePtr addSub(){
-        const std::size_t s=i_;
-        auto n=mulDiv();
-        for(;;){if(eat('+'))n=bin('+',n,mulDiv(),s);else if(eat('-'))n=bin('-',n,mulDiv(),s);else return n;}
-    }
-    ast::NodePtr mulDiv(){
-        const std::size_t s=i_;
-        auto n=polar();
+    // Un solo ciclo con gli operatori in attesa del secondo operando (le priorita' crescono, quindi al
+    // piu' cinque): una funzione per priorita' costava cinque chiamate a ogni parentesi (R-45).
+    ast::NodePtr expr(){
+        struct Waiting{ast::NodePtr left;std::uint16_t start{};std::uint8_t level{};char op{};};
+        Waiting waiting[5];
+        int top=0;
         for(;;){
-            if(eat('*'))n=bin('*',n,polar(),s);
-            else if(eat('/'))n=bin('/',n,polar(),s);
-            else if(eat('%'))n=bin('%',n,polar(),s);
-            else if(eat('q'))n=bin('q',n,polar(),s);
-            else if(eat('r'))n=bin('r',n,polar(),s);
-            else return n;
+            std::size_t s=i_;
+            auto n=polar();
+            const int level=binaryLevel();
+            while(top>0&&waiting[top-1].level>=level){
+                Waiting& w=waiting[--top];
+                join(w.left,w.op,n,w.start);
+                n=std::move(w.left);s=w.start;
+            }
+            if(level==0)return n;
+            Waiting& w=waiting[top++];
+            w.left=std::move(n);w.start=static_cast<std::uint16_t>(s);w.level=static_cast<std::uint8_t>(level);w.op=peek().op;
+            ++i_;
         }
     }
     // r∠θ, n nPr r e n nCr r: prima di × e ÷, dopo il prodotto senza segno (manuale 2-3, punto 8).
     // Fino alla v1.35.0 ∠ stava sotto × e ÷ (2∠30×3∠45 era un errore) e nPr, nCr solo tra parentesi.
     ast::NodePtr polar(){
         const std::size_t s=i_;
-        auto n=implicitProduct();
+        ast::NodePtr left;
+        std::size_t op=0;                                    // indice del token ∠, nPr o nCr in attesa
         for(;;){
-            if(eat('A'))n=bin('A',n,implicitProduct(),s);
-            else if(infixCount()){
-                auto call=ast::make(ast::Kind::Call,peek().text);++i_;
-                call->children={n,implicitProduct()};
-                call->flags=flagsOf(*call);n=span(call,s);
-            }else return n;
+            auto n=implicitProduct();
+            if(left)infix(left,op,n,s);else left=std::move(n);
+            if(!isOp('A')&&!infixCount())return left;
+            op=i_++;
         }
+    }
+    FXAI_NOINLINE void infix(ast::NodePtr& left,std::size_t op,ast::NodePtr& right,std::size_t s) const {
+        if(t_[op].type==TT::Op){join(left,'A',right,s);return;}
+        auto call=ast::make(ast::Kind::Call,t_[op].text);
+        call->children={std::move(left),std::move(right)};
+        call->flags=flagsOf(*call);left=span(call,s);
     }
     // Dopo un operando, nPr o nCr tra i due numeri (10nCr4, 10nCr(4)); con una virgola tra le
     // parentesi e' la funzione di sempre, nCr(10,4).
@@ -976,8 +983,9 @@ private:
         const std::size_t s=i_;
         auto n=unary();
         while(startsAtom()&&!(stopAtFunction&&atFunction())&&!infixCount()){
-            if(peek().type==TT::Num&&i_>0&&t_[i_-1].type==TT::Num)throw error("Syntax ERROR: numeri adiacenti");
-            n=bin('*',n,unary(),s);
+            if(peek().type==TT::Num&&i_>0&&t_[i_-1].type==TT::Num)fail("Syntax ERROR: numeri adiacenti");
+            auto right=unary();
+            join(n,'*',right,s);
         }
         return n;
     }
@@ -985,29 +993,21 @@ private:
         const Nest nest(depth_,peek());
         const std::size_t s=i_;
         if(eat('+'))return unary();
-        if(eat('-')){auto n=ast::make(ast::Kind::Unary,"-");n->children={unary()};n->flags=flagsOf(*n);return span(n,s);}
+        if(eat('-')){auto n=unary();negate(n,s);return n;}
         return power();
     }
     ast::NodePtr power(){
         const std::size_t s=i_;
         auto base=postfix();
-        if(leftPower_){
-            while(eat('^')){
-                const std::size_t es=i_;
-                ast::NodePtr e;
-                if(eat('-')){e=ast::make(ast::Kind::Unary,"-");e->children={postfix()};e->flags=flagsOf(*e);e=span(e,es);}
-                else{(void)eat('+');e=postfix();}
-                base=bin('^',base,e,s);
-            }
-            return base;
-        }
-        if(eat('^')){
-            // Right-associative; the exponent may carry its own sign (2^-2).
-            ast::NodePtr e;
+        while(eat('^')){
+            // Right-associative; the exponent may carry its own sign (2^-2). In Line si legge da sinistra (R-12).
             const std::size_t es=i_;
-            if(eat('-')){e=ast::make(ast::Kind::Unary,"-");e->children={powerOperand()};e->flags=flagsOf(*e);e=span(e,es);}
-            else{(void)eat('+');e=powerOperand();}
-            return bin('^',base,e,s);
+            const bool minus=eat('-');
+            if(!minus)(void)eat('+');
+            auto e=leftPower_?postfix():powerOperand();
+            if(minus)negate(e,es);
+            join(base,'^',e,s);
+            if(!leftPower_)break;
         }
         return base;
     }
@@ -1015,7 +1015,11 @@ private:
     ast::NodePtr postfix(){
         const std::size_t s=i_;
         auto n=atom();
-        for(;;){
+        while(suffix(n,s)){}
+        return n;
+    }
+    // Un segno dopo l'operando (!, °, ʳ, ᵍ, [unita']▶[unita'], simbolo ingegneristico). false: non c'e'.
+    FXAI_NOINLINE bool suffix(ast::NodePtr& n,std::size_t s){
             if(eat('!')){auto c=ast::make(ast::Kind::Call,"factorial");c->children={n};c->flags=flagsOf(*c);n=span(c,s);}
             else if(eat('d')){
                 // 2°20′30″: gradi, minuti, secondi (sessagesimale, nessuna conversione d'angolo).
@@ -1051,28 +1055,30 @@ private:
                 ++i_;
                 n=bin('*',n,span(factor,fs),s);
             }
-            else return n;
-        }
+            else return false;
+            return true;
+    }
+    [[noreturn]] FXAI_NOINLINE void failRow(const Tok& first) const {
+        throw DimensionError("Dimension ERROR: le righe della matrice hanno lunghezze diverse",first.pos,static_cast<int>(t_[i_-1].pos+t_[i_-1].len)-first.pos);
     }
     // [[a,b][c,d]]: formato di input delle matrici (e dei vettori) della fx-CG50, un gruppo [ ] per riga.
     ast::NodePtr matrixLiteral(){
         const std::size_t s=i_;
         ++i_;                                    // '[' esterna
-        if(!isOp('['))throw error("Syntax ERROR: una matrice si scrive [[a,b][c,d]]");
+        if(!isOp('['))fail("Syntax ERROR: una matrice si scrive [[a,b][c,d]]");
         auto m=ast::make(ast::Kind::Matrix);
         std::size_t cols=0;
         while(isOp('[')){
-            const Tok rowStart=peek();
+            const Tok& rowStart=peek();
             ++i_;
             std::size_t n=0;
             do{m->children.push_back(expr());++n;}while(eat(','));
-            if(!eat(']')&&peek().type!=TT::End)throw error("Syntax ERROR: manca ] in una riga della matrice");
+            if(!eat(']')&&peek().type!=TT::End)fail("Syntax ERROR: manca ] in una riga della matrice");
             if(cols==0)cols=n;
-            else if(n!=cols)throw DimensionError("Dimension ERROR: le righe della matrice hanno lunghezze diverse",rowStart.pos,
-                                                 static_cast<int>(t_[i_-1].pos+t_[i_-1].len)-rowStart.pos);
+            else if(n!=cols)failRow(rowStart);
         }
         // Come per le parentesi, la quadra di chiusura puo' mancare alla fine dell'input.
-        if(!eat(']')&&peek().type!=TT::End)throw error("Syntax ERROR: manca ] alla fine della matrice");
+        if(!eat(']')&&peek().type!=TT::End)fail("Syntax ERROR: manca ] alla fine della matrice");
         m->text=std::to_string(cols);
         m->flags=ast::FlagCollection;
         return span(m,s);
@@ -1081,10 +1087,10 @@ private:
     ast::NodePtr listLiteral(){
         const std::size_t s=i_;
         ++i_;                                    // '{'
-        if(isOp('}'))throw error("Syntax ERROR: lista vuota");
+        if(isOp('}'))fail("Syntax ERROR: lista vuota");
         auto l=ast::make(ast::Kind::List);
         do{l->children.push_back(expr());}while(eat(','));
-        if(!eat('}')&&peek().type!=TT::End)throw error("Syntax ERROR: manca } alla fine della lista");
+        if(!eat('}')&&peek().type!=TT::End)fail("Syntax ERROR: manca } alla fine della lista");
         l->flags=ast::FlagCollection;
         return span(l,s);
     }
@@ -1153,76 +1159,86 @@ private:
     }
 #endif
     ast::NodePtr atom(){
-        const std::size_t s=i_;
-        const Tok k=peek();
-        if(k.type==TT::Num){++i_;return span(ast::make(ast::Kind::Token,k.text),s);}
-        if(k.type==TT::Str){++i_;return span(ast::make(ast::Kind::Token,"\""+k.text+"\""),s);}
-        if(k.type==TT::Op&&k.op=='('){
-            ++i_;
-            if(isOp(')'))throw error("Syntax ERROR: parentesi vuote");
-            auto inner=expr();
-            // Casio allows omitting closing parentheses at the end of the input.
-            if(!eat(')')&&peek().type!=TT::End)throw error("Syntax ERROR: manca )");
-            auto g=ast::make(ast::Kind::Group);g->children={inner};g->flags=flagsOf(*g);return span(g,s);
-        }
+        const Tok& k=peek();
+        if(k.type==TT::Op&&k.op=='(')return group();
         if(k.type==TT::Op&&k.op=='[')return matrixLiteral();
         if(k.type==TT::Op&&k.op=='{')return listLiteral();
         if(k.type==TT::Ref)return memoryReference();
-        if(k.type==TT::Ident){
-            ++i_;
-#if FXAI_MODE_CAS
-            if(symbolic_)return symbolicAtom(k,s);
-#endif
-            if(!k.text.empty()&&k.text[0]=='@'){
-                // Y1, Y1(x), Y1(Y2), Y1(A=2): optional arguments in parentheses.
-                auto call=ast::make(ast::Kind::Call,k.text);
-                if(eat('(')){
-                    if(!isOp(')')){do{call->children.push_back(expr());}while(eat(','));}
-                    if(!eat(')')&&peek().type!=TT::End)throw error("Syntax ERROR: manca ) in un riferimento");
-                }
-                if(call->children.size()>3)throw errorAt("Argument ERROR: troppi argomenti nel riferimento",k);
-                call->flags=flagsOf(*call);
-                return span(call,s);
-            }
-            if(isFunctionName(k.text)){
-                auto call=ast::make(ast::Kind::Call,k.text);
-                const FnInfo* info=findFunction(k.text);
-                const bool fnMemory=functionMemoryIndex(k.text)!=0;
-                const unsigned minArgs=info?info->minArgs:fnMemory?0:1,maxArgs=info?info->maxArgs:1;
-                if(eat('(')){
-                    if(!isOp(')')){
-                        do{call->children.push_back(expr());}while(eat(','));
-                    }
-                    if(!eat(')')&&peek().type!=TT::End)throw error("Syntax ERROR: manca ) in "+k.text);
-                }else{
-                    // Ran# n (sequenze 1-10, 0 le reinizializza): il numero che segue.
-                    if(minArgs==0){if(k.text=="ran"&&peek().type==TT::Num){call->children.push_back(span(ast::make(ast::Kind::Token,peek().text),i_));++i_;}}
-                    else if(minArgs>1)throw errorAt("Syntax ERROR: "+k.text+" richiede parentesi",k);
-                    else call->children.push_back(implicitProduct(true));
-                }
-                const std::size_t count=call->children.size();
-                // Sum / Prod di una lista hanno un argomento, i calcoli Σ / Π tre.
-                const bool sumLike=k.text=="sum"||k.text=="prod";
-                if(count<minArgs||count>maxArgs||(sumLike&&count==2))
-                    throw SyntaxError("Argument ERROR: "+k.text+" numero di argomenti errato",k.pos,
-                                      static_cast<int>(t_[i_-1].pos+t_[i_-1].len)-k.pos);
-#if FXAI_MODE_SPREADSHEET
-                if(isCellFunction(k.text)){                  // v1.29.0: risultato sempre un numero (flags 0)
-                    checkCellCall(*call,k);
-                    return span(call,s);
-                }
-#endif
-                call->flags=flagsOf(*call);
-                if(isCollectionFunction(k.text,count))call->flags|=ast::FlagCollection;
-                return span(call,s);
-            }
-            auto token=ast::make(ast::Kind::Token,k.text);
-            if(isListName(k.text)||specialCollection(k.text)||equationMatrixIndex(k.text)>=0)token->flags=ast::FlagCollection;
-            return span(token,s);
-        }
+        if(k.type==TT::Ident)return identifier();
+        return literal();
+    }
+    FXAI_NOINLINE ast::NodePtr literal(){
+        const std::size_t s=i_;
+        const Tok& k=peek();
+        if(k.type==TT::Num){++i_;return token(k.text,s);}
+        if(k.type==TT::Str){++i_;return token("\""+k.text+"\"",s);}
         if(k.type==TT::End)throw error("Syntax ERROR: operando mancante");
-        if(k.type==TT::Op&&k.op==')')throw error("Syntax ERROR: ) inattesa");
+        if(k.op==')')throw error("Syntax ERROR: ) inattesa");
         throw error(std::string("Syntax ERROR: operatore '")+k.op+"' inatteso");
+    }
+    ast::NodePtr group(){
+        const std::size_t s=i_++;
+        if(isOp(')'))fail("Syntax ERROR: parentesi vuote");
+        auto inner=expr();
+        // Casio allows omitting closing parentheses at the end of the input.
+        if(!eat(')')&&peek().type!=TT::End)fail("Syntax ERROR: manca )");
+        enclose(inner,s);
+        return inner;
+    }
+    FXAI_NOINLINE void enclose(ast::NodePtr& inner,std::size_t s) const {
+        auto g=ast::make(ast::Kind::Group);g->children={std::move(inner)};g->flags=flagsOf(*g);inner=span(g,s);
+    }
+    // Gli argomenti dopo la parentesi aperta, fino a quella chiusa (che alla fine del testo puo' mancare).
+    void arguments(ast::Node& call,const std::string& name){
+        if(!isOp(')')){do{call.children.push_back(expr());}while(eat(','));}
+        if(!eat(')')&&peek().type!=TT::End)fail("Syntax ERROR: manca ) in ",name);
+    }
+    ast::NodePtr identifier(){
+        const std::size_t s=i_;
+        const Tok& k=t_[i_++];
+#if FXAI_MODE_CAS
+        if(symbolic_)return symbolicAtom(k,s);
+#endif
+        if(!k.text.empty()&&k.text[0]=='@')return graphReference(k,s);
+        if(isFunctionName(k.text))return functionCall(k,s);
+        return name(k,s);
+    }
+    FXAI_NOINLINE ast::NodePtr name(const Tok& k,std::size_t s) const {
+        auto n=ast::make(ast::Kind::Token,k.text);
+        if(isListName(k.text)||specialCollection(k.text)||equationMatrixIndex(k.text)>=0)n->flags=ast::FlagCollection;
+        return span(n,s);
+    }
+    // Y1, Y1(x), Y1(Y2), Y1(A=2): optional arguments in parentheses.
+    ast::NodePtr graphReference(const Tok& k,std::size_t s){
+        auto call=ast::make(ast::Kind::Call,k.text);
+        if(eat('('))arguments(*call,"un riferimento");
+        if(call->children.size()>3)failOn("Argument ERROR: troppi argomenti nel riferimento",k);
+        call->flags=flagsOf(*call);
+        return span(call,s);
+    }
+    ast::NodePtr functionCall(const Tok& k,std::size_t s){
+        auto call=ast::make(ast::Kind::Call,k.text);
+        const FnInfo* info=findFunction(k.text);
+        const unsigned minArgs=info?info->minArgs:functionMemoryIndex(k.text)!=0?0:1,maxArgs=info?info->maxArgs:1;
+        if(eat('('))arguments(*call,k.text);
+        else if(minArgs==0){
+            // Ran# n (sequenze 1-10, 0 le reinizializza): il numero che segue.
+            if(k.text=="ran"&&peek().type==TT::Num){call->children.push_back(token(peek().text,i_));++i_;}
+        }
+        else if(minArgs>1)failAt("Syntax ERROR: ",k," richiede parentesi");
+        else call->children.push_back(implicitProduct(true));
+        const std::size_t count=call->children.size();
+        // Sum / Prod di una lista hanno un argomento, i calcoli Σ / Π tre.
+        if(count<minArgs||count>maxArgs||(count==2&&(k.text=="sum"||k.text=="prod")))failArguments(k);
+#if FXAI_MODE_SPREADSHEET
+        if(isCellFunction(k.text)){                  // v1.29.0: risultato sempre un numero (flags 0)
+            checkCellCall(*call,k);
+            return span(call,s);
+        }
+#endif
+        call->flags=flagsOf(*call);
+        if(isCollectionFunction(k.text,count))call->flags|=ast::FlagCollection;
+        return span(call,s);
     }
 };
 

@@ -5,7 +5,12 @@
 #include "conic.hpp"
 #include "equation.hpp"
 #include "expression.hpp"
+#include "file_store.hpp"
 #include "keyboard_input.hpp"
+#if FXAI_MODE_PROGRAM
+#include "lib_manager.hpp"
+#include "program.hpp"
+#endif
 #include "run_matrix.hpp"
 #include "statistics.hpp"
 #include "storage.hpp"
@@ -15,8 +20,11 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <memory>
+#include <pthread.h>
 #include <string>
 #include <vector>
 
@@ -377,10 +385,117 @@ void conicIntercepts() {
     CHECK(solve(Model::R1, {{'A', 1}, {'K', 2}, {'H', -4}}, Solve::XIntercept) == Z{0});         // x = (y-2)² - 4
 }
 #endif
+
+#if !defined(__SANITIZE_ADDRESS__) && !defined(__SANITIZE_THREAD__)
+// Pila usata da una funzione: si esegue su una pila dipinta e si guarda fin dove e' arrivata.
+std::size_t stackOf(const std::function<void()>& f) {
+    constexpr std::size_t Bytes = 1u << 20;
+    std::unique_ptr<unsigned char, void (*)(void*)> stack(static_cast<unsigned char*>(std::aligned_alloc(4096, Bytes)), std::free);
+    std::memset(stack.get(), 0xA5, Bytes);
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstack(&attr, stack.get(), Bytes);
+    pthread_t thread;
+    pthread_create(&thread, &attr, [](void* p) -> void* { (*static_cast<const std::function<void()>*>(p))(); return nullptr; }, const_cast<std::function<void()>*>(&f));
+    pthread_join(thread, nullptr);
+    pthread_attr_destroy(&attr);
+    std::size_t free = 0;
+    while (free < Bytes && stack.get()[free] == 0xA5) ++free;
+    return Bytes - free;
+}
+// R-45: 32 livelli di parentesi sono ammessi, ma nella v1.35.0 ognuno chiedeva circa 1,1 KB di pila sulla
+// scheda (1,6 KB sul PC): 35 KB, piu' dei 32 KB che ci sono. Ora circa 450 B (800 sul PC).
+void nestedParentheses() {
+    const std::size_t allowed = sizeof(void*) == 8 ? 1000 : 600;
+    for (const char* open : {"(", "(1+", "sin(", "abs(", "{", "\xE2\x88\x9A("}) {
+        const auto level = [&](int n) {
+            std::string text;
+            for (int i = 0; i < n; ++i) text += open;
+            text += "1" + std::string(static_cast<std::size_t>(n), *open == '{' ? '}' : ')');
+            return stackOf([&] { CHECK(fx::parseExpression(text) != nullptr); });
+        };
+        const std::size_t one = level(1), many = level(31);
+        CHECK(many > one && (many - one) / 30 < allowed);
+    }
+    CHECK_THROWS_AS(fx::parseExpression(std::string(33, '(') + "1" + std::string(33, ')')), fx::MathError);
+}
+#if FXAI_MODE_PROGRAM
+// R-46: un programma si compilava sulla pila principale (32 KB sulla scheda), e ogni termine di una somma
+// ne chiedeva 2 KB, ogni pezzo di un testo 5. Ora la compilazione ha una pila sua.
+void compileStack() {
+    using namespace fx::prog;
+    std::string sum = "1", text = "\"\"";
+    for (int i = 0; i < 40; ++i) { sum += "+a"; text += "+a+\"b\""; }
+    const std::string c = "int main(void){int a=1;int s=" + sum + ";return s==41?0:1;}";
+    const std::string java = "public class Main{public static void main(String[] z){int a=1;String s=" + text + ";System.out.println(s);}}";
+    CHECK(stackOf([&] { CHECK(compile(c, Dialect::C) != nullptr); }) < 40 * 1024);
+    CHECK(stackOf([&] { CHECK(compile(java, Dialect::Java) != nullptr); }) < 40 * 1024);
+}
+#endif
+#endif
+#if FXAI_MODE_PROGRAM
+std::string runProgram(const std::string& source, fx::prog::Dialect d) {
+    using namespace fx::prog;
+    fx::Workspace ws;
+    WorkspaceHost host(ws);
+    try {
+        Machine m(compile(source, d), host, limitsForCells(200000));
+        m.runToEnd(20000000);
+    } catch (const std::exception& e) { return e.what(); }
+    return "ok";
+}
+// R-46: il testo, l'hash e il confronto di liste dentro liste scendono nella pila del programma; prima di
+// finirla ora danno un errore. Fino alla v1.35.0 il programma cadeva (sulla scheda bastavano 70 livelli).
+void nestedValues() {
+    const std::string head = "import java.util.*;\npublic class Main{public static void main(String[] z){List<Object> a=new ArrayList<>();"
+                             "for(int i=0;i<LEVELS;i++){List<Object> b=new ArrayList<>();b.add(a);a=b;}";
+    const auto run = [&](const char* levels, const char* tail) {
+        std::string s = head + tail + "}}";
+        s.replace(s.find("LEVELS"), 6, levels);
+        return runProgram(s, fx::prog::Dialect::Java);
+    };
+    const char* const text = "System.out.println(a.toString().length());";
+    CHECK(run("20", text) == "ok");
+    CHECK(run("3000", text).rfind("Nesting ERROR", 0) == 0);
+    CHECK(run("3000", "System.out.println(a.hashCode());") == "ok");
+}
+// R-47: in un ramo spento di C# ogni direttiva costava un livello di pila (80 000 righe «#x»: il programma cadeva),
+// e un #error in un ramo spento fermava la compilazione. Uscita di mcs per il secondo caso: compila.
+void inactiveBranch() {
+    std::string s = "#if NO\n";
+    for (int i = 0; i < 80000; ++i) s += "#x\n";
+    s += "#endif\nclass P{static void Main(){}}";
+    CHECK(runProgram(s, fx::prog::Dialect::CSharp) == "ok");
+    CHECK(runProgram("#if NO\n#error mai\n#endif\nclass P{static void Main(){}}", fx::prog::Dialect::CSharp) == "ok");
+    CHECK(runProgram("#error sempre\nclass P{static void Main(){}}", fx::prog::Dialect::CSharp).find("sempre") != std::string::npos);
+    CHECK(runProgram("#if " + std::string(200000, '(') + "\n#endif\nclass P{static void Main(){}}", fx::prog::Dialect::CSharp) != "ok");
+}
+// R-48: cartelle piu' profonde di 32 livelli, fatte sul PC: un errore, non la pila finita.
+void deepFolders() {
+    fx::files::RamFileSystem disk(4u << 20);
+    std::string path = "PICOCALC/CODE/C/A";
+    CHECK(disk.makeDirs(path + "/x/y") == fx::files::Status::Ok);
+    CHECK(fx::libs::removeTree(disk, path) == fx::files::Status::Ok);
+    for (int i = 0; i < 60; ++i) path += "/a";
+    CHECK(disk.makeDirs(path) == fx::files::Status::Ok);
+    CHECK(fx::libs::removeTree(disk, "PICOCALC/CODE/C/A") == fx::files::Status::InvalidName);
+}
+#endif
 } // namespace
 
 int main() {
     board::init();
+#if !defined(__SANITIZE_ADDRESS__) && !defined(__SANITIZE_THREAD__)
+    nestedParentheses();
+#if FXAI_MODE_PROGRAM
+    compileStack();
+#endif
+#endif
+#if FXAI_MODE_PROGRAM
+    nestedValues();
+    inactiveBranch();
+    deepFolders();
+#endif
     unreadableRecord();
     breakStopsCalculation();
     solverTimeOut();

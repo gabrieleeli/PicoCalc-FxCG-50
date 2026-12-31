@@ -117,7 +117,7 @@ public:
     [[noreturn]] void error(const std::string& m) const { fail(m, cur().pos); }
     struct Depth {
         explicit Depth(JavaParser& c) : c_(c) {
-            if (++c_.depth_ > ParseDepth) fail("Stack ERROR: annidamento troppo profondo nel sorgente", c_.cur().pos);
+            if (++c_.depth_ > ParseDepth || stackLow()) fail("Stack ERROR: annidamento troppo profondo nel sorgente", c_.cur().pos);
             if (++c_.polls_ % 2048 == 0 && c_.ctx_.poll) c_.ctx_.poll();
         }
         ~Depth() { --c_.depth_; }

@@ -16,6 +16,7 @@ dei file di Program o dall'elenco di Python.
 | [`c/FigureLibreria.c`](c/FigureLibreria.c) | C | uso di una libreria installata (`#include <trasformazioni.h>`, che dipende da `matrici`) | libreria `trasformazioni` (Program › LIB) |
 | [`java/Polinomi.java`](java/Polinomi.java) | Java | frazioni e polinomi a coefficienti razionali: somma, prodotto, potenze, derivata, valore e radici razionali, eccezione per il denominatore zero (`import picocalc.polinomi.Polinomio;`) | librerie `polinomi` e `frazioni` (v1.21.0) |
 | [`java/Statistiche.java`](java/Statistiche.java) | Java | coppie (x, y) lette con `Scanner` fino alla fine dell'input: media, deviazioni, quartili e retta di regressione con la libreria `statistica` (`import picocalc.statistica.Statistica;`) | libreria `statistica` (v1.21.0) |
+| [`java/Collaudo.java`](java/Collaudo.java) | Java | una somma e un testo lunghi: serve alla prova 11 di [COLLAUDO_ESSENZIALE](../../COLLAUDO_ESSENZIALE.md) | — |
 | [`py/Frazioni.py`](py/Frazioni.py) | Python | somme di frazioni egizie, numero misto, lettura da testo, ordinamento (`from frazioni import Frazione, da_testo`) | libreria Python `frazioni` (v1.22.0) |
 | [`py/Statistiche.py`](py/Statistiche.py) | Python | voti di una classe: media, mediana, moda, deviazioni, quartili, regressione lineare (`import statistica as st`) | libreria Python `statistica` (v1.22.0) |
 

@@ -34,6 +34,7 @@ Limits limitsForCells(std::size_t cells) noexcept {
 namespace {
 constexpr std::size_t CoroStackDevice = 48u * 1024u;
 constexpr std::size_t CoroStackHost = 1024u * 1024u;
+constexpr std::size_t CoroStackReserve = sizeof(void*) == 8 ? 128u * 1024u : 12u * 1024u;   // le funzioni finali e il messaggio
 
 std::int64_t wrap(VK k, std::int64_t v) noexcept {
     switch (k) {
@@ -387,8 +388,10 @@ void Vm::pushFrame(const Function* f, int argc) {
     frames.push_back(fr);
 }
 
+void Vm::tooNested() { fatal("Nesting ERROR: troppe chiamate annidate dalle funzioni della libreria"); }
 Value Vm::invokeFunction(const Function* f, const Value* args, int argc, bool hasResult) {
-    if (++nativeDepth > 48) { --nativeDepth; fatal("Nesting ERROR: troppe chiamate annidate dalle funzioni della libreria"); }
+    guardStack();
+    if (++nativeDepth > 48) { --nativeDepth; tooNested(); }
     struct Guard { int& d; ~Guard() { --d; } } g{nativeDepth};
     const std::size_t depth = frames.size();
     if (sp + static_cast<std::size_t>(argc) + 2 >= stack.size()) fault(FaultKind::Stack, "pila dei valori piena");
@@ -1322,6 +1325,7 @@ Machine::Machine(std::shared_ptr<const Program> program, Host& host, Limits limi
     impl_->vm = std::make_unique<Vm>(std::move(program), host, limits);
     impl_->coro = std::make_unique<coro::Coroutine>(FXAI_ON_DEVICE ? CoroStackDevice : CoroStackHost, &Impl::body, impl_.get());
     impl_->vm->coroutine = impl_->coro.get();
+    impl_->vm->stackLimit = reinterpret_cast<std::uintptr_t>(impl_->coro->stackBottom()) + CoroStackReserve;
 }
 Machine::Machine(std::shared_ptr<const Program> program, Host& host, std::size_t memoryCells)
     : Machine(std::move(program), host, limitsForCells(memoryCells)) {}

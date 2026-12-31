@@ -105,7 +105,9 @@ bool Job::step(step::Budget& budget) {
     g_job = this;
     port::setPoll(&Job::poll, this);
     port::setStackLimit(coroutine_->stackBottom() + reserve());
+    stackFloor = reinterpret_cast<std::uintptr_t>(coroutine_->stackBottom()) + reserve();
     coroutine_->resume();
+    stackFloor = outer ? reinterpret_cast<std::uintptr_t>(outer->coroutine_->stackBottom()) + reserve() : 0;
     port::setStackLimit(nullptr);
     port::setPoll(nullptr, nullptr);
     g_job = outer;
@@ -140,6 +142,15 @@ void Job::cancelled() {
         try { (void)step(unlimited); } catch (...) {}
     }
     if (stop_ == Stop::None) stop_ = Stop::Break;
+}
+
+std::uintptr_t stackFloor = 0;
+
+void outOfStack() { Job::stackExhausted(); }
+
+void Job::stackExhausted() {
+    if (g_job) g_job->stop_ = Stop::Stack;
+    throw port::detail::StopError{};
 }
 
 void Job::checkpoint() {
@@ -391,6 +402,7 @@ E Machine::condition(const Need& n) {
 }
 
 void Machine::needs(const E& e, std::vector<Need>& out) {
+    guardStack();
     using K = Need::Kind;
     const std::function<void(K, const E&)> put = [&](K k, const E& u) {
         std::int64_t n, d;
@@ -1386,6 +1398,7 @@ struct Interpreter {
 
     // Valuta i comandi dall'interno; un'espressione senza comandi resta com'e'.
     E run(const E& e) {
+        guardStack();
         if (isFn(e, "steps")) return explained(e);
         if (e->op == Op::Fn && (isCommandName(e->text) || e->text == "integral" || e->text == "derivative" || e->text == "derivative2")) return command(e);
         if (e->args.empty()) return e;

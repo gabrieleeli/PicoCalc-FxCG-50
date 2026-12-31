@@ -131,8 +131,8 @@ Tempi sul RP2350 da misurare (vedi `docs/HARDWARE_TEST_v1.8.0.md`, HW-34).
 - T+G sopra/sotto invece che sinistra/destra; «dY/dX=» nella riga del valore
   in basso (la riga in alto è la barra di stato): differenze DI-1 e DI-5 di
   [GRAPH_PARITY.md](GRAPH_PARITY.md).
-- Il Dual Screen di Table vale anche per Recursion sulla fx-CG50: Recursion è
-  una modalità Base e lo avrà con la sua parità.
+- Il Dual Screen di Table e quello di Recursion sono due impostazioni separate, ognuna nel SET UP
+  della sua modalità ([RECURSION.md](RECURSION.md)); sulla fx-CG50 è una sola.
 
 ## Test
 

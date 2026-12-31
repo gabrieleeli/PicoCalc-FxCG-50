@@ -202,6 +202,7 @@ void collectVars(const E& e, std::vector<std::string>& out) {
     for (const E& a : e->args) collectVars(a, out);
 }
 E substitute(const E& e, const std::string& name, const E& value) {
+    guardStack();
     if (e->op == Op::Var) return e->text == name ? value : e;
     if (e->args.empty() || !containsVar(e, name)) return e;
     std::vector<E> args;
@@ -367,6 +368,7 @@ struct Reader {
         fail(root, "operatore non disponibile nel CAS");
     }
     E read(const ast::Node& n) const {
+        guardStack();
         switch (n.kind) {
         case ast::Kind::Token: return at(n, token(n));
         case ast::Kind::Group: return read(*n.children[0]);
@@ -546,6 +548,7 @@ struct Writer {
         return r;
     }
     std::string write(const E& e) const {
+        guardStack();
         switch (e->op) {
         case Op::Num: return e->text;
         case Op::Dec:
@@ -774,6 +777,7 @@ struct Drawer {
         return out;
     }
     NodePtr draw(const E& e) const {
+        guardStack();
         switch (e->op) {
         case Op::Num: case Op::Dec: {
             if (e->text[0] != '-') return token(e->text);
@@ -892,6 +896,7 @@ struct Tidier {
         return x != y ? x < y : a > b;
     }
     E product(const std::vector<E>& input) const {
+        guardStack();
         std::vector<E> flat;
         for (const E& a : input) {
             if (a->op == Op::Mul) flat.insert(flat.end(), a->args.begin(), a->args.end());
@@ -1145,6 +1150,7 @@ struct Tidier {
         return power(base, exponent);
     }
     E function(const std::string& f, const std::vector<E>& a) const {
+        guardStack();
         if (a.size() == 1) {
             Rat r;
             if (f == "sqrt" && ratOf(a[0], r) && r.n >= 0) {
@@ -1194,6 +1200,7 @@ struct Tidier {
         return fn(f, a);
     }
     E run(const E& e) const {
+        guardStack();
         if (e->args.empty()) return e;
         std::vector<E> a;
         a.reserve(e->args.size());

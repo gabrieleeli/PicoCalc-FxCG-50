@@ -5,9 +5,16 @@
 // file sorgente, limiti di dimensione; poi lexer/preprocessore, parser e
 // analisi. Il risultato vive solo in RAM (docs/reports/ANALISI_FONTI_v1.20.0.md §5.1).
 #include "program_compile.hpp"
+#include "board_config.hpp"
+#include "coroutine.hpp"
+#include "mem_pools.hpp"
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
+#include <exception>
 #include <map>
+#include <memory>
+#include <new>
 #include <set>
 
 namespace fx::prog {
@@ -250,7 +257,10 @@ struct Loader {
 };
 } // namespace
 
-std::shared_ptr<const Program> compile(Project& project) {
+namespace ast { std::uintptr_t stackLimit = 0; }
+
+namespace {
+std::shared_ptr<const Program> compileHere(Project& project) {
     auto prog = std::make_shared<Program>();
     prog->dialect = project.dialect;
     struct FailFiles { explicit FailFiles(const std::vector<std::string>* f) { ast::setFailFiles(f); } ~FailFiles() { ast::setFailFiles(nullptr); } } failFiles(&prog->files);
@@ -276,6 +286,37 @@ std::shared_ptr<const Program> compile(Project& project) {
     Compiler comp(*prog, ld.units, ld.syms, ld.pool, nullptr);
     comp.run();
     return prog;
+}
+struct CompileJob {
+    Project& project;
+    std::shared_ptr<const Program> program;
+    std::exception_ptr error;
+    static void run(void* self) {
+        auto& job = *static_cast<CompileJob*>(self);
+        try { job.program = compileHere(job.project); } catch (...) { job.error = std::current_exception(); }
+    }
+};
+// Per ogni termine di una somma o pezzo di un testo servono da 2 a 5 KB di pila: con ParseDepth livelli
+// circa 570 KB. Il ciclo principale ne ha 32 (R-46), quindi si compila su una pila a parte.
+constexpr std::size_t CompileStack = sizeof(void*) == 8 ? 4u * 1024u * 1024u : 768u * 1024u;
+constexpr std::size_t CompileStackSmall = 48u * 1024u;  // senza PSRAM: programmi meno annidati
+constexpr std::size_t CompileStackReserve = 12u * 1024u;  // un livello, le funzioni finali e il messaggio
+} // namespace
+
+std::shared_ptr<const Program> compile(Project& project) {
+    CompileJob job{project, nullptr, nullptr};
+    const bool psram = mem::available(mem::Pool::PSRAM_BOARD);
+    std::unique_ptr<coro::Coroutine> stack;
+    if (psram) {
+        try { stack = std::make_unique<coro::Coroutine>(CompileStack, &CompileJob::run, &job, true); } catch (const std::bad_alloc&) {}
+    }
+    if (!stack) stack = std::make_unique<coro::Coroutine>(FXAI_ON_DEVICE ? CompileStackSmall : CompileStack, &CompileJob::run, &job);
+    const std::uintptr_t before = ast::stackLimit;
+    ast::stackLimit = reinterpret_cast<std::uintptr_t>(stack->stackBottom()) + CompileStackReserve * (sizeof(void*) / 4);
+    stack->resume();
+    ast::stackLimit = before;
+    if (job.error) std::rethrow_exception(job.error);
+    return std::move(job.program);
 }
 
 std::shared_ptr<const Program> compile(const std::string& source, Dialect dialect) {

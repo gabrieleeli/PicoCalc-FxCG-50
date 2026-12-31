@@ -220,6 +220,7 @@ const std::vector<TypeP>& Vm::slotsOf(const ClassInfo* c) {
 }
 
 ArrayObj* Vm::newArray(TypeP elem, std::uint32_t count, bool explicitAlloc) {
+    guardStack();
     ArrayObj* a = heap_.make<ArrayObj>();
     a->heap = &heap_;
     a->elem = elem;
@@ -268,6 +269,7 @@ ArrayObj* Vm::newCString(std::string_view s, bool readOnly) {
     return a;
 }
 InstObj* Vm::newInstance(ClassInfo* c, bool explicitAlloc) {
+    guardStack();
     const std::uint32_t n = static_cast<std::uint32_t>(std::max<std::int32_t>(c->slotCount, 0));
     const std::size_t bytes = sizeof(InstObj) + static_cast<std::size_t>(n) * sizeof(Value);
     void* mem = heap_.raw(bytes, alignof(InstObj));
@@ -429,6 +431,7 @@ Value Vm::defaultValue(TypeP t) {
 
 // ================================================================ semantica per valore
 Value Vm::copyValue(const Value& v, std::int32_t sliceClass) {
+    guardStack();
     if (!v.holdsObj() || (v.k == VK::Ptr && v.f == 2)) return v;
     Obj* o = v.o;
     if (v.k == VK::Ptr && v.idx != Whole) {
@@ -530,6 +533,7 @@ Value Vm::copyValue(const Value& v, std::int32_t sliceClass) {
     }
 }
 void Vm::copyInto(const Value& dstV, const Value& srcV) {
+    guardStack();
     Obj* d = objOf(dstV);
     if (srcV.isNull()) fault(FaultKind::NullPointer, "assegnazione da un oggetto nullo");
     Value src = srcV;
@@ -966,6 +970,7 @@ Value Vm::toLangString(const Value& v, Dialect d) {
 
 // ================================================================ confronti e hash
 int Vm::compareValues(const Value& a, const Value& b) {
+    guardStack();
     if (isNum(a.k) && isNum(b.k)) {
         if (isFloat(a.k) || isFloat(b.k)) { const double x = a.num(), y = b.num(); return x < y ? -1 : x > y ? 1 : 0; }
         if (a.k == VK::U64 || b.k == VK::U64) { const std::uint64_t x = a.u, y = b.u; return x < y ? -1 : x > y ? 1 : 0; }
@@ -1031,6 +1036,7 @@ int Vm::compareValues(const Value& a, const Value& b) {
     return 0;
 }
 bool Vm::equalValues(const Value& a, const Value& b) {
+    guardStack();
     if (isNum(a.k) && isNum(b.k)) return compareValues(a, b) == 0 && !(isFloat(a.k) && std::isnan(a.d));
     if (a.isNull() || b.isNull()) return a.isNull() && b.isNull();
     if (a.holdsObj() && b.holdsObj()) {
@@ -1057,6 +1063,7 @@ bool Vm::equalValues(const Value& a, const Value& b) {
     return a.k == b.k && a.i == b.i;
 }
 std::uint32_t Vm::hashValue(const Value& v) {
+    guardStack();
     if (isNum(v.k)) {
         if (isFloat(v.k)) { double d = v.d; if (d == 0) d = 0; std::uint64_t b; std::memcpy(&b, &d, 8); return static_cast<std::uint32_t>(b ^ (b >> 32)); }
         const std::uint64_t b = static_cast<std::uint64_t>(v.i);

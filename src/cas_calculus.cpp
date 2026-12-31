@@ -366,6 +366,7 @@ E Machine::limit(const E& f, const std::string& x, const E& at, int side) {
 
 // ---------------------------------------------------------------- integrali definiti
 E Machine::definite(const E& f, const std::string& x, const E& a, const E& b) {
+    guardStack();
     std::vector<std::string> names;
     collectVars(f, names);
     collectVars(a, names);

@@ -328,7 +328,8 @@ void Store::movePasswords(const std::string& from, const std::string& to, bool k
     for (auto& a : added) pw.push_back(std::move(a));
     (void)savePasswords(pw);
 }
-files::Status Store::copyTree(const std::string& from, const std::string& to) {
+files::Status Store::copyTree(const std::string& from, const std::string& to, int depth) {
+    if (depth > 32) return files::Status::InvalidName;
     files::Entry e;
     files::Status st = fs_->stat(from, e);
     if (st != files::Status::Ok) return st;
@@ -344,7 +345,7 @@ files::Status Store::copyTree(const std::string& from, const std::string& to) {
     st = fs_->list(from, entries);
     if (st != files::Status::Ok) return st;
     for (const auto& c : entries) {
-        st = copyTree(from + "/" + c.name, to + "/" + c.name);
+        st = copyTree(from + "/" + c.name, to + "/" + c.name, depth + 1);
         if (st != files::Status::Ok) return st;
     }
     return files::Status::Ok;

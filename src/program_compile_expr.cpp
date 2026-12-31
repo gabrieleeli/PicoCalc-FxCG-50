@@ -317,6 +317,7 @@ int Compiler::convCost(TypeP from, TypeP to, const EV* src) const {
 }
 
 void Compiler::convert(TypeP from, TypeP to, Pos at, bool explicitCast, const EV* src) {
+    guardStack();
     if (!from || !to) return;
     if (to->k == TK::Ref) to = to->elem;
     if (from->k == TK::Ref) from = from->elem;
@@ -722,7 +723,7 @@ EV Compiler::exprType(Node* n) {
 }
 
 EV Compiler::expr(Node* n) {
-    if (++depth_ > ParseDepth) error("Stack ERROR: espressione troppo annidata", n->pos);
+    if (++depth_ > ParseDepth || stackLow()) error("Stack ERROR: espressione troppo annidata", n->pos);
     struct D { int& d; ~D() { --d; } } guard{depth_};
     const Pos save = pos_;
     setPos(n->pos);

@@ -66,6 +66,7 @@ E Machine::matrixArgument(const E& e, bool square) {
 
 // Somme, prodotti e potenze: ogni elemento semplificato e controllato (simplest).
 E Machine::matrices(const E& e) {
+    guardStack();
     if (!containsMatrix(e)) return e;
     if (isMatrix(e)) { Rows r = rowsOf(e); for (auto& a : r) for (E& q : a) q = simplest(q); return matrixOf(r); }
     if (e->op == Op::Rel || e->op == Op::List || e->op == Op::And || e->op == Op::Or) {

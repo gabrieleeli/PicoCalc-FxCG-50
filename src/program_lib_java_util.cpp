@@ -698,6 +698,7 @@ bool userImpl(Vm& vm, NativeCall& c, const char* sel, const char* missing) {
     return true;
 }
 void itHasNext(Vm& vm, NativeCall& c) {
+    vm.guardStack();
     if (userImpl(vm, c, "hasNext/0")) return;
     NativeObj* it = nativeArg(vm, c.args[0]);
     const std::int64_t cursor = it->state[1];
@@ -714,6 +715,7 @@ Value entryFor(Vm& vm, const Value& mapV, std::uint32_t cell) {
     return Value::ref(e);
 }
 void itNext(Vm& vm, NativeCall& c) {
+    vm.guardStack();
     if (userImpl(vm, c, "next/0")) return;
     NativeObj* it = nativeArg(vm, c.args[0]);
     if (versionOf(vm, it->slots[0]) != static_cast<std::uint32_t>(it->state[3])) vm.raise("ConcurrentModificationException", "");
@@ -1248,6 +1250,7 @@ void arCopyOfRange(Vm& vm, NativeCall& c) {
     c.ret = copyRange(vm, a, from, to);
 }
 bool arrEq(Vm& vm, const Value& x, const Value& y, bool deep) {
+    vm.guardStack();
     if (x.isNull() || y.isNull()) return x.isNull() && y.isNull();
     ArrayObj* a = arrayArg(vm, x);
     ArrayObj* b = arrayArg(vm, y);
@@ -1433,6 +1436,7 @@ void fnBindSam(Vm& vm, NativeCall& c) {
 } // namespace
 
 Value javaInvokeNative(Vm& vm, const Value& fnV, const Value* args, int argc) {
+    vm.guardStack();
     NativeObj* f = static_cast<NativeObj*>(fnV.o);
     const std::int64_t op = f->state.empty() ? 0 : f->state[0];
     auto a = [&](int i) { return i < argc ? args[i] : Value::null(); };
@@ -1985,6 +1989,7 @@ void pathToString(Vm& vm, NativeCall& c) { c.ret = jstr8(vm, pathOf(vm, c.args[0
 
 // ================================================================ elementi di un Iterable
 std::vector<Value> elements(Vm& vm, const Value& v) {
+    vm.guardStack();
     if (v.isNull()) npe(vm, "Cannot invoke a method of a collection because the value is null");
     Obj* o = objArg(vm, v);
     std::vector<Value> out;

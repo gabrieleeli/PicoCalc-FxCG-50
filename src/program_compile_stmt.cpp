@@ -401,6 +401,7 @@ void Compiler::emitFieldInits(ClassInfo* c, Node* at) {
 }
 // Funzione degli inizializzatori dei campi (classi senza costruttori dell'utente).
 void Compiler::ensureFieldInit(ClassInfo* c) {
+    guardStack();
     if (c->fieldInit || c->isNative) return;
     bool any = !fieldInits_[c].empty();
     if (!any) return;
@@ -493,7 +494,7 @@ void Compiler::block(Node* n, bool newScope) {
 
 void Compiler::statement(Node* n) {
     if (!n) return;
-    if (++depth_ > ParseDepth) error("Stack ERROR: annidamento troppo profondo", n->pos);
+    if (++depth_ > ParseDepth || stackLow()) error("Stack ERROR: annidamento troppo profondo", n->pos);
     struct D { int& d; ~D() { --d; } } guard{depth_};
     if (++polls_ % 512 == 0 && poll_) poll_();
     setPos(n->pos);
@@ -1290,6 +1291,7 @@ void Compiler::zeroValue(TypeP t, Pos at) {
 }
 // Valore iniziale senza inizializzatore.
 void Compiler::defaultInit(TypeP t, Pos at) {
+    guardStack();
     switch (t->k) {
     case TK::Class:
         if (t->cls && t->cls->valueType && !t->cls->isEnum) {
@@ -1326,6 +1328,7 @@ void Compiler::defaultInit(TypeP t, Pos at) {
 }
 // Crea un oggetto della classe e chiama il costruttore adatto agli argomenti.
 void Compiler::constructObject(ClassInfo* c, const std::vector<Node*>& args, Pos at, bool onStack) {
+    guardStack();
     (void)onStack;
     completeClass(c);
     if (c->isAbstract) error("la classe " + c->name + " e' astratta: non si puo' creare", at);
@@ -1391,7 +1394,7 @@ void Compiler::constructNative(TypeP t, const std::vector<Node*>& args, Pos at) 
 }
 // { a, b, c } per array, struct, contenitori e classi.
 void Compiler::initFromList(TypeP t, Node* list, Pos at) {
-    if (++depth_ > ParseDepth) error("Stack ERROR: inizializzatore troppo annidato", at);
+    if (++depth_ > ParseDepth || stackLow()) error("Stack ERROR: inizializzatore troppo annidato", at);
     struct D { int& d; ~D() { --d; } } guard{depth_};
     t = stripRef(t);
     if (t->k == TK::Array) {
@@ -1534,6 +1537,7 @@ void Compiler::initFromList(TypeP t, Node* list, Pos at) {
 }
 // Riempie l'array sulla pila con i valori della lista (righe di una matrice del C).
 void Compiler::fillArray(TypeP t, Node* list) {
+    guardStack();
     TypeP e = t->elem;
     if (static_cast<std::int32_t>(list->list.size()) > t->size) error("troppi valori nella riga", list->pos);
     std::int32_t idx = 0;
