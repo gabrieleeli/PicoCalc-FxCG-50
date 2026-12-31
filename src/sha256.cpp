@@ -66,7 +66,7 @@ std::array<std::uint8_t, 32> Sha256::finish() noexcept {
     for (int i = 0; i < 8; ++i) for (int k = 0; k < 4; ++k) out[static_cast<std::size_t>(4 * i + k)] = static_cast<std::uint8_t>(h_[i] >> (24 - 8 * k));
     return out;
 }
-std::string Sha256::hex() noexcept {
+std::string Sha256::hex() {
     static const char* const digits = "0123456789abcdef";
     const auto d = finish();
     std::string s;

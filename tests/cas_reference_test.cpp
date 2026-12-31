@@ -97,6 +97,45 @@ std::string judge(const Exercise& x, const Result& r) {
         }
         return {};
     }
+    if (x.kind == 'A') {                               // v1.36.0: un parametro; valgono anche le condizioni scritte nelle note
+        const bool none = r.message.find("Nessuna soluzione") == 0;
+        if (r.state != Result::State::Value && !none) return r.message;
+        const E e = r.state == Result::State::Value ? parseStored(r.text) : nullptr;
+        struct Rule { E root, when; };                 // root nullo: vale per tutte
+        std::vector<Rule> rules;
+        const auto condition = [](std::string s) {
+            for (const auto& [from, to] : {std::pair<std::string, std::string>{" oppure ", " or "}, {" e ", " and "}, {" o ", " or "}}) for (std::size_t p = 0; (p = s.find(from, p)) != std::string::npos; p += to.size()) s.replace(p, from.size(), to);
+            return parse(s);
+        };
+        for (const std::string& n : r.notes) {
+            const std::size_t only = n.find(" solo con ");
+            if (only != std::string::npos) rules.push_back({parse(n.substr(2, only - 2)), condition(n.substr(only + 10))});
+            else if (n.find("con ") == 0) rules.push_back({nullptr, condition(n.substr(4))});
+            else if (n.find("reali per ") == 0) rules.push_back({nullptr, condition(n.substr(10))});
+            else return "nota non capita: " + n;
+        }
+        const auto halves = split(expected, ';');
+        const double lo = std::atof(halves[0].c_str()), hi = std::atof(halves[0].substr(halves[0].find(',') + 1).c_str());
+        for (const auto& p : split(halves[1], '|')) {
+            const std::size_t c = p.find(':');
+            Env env;
+            env.set(p.substr(0, 1), std::atof(p.substr(2, c - 2).c_str()));
+            std::vector<double> want, got;
+            for (const auto& s : split(p.substr(c + 1), ',')) want.push_back(std::atof(s.c_str()));
+            const std::function<void(const E&)> walk = [&](const E& q) {
+                if (q->op == Op::Or) { for (const E& s : q->args) walk(s); return; }
+                const Value v = evaluate(q->args[1], env);
+                if (!v.ok() || v.real() < lo || v.real() > hi) return;
+                for (const Rule& k : rules) if ((!k.root || same(tidy(k.root), tidy(q->args[1]))) && !holds(k.when, env).value_or(false)) return;
+                if (std::none_of(got.begin(), got.end(), [&](double o) { return close(o, v.real(), 1e-7); })) got.push_back(v.real());
+            };
+            if (e) walk(e);
+            std::sort(got.begin(), got.end());
+            if (got.size() != want.size()) return p.substr(0, c) + ": " + std::to_string(got.size()) + " soluzioni invece di " + std::to_string(want.size());
+            for (std::size_t i = 0; i < got.size(); ++i) if (!close(got[i], want[i], 1e-7)) return p.substr(0, c) + ": soluzione " + std::to_string(got[i]);
+        }
+        return {};
+    }
     if (x.kind == 'T') {
         const auto halves = split(expected, '#');
         const double lo = std::atof(halves[0].c_str()), hi = std::atof(halves[0].substr(halves[0].find(',') + 1).c_str());

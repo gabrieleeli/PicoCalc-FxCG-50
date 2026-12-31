@@ -172,7 +172,7 @@ struct ModeShell {
 // con il messaggio della fx-CG50 ("Data ERROR", "Memory ERROR").
 class TypedFileMenu {
 public:
-    explicit TypedFileMenu(files::FileType type) noexcept : type_(type) {}
+    explicit TypedFileMenu(files::FileType type) : type_(type) {}
     enum class Purpose : std::uint8_t { None, Open, SaveAs, Delete, New };
     void openList(Context& ctx, Purpose purpose = Purpose::Open);   // elenco dei file del tipo
     void openSaveAs(Context& ctx, const std::string& currentStem);

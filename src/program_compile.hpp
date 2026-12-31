@@ -552,6 +552,6 @@ inline void dupComponents(Compiler& c, const EV& e) {
 }
 
 // Nomi semplici dei file e del dialetto di un'unita'.
-Dialect unitDialect(const std::string& file) noexcept;
+Dialect unitDialect(const std::string& file);
 
 } // namespace fx::prog

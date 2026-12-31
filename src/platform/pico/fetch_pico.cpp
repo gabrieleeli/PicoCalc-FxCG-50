@@ -32,6 +32,7 @@ public:
         if (step_ != Step::Idle && step_ != Step::Done && step_ != Step::Failed) { error_ = "download gia' in corso"; return false; }
         closePcb();
         error_.clear();
+        noMemory_ = false;
         if (!fx::net::parseHttpsUrl(url, url_, error_)) return false;
         wire_ = fx::net::buildGet(url_);
         written_ = 0;
@@ -43,6 +44,7 @@ public:
         return true;
     }
     State poll(std::string& chunk) override {
+        if (noMemory_) { noMemory_ = false; error_ = "memoria insufficiente per il download"; }
         if ((step_ == Step::Done || step_ == Step::Failed) && pcb_) closePcb();
         if (!pending_.empty()) { chunk += pending_; pending_.clear(); lastData_ = nowMs(); }
         // finestra TCP riaperta solo quando i byte sono stati consegnati (la SD tiene il passo)
@@ -123,23 +125,30 @@ private:
         altcp_output(pcb_);
         if (written_ >= wire_.size()) step_ = Step::Receiving;
     }
-    static void onDns(const char*, const ip_addr_t* addr, void* arg) {
+    // I richiami arrivano da lwIP e mbedTLS, che sono in C: nessuna eccezione li puo' attraversare. Se la
+    // memoria finisce la richiesta fallisce e il motivo lo scrive poll() (v1.36.0, R-36).
+    template <class F> void guarded(F f) noexcept {
+        try { f(); } catch (...) { noMemory_ = true; step_ = Step::Failed; }
+    }
+    static void onDns(const char* name, const ip_addr_t* addr, void* arg) {
         auto* self = static_cast<PicoFetcher*>(arg);
         if (self->step_ != Step::Dns || !self->pcb_) return;
-        if (!addr) { self->fail("server non trovato (DNS)"); return; }
-        self->connectTo(addr);
+        if (!name || self->url_.host != name) return;            // risposta per una richiesta annullata prima (R-36)
+        self->guarded([&] { if (addr) self->connectTo(addr); else self->fail("server non trovato (DNS)"); });
     }
     static err_t onConnected(void* arg, altcp_pcb*, err_t err) {
         auto* self = static_cast<PicoFetcher*>(arg);
         if (!self) return ERR_OK;
-        if (err != ERR_OK) { self->fail("handshake TLS fallito"); return ERR_OK; }
-        self->step_ = Step::Sending;
-        self->writeMore();
+        self->guarded([&] {
+            if (err != ERR_OK) { self->fail("handshake TLS fallito"); return; }
+            self->step_ = Step::Sending;
+            self->writeMore();
+        });
         return ERR_OK;
     }
     static err_t onSent(void* arg, altcp_pcb*, u16_t) {
         auto* self = static_cast<PicoFetcher*>(arg);
-        if (self) self->writeMore();
+        if (self) self->guarded([&] { self->writeMore(); });
         return ERR_OK;
     }
     static err_t onRecv(void* arg, altcp_pcb* pcb, pbuf* p, err_t err) {
@@ -148,33 +157,39 @@ private:
         if (!p || err != ERR_OK) {
             if (p) pbuf_free(p);
             if (self->step_ == Step::Done || self->step_ == Step::Failed) return ERR_OK;
-            if (self->parser_.finish()) self->step_ = Step::Done;
-            else self->fail(self->parser_.error());
+            self->guarded([&] { if (self->parser_.finish()) self->step_ = Step::Done; else self->fail(self->parser_.error()); });
             return ERR_OK;
         }
-        char buf[512];
-        for (u16_t off = 0; off < p->tot_len;) {
-            const u16_t n = pbuf_copy_partial(p, buf, static_cast<u16_t>(std::min<std::size_t>(sizeof(buf), p->tot_len - off)), off);
-            if (n == 0) break;
-            if (!self->parser_.feed(buf, n, self->pending_)) break;
-            off = static_cast<u16_t>(off + n);
-        }
+        self->guarded([&] {
+            char buf[512];
+            for (u16_t off = 0; off < p->tot_len;) {
+                const u16_t n = pbuf_copy_partial(p, buf, static_cast<u16_t>(std::min<std::size_t>(sizeof(buf), p->tot_len - off)), off);
+                if (n == 0) break;
+                if (!self->parser_.feed(buf, n, self->pending_)) break;
+                off = static_cast<u16_t>(off + n);
+            }
+        });
         // la finestra TCP si riapre subito o quando poll() consegna i byte (controllo di flusso verso la SD)
         if (self->pending_.size() < MaxPending) altcp_recved(pcb, p->tot_len);
         else self->deferred_ += p->tot_len;
         pbuf_free(p);
-        if (self->parser_.failed()) self->fail(self->parser_.error());
-        else if (self->parser_.complete()) self->step_ = Step::Done;
+        if (self->step_ == Step::Failed) return ERR_OK;
+        self->guarded([&] {
+            if (self->parser_.failed()) self->fail(self->parser_.error());
+            else if (self->parser_.complete()) self->step_ = Step::Done;
+        });
         return ERR_OK;
     }
     static void onError(void* arg, err_t err) {
         auto* self = static_cast<PicoFetcher*>(arg);
         if (!self) return;
         self->pcb_ = nullptr;
-        if (self->step_ == Step::Receiving && self->parser_.finish()) { self->step_ = Step::Done; return; }
-        self->error_ = err == ERR_ABRT ? "connessione interrotta" : err == ERR_RST ? "connessione chiusa dal server" :
-                       self->step_ == Step::Connecting ? "certificato o handshake TLS non valido" : "errore di rete";
-        self->step_ = Step::Failed;
+        self->guarded([&] {
+            if (self->step_ == Step::Receiving && self->parser_.finish()) { self->step_ = Step::Done; return; }
+            self->error_ = err == ERR_ABRT ? "connessione interrotta" : err == ERR_RST ? "connessione chiusa dal server" :
+                           self->step_ == Step::Connecting ? "certificato o handshake TLS non valido" : "errore di rete";
+            self->step_ = Step::Failed;
+        });
     }
 
     altcp_tls_config* tls_{nullptr};
@@ -187,6 +202,7 @@ private:
     std::string pending_;
     std::size_t deferred_{0};
     std::string error_;
+    bool noMemory_{false};
     std::uint32_t started_{0}, lastData_{0};
 };
 

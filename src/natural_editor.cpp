@@ -486,9 +486,12 @@ void NaturalEditor::setTree(const NaturalNode& tree) {
     autoRootParenPending_ = false; autoRootParenOpened_ = false;
 }
 NaturalNode& NaturalEditor::activeRow() {
+    // v1.36.0 (R-35): se la memoria finisce a meta' di una modifica il cursore resta fuori posto. Si
+    // rimette dentro la riga (o in fondo all'input) invece di leggere oltre la fine o rifiutare ogni tasto.
     NaturalNode* n = root_.get();
-    for (auto i : rowPath_) { if (i >= n->children.size()) throw std::logic_error("Percorso cursore non valido"); n = n->children[i].get(); }
-    if (n->kind != Kind::Row) throw std::logic_error("Il cursore non punta a una riga");
+    for (auto i : rowPath_) { n = i < n->children.size() ? n->children[i].get() : nullptr; if (!n) break; }
+    if (!n || n->kind != Kind::Row) { rowPath_.clear(); n = root_.get(); cursor_ = n->children.size(); }
+    if (cursor_ > n->children.size()) cursor_ = n->children.size();
     return *n;
 }
 const NaturalNode& NaturalEditor::activeRow() const { return const_cast<NaturalEditor*>(this)->activeRow(); }
@@ -602,7 +605,7 @@ void NaturalEditor::insert(char c) {
     // '"' delimita il testo del comando grafico Text (v1.11.0).
     // ':' separa le istruzioni di una riga (v1.12.0, manuale 2-9).
     if (!(std::isalnum(static_cast<unsigned char>(c)) || std::strchr(".+-*/%!,()=<>~[]{}@\":", c) != nullptr))
-        throw std::invalid_argument("Carattere non ammesso nell'espressione");
+        throw std::invalid_argument("Syntax ERROR: carattere non ammesso nell'espressione");
     pushUndo();
     argumentPending_ = false;
     overwriteAtCursor();

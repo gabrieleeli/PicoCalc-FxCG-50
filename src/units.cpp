@@ -1097,7 +1097,7 @@ std::string symbol(const Ref& r) {
     return s + r.unit->name;
 }
 
-Ref find(std::size_t cat, const std::string& sym) noexcept {
+Ref find(std::size_t cat, const std::string& sym) {
     std::size_t first = 0, count = 0;
     unitsOf(cat, first, count);
     for (std::size_t i = first; i < first + count; ++i) if (sym == kUnits[i].name) return {&kUnits[i], -1};
@@ -1235,7 +1235,7 @@ double convert(double v, const Ref& from, const Ref& to, const Params& p) {
 }
 
 // ---------------------------------------------------------------- esatto
-bool parseExactText(const char* text, ExactFactor& out) noexcept {
+bool parseExactText(const char* text, ExactFactor& out) {
     if (!text || !*text) return false;
     out = {exact::Rational::integer(1), 0};
     char op = '*';

@@ -345,6 +345,16 @@ void longMessages() {
     for (std::size_t y = 0; y < static_cast<std::size_t>(ui::ScreenH); ++y) margins = margins && wide[y * ui::ScreenW] == 0xFFFF && wide[(y + 1) * ui::ScreenW - 1] == 0xFFFF;
     CHECK(margins);
 }
+// R-31: un errore di sintassi ha il suo titolo anche in Graph (prima: solo «ERROR»).
+void syntaxTitle() {
+    Rig r;
+    r.fw.apps().open(app::AppId::Graph); r.settle();
+    r.type("2+?");                                      // carattere che l'editor non accetta
+    CHECK(r.error() && r.errorTitle() == "Syntax ERROR");
+    r.closeError(); r.key(pckey::Esc);
+    r.enter("2+*3");                                     // espressione che non si legge
+    CHECK(r.error() && r.errorTitle() == "Syntax ERROR");
+}
 #if FXAI_MODE_CONICGRAPHS
 // R-34: intercette di una curva tangente all'asse o che passa per l'origine.
 void conicIntercepts() {
@@ -380,6 +390,7 @@ int main() {
     smallRoots();
     yearRegressions();
     longMessages();
+    syntaxTitle();
 #if FXAI_MODE_CONICGRAPHS
     conicIntercepts();
 #endif

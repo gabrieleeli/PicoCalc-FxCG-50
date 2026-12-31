@@ -43,8 +43,8 @@ int searchPrefix(const std::vector<std::string>& names, const std::string& prefi
 
 // ---- cartelle (11-5)
 bool folderNameChar(char c) noexcept;                          // A–Z 0–9 { } ' ~ (le minuscole diventano maiuscole)
-bool validFolderName(const std::string& name) noexcept;
-bool validFileStem(const std::string& name) noexcept;          // SAVE•AS: la stessa regola
+bool validFolderName(const std::string& name);
+bool validFileStem(const std::string& name);          // SAVE•AS: la stessa regola
 bool reservedFolder(const std::string& path);                  // cartelle con un significato per il firmware: non si rinominano
 files::Status makeFolder(files::FileSystem& fs, const std::string& parent, const std::string& name);
 files::Status renameFolder(files::FileSystem& fs, const std::string& path, const std::string& name);
@@ -112,7 +112,7 @@ private:
     std::uint64_t before_{0}, after_{0};
     files::Status status_{files::Status::Ok};
 };
-bool leftoverFile(const std::string& path) noexcept;           // residuo del firmware, da OPT
+bool leftoverFile(const std::string& path);           // residuo del firmware, da OPT
 // Esegue `op`; con la scheda piena ottimizza una volta e riprova (11-13).
 files::Status withOptimize(files::FileSystem& fs, const std::function<files::Status()>& op);
 

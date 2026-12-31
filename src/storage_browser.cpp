@@ -99,14 +99,14 @@ int searchPrefix(const std::vector<std::string>& names, const std::string& prefi
 
 // ---------------------------------------------------------------- cartelle
 bool folderNameChar(char c) noexcept { c = upperChar(c); return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '{' || c == '}' || c == '\'' || c == '~'; }
-bool validFolderName(const std::string& name) noexcept {
+bool validFolderName(const std::string& name) {
     if (name.empty() || name.size() > 8) return false;
     if (!std::all_of(name.begin(), name.end(), [](char c) { return folderNameChar(c) && c == upperChar(c); })) return false;
     // "SMEM/CON" non si potrebbe aprire dal PC.
     std::string p = std::string(Root) + "/" + name;
     return safePath(p);
 }
-bool validFileStem(const std::string& name) noexcept { return validFolderName(name); }
+bool validFileStem(const std::string& name) { return validFolderName(name); }
 bool reservedFolder(const std::string& path) {
     static const char* const names[] = {"CODE", "LIB", "LIBDATA", "EACT", "SHEET", "GEOM", "PICT", "CAPT", "GRAPH", "CSV", "DYNA", "RECUR", "CONIC", "FIN",
                                         "LINK", "MEM", "PPLOT", "PROG", "PY", "FLASHOLD", "@MAINMEM", "SAVE-F"};
@@ -246,7 +246,7 @@ bool RemoveTree::step(step::Budget& budget) {
     return true;
 }
 
-bool leftoverFile(const std::string& path) noexcept {
+bool leftoverFile(const std::string& path) {
     const std::string p = upper(path);
     const std::string link = std::string(Root) + "/LINK/";
     return p.compare(0, link.size(), link) == 0 && p.size() > 5 && p.compare(p.size() - 5, 5, ".PART") == 0;

@@ -96,11 +96,17 @@ int Machine::accepts(const E& lhs, const E& rhs, const std::string& x, const E& 
     Env at = env;
     // √(k−k): con i numeri non si decide, semplificata vale zero (v1.35.0)
     const E l2 = tidy(l), r2 = tidy(r);
-    for (int k = 0; k < 80 && good + bad < 16; ++k) {
+    // v1.36.0: prima i punti accanto agli zeri delle radici (R-38), poi quelli sparsi; con un'ipotesi (a>0)
+    // solo quelli che la rispettano
+    const std::vector<Env> border = borderPoints({l, r, value}, names, env);
+    const int first = -static_cast<int>(border.size());
+    for (int k = first, spread = 0; k < 80 && spread < 16; ++k) {
         Job::checkpoint();
-        samplePoint(names, k, at);
+        if (k < 0) at = border[static_cast<std::size_t>(k - first)]; else samplePoint(names, k, at);
+        if (std::any_of(conditions.begin(), conditions.end(), [&](const E& c) { return !holds(c, at).value_or(true); })) continue;
         const Value v = evaluate(value, at);
         if (!v.ok()) continue;                         // la soluzione stessa non e' reale li'
+        if (k >= 0) ++spread;
         Value a = evaluate(l, at), b = evaluate(r, at);
         if (a.state == Value::State::Undefined || b.state == Value::State::Undefined) { ++bad; continue; }
         if (!a.ok()) a = evaluate(l2, at);
@@ -270,7 +276,7 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
     const auto known = [&](const E& v, double at, bool hasValue) {
         for (const Root& r : out.list) {
             if (r.family) continue;
-            if (hasValue && numeric ? near(r.at, at) : same(r.value, v)) return true;
+            if (hasValue && numeric ? near(r.at, at) : same(r.value, v) || (!numeric && equalValues(r.value, v, env).ok)) return true;
         }
         return false;
     };
@@ -280,7 +286,6 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
         if (weight(v) > 12 || !constantValue(v, env)) return;
         out.rejected.push_back(v);
     };
-    std::vector<E> validity;
     bool undecided = false;                            // una candidata su cui non si decide: mai «nessuna soluzione»
     const auto consider = [&](E v) {
         v = tidy(v);
@@ -322,6 +327,7 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
             Root r;
             r.value = family;
             r.family = true;
+            r.letter = letter;
             r.at = constantValue(start, env).value_or(0);
             out.list.push_back(r);
             return;
@@ -335,13 +341,10 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
         if (ok < 0) { undecided = true; return; }
         const auto at = constantValue(shorter, env);
         if (known(shorter, at.value_or(0), at.has_value())) return;
-        if (ok == 2) {
-            const E c = rel("=", simplest(substitute(lhs, x, shorter)), simplest(substitute(rhs, x, shorter)));
-            validity.push_back(c);
-        }
         Root r;
         r.value = shorter;
         r.at = at.value_or(0);
+        r.partly = ok == 2;
         out.list.push_back(r);
     };
 
@@ -402,13 +405,7 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
             notes = saved;
         }
     }
-    for (const E& c : validity) {
-        // |a| = a: a≥0
-        E l = c->args[0], r = c->args[1];
-        if (isFn(r, "abs")) std::swap(l, r);
-        if (isFn(l, "abs") && same(l->args[0], r)) note("con " + human(rel(GreaterEqual, r, num(0))));
-        else note("valida se " + human(c));
-    }
+    if (!numeric) noteRoots(lhs, rhs, x, out);
 
     if (settings.complexNumbers) {
         if (!special) return out;
@@ -462,6 +459,13 @@ Roots Machine::solve(const E& lhs, const E& rhs, const std::string& x) {
         if (!waves) ranges.push_back({-1000.0, 1000.0, 400});
         for (const auto& [a, b, n] : ranges)
             for (double r : findRoots(f, x, a, b, env, n)) found.push_back(r);
+
+        // v1.36.0 (R-41): floor(x)=2 vale in un tratto intero. I punti della ricerca non sono «le soluzioni».
+        if (contains(f, Op::Fn, "floor") || contains(f, Op::Fn, "ceil")) {
+            Env e = env;
+            const auto nil = [&](double v) { e.set(x, v); const Value y = evaluate(f, e); return y.ok() && std::abs(y.real()) <= 16 * y.error; };
+            for (double r : found) for (double h : {1e-4, -1e-4}) if (nil(r + h) && nil(r + 2 * h) && nil(r + 3 * h)) throw Refusal{"Nessuna forma chiusa trovata: le soluzioni riempiono un intervallo"};
+        }
     }
     // Una radice gia' in elenco (anche in una famiglia) o fuori dal dominio non conta.
     const auto inFamily = [&](double r) {
@@ -654,10 +658,33 @@ E Machine::solutionSet(Roots roots, const std::string& x) {
     }
     if (family) {
         std::vector<std::string> names;
-        for (const Root& r : roots.list) if (r.family) { collectVars(r.value, names); break; }
+        for (const Root& r : roots.list) if (r.family) { if (!r.letter.empty()) names.push_back(r.letter); else collectVars(r.value, names); break; }   // sin(x)=a: k, non a
         if (!names.empty()) note(names[0] + " intero qualsiasi" + (roots.restricted.empty() ? "" : ", " + roots.restricted));
     }
     const E out = logical(Op::Or, std::move(v));
+    // v1.36.0 (R-37): una condizione che riguarda solo alcune soluzioni si scrive accanto a quelle:
+    // x=0 o x=±√a, «x=√(a) solo con a≥0» (0 va sempre bene)
+    if (roots.list.size() > 1 && !family) {
+        std::vector<std::vector<std::string>> each;
+        const std::vector<std::string> before = notes;
+        for (const Root& r : roots.list) {
+            notes.clear();
+            const auto told = std::find_if(rootRanges.begin(), rootRanges.end(), [&](const auto& p) { return p.first == text(r.value); });
+            rootRange = told == rootRanges.end() ? nullptr : told->second;
+            noteParameters(rel("=", var(x), r.value), x);
+            each.push_back(notes);
+        }
+        rootRange = nullptr;
+        notes = before;
+        if (std::all_of(each.begin(), each.end(), [&](const auto& s) { return s == each[0]; })) for (const std::string& s : each[0]) note(s);
+        else
+            for (std::size_t i = 0; i < each.size(); ++i)
+                for (std::string s : each[i]) {
+                    if (s.compare(0, 10, "reali per ") == 0) s = "con " + s.substr(10);
+                    note(human(rel("=", var(x), roots.list[i].value)) + " solo " + s);
+                }
+        return out;
+    }
     noteParameters(out, x);
     return out;
 }

@@ -343,7 +343,7 @@ bool parseDecimal(const std::string& t, Rational& out) noexcept {
         while (i < t.size() && t[i] >= '0' && t[i] <= '9') { if (!digit(t[i])) return false; ++scale; ++i; any = true; }
         if (i < t.size() && t[i] == '_') {
             ++i;
-            while (i < t.size() && t[i] >= '0' && t[i] <= '9') period.push_back(t[i++]);
+            while (i < t.size() && t[i] >= '0' && t[i] <= '9') { if (period.size() >= 15) return false; period.push_back(t[i++]); }   // entro 15 cifre: nessuna memoria dinamica
             if (period.empty() || period.size() > 15) return false;
         }
     }

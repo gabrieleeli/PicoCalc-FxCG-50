@@ -88,7 +88,7 @@ bool underPath(const std::string& p, const std::string& base) {
     return lp == lb || lp.rfind(lb + "/", 0) == 0;
 }
 } // namespace
-bool langOfFile(const std::string& f, Lang& out) noexcept {
+bool langOfFile(const std::string& f, Lang& out) {
     const std::string e = extOf(f);
     if (e == ".c" || e == ".h") { out = Lang::C; return true; }
     if (e == ".cpp" || e == ".cc" || e == ".cxx" || e == ".hpp" || e == ".hh") { out = Lang::Cpp; return true; }
@@ -97,7 +97,7 @@ bool langOfFile(const std::string& f, Lang& out) noexcept {
     if (e == ".py") { out = Lang::Python; return true; }
     return false;
 }
-bool isSource(const std::string& f) noexcept { Lang l; return langOfFile(f, l); }
+bool isSource(const std::string& f) { Lang l; return langOfFile(f, l); }
 prog::Dialect dialectOf(Lang l) noexcept {
     switch (l) {
     case Lang::C: return prog::Dialect::C;

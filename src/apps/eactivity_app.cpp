@@ -768,6 +768,12 @@ void EActivityApp::enterLine(Context& ctx) {
 }
 
 // Lasciando la riga: l'espressione modificata va nella riga (il risultato vecchio non vale piu').
+// Testo e attributi di una riga cambiano insieme, anche se la memoria finisce a meta' (R-35).
+static void setLineText(Line& l, std::string text, std::uint8_t attr) {
+    std::vector<std::uint8_t> a(text.size(), attr);
+    l.text.swap(text);
+    l.attr.swap(a);
+}
 void EActivityApp::leaveLine(Context& ctx) {
     if (frames_.empty()) return;
     if (island_) commitIsland(ctx, true);
@@ -780,8 +786,7 @@ void EActivityApp::leaveLine(Context& ctx) {
     if (text == fieldText_) return;
     const std::uint8_t a = l.attr.empty() ? 0 : l.attr[0];
     Line before = l;
-    l.text = text;
-    l.attr.assign(text.size(), a);
+    setLineText(l, text, a);
     l.result.reset();
     if (!fits()) { l = std::move(before); memoryError(); }
     modified_ = true;
@@ -829,6 +834,8 @@ void EActivityApp::insertText(Context& ctx, const std::string& s) {
     Line& l = current();
     if (l.text.size() + s.size() > eact::MaxTextLineBytes) { ctx.toast("Riga piena (255 byte)"); return; }
     const std::uint8_t a = textPos_ > 0 && textPos_ <= l.attr.size() ? l.attr[textPos_ - 1] : 0;
+    l.text.reserve(l.text.size() + s.size());                  // la memoria prima: testo e attributi cambiano insieme (R-35)
+    l.attr.reserve(l.attr.size() + s.size());
     l.text.insert(textPos_, s);
     l.attr.insert(l.attr.begin() + static_cast<std::ptrdiff_t>(textPos_), s.size(), a);
     if (!fits()) {
@@ -857,6 +864,8 @@ void EActivityApp::joinLines(Context& ctx, int index) {
     if (a.memo.present && b.memo.present) throw MathError("ERROR: Only one memo allowed per line.");
     if (a.text.size() + b.text.size() > eact::MaxTextLineBytes) { ctx.toast("Riga piena (255 byte)"); return; }
     const std::size_t pos = a.text.size();
+    a.text.reserve(pos + b.text.size());
+    a.attr.reserve(a.attr.size() + b.attr.size());
     a.text += b.text;
     a.attr.insert(a.attr.end(), b.attr.begin(), b.attr.end());
     if (!a.memo.present) a.memo = std::move(b.memo);
@@ -871,14 +880,15 @@ void EActivityApp::joinLines(Context& ctx, int index) {
 void EActivityApp::splitLine(Context& ctx) {   // EXE: a capo (10-7)
     Frame& f = frame();
     if (f.doc.lines.size() >= eact::MaxLines) memoryError();
+    f.doc.lines.reserve(f.doc.lines.size() + 1);               // se manca la memoria la riga non si taglia (R-35)
     Line& l = current();
     Line next = Line::textLine(l.text.substr(textPos_));
     next.attr.assign(l.attr.begin() + static_cast<std::ptrdiff_t>(textPos_), l.attr.end());
-    const Line before = l;
+    Line before = l;
     l.text.erase(textPos_);
     l.attr.resize(textPos_);
     f.doc.lines.insert(f.doc.lines.begin() + f.cur + 1, std::move(next));
-    if (!fits()) { f.doc.lines.erase(f.doc.lines.begin() + f.cur + 1); current() = before; memoryError(); }
+    if (!fits()) { f.doc.lines.erase(f.doc.lines.begin() + f.cur + 1); current() = std::move(before); memoryError(); }
     modified_ = true;
     ++f.cur;
     textPos_ = 0;
@@ -1090,11 +1100,13 @@ void EActivityApp::syncIsland(Context& ctx) {
     }
     if (l.text.compare(islandFrom_, old, repl) == 0) return;
     const std::uint8_t a = islandFrom_ < l.attr.size() ? l.attr[islandFrom_] : 0;
-    const Line before = l;
+    Line before = l;
+    l.text.reserve(l.text.size() - old + repl.size());
+    l.attr.reserve(l.attr.size() - old + repl.size());
     l.text.replace(islandFrom_, old, repl);
     l.attr.erase(l.attr.begin() + static_cast<std::ptrdiff_t>(islandFrom_), l.attr.begin() + static_cast<std::ptrdiff_t>(islandTo_));
     l.attr.insert(l.attr.begin() + static_cast<std::ptrdiff_t>(islandFrom_), repl.size(), a);
-    if (!fits()) { l = before; (void)field_.editor().undo(); memoryError(); }
+    if (!fits()) { l = std::move(before); (void)field_.editor().undo(); memoryError(); }
     islandTo_ = islandFrom_ + repl.size();
     modified_ = true;
 }
@@ -1151,11 +1163,11 @@ void EActivityApp::execute(Context& ctx) {   // EXE su una riga di calcolo (10-8
         (void)evaluateEntry(ctx.ws, text, *e);
     } catch (const SyntaxError& err) { field_.markError(err.where); throw; }
     catch (const MathError& err) { field_.markError(err.where); throw; }
-    const Line before = l;
-    if (l.text != text) { const std::uint8_t a = l.attr.empty() ? 0 : l.attr[0]; l.text = text; l.attr.assign(text.size(), a); }
+    Line before = l;
+    if (l.text != text) setLineText(l, text, l.attr.empty() ? 0 : l.attr[0]);
     l.result = std::move(e);
     fieldText_ = text;
-    if (!fits()) { l = before; memoryError(); }
+    if (!fits()) { l = std::move(before); memoryError(); }
     modified_ = true;
     ctx.markDirty();
     const int done = f.cur;
@@ -1562,29 +1574,25 @@ void EActivityApp::docAction(Context& ctx, int a) {
     case AToCalc: {                                       // TEXT: la riga di testo diventa di calcolo
         if (l.kind != LineKind::Text) return;
         leaveLine(ctx);
-        const Line before = l;
+        Line before = l;
         const std::string expr = plainExpression(l.text);
-        const std::uint8_t at = l.attr.empty() ? 0 : l.attr[0];
+        setLineText(l, expr, l.attr.empty() ? 0 : l.attr[0]);
         l.kind = LineKind::Calc;
-        l.text = expr;
-        l.attr.assign(expr.size(), at);
         l.result.reset();
-        if (!fits()) { l = before; memoryError(); }
+        if (!fits()) { l = std::move(before); memoryError(); }
         modified_ = true;
         enterLine(ctx);
         return;
     }
     case AToText: {                                       // CALC: la riga di calcolo (o di stop) diventa di testo
         leaveLine(ctx);
-        const Line before = l;
+        Line before = l;
         const std::string t = l.kind == LineKind::Calc && !l.text.empty() ? eact::island(l.text) : std::string();
         if (t.size() > eact::MaxTextLineBytes) { ctx.toast("Espressione troppo lunga per una riga di testo"); return; }
-        const std::uint8_t at = l.attr.empty() ? 0 : l.attr[0];
+        setLineText(l, t, l.attr.empty() ? 0 : l.attr[0]);
         l.kind = LineKind::Text;
-        l.text = t;
-        l.attr.assign(t.size(), at);
         l.result.reset();
-        if (!fits()) { l = before; memoryError(); }
+        if (!fits()) { l = std::move(before); memoryError(); }
         textPos_ = l.text.size();
         modified_ = true;
         enterLine(ctx);

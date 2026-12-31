@@ -110,6 +110,7 @@ void SystemApp::enter(Context& ctx) {
 }
 
 void SystemApp::apply(Context& ctx) {
+    if (form_.fields.empty()) return;                         // modulo non aperto: la memoria non e' bastata (R-35)
     Settings& s = ctx.ws.settings;
     const auto& f = form_.fields;
     s.inputMode = f[FInput].choice == 1 ? Settings::InputMode::Line : Settings::InputMode::Math;

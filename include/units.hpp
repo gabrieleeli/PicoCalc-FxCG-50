@@ -112,7 +112,7 @@ const char* functionFormula(const Unit& u) noexcept;
 // Simbolo mostrato ("k" + "Pa" = "kPa").
 std::string symbol(const Ref& r);
 // Unita' (con prefisso) dal simbolo, nella categoria data.
-Ref find(std::size_t cat, const std::string& sym) noexcept;
+Ref find(std::size_t cat, const std::string& sym);
 // Coppia da/a dai simboli: la prima categoria che le contiene entrambe.
 // fxOnly: solo le unita' fx-CG50. runMatrix esclude le unita' con parametro.
 // Ritorna 0 se trovata, 1 se i simboli esistono ma in categorie diverse,
@@ -134,7 +134,7 @@ double convertLinear(double v, const Unit& from, const Unit& to);
 struct ExactFactor { exact::Rational r; int pi{0}; };
 bool exactFactor(const Ref& r, ExactFactor& out) noexcept;
 // Testo "a*b/c" con decimali e "pi" -> ExactFactor (false se non rappresentabile).
-bool parseExactText(const char* text, ExactFactor& out) noexcept;
+bool parseExactText(const char* text, ExactFactor& out);
 // Conversione esatta (unita' lineari e affini esatte, senza parametro).
 bool convertExact(const exact::Value& v, const Ref& from, const Ref& to, exact::Value& out) noexcept;
 

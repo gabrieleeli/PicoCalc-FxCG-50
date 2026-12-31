@@ -95,6 +95,7 @@ bool diskStart() {
     fx::files::FatFsFileSystem& fs = sdFileSystem();
     fs.release();                                             // da qui la scheda e' del PC
     delete disk;
+    disk = nullptr;                                           // se manca la memoria non resta il disco di prima
     disk = new fx::usbdisk::Disk(fs.device());
     if (!disk->begin()) { delete disk; disk = nullptr; return false; }
     std::printf("[usb] disco\n");

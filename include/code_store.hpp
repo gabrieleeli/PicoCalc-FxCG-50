@@ -39,8 +39,8 @@ const char* extensionOf(Lang l) noexcept;                // ".c", ".cpp", ".cs",
 const char* nameOf(Lang l) noexcept;                     // "C", "C++", "C#", "Java", "Python"
 const char* libLanguage(Lang l) noexcept;                // "c", "cpp", "cs", "java", "py"
 std::string rootOf(Lang l);                              // PICOCALC/CODE/CPP
-bool langOfFile(const std::string& fileName, Lang& out) noexcept;   // dall'estensione
-bool isSource(const std::string& fileName) noexcept;     // sorgente o intestazione di un linguaggio
+bool langOfFile(const std::string& fileName, Lang& out);   // dall'estensione
+bool isSource(const std::string& fileName);     // sorgente o intestazione di un linguaggio
 prog::Dialect dialectOf(Lang l) noexcept;
 // Messaggio per l'utente di uno stato dell'archivio.
 std::string message(files::Status st);

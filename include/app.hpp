@@ -251,7 +251,7 @@ public:
 #endif
     void add(App& app);
     void start();
-    void key(const KeyEvent& event);
+    void key(const KeyEvent& event);                           // non lancia
     bool tick();
     void draw(gfx::Canvas& canvas);
     void open(AppId id);
@@ -275,6 +275,7 @@ private:
     AppId setupReturn_{AppId::MainMenu};     // modalita' da cui si e' aperto il SET UP
     Context ctx_;
     App* apps_[AppCount]{};
+    void keyEvent(const KeyEvent& event);
     App* launcher_{};
     App* unavailable_{};
     App* active_{};

@@ -22,6 +22,9 @@ Tipi: E  stesso valore dell'espressione data
       Q  equazione differenziale con condizioni iniziali: punti della soluzione (mpmath.odefun)
       Y  sistemi e punti critici: tutte le soluzioni reali
       C  serie: 2 converge assolutamente, 1 converge, 0 diverge
+   v1.36.0:
+      A  equazione con un parametro: per ogni suo valore le soluzioni, con le condizioni scritte
+         nelle note («x=1-√(a+1) solo con a≤0»)
 """
 import random
 import re
@@ -237,7 +240,7 @@ def solutions(equation, lo, hi):
 def compiled(s):
     p = s.replace("^", "**").replace("π", "pi").replace("e**", "E**")
     env = {"sin": mp.sin, "cos": mp.cos, "tan": mp.tan, "ln": lambda v: mp.log(v) if v > 0 else mp.nan, "sqrt": lambda v: mp.sqrt(v) if v >= 0 else mp.nan, "abs": abs, "pi": mp.pi, "E": mp.e,
-           "asin": lambda v: mp.asin(v) if abs(v) <= 1 else mp.nan}
+           "asin": lambda v: mp.asin(v) if abs(v) <= 1 else mp.nan, "atan": mp.atan}
     code = compile(p, s, "eval")
     return lambda v: eval(code, env, {"x": v})
 
@@ -260,6 +263,8 @@ def region(command, test, edges):
     points = sorted({mp.mpf(p) + mp.mpf(d) for p in edges for d in (0, "-0.01", "0.01")} | {mp.mpf(p) for p in ("-50.3", "-7.7", "-3.3", "-1.7", "-0.6", "0.4", "1.6", "2.3", "3.7", "6.1", "41.9")})
     out = []
     for p in points:
+        if any(p == mp.mpf(e_) and abs(p * 5040 - mp.nint(p * 5040)) > 1e-9 for e_ in edges):
+            continue                                   # √7 o ln 2 scritti con 12 cifre non sono piu' il confine
         try:
             t = bool(test(p))
         except (ValueError, ZeroDivisionError):
@@ -294,7 +299,7 @@ def frac(v):
 def lettered(expr, names):
     """Un'espressione della PicoCalc come funzione di piu' lettere; nan fuori dal dominio."""
     p = re.sub(r"(\d)([a-z(])", r"\1*\2", expr.replace("^", "**").replace("e**", "E**"))
-    env = {"sin": mp.sin, "cos": mp.cos, "tan": mp.tan, "ln": lambda v: mp.log(v) if v > 0 else mp.nan, "sqrt": lambda v: mp.sqrt(v) if v >= 0 else mp.nan, "abs": abs, "E": mp.e, "pi": mp.pi}
+    env = {"sin": mp.sin, "cos": mp.cos, "tan": mp.tan, "ln": lambda v: mp.log(v) if v > 0 else mp.nan, "sqrt": lambda v: mp.sqrt(v) if v >= 0 else mp.nan, "abs": abs, "E": mp.e, "pi": mp.pi, "atan": mp.atan}
     code = compile(p, expr, "eval")
 
     def value(*v):
@@ -582,6 +587,103 @@ for q, f, ends in (("e^(-x^2)", "exp(-x*x)", [-9, 0, 9]), ("e^(-abs(x))", "exp(-
     g = eval("lambda x: " + f, dict(E))
     integral_table(f"ftransf({q})", g, "w", (0.4, 1.3, -2.2), lambda u, p: mp.cos(p * u), ends)
 
+
+# ================================================================ v1.36.0: revisione
+# Esercizi combinati, diversi da quelli di prima: spigoli dentro gli integrali, condizioni sul parametro,
+# radici con logaritmi e valori assoluti, serie con i fattoriali.
+def area(f_text, lo, hi, corners=()):
+    """Integrale definito con gli spigoli dati a mano: la quadratura di mpmath li vuole come estremi."""
+    f = compiled(f_text)
+    ends = [mp.mpf(eval(str(v), {"pi": mp.pi, "e": mp.e, "sqrt": mp.sqrt, "ln": mp.log})) for v in (lo, *corners, hi)]
+    if sorted(ends) != ends:
+        raise SystemExit(f"{f_text}: spigoli non in ordine")
+    number(f"int({f_text},x,{lo},{hi})", mp.quad(f, ends))
+
+
+for q in (("abs(sin(x))", 0, "2*pi", ("pi",)), ("abs(sin(x))", 0, "3*pi", ("pi", "2*pi")), ("abs(sin(x))", 0, 10, ("pi", "2*pi", "3*pi")), ("abs(cos(x))", 0, "2*pi", ("pi/2", "3*pi/2")),
+          ("abs(sin(2*x))", 0, "pi", ("pi/2",)), ("abs(sin(x)-1/2)", 0, "2*pi", ("pi/6", "5*pi/6")), ("abs(x*sin(x))", 0, "2*pi", ("pi",)), ("abs(sin(x)-cos(x))", 0, "2*pi", ("pi/4", "5*pi/4")),
+          ("abs(x^3-x)", -2, 2, (-1, 0, 1)), ("abs(ln(x))", "1/2", 2, (1,)), ("abs(abs(x)-1)", -3, 3, (-1, 0, 1)), ("abs(x^2-2)", 0, 2, ("sqrt(2)",)), ("abs(e^x-2)", 0, 1, ("ln(2)",)),
+          ("x*abs(x-1)", -1, 3, (1,)), ("abs(x-1)+abs(x+1)", -2, 2, (-1, 1)), ("abs(x^2-4*x+3)", 0, 4, (1, 3)), ("sqrt(sin(x)^2)", 0, "2*pi", ("pi",)), ("sqrt(1-cos(2*x))", 0, "2*pi", ("pi",)),
+          ("sqrt(x^2-2*x+1)", 0, 3, (1,)), ("abs(tan(x))", -1, 1, (0,)), ("abs(x)*e^(-abs(x))", -2, 1, (0,)), ("abs(cos(x))*sin(x)", 0, "pi", ("pi/2",)), ("abs(x-2)*x^2", 1, 4, (2,)),
+          ("abs(x)/(1+x^2)", -1, 2, (0,)), ("x^2*ln(x)", 1, "e", ()), ("ln(x)/x^2", 1, 4, ()), ("x*sqrt(4-x^2)", 0, 2, ()), ("1/(e^x+1)", 0, 2, ()), ("x/(x^4+1)", 0, 1, ()), ("e^(2*x)*sin(x)", 0, "pi", ())):
+    area(*q)
+
+
+def parametric(equation, names, values, lo=-30, hi=30):
+    """Equazione con un parametro: per ogni valore dato, tutte le soluzioni reali (mpmath, dominio compreso)."""
+    left, right = equation.split("=")
+    f = lettered(f"({left})-({right})", names)
+    parts = []
+    for v in values:
+        g = lambda u, v=v: f(u, frac(v))
+        parts.append(f"{names[1]}={mp.nstr(frac(v), 12)}:" + ",".join(mp.nstr(r if abs(r) > 1e-20 else mp.mpf(0), 13) for r in roots(g, lo, hi)))
+    case("A", f"solve({equation},x)", f"{lo},{hi};" + "|".join(parts))
+
+
+# Valori lontani dai confini, dove una soluzione sta sul bordo del dominio e la ricerca non la vede.
+half = [sp.Rational(v) for v in ("-5/2", "-13/10", "-1/5", "-1/10", "1/7", "9/20", "11/10", "11/5", "9/2")]
+for q in ("(x-a)/(x+2)=0", "(x^2-a)/(x-1)=0", "a/x=2", "1/x+1/a=1", "x/(x-a)=2/(x-1)", "sqrt(x+a)=x", "sqrt(2*x+a)=x", "sqrt(x-a)=sqrt(2*x-1)", "ln(x)=ln(a-x)", "abs(x-a)=2*x", "sqrt(x+a)+x=2",
+          "ln(x)+ln(x-a)=0", "ln(x-1)=ln(x^2-a)", "sqrt(a*x)=2", "ln(a*x)=1", "1/(x-a)+1/(x+a)=1", "e^x=a", "sqrt(x)=a", "x+a/x=3", "abs(x+a)=1", "a*x^2+2*x+2=0", "x^2-2*a*x+1=0", "(x-a)*(x-1)/(x+2)=0",
+          "e^(2*x)-a*e^x=0", "sqrt(x+a)=sqrt(3-x)", "abs(x-1)=a*x", "a/(x-1)=x", "x^3-a*x=0", "ln(x+a)=ln(3-x)"):
+    parametric(q, "xa", half)
+# i valori del parametro che una soluzione esclude: in quel punto l'equazione non esiste
+for q, v in (("(x-a)/(x+2)=0", ("-2", "3")), ("(x^2-a)/(x-1)=0", ("1", "4")), ("x/(x-a)=2/(x-1)", ("1", "1/2")), ("1/(x-a)+1/(x+a)=1", ("0", "2")), ("(x-a)*(x-1)/(x+2)=0", ("-2", "5")), ("abs(x-1)=a*x", ("1", "-1", "3")), ("sqrt(x^2+a)=x-1", ("-5/2", "-4", "-1/2", "3"))):
+    parametric(q, "xa", [sp.Rational(u) for u in v])
+
+for q in ["sqrt(x+3)-abs(x)=1", "ln(x^2-3)=ln(2*x)", "abs(x-1)+abs(x+2)=5", "e^(2*x)-3*e^x+2=0", "sqrt(x+sqrt(x))=sqrt(6)", "abs(abs(x)-3)=1", "ln(x)^2=ln(x^2)", "x*abs(x)=4", "2^(2*x)-5*2^x+4=0", "sqrt(x^2-5)=x-1",
+          "1/(x-1)-1/(x+1)=1", "sqrt(5-x)=x+1", "(x^2-9)/(x-3)=2*x+1", "ln(x+1)-ln(x-1)=1", "abs(x^2-3*x)=2", "e^(x^2-x)=1", "3^(x^2)=81", "x^4-13*x^2+36=0", "sqrt(2*x+7)-sqrt(x)=2", "abs((x-1)/(x+1))=2",
+          "x-5*sqrt(x)+6=0", "ln(sqrt(x+2))=1/2", "abs(e^x-3)=1", "(x-1)*(x-2)*(x-3)=6", "x^2+1/x^2=17/4"]:
+    solutions(q, -40, 90 if "sqrt" in q or "ln" in q else 40)
+for q in ["2*sin(x)^2-3*sin(x)+1=0", "cos(2*x)+3*cos(x)+2=0", "sin(2*x)=sqrt(2)*cos(x)", "tan(x)^2-(1+sqrt(3))*tan(x)+sqrt(3)=0", "abs(sin(x))=1/2", "sin(x)^4-sin(x)^2=0", "cos(x)-sin(x)=1", "sin(x+pi/3)=1/2"]:
+    solutions(q, -10, 10)
+
+for q, edges in [("abs(x-1)+abs(x+2)<7", (-4, 3)), ("sqrt(x+3)>x+1", (-3, 1)), ("ln(x)^2-ln(x)<0", (0, 1, mp.e)), ("e^(2*x)-3*e^x+2>0", (0, mp.log(2))), ("(x^2-1)/(x^2-4)<0", (-2, -1, 1, 2)), ("abs(x^2-4)<3", (-mp.sqrt(7), -1, 1, mp.sqrt(7))),
+                 ("sqrt(x^2-1)<2", (-mp.sqrt(5), -1, 1, mp.sqrt(5))), ("ln(x-1)+ln(x+1)<ln(3)", (1, 2)), ("abs(x)/(x-1)>2", (1, 2)), ("x*e^x-e^x>0", (1,)), ("(x-2)^2*(x+1)>0", (-1, 2)), ("abs((x-1)/(x+1))<1", (-1, 0)),
+                 ("1/ln(x)>1", (0, 1, mp.e)), ("sqrt(4-x)<x-2", (2, 3, 4)), ("2^x+2^(-x)>5/2", (-1, 1)), ("x^3-3*x+2>0", (-2, 1)), ("abs(abs(x)-2)<1", (-3, -1, 1, 3)), ("(x-1)/(abs(x)-3)<0", (-3, 1, 3)), ("ln(abs(x))<0", (-1, 0, 1)),
+                 ("sqrt(x)-1/sqrt(x)>0", (0, 1))]:
+    op = next(o for o in ("<", ">") if o in q)
+    left, right = (compiled(s) for s in q.split(op))
+    region(f"solve({q},x)", {"<": lambda v, p=left, r=right: p(v) - r(v) < -mp.mpf(10) ** -25, ">": lambda v, p=left, r=right: p(v) - r(v) > mp.mpf(10) ** -25}[op], edges)
+
+for q in ("x^2*sin(3*x)/(x+1)", "ln(sqrt(x^2+1))*atan(x)", "e^(sin(x)*cos(x))", "(x^2+1)^3/(x-1)^2", "sqrt(x+sqrt(x))", "x^2*e^(-1/x)", "sin(ln(x))/x", "tan(x)^2/x", "ln(ln(x+2))", "asin(x/(x+1))", "x*sqrt(1-x^2/9)+asin(x/3)", "e^(x^2)*(2*x^2-1)",
+          "(sin(x)+cos(x))^4", "2^x*x^2", "ln((x+1)/(x+3))^2"):
+    e_ = sp.sympify(q.replace("^", "**").replace("e**", "E**").replace("ln", "log"), locals={"x": x, "E": sp.E})
+    expression(f"diff({q},x)", sp.diff(e_, x))
+for q in ("x^3*ln(x)", "(x^2-x)*e^(2*x)", "x^2*sin(x)*2", "x/(x^2+4*x+13)", "(3*x+1)/(x^2+x+1)", "sin(x)^3*cos(x)^2", "x^2*atan(x)", "ln(x)^3", "e^(-x)*sin(3*x)", "1/(x^2*(x+1)^2)", "sqrt(x)*ln(x)", "x^3/sqrt(x^2+1)",
+          "cos(ln(x))", "(x+1)/(x^2*(x^2+1))", "1/(e^x+e^(-x))", "x*cos(x)^2", "sqrt(9-x^2)", "x^5*e^(x^2)", "ln(x)^2/x", "tan(x)^3"):
+    case("P", f"int({q},x)", mp.nstr(mp.quad(compiled(q), [mp.mpf("0.3"), mp.mpf("0.8"), mp.mpf("1.4")]), 17))
+
+
+def tends(f_text, to, value):
+    """Limite scritto a mano, ricontrollato vicino al punto."""
+    f = compiled(f_text)
+    v = mp.mpf(value)
+    mp.mp.dps = 60
+    u = mp.mpf(10) ** 7 if to == "∞" else mp.mpf(to) + mp.mpf(10) ** -7
+    near_ = f(u)
+    mp.mp.dps = 30
+    if abs(near_ - v) > mp.mpf(10) ** -5 * (1 + abs(v)):
+        raise SystemExit(f"limite di {f_text}: {near_} e non {v}")
+    number(f"limit({f_text},x,{to})", v)
+
+
+for q in (("(e^(2*x)-1-2*x)/x^2", "0", 2), ("(cos(x)-1+x^2/2)/x^4", "0", mp.mpf(1) / 24), ("(1+2/x)^(3*x)", "∞", mp.e ** 6), ("x*(sqrt(x^2+5)-x)", "∞", 2.5), ("(tan(x)-sin(x))/x^3", "0", 0.5), ("ln(cos(3*x))/x^2", "0", -4.5),
+          ("(3^x-2^x)/x", "0", mp.log(1.5)), ("(x-sin(x))/(x*(1-cos(x)))", "0", mp.mpf(1) / 3), ("(sqrt(1+x)-sqrt(1-x))/x", "0", 1), ("x*sin(3/x)", "∞", 3), ("(x^3-8)/(x-2)", "2", 12), ("(ln(x+1)-ln(x))*x", "∞", 1)):
+    tends(*q)
+for q, lo in (("1/k!", 0), ("1/k!", 1), ("1/(k+1)!", 0), ("1/(2*k)!", 0), ("(-1)^k/k!", 0), ("k/k!", 1), ("k^2/k!", 1), ("k/3^k", 1), ("k^2/4^k", 0), ("1/(k*(k+2))", 1), ("(-1)^k/(2*k+1)", 0), ("1/(4*k^2-1)", 1), ("(k+1)/2^k", 0), ("2^k/(k+1)!", 0)):
+    g = eval("lambda k: " + re.sub(r"\(([^()]*)\)!", r"f(\1)", q.replace("^", "**")).replace("k!", "f(k)"), {"f": mp.factorial})
+    number(f"sum({q},k,{lo},∞)", mp.nsum(lambda i: g(mp.mpf(int(i))), [lo, mp.inf]))
+
+for q in (("y'=2x*(y+1),0,1", 1, "2*x*(y+1)", 0, (1,), (0.5, 1.2)), ("y'+y=x^2,0,1", 1, "x*x-y", 0, (1,), (0.7, 2)), ("y''-y=e^(2x),0,0,0", 2, "exp(2*x)+y", 0, (0, 0), (0.6, 1.3)), ("y''+4y'+5y=0,0,1,0", 2, "-4*d-5*y", 0, (1, 0), (0.8, 2)),
+          ("y'=y/x+x,1,2", 1, "y/x+x", 1, (2,), (1.6, 2.5)), ("y'=-y^2*x,0,2", 1, "-y*y*x", 0, (2,), (0.6, 1.8)), ("y''+y=x*sin(x),0,1,0", 2, "x*sin(x)-y", 0, (1, 0), (0.9, 2.1)), ("x*y'+2y=x^2,1,0", 1, "x-2*y/x", 1, (0,), (1.7, 3))):
+    initial(f"dsolve({q[0]})", *q[1:])
+for q in ["x^3/(x^2-3)", "x^2*ln(x)", "(x^2+3)*e^(-x)", "x-3*atan(x)", "abs(x^2-2*x)-x", "x*sqrt(9-x^2)", "(x^2-4)/(x^2+4)", "ln(x)/x", "x^4-4*x^3", "e^(-x^2/2)"]:
+    studies(q, "x", (0,))
+for q in ("x*y,y,x^2,1,x,0,1", "x+2*y,y,0,2-x,x,0,2", "e^(-x-y),y,0,1,x,0,2", "x^2*y,y,-x,x,x,0,1", "1/(1+x+y),y,0,1,x,0,1", "sqrt(x)*y,y,0,x,x,0,4"):
+    p = q.split(",")
+    g, lo_, hi_ = lettered(p[0], "xy"), lettered(p[2], "x"), lettered(p[3], "x")
+    v = mp.quad(lambda u: mp.quad(lambda w_: g(u, w_), [lo_(u), hi_(u)]), [mp.mpf(p[5]), mp.mpf(p[6])])
+    number(f"int2({q})", v)
 
 lines = ["// Generato da tools/cas_reference.py (SymPy, mpmath): non modificare a mano.\n"]
 for kind, command, expected in cases:

@@ -80,9 +80,10 @@ struct In {
 };
 bool startsWith(const std::string& s, std::size_t pos, const char* what) { return s.compare(pos, std::strlen(what), what) == 0; }
 // Attributi in sequenze (attributo, lunghezza): poche coppie per riga.
-void writeAttr(Out& o, const std::vector<std::uint8_t>& a) {
+void writeAttr(Out& o, const std::vector<std::uint8_t>& a, std::size_t length) {   // sempre `length` attributi: readAttr rifiuta il resto
     std::vector<std::pair<std::uint8_t, std::uint16_t>> runs;
-    for (std::uint8_t v : a) {
+    for (std::size_t i = 0; i < length; ++i) {
+        const std::uint8_t v = i < a.size() ? a[i] : 0;
         if (!runs.empty() && runs.back().first == v && runs.back().second < 0xFFFF) ++runs.back().second;
         else runs.emplace_back(v, 1);
     }
@@ -256,7 +257,7 @@ std::vector<std::uint8_t> encode(const Document& doc) {
         o.u8(static_cast<std::uint8_t>(l.kind));
         o.str(l.text);
         const bool attrs = l.kind == LineKind::Text || l.kind == LineKind::Calc;
-        if (attrs) writeAttr(o, l.attr);
+        if (attrs) writeAttr(o, l.attr, l.text.size());
         o.u8(l.memo.present ? 1 : 0);
         if (l.memo.present) { o.u8(l.memo.color); o.str(l.memo.text); }
         switch (l.kind) {

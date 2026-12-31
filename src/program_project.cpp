@@ -22,7 +22,7 @@ std::string extOf(const std::string& f) {
     return lower(f.substr(dot));
 }
 } // namespace
-Dialect dialectOf(const std::string& fileName) noexcept {
+Dialect dialectOf(const std::string& fileName) {
     const std::string e = extOf(fileName);
     if (e == ".c" || e == ".h") return Dialect::C;
     if (e == ".cs") return Dialect::CSharp;
@@ -38,7 +38,7 @@ const char* dialectName(Dialect d) noexcept {
     }
     return "C++";
 }
-bool isTranslationUnit(const std::string& fileName, Dialect d) noexcept {
+bool isTranslationUnit(const std::string& fileName, Dialect d) {
     const std::string e = extOf(fileName);
     switch (d) {
     case Dialect::C: return e == ".c";
@@ -48,7 +48,7 @@ bool isTranslationUnit(const std::string& fileName, Dialect d) noexcept {
     }
     return false;
 }
-Dialect unitDialect(const std::string& file) noexcept { return dialectOf(file); }
+Dialect unitDialect(const std::string& file) { return dialectOf(file); }
 std::size_t codeSize(const Program& program) noexcept {
     std::size_t n = 0;
     for (const auto& f : program.functions) n += f->code.size();

@@ -75,6 +75,7 @@ void systems() {
         }
         truth("CA-69", s.input, ok, "\n    " + show(r) + "\n    sbagliato in x=" + std::to_string(where));
     }
+    says("R-41", "solve(floor(x)=2,x)", "Nessuna forma chiusa trovata: le soluzioni riempiono un intervallo", RS::Refused);
     says("CA-69", "system(x>3,x<1)", "Nessuna soluzione reale");
     says("CA-69", "system(x^2" GE "0,x^2+1>0)", "Vera per ogni x reale");
     says("CA-69", "system(x^2-1=0,x>5)", "Nessuna soluzione reale");

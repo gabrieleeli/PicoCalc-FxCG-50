@@ -41,6 +41,8 @@ struct Root {
     double at{0};
     bool approximate{false};           // valore ≈
     bool family{false};                // contiene k (intero qualsiasi)
+    bool partly{false};                // v1.36.0: con un parametro, vera solo per alcuni valori (noteRoots)
+    std::string letter;                // v1.36.0: la lettera della famiglia
 };
 struct Roots {
     std::vector<Root> list;
@@ -94,6 +96,11 @@ public:
     void needs(const E& e, std::vector<Need>& out);
     static E condition(const Need& n);
     void noteLostConditions(const E& original, const E& result);   // «con x≠1»
+    // v1.36.0: «con a≠-2», «con a≤1/2»: dove tutte queste condizioni su una sola lettera valgono.
+    std::vector<std::pair<std::string, E>> rootRanges;       // lo stesso, soluzione per soluzione
+    E lastRange, rootRange;                       // l'intervallo gia' scritto da noteRoots per tutte le soluzioni
+    std::vector<std::string> parameterRange(const std::vector<Need>& all, const std::string& name, const char* prefix);
+    void noteRoots(const E& lhs, const E& rhs, const std::string& x, const Roots& roots);
     void noteParameters(const E& result, const std::string& except);   // «a≠0»
     bool impliedByAssumptions(const E& c) const;
 
