@@ -175,6 +175,7 @@ Regression regress(RegType type, const std::vector<double>& xIn, const std::vect
     validate(xIn); validate(yIn);
     Regression r; r.type = type;
     std::vector<double> x = xIn, y = yIn;
+    double polyR2 = -1;
     auto linearFit = [&](const std::vector<double>& u, const std::vector<double>& v, double& slope, double& icept, double& rr) {
         need(u.size() >= 2, "Dimension ERROR: servono almeno 2 coppie");
         const double n = static_cast<double>(u.size());
@@ -204,7 +205,8 @@ Regression regress(RegType type, const std::vector<double>& xIn, const std::vect
         const unsigned deg = type == RegType::Quad ? 2 : type == RegType::Cubic ? 3 : 4;
         need(x.size() > deg, "Dimension ERROR: dati insufficienti per il grado");
         std::vector<double> c;
-        (void)polynomialRegression(x, y, deg, &c);       // ascending powers
+        const double pr = polynomialRegression(x, y, deg, &c).r;       // ascending powers
+        polyR2 = pr * pr;
         r.coef.assign(c.rbegin(), c.rend());               // a (highest) ... constant
         r.hasR = false;
         break;
@@ -229,6 +231,8 @@ Regression regress(RegType type, const std::vector<double>& xIn, const std::vect
     double ssRes = 0, ssTot = 0; const double my = std::accumulate(y.begin(), y.end(), 0.0) / static_cast<double>(y.size());
     for (std::size_t i = 0; i < x.size(); ++i) { ssRes += sq(y[i] - r.predict(x[i])); ssTot += sq(y[i] - my); }
     const double params = static_cast<double>(r.coef.size());
+    // v1.36.0 (R-27): con X grandi i residui di a·x^4+... perdono cifre; r² viene dal calcolo centrato.
+    if (polyR2 >= 0 && std::abs(x.front()) > 1e2) ssRes = (1 - polyR2) * ssTot;
     r.mse = x.size() > params ? ssRes / (static_cast<double>(x.size()) - params) : 0;
     r.r2 = r.hasR ? r.r * r.r : (ssTot > 0 ? 1 - ssRes / ssTot : 1.0);
     return r;

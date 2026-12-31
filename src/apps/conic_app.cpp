@@ -14,7 +14,9 @@
 //    curva, ← → tra i risultati, EXE scrive le coordinate), OPTN PAN,
 //    SHIFT 5 FORMAT (colore), SHIFT MENU SET UP (voci di Graph condivise).
 #include "apps.hpp"
+#if FXAI_MODE_CAS
 #include "cas.hpp"
+#endif
 #include "conic.hpp"
 #include "graph2d.hpp"
 #include "graph_view.hpp"
@@ -117,12 +119,16 @@ double angleScale(const Context& ctx) {
 std::string num(double v) { return formNumber(std::abs(v) < 1e-13 ? 0.0 : v); }
 // v1.34.0 (CA-65): la conica scelta, con i valori di adesso.
 void openCas(Context& ctx) {
+#if !FXAI_MODE_CAS
+    ctx.toast("CAS non compresa in questo firmware");
+#else
     conicmath::Quadric q;
     const std::string wrong = conic::check(st(ctx));
     if (!wrong.empty()) throw MathError(wrong);
     if (!conic::quadricOf(st(ctx), angleScale(ctx), q)) throw MathError("Math ERROR: conica non definita");
     const double k[6] = {q.A, q.B, q.C, q.D, q.E, q.F};
     ctx.openCas(cas::curveText(k), false);
+#endif
 }
 void barFor(V& v) {
     switch (screen(v)) {

@@ -62,7 +62,7 @@ std::vector<Complex> polynomialRoots(std::vector<double> a) {
                 const Complex w = ratio / (1.0 - ratio * sum);
                 if (!std::isfinite(w.real()) || !std::isfinite(w.imag())) continue;
                 z[i] -= w;
-                maxStep = std::max(maxStep, std::abs(w) / std::max(1.0, std::abs(z[i])));
+                maxStep = std::max(maxStep, std::abs(w) / std::max(1e-300, std::abs(z[i])));
             }
             if (maxStep < 1e-15) break;
         }
@@ -78,7 +78,7 @@ std::vector<Complex> polynomialRoots(std::vector<double> a) {
         }
         // Snap nearly-real roots (multiple real roots converge with tiny imaginary noise).
         for (auto& r : z) {
-            const double scale = std::max(1.0, std::abs(r));
+            const double scale = std::abs(r);
             if (std::abs(r.imag()) < 1e-6 * scale) {
                 const double x = r.real();
                 if (std::abs(polynomialValue(a, x)) <= 1e-8 * magnitudeScale(a, x) || std::abs(r.imag()) < 1e-12 * scale) r = {x, 0.0};
@@ -103,7 +103,7 @@ std::vector<Complex> polynomialRoots(std::vector<double> a) {
     }
     for (auto& r : roots) {
         if (r.real() == 0.0) r.real(0.0);
-        if (std::abs(r.real()) < 1e-14 * std::max(1.0, std::abs(r))) r.real(0.0);
+        if (std::abs(r.real()) < 1e-14 * std::abs(r)) r.real(0.0);
     }
     // Real roots first (ascending), then complex by real part, positive imaginary first.
     std::stable_sort(roots.begin(), roots.end(), [](const Complex& x, const Complex& y) {
@@ -128,7 +128,7 @@ std::vector<SolutionInterval> polynomialInequality(const std::vector<double>& co
     for (const auto& r : polynomialRoots(a)) if (r.imag() == 0) xs.push_back(r.real());
     std::sort(xs.begin(), xs.end());
     std::vector<double> distinct;
-    for (double x : xs) if (distinct.empty() || std::abs(x - distinct.back()) > 1e-9 * std::max(1.0, std::abs(x))) distinct.push_back(x);
+    for (double x : xs) if (distinct.empty() || std::abs(x - distinct.back()) > 1e-9 * std::abs(x)) distinct.push_back(x);
     std::vector<SolutionInterval> out;
     if (distinct.empty()) return ok(polynomialValue(a, 0.0)) ? std::vector<SolutionInterval>{{-inf, inf, false, false}} : out;
     // Open intervals between consecutive roots: test the sign at an interior point.

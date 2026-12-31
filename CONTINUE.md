@@ -505,23 +505,23 @@ hardware**: `docs/HARDWARE_TEST_v1.20.0.md` (HW-296…HW-313).
 ### 2.0d Stato del branch `claude/stoic-meitner-cqdamx` (v1.36.0 in corso) — revisione completa
 
 Base `main` = `4602f73` (v1.35.0). Build di riferimento nel worktree `/home/user/ref135`
-(`git worktree add … 4602f73`, poi `tools/test_all.sh` e il firmware): serve per far fallire un test
+(`git worktree add … 4602f73`, poi `tests/run_host_tests.sh` e il firmware): serve per far fallire un test
 nuovo sulla v1.35.0 prima di correggere. Ordine del lavoro e regole: richiesta del proprietario
 (punti 1–6, verifica finale, consegna con PR verso `main`, **senza unirla e senza tag**).
 
 | Punto | Che cosa | Stato |
 |---|---|---|
 | 0 | letture, build di riferimento, numeri di partenza | fatto (REVISIONE, «Punto di partenza») |
-| 1 | problemi noti (§5) | fatto, tabella in REVISIONE; **manca** il build host con una modalità spenta per volta |
+| 1 | problemi noti (§5) | fatto, tabella in REVISIONE; `tests/test_modes_off.sh` per i build con una modalità spenta |
 | 2 | guida 3.60 capitolo per capitolo | fatto: PARITA, tutti i capitoli |
-| 3 | caccia agli errori, modalità per modalità | da fare |
+| 3 | caccia agli errori, modalità per modalità | in corso: fatti Run-Matrix, Equation, Statistics, Distribution, Financial, Conversion, G-Solve di Graph, strisce di eActivity (R-08…R-28) |
 | 4 | CAS: almeno 200 esercizi nuovi, pila | da fare |
 | 5 | sicurezza | da fare |
 | 6 | documenti, recap, `docs/COLLAUDO_ESSENZIALE.md` | da fare |
 | fine | cancello completo, VERSION, rapporti, PR | da fare |
 
 Test nuovi: `tests/fixes_v1360_test.cpp` (errori, due schede) e `tests/parity_v1360_test.cpp` (voci della
-guida, Plus). Numerazione: errori da R-19, collaudo da HW-676, schermate da 634.
+guida, Plus). Numerazione: errori da R-29, collaudo da HW-676, schermate da 634.
 
 ### 2.0c Stato del branch `claude/hopeful-noether-rvgjho` (v1.35.0 fatta, unita con la PR #21) — «CAS completo»
 

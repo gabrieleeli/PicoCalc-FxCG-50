@@ -175,6 +175,7 @@ bool PlusServices::tick(bool appRedraw) {
         (void)screen_->step(budget);
         if (screen_->status() != link::Status::Running) screen_.reset();
     }
+#if FXAI_MODE_LINK
     // Un computer o un'altra PicoCalc si collega.
     const bool usb = ctx_.platform.usbConfigured();
     const bool dialog = watch_.update(usb, busy_ || ctx_.linkRequest != Context::LinkRequest::None || manager_.activeId() == AppId::Link, now);
@@ -191,6 +192,7 @@ bool PlusServices::tick(bool appRedraw) {
         redraw = true;
     }
     usbWas_ = usb;
+#endif
     if (exam::active()) {
         ctx_.examClock.tick(now);
         const std::uint64_t ms = ctx_.examClock.elapsedMs();

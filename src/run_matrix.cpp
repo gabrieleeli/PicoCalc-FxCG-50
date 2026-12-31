@@ -639,6 +639,9 @@ RunOutcome evaluateStatement(Workspace& ws, const std::string& raw, const std::s
         if (base) { ctx.integerBase = static_cast<std::uint8_t>(base); ctx.complexMode = ComplexMode::Real; }
         CalcValue value = evaluateAny(*tree, ctx);
         out.moreSolutions = info.moreSolutions;
+#if FXAI_SERVICE_STATFULL
+        if (!base) graphcmd::storeDistribution(ws, *tree, value, ctx);
+#endif
         const HistoryEntry* previous = answerEntry(ws, options.previous);
         if (value.isScalar()) scalarResult(ws, raw, *tree, ctx, info, target, value.scalar(), out, entry, simp, previous, base ? baseMode : 0);
         else {

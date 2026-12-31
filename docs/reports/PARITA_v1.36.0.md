@@ -108,6 +108,14 @@ La modalità interpreta C, C++, C# e Java invece del Basic Casio: scelta del pro
 gestore dei file (NEW, EDIT, DELETE, DEL-ALL, SEARCH, RENAME, password) segue 8-1…8-11. I comandi
 del capitolo che valgono anche in Run-Matrix ci sono, compresi quelli TEST (C8-T).
 
+| # | Voce | Pagina | v1.35.0 | v1.36.0 |
+|---|---|---|---|---|
+| C8-D1 | BinomialCD, PoissonCD, GeoCD, HypergeoCD con Lower e Upper | 8-44, 8-45 | mancante: solo Upper | aggiunta |
+| C8-D2 | InvNormCD con la coda scritta −1, 1 o 0 | 8-42 | mancante: solo "L", "R", "C" | aggiunta, due schede |
+| C8-D3 | InvNormCD con una lista di aree | 8-42 | mancante: errore | aggiunta |
+| C8-D4 | i risultati delle distribuzioni in VARS › STAT › RESULT › DIST | 8-42…8-45 | mancante: solo da Statistics e Distribution | aggiunta |
+| — | InvNormCD "C" con un'area: la calcolatrice lascia in Ans solo il primo estremo | 8-42 | più larga: List Ans con i due estremi | resta |
+
 ## Capitoli 9, 11, 12, 13, 15 — Spreadsheet, Memory, System, Data Communication, Picture Plot
 
 Confrontate le parole dei capitoli nelle due guide: nessuna voce nuova rispetto alla 3.00, già analizzata

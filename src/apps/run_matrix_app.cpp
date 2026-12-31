@@ -608,6 +608,8 @@ void RunMatrixApp::evaluate(Context& ctx) {
 #if FXAI_MODE_DYNAGRAPH
         // v1.26.0: DrawDyna apre Dyna; le impostazioni di Dyna (D SelOn...) non aprono nulla.
         if (ctx.ws.dyna.drawRequest) { ctx.open(AppId::DynaGraph); return; }
+#endif
+#if FXAI_COMMANDS_WITHOUT_GRAPH
         if (ctx.ws.history[static_cast<std::size_t>(edited)].command &&
             graphcmd::opensGraph(ctx.ws.history[static_cast<std::size_t>(edited)].expression)) ctx.open(AppId::Graph);
 #else
@@ -634,6 +636,8 @@ void RunMatrixApp::evaluate(Context& ctx) {
 #if FXAI_MODE_DYNAGRAPH
     // v1.26.0: DrawDyna apre il disegno di Dyna (EXIT torna qui); D SelOn, LocusOn... mostrano "Done".
     if (out.graphics && ctx.ws.dyna.drawRequest) { ctx.open(AppId::DynaGraph); return; }
+#endif
+#if FXAI_COMMANDS_WITHOUT_GRAPH
     if (out.graphics && graphcmd::opensGraph(text)) { ctx.open(AppId::Graph); return; }
 #else
     if (out.graphics) { ctx.open(AppId::Graph); return; }

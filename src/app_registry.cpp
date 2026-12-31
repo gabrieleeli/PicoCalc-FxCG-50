@@ -93,11 +93,12 @@ constexpr std::uint32_t RunDynaLink = 0;
 #endif
 
 // v1.34.0: i collegamenti verso il CAS (CA-61, CA-62, CA-65), solo dove c'e'.
-#if FXAI_BOARD_PICO_PLUS_2W
+#if FXAI_MODE_CAS
 constexpr std::uint32_t CasService = s::Cas, CasLink = linkTo(AppId::Cas);
 #else
 constexpr std::uint32_t CasService = 0, CasLink = 0;
 #endif
+constexpr std::uint32_t LinkLink = features::kLink ? linkTo(AppId::Link) : 0;      // v1.36.0: Memory apre Link solo se c'e'
 constexpr AppInfo kApps[AppCount] = {
     {AppId::RunMatrix, "Run-Matrix", "1", rgb888To565(232, 96, 30), AppStatus::Available,
      "Calcoli e risultati: input Math o Line, risultati esatti e decimali, matrici, vettori e liste con l'editor MAT/VCT e i CSV, schermate MatAns/ListAns, cronologia modificabile, variabili, Base-N intera, simboli ingegneristici, Simp, DMS, comandi grafici disegnati da Graph",
@@ -210,7 +211,7 @@ constexpr AppInfo kApps[AppCount] = {
      nullptr,
      // v1.27.0: V-Window, Setup e sfondo di Graph (GraphCore, Graph, Files); COPY di Modify scrive una riga
      // della lista di Graph (Functions).
-     s::Expression | Ui | s::Solvers | s::Storage | Shell | s::Graph2D | s::GraphCore | s::Files | s::Cas | Core,
+     s::Expression | Ui | s::Solvers | s::Storage | Shell | s::Graph2D | s::GraphCore | s::Files | CasService | Core,
      d::Settings | d::Memory | d::View | d::Functions | d::Graph | d::Conic, CasLink, FXAI_SRC(Conic), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::ConicGraphs, "Conic Graphs", "9", rgb888To565(30, 140, 170), AppStatus::Planned,
@@ -227,7 +228,7 @@ constexpr AppInfo kApps[AppCount] = {
     {AppId::Program, "Program", "B", rgb888To565(170, 160, 20), AppStatus::Available,
      "Programmi C, C++, C# e Java interpretati dal sorgente, salvati come file standard sulla microSD (PICOCALC/CODE, progetti = cartelle, pacchetti Java = sottocartelle): gestore dei file (NEW dai modelli con password, EDIT, DEL, DEL-ALL, SEARCH, RENAME, COPY, MOVE, password con '*', RECENT; senza SD un file senza nome); editor con numeri di riga, evidenziazione, rientro, JUMP con MATCH, parentesi senza compagna in rosso, trova/sostituisci uno per volta o tutti, MENU dei costrutti e delle funzioni fx, CHAR, annulla; RUN e DEBUG passo passo con variabili, CALLS e punti d'interruzione; librerie in PICOCALC/LIB (LIB: INSTALL dal Wi-Fi o dalla SD, UPDATE, REMOVE, VERIFY); libreria fx; errori con file, riga e colonna",
      nullptr,
-     s::Expression | Ui | s::Storage | Shell | s::TextEdit | s::StepTask | s::Binding | s::Interp | s::GraphCmd | s::Network | s::Hardware | s::Cas | Core,
+     s::Expression | Ui | s::Storage | Shell | s::TextEdit | s::StepTask | s::Binding | s::Interp | s::GraphCmd | s::Network | s::Hardware | CasService | Core,
      d::Settings | d::Memory | d::Lists | d::Program | RunDynaData, linkTo(AppId::Graph) | RunDynaLink, FXAI_SRC(Program), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::Program, "Program", "B", rgb888To565(170, 160, 20), AppStatus::Planned,
@@ -276,7 +277,7 @@ constexpr AppInfo kApps[AppCount] = {
     {AppId::Memory, "Memory", "F", rgb888To565(70, 110, 170), AppStatus::Available,
      "MAIN con le voci della memoria principale e STRGMEM con i file della microSD: SELECT, COPY nelle due direzioni (file .pcmem), SEARCH, DELETE, cartelle, DETAIL con anteprima, "
      "BACKUP e ripristino, OPT",
-     nullptr, s::Widgets | s::Storage | s::Files | Shell | s::StepTask | Core, AllData, linkTo(AppId::Link), kMemorySrc},
+     nullptr, s::Widgets | s::Storage | s::Files | Shell | s::StepTask | Core, AllData, LinkLink, kMemorySrc},
     {AppId::System, "System", "G", rgb888To565(60, 130, 150), AppStatus::Available,
      "Luminosita', risparmio energetico e riposo, lingue dei messaggi e dei menu, versioni, RESET selettivo, batteria, nome utente, aggiornamento; SET UP, Wi-Fi, relay AI, "
      "informazioni e diagnostica",
@@ -296,7 +297,7 @@ constexpr AppInfo kApps[AppCount] = {
      nullptr,
      // Files: Pict 1-20 (Store/Recall Picture); MathCore: f(x) sempre in radianti;
      // Lists: STORE > LIST e STAT della tabella; StepTask: animazioni e risolutore.
-     s::Expression | Ui | s::Storage | Shell | s::Files | s::MathCore | s::StepTask | s::Cas | Core, d::Settings | d::Memory | d::Lists | d::Geometry,
+     s::Expression | Ui | s::Storage | Shell | s::Files | s::MathCore | s::StepTask | CasService | Core, d::Settings | d::Memory | d::Lists | d::Geometry,
      linkTo(AppId::Statistics) | CasLink, FXAI_SRC(Geometry), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::Geometry, "Geometry", "H", rgb888To565(50, 110, 210), AppStatus::Planned,
@@ -340,7 +341,7 @@ constexpr AppInfo kApps[AppCount] = {
     {AppId::Python, "Python", "L", rgb888To565(40, 120, 180), AppStatus::Available,
      "MicroPython (cap. 17): script .py in PICOCALC/CODE/PY con RUN, OPEN, NEW, SHELL, DELETE, SEARCH; editor con FILE, SYMBOL, CHAR, COMMAND, OPERAT, JUMP, SEARCH e rientro automatico; CATALOG; SHELL con la storia; moduli math, random, casioplot (384x192), turtle, matplotl; import dalla cartella e da LIB/PY",
      nullptr,
-     s::Widgets | s::Editor | s::Storage | Shell | s::TextEdit | s::StepTask | s::Hardware | s::Interp | s::Cas | Core, d::Settings | d::Python, 0, FXAI_SRC(Python), Plus},
+     s::Widgets | s::Editor | s::Storage | Shell | s::TextEdit | s::StepTask | s::Hardware | s::Interp | CasService | Core, d::Settings | d::Python, 0, FXAI_SRC(Python), Plus},
 #else   // Pico 2 W congelato: la voce della v1.16.0, identica
     {AppId::Python, "Python", "L", rgb888To565(40, 120, 180), AppStatus::Planned,
      "Script MicroPython con heap separato e output sul display",

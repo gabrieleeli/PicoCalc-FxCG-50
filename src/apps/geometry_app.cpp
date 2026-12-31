@@ -6,7 +6,9 @@
 // step::Task con AC. Il nucleo puro e' in src/geometry*.cpp, il disegno in
 // geometry_view.cpp.
 #include "apps.hpp"
+#if FXAI_MODE_CAS
 #include "cas.hpp"
+#endif
 #include "file_store.hpp"
 #include "font_renderer.hpp"
 #include "geometry.hpp"
@@ -631,6 +633,9 @@ void editChosen(Context& ctx, View& v, int item) {
         return;
     }
     case 6: {                                                                   // v1.34.0 (CA-65)
+#if !FXAI_MODE_CAS
+        ctx.toast("CAS non compresa in questo firmware");
+#else
         if (v.sel.size() != 1) throw MathError("Argument ERROR: selezionare un solo oggetto");
         double k[6];
         const geo::Object* o = geo::find(s, v.sel[0]);
@@ -640,6 +645,7 @@ void editChosen(Context& ctx, View& v, int item) {
             ctx.openCas(in.text, false);
         } else if (geo::equationOf(s, v.sel[0], k)) ctx.openCas(cas::curveText(k), false);
         else ctx.toast("CAS: scegliere una retta, una circonferenza, una conica o f(x)", 2600);
+#endif
         return;
     }
     default: v.shell.confirm.open("Cancellare tutto? (non si puo' annullare)", ConfirmClearAll); return;

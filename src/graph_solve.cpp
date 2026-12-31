@@ -71,6 +71,21 @@ bool refineExtremum(const RealFunction& f, double lo, double hi, double sign, do
     out = best;
     return true;
 }
+// v1.36.0 (R-28): rumore di arrotondamento di f vicino a x: quanto cambia muovendo le ultime cifre di x.
+double noiseAt(const RealFunction& f, double x, double fx) {
+    double worst = 0;
+    for (int k = -3; k <= 3; ++k) {
+        const double y = k ? value(f, x + k * 4 * Eps * std::max(std::abs(x), 1e-300)) : fx;
+        if (std::isfinite(y)) worst = std::max(worst, std::abs(y - fx));
+    }
+    return worst;
+}
+// Lo zero al posto di 1E-16 quando la funzione li' non e' peggiore (|f| o sign*f piu' piccolo o uguale).
+double snapZero(const RealFunction& f, double x, double span, double sign) {
+    if (x == 0 || std::abs(x) > 1e-9 * span) return x;
+    const double at = value(f, x), zero = value(f, 0);
+    return std::isfinite(zero) && (sign == 0 ? std::abs(zero) <= std::abs(at) : sign * zero <= sign * at) ? 0.0 : x;
+}
 } // namespace
 
 bool brentRoot(const RealFunction& f, double a, double b, double fa, double fb, double& root) {
@@ -173,11 +188,20 @@ std::vector<double> findRoots(const RealFunction& f, double a, double b, int n) 
             std::abs(yk) < std::abs(s.y[k - 1]) + std::abs(s.y[k + 1])) {
             double x;
             if (refineExtremum(f, s.x[k - 1], s.x[k + 1], yk > 0 ? 1.0 : -1.0, s.x[k], x)) {
-                const double fx = value(f, x);
-                if (std::isfinite(fx) && std::abs(fx) <= 1e-10 * std::max(1.0, s.scale)) roots.push_back(x);
+                // v1.36.0 (R-28): lo zero si riconosce dai valori vicini e dal rumore, non dal massimo della
+                // finestra (e^(10x)-1 aveva cento radici false); se il minimo cambia segno le radici sono due.
+                const double fx = value(f, x), left = s.y[k - 1], right = s.y[k + 1];
+                if (!std::isfinite(fx)) continue;
+                if (std::abs(fx) <= std::max(1e-10 * std::min(std::abs(left), std::abs(right)), 8 * noiseAt(f, x, fx))) roots.push_back(x);
+                else if ((fx > 0) != (yk > 0)) {
+                    double r;
+                    if (brentRoot(f, s.x[k - 1], x, left, fx, r)) roots.push_back(r);
+                    if (brentRoot(f, x, s.x[k + 1], fx, right, r)) roots.push_back(r);
+                }
             }
         }
     }
+    for (double& r : roots) r = snapZero(f, r, b - a, 0);
     sortUnique(roots, b - a);
     return roots;
 }
@@ -195,8 +219,21 @@ std::vector<double> findExtrema(const RealFunction& f, double a, double b, bool 
         // Extend left over a plateau so that the bracket contains the extremum.
         std::size_t lo = k - 1;
         while (lo > 0 && sign * s.y[lo] == y1 && std::isfinite(s.y[lo - 1])) --lo;
+        // v1.36.0 (R-28): su un tratto piatto (la coda di e^(-x²)-0.5) l'arrotondamento sembra pieno di
+        // minimi: dai due lati la funzione deve risalire di piu' dell'arrotondamento, prima del bordo.
+        const double rise = 1e-13 * std::abs(y1);
+        const auto climbs = [&](std::size_t i, int step) {
+            while (std::isfinite(s.y[i])) {
+                if (sign * s.y[i] > y1 + rise) return true;
+                if (sign * s.y[i] < y1 - rise || i == 0 || i + 1 == s.y.size()) return false;
+                i = step < 0 ? i - 1 : i + 1;
+            }
+            return false;
+        };
+        if (!climbs(k - 1, -1) || !climbs(k + 1, 1)) continue;
         double x;
         if (refineExtremum(f, s.x[lo], s.x[k + 1], sign, s.x[k], x)) {
+            x = snapZero(f, x, b - a, sign);
             if (x > a && x < b) out.push_back(x);
         }
     }

@@ -309,6 +309,23 @@ void runMatrix(Rig& r) {
     Workspace& ws = r.ws();
     ws.history.clear();
     ws.settings = Settings{};
+    // 8-42...8-45: Lower facoltativo, coda come numero, liste, risultati in VARS (valori: SciPy)
+    {
+        auto one = [&](const char* e) { try { return runCalculation(ws, e).value.real(); } catch (const std::exception&) { return std::nan(""); } };
+        T("C8-D1 BinomialCD(Lower,Upper,n,P)", near(one("binomial_cd(2,4,10,0.3)"), 0.7004233215000002));
+        T("C8-D1 PoissonCD(Lower,Upper,Î»)", near(one("poisson_cd(1,3,2)"), 0.7217881772619343));
+        T("C8-D1 GeoCD(Lower,Upper,P)", near(one("geo_cd(2,5,0.3)"), 0.53193));
+        T("C8-D1 HypergeoCD(Lower,Upper,n,M,N)", near(one("hypergeo_cd(1,3,10,20,50)"), 0.36204342293429154));
+        T("C8-D1 Lower > Upper: errore", std::isnan(one("binomial_cd(5,4,10,0.3)")));
+        T("C8-D2 coda come numero", near(one("invnorm_cd(-1,0.3,1,0)"), -0.5244005127080407) && near(one("invnorm_cd(1,0.3)"), 0.5244005127080407));
+        one("invnorm_cd({0.3,0.5})");
+        T("C8-D3 InvNormCD con una lista", listAns(ws).size() == 2 && near(listAns(ws)[0], -0.5244005127080407) && listAns(ws)[1] == 0);
+        one("norm_cd(-1,2,2,1)");
+        T("C8-D4 p, zLow e zUp in VARS", near(resolve(ws, "stat_dist_p"), 0.532807207342556) && resolve(ws, "stat_dist_zlow") == -1 && resolve(ws, "stat_dist_zup") == 0.5);
+        one("invt_cd(0.1,5)");
+        T("C8-D4 xInv in VARS", near(resolve(ws, "stat_dist_xinv"), 1.4758840488244813));
+        ws.history.clear();
+    }
     // 2-28: SolveN senza soluzioni e con piu' di dieci
     {
         const RunOutcome ten = runCalculation(ws, "solve_n(sin(x),x,0,3600)"), two = runCalculation(ws, "solve_n(x^2-5x-6)");

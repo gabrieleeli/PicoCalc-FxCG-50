@@ -635,6 +635,7 @@ bool dynaCommand(Workspace& ws, const Compact& c, Cmd cmd, std::size_t length) {
     return true;
 }
 } // namespace
+#endif
 #if FXAI_MODE_FINANCIAL
 namespace {
 bool isFinance(Cmd k) noexcept {
@@ -645,6 +646,7 @@ bool isFinance(Cmd k) noexcept {
 }
 } // namespace
 #endif
+#if FXAI_COMMANDS_WITHOUT_GRAPH
 bool opensGraph(const std::string& text) {
     Compact c = compact(text);
     LineStyle style{};
@@ -658,7 +660,11 @@ bool opensGraph(const std::string& text) {
 #if FXAI_SERVICE_STATFULL
     if (isTest(cmd)) return false;                     // v1.36.0: risultati in List Ans, Mat Ans e VARS
 #endif
+#if FXAI_MODE_DYNAGRAPH
     return !isDyna(cmd);
+#else
+    return true;
+#endif
 }
 #endif
 #if FXAI_MODE_FINANCIAL
@@ -830,6 +836,34 @@ bool testCommand(Workspace& ws, const Compact& c, Cmd cmd, std::size_t length) {
     return true;
 }
 } // namespace
+#endif
+
+#if FXAI_SERVICE_STATFULL
+// v1.36.0 (guida 3.60, 8-42…8-45): una funzione di distribuzione da sola nella riga lascia il risultato in
+// VARS › STAT › RESULT › DIST (p, xInv, x1InvN, x2InvN, zLow, zUp, tLow, tUp). Con le liste vale solo Ans.
+void storeDistribution(Workspace& ws, const ast::Node& tree, const CalcValue& value, const EvalContext& ctx) {
+    const ast::Node* n = &tree;
+    while (n->kind == ast::Kind::Group && n->children.size() == 1 && n->children[0]) n = n->children[0].get();
+    if (n->kind != ast::Kind::Call) return;
+    const std::string& f = n->text;
+    const bool central = f == "invnorm_cd" && value.type == ValueType::List && value.re.size() == 2;
+    if (!value.isScalar() && !central) return;
+    const auto endsWith = [&](const char* s) { const std::size_t k = std::strlen(s); return f.size() > k && f.compare(f.size() - k, k, s) == 0; };
+    if (!endsWith("_pd") && !endsWith("_cd")) return;
+    std::vector<std::pair<std::uint8_t, double>> vars;
+    if (f == "invnorm_cd") {
+        vars.emplace_back(stats::VX1Inv, central ? value.re[0] : value.scalar().real());
+        if (central) vars.emplace_back(stats::VX2Inv, value.re[1]);
+    } else vars.emplace_back(f.compare(0, 3, "inv") == 0 ? stats::VXInv : stats::VDistP, value.scalar().real());
+    if (f == "norm_cd" || f == "t_cd") {
+        const double lower = evaluateReal(*n->children[0], ctx), upper = evaluateReal(*n->children[1], ctx);
+        const double sigma = f == "norm_cd" && n->children.size() > 2 ? evaluateReal(*n->children[2], ctx) : 1.0;
+        const double mu = f == "norm_cd" && n->children.size() > 3 ? evaluateReal(*n->children[3], ctx) : 0.0;
+        vars.emplace_back(f == "norm_cd" ? stats::VZLow : stats::VTLow, (lower - mu) / sigma);
+        vars.emplace_back(f == "norm_cd" ? stats::VZUp : stats::VTUp, (upper - mu) / sigma);
+    }
+    ws.statistics.store(vars);
+}
 #endif
 
 bool isCommand(const std::string& text) {

@@ -86,8 +86,17 @@ Line lineFit(const std::vector<double>& u, const std::vector<double>& v, const s
 }
 
 // Minimi quadrati pesati di un polinomio (QR di Householder con colonne scalate).
-// coef: dal grado piu' alto al termine noto.
-std::vector<double> polyFit(const std::vector<double>& x, const std::vector<double>& y, const std::vector<double>& w, unsigned deg) {
+// coef: dal grado piu' alto al termine noto; ss: somma dei quadrati dei residui.
+// v1.36.0 (R-27): con X lontane da zero e vicine tra loro (anni: 2000, 2001...) le potenze sono quasi
+// uguali e i coefficienti avevano tre cifre giuste. Allora si calcola con t = (x - centro) / semiampiezza e
+// si torna alle potenze di x.
+std::vector<double> polyFit(const std::vector<double>& xs, const std::vector<double>& y, const std::vector<double>& w, unsigned deg, double* ss = nullptr) {
+    double lo = std::numeric_limits<double>::infinity(), hi = -lo;
+    for (std::size_t i = 0; i < xs.size(); ++i) if (w[i] > 0) { lo = std::min(lo, xs[i]); hi = std::max(hi, xs[i]); }
+    const double centre = 0.5 * lo + 0.5 * hi, half = 0.5 * hi - 0.5 * lo;
+    const bool shift = half > 0 && std::abs(centre) > 2 * half;
+    std::vector<double> x = xs;
+    if (shift) for (double& v : x) v = (v - centre) / half;
     const std::size_t k = deg + 1;
     std::vector<std::size_t> rows;
     for (std::size_t i = 0; i < x.size(); ++i) if (w[i] > 0) rows.push_back(i);
@@ -134,6 +143,18 @@ std::vector<double> polyFit(const std::vector<double>& x, const std::vector<doub
         c[jj] = s / A[jj * k + jj];
     }
     for (std::size_t j = 0; j < k; ++j) c[j] /= scale[j];
+    if (ss) { *ss = 0; for (std::size_t r = k; r < m; ++r) *ss += sq(b[r]); }
+    if (shift) {
+        // sviluppo di Σ c_j·((x - centro)/semiampiezza)^(deg-j), con lo schema di Horner
+        std::vector<double> p{c[0]};
+        for (std::size_t j = 1; j < k; ++j) {
+            std::vector<double> next(p.size() + 1, 0);
+            for (std::size_t q = 0; q < p.size(); ++q) { next[q] += p[q] / half; next[q + 1] -= p[q] * (centre / half); }
+            next.back() += c[j];
+            p = std::move(next);
+        }
+        c = std::move(p);
+    }
     return c;
 }
 // Sistema lineare k x k (eliminazione con pivot parziale); false se singolare.
@@ -520,9 +541,10 @@ void FitTask::finishClosed() {
     }
     case Reg::Quad: case Reg::Cubic: case Reg::Quart: {
         const unsigned deg = static_cast<unsigned>(f.ncoef - 1);
-        const std::vector<double> cf = polyFit(x_, y_, w_, deg);
+        double ss = 0;                       // dalla fattorizzazione: senza la cancellazione di a·x^4+... con x grandi
+        const std::vector<double> cf = polyFit(x_, y_, w_, deg, &ss);
         for (std::size_t i = 0; i < cf.size(); ++i) c[i] = cf[i];
-        const double ss = ssOf([&](std::size_t i) { return y_[i] - f.predict(x_[i]); }), st = ssTot();
+        const double st = ssTot();
         f.r2 = st > 0 ? 1 - ss / st : 1.0; f.hasR2 = true;
         f.mse = f.n > deg + 1 ? ss / (f.n - deg - 1) : 0;
         break;
@@ -539,6 +561,7 @@ void FitTask::finishClosed() {
         const Line l = lineFit(u, v, w_);
         if (type_ == Reg::Log) { c[0] = l.icept; c[1] = l.slope; }
         else { c[0] = std::exp(l.icept); c[1] = type_ == Reg::ExpAb ? std::exp(l.slope) : l.slope; }
+        if (type_ != Reg::Log) need(c[0] > 0 && (type_ != Reg::ExpAb || c[1] > 0), "Math ERROR: coefficienti fuori dall'intervallo");   // R-27: sotto 1E-308 diventavano 0
         f.r = l.r; f.r2 = l.r * l.r; f.hasR = f.hasR2 = true;
         // MSe sulla scala trasformata (y per Log, ln y per Exp e Power).
         const double ss = ssOf([&](std::size_t i) { return v[i] - (l.icept + l.slope * u[i]); });

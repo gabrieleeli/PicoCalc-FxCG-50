@@ -262,7 +262,11 @@ void strip(Rig& r) {
     for (const auto& l : d.lines) {
         if (l.kind != eact::LineKind::Strip || l.data.empty()) continue;
         auto ws = std::make_unique<Workspace>();
-        CHECK(decodeParts(*ws, l.data.data(), l.data.size()) && encodeParts(*ws, eact::stripParts(static_cast<eact::StripKind>(l.strip))) == l.data);
+        // v1.36.0 (R-16): le strisce di Statistics scrivono anche StatGraph e SET; i dati vecchi restano gli stessi
+        const auto kind = static_cast<eact::StripKind>(l.strip);
+        const bool statistics = kind == eact::StripKind::StatGraph || kind == eact::StripKind::ListEditor;
+        CHECK(decodeParts(*ws, l.data.data(), l.data.size()) && encodeParts(*ws, statistics ? std::vector<std::uint8_t>{part::Lists} : eact::stripParts(kind)) == l.data);
+        if (statistics) { const auto now = encodeParts(*ws, eact::stripParts(kind)); CHECK(now.size() > l.data.size() && decodeParts(*ws, now.data(), now.size())); }
         ++opened;
     }
     CHECK(opened == 22);

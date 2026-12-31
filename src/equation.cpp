@@ -624,7 +624,7 @@ std::vector<Complex> numericRoots(const std::vector<Complex>& a) {
             const Complex w = ratio / (1.0 - ratio * sum);
             if (!finiteComplex(w)) continue;
             z[i] -= w;
-            maxStep = std::max(maxStep, std::abs(w) / std::max(1.0, std::abs(z[i])));
+            maxStep = std::max(maxStep, std::abs(w) / std::max(1e-300, std::abs(z[i])));
         }
         if (maxStep < 1e-16) break;
     }
@@ -740,17 +740,28 @@ void sortRoots(std::vector<Root>& roots) {
         return a.imag() > b.imag();
     });
 }
-// Radici in virgola mobile di un polinomio qualsiasi, raggruppate per molteplicita'.
-void numericPolynomial(const std::vector<Complex>& a, bool realCoefficients, std::uint8_t multiplicity, std::vector<Root>& out) {
+// Somma dei moduli dei termini in r: |p(r)| confrontato con questa dice se e' solo arrotondamento.
+double termsAt(const std::vector<Complex>& a, Complex r) {
+    double s = 0, rp = 1;
+    for (std::size_t i = a.size(); i-- > 0;) { s += std::abs(a[i]) * rp; rp *= std::abs(r); }
+    return s;
+}
+std::vector<Complex> derivativeOf(const std::vector<Complex>& a) {
+    std::vector<Complex> d(a.size() - 1);
+    const std::size_t degree = a.size() - 1;
+    for (std::size_t k = 0; k + 1 < a.size(); ++k) d[k] = a[k] * static_cast<double>(degree - k);
+    return d;
+}
+// Radici in virgola mobile di un polinomio qualsiasi, raggruppate per molteplicita'. `separate`: il
+// polinomio e' un fattore senza quadrati, nessuna radice e' multipla.
+// v1.36.0 (R-26): le distanze sono relative al modulo delle radici, non a 1: prima due radici diverse e
+// piccole (6x²-5E-8x-2E-16=0) diventavano una radice doppia falsa.
+void numericPolynomial(const std::vector<Complex>& a, bool realCoefficients, std::uint8_t multiplicity, std::vector<Root>& out, bool separate = false) {
     std::vector<Complex> z = numericRoots(a);
-    auto residualSmall = [&](Complex r) {
-        double s = 0, rp = 1;
-        for (std::size_t i = a.size(); i-- > 0;) { s += std::abs(a[i]) * rp; rp *= std::abs(r); }
-        return std::abs(horner(a, r)) <= 1e-9 * s;
-    };
+    auto residualSmall = [&](Complex r) { return std::abs(horner(a, r)) <= 1e-9 * termsAt(a, r); };
     if (realCoefficients) {
         for (auto& r : z) {
-            const double scale = std::max(1.0, std::abs(r));
+            const double scale = std::abs(r);
             if (std::abs(r.imag()) < 1e-7 * scale && (residualSmall({r.real(), 0}) || std::abs(r.imag()) < 1e-13 * scale)) r = {r.real(), 0.0};
         }
         // Coppie coniugate esatte.
@@ -776,33 +787,35 @@ void numericPolynomial(const std::vector<Complex>& a, bool realCoefficients, std
         if (taken[i]) continue;
         std::vector<std::size_t> group{i};
         taken[i] = true;
-        for (std::size_t j = i + 1; j < z.size(); ++j) {
-            if (taken[j]) continue;
-            const double scale = std::max(1.0, std::abs(z[i]));
-            if (std::abs(z[j] - z[i]) < 1e-3 * scale) { group.push_back(j); taken[j] = true; }
-        }
+        for (std::size_t j = i + 1; j < z.size() && !separate; ++j)
+            if (!taken[j] && std::abs(z[j] - z[i]) < 1e-3 * std::abs(z[i])) { group.push_back(j); taken[j] = true; }
         Complex mean = 0;
         for (std::size_t k : group) mean += z[k];
         mean /= static_cast<double>(group.size());
         if (group.size() > 1) {
-            // Conferma: la derivata (m-1)-esima deve annullarsi nella media.
+            // La derivata (m-1)-esima ha li' una radice semplice: Newton su di essa da' la radice multipla
+            // con tutte le cifre. Conferma: il polinomio e le derivate si annullano a meno dell'arrotondamento
+            // (la media di due radici vicine ma diverse annulla la derivata, non il polinomio).
             std::vector<Complex> d = a;
-            bool ok = true;
+            for (std::size_t m = 1; m < group.size(); ++m) d = derivativeOf(d);
+            for (int k = 0; k < 4; ++k) {
+                Complex slope;
+                const Complex p = horner(d, mean, &slope), next = mean - p / slope;
+                if (std::abs(slope) == 0 || !finiteComplex(next) || std::abs(next - mean) > 1e-3 * std::abs(mean)) break;
+                mean = next;
+            }
+            bool ok = std::abs(horner(a, mean)) <= 1e-13 * termsAt(a, mean);
+            d = a;
             for (std::size_t m = 1; m < group.size() && ok; ++m) {
-                std::vector<Complex> nd(d.size() - 1);
-                const std::size_t deg = d.size() - 1;
-                for (std::size_t k = 0; k + 1 < d.size(); ++k) nd[k] = d[k] * static_cast<double>(deg - k);
-                d = std::move(nd);
-                double s = 0, rp = 1;
-                for (std::size_t k = d.size(); k-- > 0;) { s += std::abs(d[k]) * rp; rp *= std::abs(mean); }
-                ok = std::abs(horner(d, mean)) <= 1e-5 * std::max(s, 1e-300);
+                d = derivativeOf(d);
+                ok = std::abs(horner(d, mean)) <= 1e-5 * std::max(termsAt(d, mean), 1e-300);
             }
             if (!ok) {
                 // Radici vicine ma distinte.
                 for (std::size_t k : group) out.push_back({Number::fromComplex(z[k]), multiplicity});
                 continue;
             }
-            if (realCoefficients && std::abs(mean.imag()) < 1e-7 * std::max(1.0, std::abs(mean))) mean.imag(0.0);
+            if (realCoefficients && std::abs(mean.imag()) < 1e-7 * std::abs(mean)) mean.imag(0.0);
         }
         // Residui numerici: una parte trascurabile rispetto al modulo diventa 0
         // (radici multiple: errore circa eps^(1/m)).
@@ -861,7 +874,7 @@ std::vector<Root> solvePolynomial(const std::vector<Number>& coefficients) {
             std::vector<Complex> a(f.size());
             for (std::size_t k = 0; k < f.size(); ++k) a[k] = f[f.size() - 1 - k].toDouble();
             std::vector<Root> part;
-            numericPolynomial(a, true, mult, part);
+            numericPolynomial(a, true, mult, part, true);
             exactRoots.insert(exactRoots.end(), part.begin(), part.end());
         }
         if (ok) { roots.insert(roots.end(), exactRoots.begin(), exactRoots.end()); done = true; }
@@ -969,6 +982,39 @@ SolverOutcome solveFor(const std::string& equation, char variable, double lower,
     if (x0 < lower) x0 = lower;
     if (x0 > upper) x0 = upper;
     bool outsideFound = false;
+    // Passo di Newton in x (derivata con differenze centrali o da un lato); false se non c'e'.
+    auto newtonStep = [&](double x, double y, double& step) {
+        const double h = 1e-6 * std::max(1.0, std::abs(x));
+        bool ok1 = false, ok2 = false;
+        const double y1 = f(x + h, ok1), y2 = f(x - h, ok2);
+        double d = 0;
+        if (ok1 && ok2) d = (y1 - y2) / (2 * h);
+        else if (ok1) d = (y1 - y) / h;
+        else if (ok2) d = (y - y2) / h;
+        step = y / d;
+        return d != 0 && std::isfinite(d) && std::isfinite(step);
+    };
+    // v1.36.0 (R-25): un residuo piccolo non basta. e^x=0 rispondeva -30 e 1/x=1E-6 rispondeva
+    // 999999.948: lontano da una radice, o su un asintoto, il passo di Newton non e' piccolo.
+    auto settled = [&](double x, double y) {
+        double step = 0;
+        return y == 0 || !newtonStep(x, y, step) || std::abs(step) <= 1e-6 * std::max(1.0, std::abs(x));
+    };
+    // Lo zero o il numero corto vicino (6 e 10 cifre) quando il residuo non peggiora: 1 e non 0.9999999.
+    auto rounded = [&](double x, double y) {
+        const auto digits = [&](int n) {
+            if (x == 0) return 0.0;
+            const double p = std::pow(10.0, n - 1 - std::floor(std::log10(std::abs(x))));
+            return std::isfinite(p) && p > 0 ? std::round(x * p) / p : x;
+        };
+        for (const double candidate : {std::abs(x) < 1e-6 ? 0.0 : x, digits(6), digits(10)}) {
+            bool ok = false;
+            if (candidate == x || std::abs(candidate - x) > 1e-6 * std::max(1.0, std::abs(x))) continue;
+            const double r = f(candidate, ok);
+            if (ok && std::abs(r) <= std::abs(y)) return candidate;
+        }
+        return x;
+    };
     auto accept = [&](double x, SolverOutcome& out) -> int {
         // 2 = soluzione, 1 = Retry, 0 = no.
         bool ok = false;
@@ -976,7 +1022,8 @@ SolverOutcome solveFor(const std::string& equation, char variable, double lower,
         if (!ok) return 0;
         const double sc = scaleAt(x);
         int verdict = std::abs(y) <= 1e-11 * sc ? 2 : std::abs(y) <= 1e-6 * sc ? 1 : 0;
-        if (verdict == 0) return 0;
+        if (verdict == 0 || (verdict == 2 && !settled(x, y))) return 0;
+        if (verdict == 2) { x = rounded(x, y); (void)f(x, ok); }
         if (verdict == 1) {
             // "Retry" solo vicino a un vero cambio di segno (non per 1/x = 0 a x grande).
             const double delta = 1e-6 * std::max(1.0, std::abs(x));
@@ -995,26 +1042,26 @@ SolverOutcome solveFor(const std::string& equation, char variable, double lower,
     {
         double x = x0;
         const double escape = std::max(1e3, 1e8 * std::max(1.0, std::abs(x0)));
-        for (int i = 0; i < 80; ++i) {
+        double bestX = x0, bestY = std::numeric_limits<double>::infinity();
+        int away = 0;                          // passi lunghi con il residuo gia' piccolo: un asintoto (e^x=0)
+        for (int i = 0; i < 120; ++i) {
             if (!(std::abs(x) <= escape)) break;
             bool ok = false;
             const double y = f(x, ok);
             if (!ok) break;
-            if (std::abs(y) <= 1e-13 * scaleAt(x)) break;
-            const double h = 1e-6 * std::max(1.0, std::abs(x));
-            bool ok1 = false, ok2 = false;
-            const double y1 = f(x + h, ok1), y2 = f(x - h, ok2);
-            double d = 0;
-            if (ok1 && ok2) d = (y1 - y2) / (2 * h);
-            else if (ok1) d = (y1 - y) / h;
-            else if (ok2) d = (y - y2) / h;
-            if (d == 0 || !std::isfinite(d)) break;
-            const double nx = x - y / d;
-            if (!std::isfinite(nx)) break;
-            const bool stalled = std::abs(nx - x) <= 1e-15 * std::max(1.0, std::abs(x));
+            const bool small = std::abs(y) <= 1e-13 * scaleAt(x);
+            // residuo gia' minimo: si va avanti finche' il passo e' piccolo o il residuo non scende piu'
+            if (small && std::abs(y) >= bestY) break;
+            bestX = x; bestY = small ? std::abs(y) : std::numeric_limits<double>::infinity();
+            if (y == 0) break;
+            double step = 0;
+            if (!newtonStep(x, y, step)) break;
+            if (small && std::abs(step) > 1e-3 * std::max(1.0, std::abs(x)) && ++away >= 5) { bestX = std::numeric_limits<double>::quiet_NaN(); break; }
+            const double nx = x - step;
+            if (!std::isfinite(nx) || nx == x || (small && std::abs(step) <= 1e-15 * std::abs(x))) break;
             x = nx;
-            if (stalled) break;
         }
+        x = bestX;
         SolverOutcome o;
         const int v = accept(x, o);
         if (v == 2) return o;

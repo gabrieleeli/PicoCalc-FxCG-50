@@ -86,14 +86,20 @@ bool isImage(const DataBrowser::Row& r) { return r.kind == smem::FileKind::Pictu
 std::string loadImage(Context& ctx, const DataBrowser::Row& r, pict::Image& out) {
     out = pict::Image{};
     std::vector<std::uint8_t> raw;
+#if FXAI_MODE_PICTUREPLOT
     const files::Status st = files::readAll(memoryCard(ctx), r.key, raw, pplot::MaxBookBytes);
+#else
+    const files::Status st = files::readAll(memoryCard(ctx), r.key, raw, pict::maxEncodedBytes() + 256);
+#endif
     if (st != files::Status::Ok) return files::statusMessage(st);
+#if FXAI_MODE_PICTUREPLOT
     if (r.kind == smem::FileKind::Flipbook) {
         pplot::Book book;
         const std::string e = pplot::parseBook(raw.data(), raw.size(), book);
         if (e.empty() && !book.frames.empty()) out = std::move(book.frames.front());
         return e;
     }
+#endif
     return pict::parse(raw.data(), raw.size(), out);
 }
 void fillDetail(Context& ctx, View& v) {

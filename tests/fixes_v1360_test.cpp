@@ -6,6 +6,7 @@
 #include "expression.hpp"
 #include "keyboard_input.hpp"
 #include "run_matrix.hpp"
+#include "statistics.hpp"
 #include "storage.hpp"
 #include "test_util.hpp"
 #include "workspace.hpp"
@@ -171,6 +172,123 @@ void errorPosition() {
     CHECK(position("x^2=3+)") == 6 && position("x^2=3+5)") == 7);      // prima 2 e 3
     CHECK(position("x)=3") == 1);
 }
+
+// ---------------------------------------------------------------- R-19, R-20, R-21: seno, tangente, zero negativo
+void complexAndTrig() {
+    auto value = [](const char* e, ComplexMode mode, AngleMode angle) {
+        Workspace w;
+        w.settings.complex = mode;
+        w.settings.angle = angle;
+        w.apply();
+        try { return runCalculation(w, e).value; } catch (const std::exception&) { return Complex(-999, -999); }
+    };
+    const ComplexMode real = ComplexMode::Real, ab = ComplexMode::Rectangular;
+    const AngleMode deg = AngleMode::Degrees, rad = AngleMode::Radians;
+    CHECK(value("sin(1E-16)", real, rad).real() == 1e-16 && value("tan(1E-20)", real, rad).real() == 1e-20);
+    CHECK_NEAR(value("sin(1E-16)*1E16", real, deg).real(), 0.017453292519943295, 1e-15);
+    CHECK(value("sin(180)*1E20", real, deg).real() == 0 && value("cos(90)*1E20", real, deg).real() == 0);
+    for (const char* e : {"tan(90)", "tan(-270)", "tan(90)*i"}) CHECK(value(e, ab, deg) == Complex(-999, -999));
+    CHECK(value("sin(180)*1E20", ab, deg) == Complex(0, 0) && value("sin(180)*i", ab, deg) == Complex(0, 0));
+    CHECK(std::abs(value("sqrt(i^(-2))", ab, rad) - Complex(0, 1)) < 1e-15);
+    CHECK(std::abs(value("ln(1/(i*i))", ab, rad) - Complex(0, 3.141592653589793)) < 1e-15);
+    CHECK(value("arg(conj(-2))", ab, deg).real() == 180);
+    // R-22: e^(iπ) e' -1, senza residuo; con il residuo la radice finiva dal lato sbagliato
+    CHECK(value("e^(i*pi)", ab, rad) == Complex(-1, 0) && value("exp(-i*pi)", ab, rad) == Complex(-1, 0));
+    CHECK(value("im(e^(i*pi))", ab, rad) == Complex(0, 0) && value("sqrt(e^(-i*pi))", ab, rad) == Complex(0, 1));
+    CHECK(value("re((-1)^(-0.5))", ab, rad) == Complex(0, 0));
+    CHECK(std::abs(value("im(e^(1E-17i))", ab, rad).real() - 1e-17) < 1e-32);
+}
+
+// ---------------------------------------------------------------- R-23, R-24, R-25: ∫, d/dx, Solve
+// Riferimenti: mpmath 1.3 (25 cifre).
+void calculus() {
+    std::string why;
+    auto value = [&](const char* e) {
+        Workspace w;
+        w.settings.angle = AngleMode::Radians;
+        w.apply();
+        why.clear();
+        try { return runCalculation(w, e).value.real(); } catch (const std::exception& x) { why = x.what(); }
+        return std::nan("");
+    };
+    auto near = [&](const char* e, double reference, double tolerance = 1e-9) {
+        const double v = value(e);
+        const bool ok = std::abs(v - reference) <= tolerance * std::max(std::abs(reference), 1e-300);
+        if (!ok) std::fprintf(stderr, "  %s = %.15g, atteso %.15g %s\n", e, v, reference, why.c_str());
+        return ok;
+    };
+    // R-23: valori falsi senza avviso nella v1.35.0 (19.49, 1.99991, 8.589, -3.99796, 1.570733)
+    CHECK(near("integral(1/x,1,1E10)", 23.025850929940457));
+    CHECK(near("integral(1/sqrt(x),0,1)", 2) && near("integral(x^(-0.9),0,1)", 10) && near("integral(ln(x)/sqrt(x),0,1)", -4));
+    CHECK(near("integral(1/sqrt(1-x^2),0,1)", 1.5707963267948966, 1e-7));
+    CHECK(near("integral(1/(1+x^2),-1E6,1E6)", 3.1415906535897933));
+    CHECK(near("integral(sin(x^2),0,20)", 0.63981600617583289, 1e-9) && near("integral(int(x),0,5)", 10) && near("integral(1E-20*x,0,1)", 5e-21));
+    CHECK(near("integral(1/(x-3),4,1E4)", 9.2100403269671807, 1e-9) && near("integral(x,3,1)", -4));
+    // integrali che divergono: errore, mai un numero
+    for (const char* e : {"integral(1/x,-1,2)", "integral(tan(x),0,pi/2)", "integral(1/x,0,1)", "integral(1/x^2,0,1)", "integral(1/x^3,0,2)", "integral(1/(x-1),0,3)"}) {
+        const double v = value(e);
+        if (!std::isnan(v)) std::fprintf(stderr, "  %s = %.15g\n", e, v);
+        CHECK(std::isnan(v));
+    }
+    // R-24: derivate vicino a zero
+    CHECK(near("derivative(ln(x),1E-5)", 1e5) && near("derivative(1/x,1E-3)", -1e6) && near("derivative(sqrt(x),1E-8)", 5000));
+    CHECK(near("derivative(sin(x),1E-10)", 1) && near("derivative(x^2,0)", 0) && near("derivative2(ln(x),0.001)", -1e6, 1e-7));
+    CHECK(std::isnan(value("derivative(sqrt(x),0)")));
+    // R-25: Solve
+    for (const char* e : {"solve(1/x,1)", "solve(e^(-x),1)", "solve(1/x^2,1)", "solve(x^2+1,1)"}) {
+        const double v = value(e);
+        if (!std::isnan(v)) std::fprintf(stderr, "  %s = %.15g\n", e, v);
+        CHECK(std::isnan(v) && why.rfind("Iteration ERROR", 0) == 0);
+    }
+    CHECK(value("solve(ln(x),3)") == 1 && value("solve(sqrt(x)-1,9)") == 1 && value("solve((x-1)^3,0)") == 1 && value("solve(x^2,1)") == 0);
+    CHECK(near("solve(x-1E-8,1)", 1e-8) && near("solve(x^2-2,1)", 1.4142135623730951, 1e-14) && near("solve(cos(x)-x,0)", 0.73908513321516064, 1e-14));
+    CHECK(near("solve(x-1E8,1)", 1e8) && near("solve(x^2=3,5,0,9)", 1.7320508075688772, 1e-13));
+    // lo stesso nel SOLVER di EQUATION (prima 999999.948, 0.99996 e 2.4E-7)
+    Workspace w;
+    w.memory.store('X', 1);
+    const auto solver = [&](const char* e) { return eq::solveFor(e, 'X', -1e10, 1e10, w.evalContext()).value; };
+    CHECK_NEAR(solver("1/x=1E-6"), 1e6, 1e-3);
+    CHECK(solver("(x-3)^3=0") == 3 && solver("x^2=0") == 0);
+    CHECK_NEAR(solver("x=1E-8"), 1e-8, 1e-20);
+}
+
+// ---------------------------------------------------------------- R-26: POLY con radici piccole o vicine
+// Riferimenti: mpmath.polyroots con 400 cifre.
+void smallRoots() {
+    auto roots = [](std::vector<const char*> coefficients) {
+        Workspace w;
+        std::vector<eq::Number> c;
+        for (const char* t : coefficients) c.push_back(eq::evaluateNumber(t, w.evalContext()));
+        return eq::solvePolynomial(c);
+    };
+    const auto two = roots({"6", "-0.00000005", "-0.0000000000000002"});               // prima 4.17E-9 doppia
+    CHECK(two.size() == 2 && two[0].multiplicity == 1);
+    if (two.size() == 2) { CHECK_NEAR(two[0].value.value.real() * 1e8, 1.12866697877646, 1e-9); CHECK_NEAR(two[1].value.value.real() * 1e9, -2.95333645443128, 1e-9); }
+    const auto wide = roots({"1", "-80000.0005", "1500000040.00000004", "-750000.0032", "60"});   // 50000, 30000, 0.0004, 0.0001
+    CHECK(wide.size() == 4);
+    if (wide.size() == 4) { CHECK_NEAR(wide[2].value.value.real() * 1e4, 4.0, 1e-7); CHECK_NEAR(wide[3].value.value.real() * 1e4, 1.0, 1e-7); }
+    // radici vere doppie e triple: ancora riconosciute, con tutte le cifre
+    const auto triple = roots({"-1", "-73/6", "-419/12", "2693/24", "18697/24", "15827/12", "1715/3"});
+    CHECK(triple.size() == 4 && triple[2].multiplicity == 3 && std::abs(triple[2].value.value.real() + 3.5) < 1e-12);
+    const auto irrational = roots({"1", "-2*sqrt(2)", "2"});
+    CHECK(irrational.size() == 1 && irrational[0].multiplicity == 2);
+    CHECK(roots({"sqrt(2)", "-2.0001*sqrt(2)", "1.0001*sqrt(2)"}).size() == 2);          // 1 e 1.0001
+}
+
+// ---------------------------------------------------------------- R-27: regressioni con gli anni come X
+// Riferimento: minimi quadrati con mpmath a 60 cifre.
+void yearRegressions() {
+    std::vector<double> x, y = {7.2, 7.18, 7.21, 7.20, 7.16, 7.21, 7.17, 7.13, 7.23, 7.17, 7.25, 7.255};
+    for (int i = 0; i < 12; ++i) x.push_back(2000 + i);
+    const struct { stats::RegType type; double a, b, r2; } reference[] = {
+        {stats::RegType::Quad, 0.00178196803197, -7.14406468531, 0.3875765674},
+        {stats::RegType::Cubic, 0.000329577829578, -1.98112304362, 0.4702258646},
+        {stats::RegType::Quart, -2.20352564103e-5, 0.177096404753, 0.4732284047}};
+    for (const auto& q : reference) {
+        const auto r = stats::regress(q.type, x, y);
+        CHECK_NEAR(r.coef[0] / q.a, 1, 1e-9); CHECK_NEAR(r.coef[1] / q.b, 1, 1e-9); CHECK_NEAR(r.r2, q.r2, 1e-9);
+    }
+}
 #if FXAI_BOARD_PICO_PLUS_2W
 // ---------------------------------------------------------------- R-17: strisce scritte dalle versioni vecchie
 struct Raw {
@@ -211,6 +329,10 @@ int main() {
     breakStopsCalculation();
     solverTimeOut();
     errorPosition();
+    complexAndTrig();
+    calculus();
+    smallRoots();
+    yearRegressions();
 #if FXAI_BOARD_PICO_PLUS_2W
     oldStrips();
 #endif

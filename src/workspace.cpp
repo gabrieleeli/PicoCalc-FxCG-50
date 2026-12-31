@@ -70,7 +70,7 @@ void Workspace::resetAll() {
 #if FXAI_MODE_PROGRAM
     progmode::reset(program);
 #endif
-#if FXAI_MODE_LINK
+#if FXAI_MODE_LINK || FXAI_SERVICE_MEMSYS
     link::reset(link);
 #endif
 #if FXAI_MODE_GEOMETRY

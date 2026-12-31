@@ -28,7 +28,7 @@
 #if FXAI_MODE_PROGRAM
 #include "program_mode.hpp"
 #endif
-#if FXAI_MODE_LINK
+#if FXAI_MODE_LINK || FXAI_SERVICE_MEMSYS
 #include "link_protocol.hpp"
 #endif
 #if FXAI_MODE_GEOMETRY
@@ -399,7 +399,7 @@ struct Workspace final : NameResolver, CollectionResolver, ServiceResolver {
 #if FXAI_MODE_PROGRAM
     progmode::State program;
 #endif
-#if FXAI_MODE_LINK
+#if FXAI_MODE_LINK || FXAI_SERVICE_MEMSYS
     link::State link;
 #endif
 #if FXAI_MODE_GEOMETRY

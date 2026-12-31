@@ -222,6 +222,15 @@ std::set<std::string> allowedHeaders(const AppInfo& info) {
 std::uint16_t press(std::uint8_t code, std::uint8_t state = 1) { return static_cast<std::uint16_t>((state << 8) | code); }
 } // namespace
 
+// v1.36.0: il CAS escluso dal build (tests/test_modes_off.sh); sul Pico 2 W il servizio non c'e'.
+bool casExcluded(const std::string& service) {
+#if FXAI_BOARD_PICO_PLUS_2W
+    return service == "Cas" && !modeCompiled(AppId::Cas);
+#else
+    (void)service;
+    return false;
+#endif
+}
 int main() {
     // ---------------------------------------------------------------- registry consistency
     std::set<std::string> keys, names;
@@ -298,7 +307,7 @@ int main() {
         for (std::size_t k = 0; k < service::Count; ++k) {
             const ServiceInfo& sv = serviceInfo(k);
             CHECK(sv.boards != 0 && (sv.boards & ~boards::Both) == 0);
-            ::testutil::report(serviceCompiled(sv.bit) == ((sv.boards & board) != 0), "service compiled exactly on its boards", sv.name, 0, sv.name);
+            ::testutil::report(serviceCompiled(sv.bit) == ((sv.boards & board) != 0) || casExcluded(sv.name), "service compiled exactly on its boards", sv.name, 0, sv.name);
             const auto it = serviceSources.find(sv.bit);
             if (it == serviceSources.end()) continue;
             for (const std::string& src : it->second) {
@@ -321,10 +330,11 @@ int main() {
             for (std::size_t i = 0; i < AppCount; ++i)
                 ::testutil::report(appInfoAt(i).status != AppStatus::Base, "no Base mode on the frozen Pico 2 W", appInfoAt(i).name, 0, "Pico2W");
         } else {
-            CHECK(std::includes(available.begin(), available.end(), v116.begin(), v116.end()));
+            // con una modalita' esclusa dal build (tests/test_modes_off.sh) quella non c'e'
+            CHECK(std::includes(available.begin(), available.end(), v116.begin(), v116.end()) || !modeCompiled(AppId::EActivity));
             // Sulla Plus le modalita' della v1.16.0 restano Available (Statistics compresa:
             // la sua parita' completa e' la v1.18.0) e le modalita' nuove sono Base.
-            for (AppId id : v116) CHECK(appInfo(id).status == AppStatus::Available);
+            for (AppId id : v116) CHECK(appInfo(id).status == AppStatus::Available || !modeCompiled(id));
             // v1.19.0: Geometry esce dalle Base (parita' completa con il capitolo 14).
             // v1.21.0: Program esce dalle Base (capitolo 8 nei quattro linguaggi, Java compreso).
             // v1.22.0: Python esce dalle Base (capitolo 17: script in CODE/PY, CATALOG, moduli, import).
@@ -386,8 +396,8 @@ int main() {
             // v1.34.0: fase B, Available; chi apre il CAS o lo usa lo dichiara (servizio e collegamento).
             CHECK((appInfo(AppId::Cas).status == AppStatus::Available && appInfo(AppId::Cas).missing == nullptr) || !modeCompiled(AppId::Cas));
             for (AppId id : {AppId::Graph, AppId::Equation, AppId::ConicGraphs, AppId::Geometry})
-                CHECK(((appInfo(id).services & service::Cas) && (appInfo(id).links & linkTo(AppId::Cas))) || !modeCompiled(AppId::Cas));
-            for (AppId id : {AppId::Python, AppId::Program}) CHECK((appInfo(id).services & service::Cas) || !modeCompiled(AppId::Cas));
+                CHECK(((appInfo(id).services & service::Cas) && (appInfo(id).links & linkTo(AppId::Cas))) || !modeCompiled(AppId::Cas) || !modeCompiled(id));
+            for (AppId id : {AppId::Python, AppId::Program}) CHECK((appInfo(id).services & service::Cas) || !modeCompiled(AppId::Cas) || !modeCompiled(id));
             CHECK(std::string(appInfo(AppId::Cas).key) == "P");
             for (const char* dir : {"src", "include", "src/apps"})
                 for (const auto& f : std::filesystem::directory_iterator(kRoot + "/" + dir)) {
@@ -500,7 +510,7 @@ int main() {
             const std::string code = codeOnly(readFile(*src));
             CHECK(!code.empty());
             for (const auto& inc : includesOf(code))
-                ::testutil::report(allowed.count(inc) == 1, "include allowed by declared services", *src, 0, std::string(a.name) + " -> " + inc);
+                ::testutil::report(allowed.count(inc) == 1 || (inc == "cas.hpp" && casExcluded("Cas")), "include allowed by declared services", *src, 0, std::string(a.name) + " -> " + inc);
             for (const auto& sec : workspaceSections(code)) {
                 if (sec == "resolve" || sec == "apply" || sec == "evalContext" || sec == "addHistory") continue;   // workspace methods
                 // Mat/Vct/List: letti tramite l'interfaccia CollectionResolver e assegnati
@@ -515,7 +525,7 @@ int main() {
             }
             for (const auto& target : openedApps(code)) {
                 bool ok = false;
-                for (std::size_t j = 0; j < AppCount; ++j) if (target == kIdNames[j]) ok = (a.links & linkTo(static_cast<AppId>(j))) != 0;
+                for (std::size_t j = 0; j < AppCount; ++j) if (target == kIdNames[j]) ok = (a.links & linkTo(static_cast<AppId>(j))) != 0 || !modeCompiled(static_cast<AppId>(j));
                 ::testutil::report(ok, "link declared", *src, 0, std::string(a.name) + " -> " + target);
             }
         }

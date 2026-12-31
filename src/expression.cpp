@@ -6,6 +6,7 @@
 // parentheses take an implicit-product argument (sin 2x = sin(2x)).
 #include "expression.hpp"
 #include "calc_library.hpp"
+#include "dist_math.hpp"
 #if FXAI_MODE_FINANCIAL
 #include "financial.hpp"
 #endif
@@ -50,6 +51,12 @@ unsigned gBreakCount = 0;
 
 // ---------------------------------------------------------------- names
 struct FnInfo { const char* name; std::uint8_t minArgs, maxArgs; bool lazy; };
+// v1.36.0 (Plus): BinomialCD, PoissonCD, GeoCD e HypergeoCD anche con Lower davanti (guida 3.60, 8-44, 8-45).
+#if FXAI_SERVICE_STATFULL
+constexpr std::uint8_t LowerBound=1;
+#else
+constexpr std::uint8_t LowerBound=0;
+#endif
 constexpr FnInfo kFunctions[] = {
     {"sin",1,1,false},{"cos",1,1,false},{"tan",1,1,false},{"asin",1,1,false},{"acos",1,1,false},
     {"atan",1,1,false},{"sinh",1,1,false},{"cosh",1,1,false},{"tanh",1,1,false},{"asinh",1,1,false},
@@ -73,9 +80,9 @@ constexpr FnInfo kFunctions[] = {
     {"prob_t",1,1,false},{"num_rnd",1,1,false},{"fromrad",1,1,false},{"fromgrad",1,1,false},
     {"norm_pd",1,3,false},{"norm_cd",2,4,false},{"invnorm_cd",1,4,false},{"t_pd",2,2,false},{"t_cd",3,3,false},{"invt_cd",2,2,false},
     {"chi_pd",2,2,false},{"chi_cd",3,3,false},{"invchi_cd",2,2,false},{"f_pd",3,3,false},{"f_cd",4,4,false},{"invf_cd",3,3,false},
-    {"binomial_pd",2,3,false},{"binomial_cd",2,3,false},{"invbinomial_cd",3,3,false},{"poisson_pd",2,2,false},
-    {"poisson_cd",2,2,false},{"invpoisson_cd",2,2,false},{"geo_pd",2,2,false},{"geo_cd",2,2,false},{"invgeo_cd",2,2,false},
-    {"hypergeo_pd",4,4,false},{"hypergeo_cd",4,4,false},{"invhypergeo_cd",4,4,false},
+    {"binomial_pd",2,3,false},{"binomial_cd",2,3+LowerBound,false},{"invbinomial_cd",3,3,false},{"poisson_pd",2,2,false},
+    {"poisson_cd",2,2+LowerBound,false},{"invpoisson_cd",2,2,false},{"geo_pd",2,2,false},{"geo_cd",2,2+LowerBound,false},{"invgeo_cd",2,2,false},
+    {"hypergeo_pd",4,4,false},{"hypergeo_cd",4,4+LowerBound,false},{"invhypergeo_cd",4,4,false},
     {"x_hat",1,1,false},{"y_hat",1,1,false},{"s_dev",1,2,false},{"stat_var",1,2,false},
 #if FXAI_BOARD_PICO_PLUS_2W
     {"s_dev_p",1,2,false},{"stat_var_p",1,2,false},          // v1.36.0: StdDev_σ, Variance_σ² (6-31)
@@ -1223,7 +1230,9 @@ private:
 std::uint32_t g_rng=0x9E3779B9u;
 std::uint32_t nextRandom(){std::uint32_t x=g_rng;x^=x<<13;x^=x>>17;x^=x<<5;g_rng=x?x:0x9E3779B9u;return g_rng;}
 
-double snapTrig(double v){return std::abs(v)<1e-15?0.0:v;}
+// v1.36.0 (R-19): il residuo da togliere e' quello vicino a un multiplo di π; sotto 1 rad il valore e' giusto
+// anche se piccolissimo (sin(1E-16) non e' 0).
+double snapTrig(double v,double radians){return std::abs(v)<1e-15&&std::abs(radians)>=1?0.0:v;}
 // Exact values at multiples of 90 deg (or 100 grad) avoid sin(180)=1.2e-16 artefacts.
 bool exactAngle(double x,double& sinOut,double& cosOut){
     double quarter=0;
@@ -1234,7 +1243,28 @@ bool exactAngle(double x,double& sinOut,double& cosOut){
     static const double s[4]={0,1,0,-1},c[4]={1,0,-1,0};
     sinOut=s[k];cosOut=c[k];return true;
 }
+// sin, cos o tan ('s', 'c', 't') di un angolo reale nell'unita' del SET UP: valori esatti ai multipli
+// dell'angolo retto, tan(90) e' un errore. v1.36.0 (R-20): lo stesso calcolo in tutti i Complex Mode.
+double realTrig(char f,double a){
+    double s=0,c=0;
+    if(exactAngle(a,s,c)){if(f=='s')return s;if(f=='c')return c;if(c==0)throw MathError("Math ERROR: tan non definita");return s/c;}
+    const double r=toRadians(a);
+    if(f=='s')return snapTrig(std::sin(r),r);
+    if(f=='c')return snapTrig(std::cos(r),r);
+    if(std::abs(std::cos(r))<1e-15)throw MathError("Math ERROR: tan non definita");
+    return snapTrig(std::tan(r),r);
+}
 bool isInteger(double v){return std::isfinite(v)&&v==std::floor(v);}
+// v1.36.0 (R-22): e^z e z^w senza il residuo dei multipli di π/2 (e^(iπ) = -1, non -1+1.2E-16 i).
+Complex polarClean(double r,double th){return Complex(r*snapTrig(std::cos(th),th),r*snapTrig(std::sin(th),th));}
+Complex complexExp(const Complex& z){return z.imag()==0?Complex(std::exp(z.real()),0):polarClean(std::exp(z.real()),z.imag());}
+Complex complexPow(const Complex& a,const Complex& b){
+    if(a.imag()==0&&a.real()>0&&b.imag()==0)return Complex(std::pow(a.real(),b.real()),0);
+    const double r=std::abs(a),th=std::arg(a);
+    if(b.imag()==0)return polarClean(std::pow(r,b.real()),b.real()*th);
+    const double lr=std::log(r);
+    return polarClean(std::exp(b.real()*lr-b.imag()*th),b.imag()*lr+b.real()*th);
+}
 double requireReal(const Complex& z,const char* what){
     if(std::abs(z.imag())>1e-12*std::max(1.0,std::abs(z.real())))throw MathError(std::string("Argument ERROR: ")+what+" richiede un valore reale");
     return z.real();
@@ -1476,33 +1506,96 @@ double sequenceRandom(int n){
     return static_cast<double>(x>>8)/16777216.0;
 }
 
-// Adaptive Gauss-Kronrod G7/K15 quadrature.
-template<typename F> double gk15(F& f,double a,double b,double& err){
+// ---- ∫: Gauss-Kronrod G7/K15 adattivo. v1.36.0 (R-23): si divide sempre il tratto con l'errore piu'
+// grande (prima ogni tratto si fermava dopo 18 dimezzamenti: ∫(1/x,1,1E10) dava 19.49 invece di
+// 23.03, senza avviso); se non basta si prova la formula tanh-sinh, fatta per gli estremi singolari
+// (∫1/√x); se la tolleranza non si raggiunge, Time Out (guida 2-32).
+struct QuadPart{double a,b,value,err,mass;};
+inline bool lessError(const QuadPart& x,const QuadPart& y){return x.err<y.err;}
+template<typename F> QuadPart gk15(F& f,double a,double b){
     static const double xk[8]={0.991455371120812639,0.949107912342758525,0.864864423359769073,0.741531185599394440,0.586087235467691130,0.405845151377397167,0.207784955007898468,0.0};
     static const double wk[8]={0.022935322010529225,0.063092092629978553,0.104790010322250184,0.140653259715525919,0.169004726639267903,0.190350578064785410,0.204432940075298892,0.209482141084727828};
     static const double wg[4]={0.129484966168869693,0.279705391489276668,0.381830050505118945,0.417959183673469388};
-    const double c=0.5*(a+b),h=0.5*(b-a);
-    const double fc=f(c);double resK=fc*wk[7],resG=fc*wg[3];
-    for(int j=0;j<7;++j){const double dx=h*xk[j];const double f1=f(c-dx),f2=f(c+dx);resK+=wk[j]*(f1+f2);if(j%2==1)resG+=wg[j/2]*(f1+f2);}
-    err=std::abs((resK-resG)*h);return resK*h;
+    const double c=0.5*a+0.5*b,h=0.5*b-0.5*a;
+    const double fc=f(c);double resK=fc*wk[7],resG=fc*wg[3],mass=std::abs(fc)*wk[7];
+    for(int j=0;j<7;++j){const double dx=h*xk[j];const double f1=f(c-dx),f2=f(c+dx);resK+=wk[j]*(f1+f2);mass+=wk[j]*(std::abs(f1)+std::abs(f2));if(j%2==1)resG+=wg[j/2]*(f1+f2);}
+    const QuadPart p{a,b,resK*h,std::abs((resK-resG)*h),mass*std::abs(h)};
+    if(!std::isfinite(p.value)||!std::isfinite(p.err)||!std::isfinite(p.mass))throw MathError("Math ERROR: integrale non convergente (singolarita)");
+    return p;
 }
-template<typename F> double adaptiveIntegrate(F& f,double a,double b,double tol,int depth,int& evals){
-    double err=0;const double r=gk15(f,a,b,err);evals+=15;
-    if(!std::isfinite(r))throw MathError("Math ERROR: integrale non convergente (singolarita)");
-    if(err<=std::max(tol,1e-14*std::abs(r))||depth>=18||evals>20000)return r;
-    const double m=0.5*(a+b);
-    return adaptiveIntegrate(f,a,m,tol*0.5,depth+1,evals)+adaptiveIntegrate(f,m,b,tol*0.5,depth+1,evals);
+// I nodi si misurano dall'estremo piu' vicino: con a = 0 arrivano a 1E-300. `err` comprende l'ultimo nodo
+// quando non e' trascurabile: allora l'integrale diverge (1/x) o si perde la coda. `accepted`: errore che si
+// accetta quando la precisione piena non arriva (0: solo quella piena).
+template<typename F> bool tanhSinh(F& f,double a,double b,double accepted,double& value,double& err){
+    constexpr double Pi=3.14159265358979323846;
+    const double w=b-a;
+    double sum=f(0.5*a+0.5*b)*w*Pi/4,mass=std::abs(sum),previous=0,step=1;
+    err=HUGE_VAL;
+    for(int level=0;level<=6;++level){
+        if(level>0)step*=0.5;
+        double tail=0;
+        for(int side=0;side<2;++side){
+            double last=0;
+            for(int k=1;;k+=level>0?2:1){
+                const double t=k*step,u=std::exp(-Pi*std::sinh(t)),d=w*(u/(1+u)),x=side?b-d:a+d;
+                if(t>6.1||x==(side?b:a))break;
+                double fv=0;
+                try{fv=f(x);}catch(const MathError&){if(std::abs(d)>1e-10*std::abs(w))throw;break;}   // l'estremo stesso
+                const double term=fv*w*Pi*std::cosh(t)*(u/((1+u)*(1+u)));
+                if(!std::isfinite(term))return false;
+                sum+=term;last=std::abs(term);mass+=last;
+                if(last<=1e-17*mass&&t>2){last=0;break;}
+            }
+            tail+=last;
+        }
+        value=sum*step;err=std::abs(value-previous)+tail;
+        if(level>=3&&err<=1e-10*mass*step)return true;
+        previous=value;
+    }
+    return err<=std::min(accepted,1e-4*mass*step);
 }
+// tol = 0: la precisione di sempre (errore relativo 1E-11, accettato fino alla tolleranza predefinita).
 template<typename F> double integrateFn(F f,double a,double b,double tol){
     if(!std::isfinite(a)||!std::isfinite(b))throw MathError("Math ERROR: limiti di integrazione non finiti");
     if(a==b)return 0.0;
-    int evals=0;
-    return adaptiveIntegrate(f,a,b,tol,0,evals);
+    constexpr std::size_t MaxParts=board::config::kIsPicoPlus2W?600:200;
+    std::vector<QuadPart> parts;                               // mucchio: in testa l'errore piu' grande
+    parts.push_back(gk15(f,a,b));
+    double value=parts[0].value,err=parts[0].err,mass=parts[0].mass;
+    int stalled=0;
+    const auto accepted=[&]{return std::max({tol,1e-9*mass,std::min(1e-5,1e-4*mass)});};
+    // Tutto l'intervallo con tanh-sinh: subito precisa, o almeno entro la tolleranza.
+    double whole=0,wholeErr=HUGE_VAL;
+    const auto endpoints=[&](bool last){
+        try{return tanhSinh(f,a,b,last?std::max(tol,1e-5):0.0,whole,wholeErr);}catch(const MathError&){return false;}
+    };
+    try{
+        while(err>std::max(tol,(tol>0?1e-14:1e-11)*mass)&&parts.size()<MaxParts&&stalled<8){
+            if(parts.size()==40&&endpoints(false))return whole;
+            std::pop_heap(parts.begin(),parts.end(),lessError);
+            const QuadPart p=parts.back();
+            const double m=0.5*p.a+0.5*p.b;
+            if(m==p.a||m==p.b)break;
+            const QuadPart l=gk15(f,p.a,m),r=gk15(f,m,p.b);
+            if(l.err+r.err>=0.5*p.err&&std::abs(l.value+r.value-p.value)<=1e-10*mass)++stalled;   // resta solo l'arrotondamento
+            parts.back()=l;std::push_heap(parts.begin(),parts.end(),lessError);
+            parts.push_back(r);std::push_heap(parts.begin(),parts.end(),lessError);
+            value=err=mass=0;
+            for(const QuadPart& q:parts){value+=q.value;err+=q.err;mass+=q.mass;}
+        }
+    }catch(const MathError&){
+        if(endpoints(true))return whole;                       // la funzione non e' definita solo in un estremo
+        throw;
+    }
+    if(err<=std::max(tol,(tol>0?1e-14:1e-11)*mass))return value;
+    const bool ends=endpoints(true);                           // con la sua stima dell'errore
+    if(err<=accepted())return ends&&10*wholeErr<err?whole:value;
+    if(ends)return whole;
+    throw MathError("Time Out: \xE2\x88\xAB non raggiunge la tolleranza");
 }
-// Ridders' extrapolation of central differences.
-template<typename F> double ridders(F f,double x){
-    double h=std::max(1e-3,std::abs(x)*1e-3);
-    constexpr int N=10;double a[N][N];double best=0,err=std::numeric_limits<double>::max();
+// Ridders' extrapolation of central differences. `err`: stima dell'errore.
+template<typename F> double riddersStep(F& f,double x,double h,double& err){
+    constexpr int N=10;double a[N][N];double best=0;err=std::numeric_limits<double>::max();
     a[0][0]=(f(x+h)-f(x-h))/(2*h);best=a[0][0];
     for(int i=1;i<N;++i){
         h/=1.4;a[0][i]=(f(x+h)-f(x-h))/(2*h);double fac=1.96;
@@ -1512,6 +1605,19 @@ template<typename F> double ridders(F f,double x){
         if(std::abs(a[i][i]-a[i-1][i-1])>=2*err)break;
     }
     if(!std::isfinite(best))throw MathError("Math ERROR: derivata non definita");
+    return best;
+}
+// v1.36.0 (R-24): vicino a zero il passo 1E-3 usciva dal dominio (d/dx(ln x) in 1E-5: Non-Real ERROR) o
+// era troppo grande. Se il passo di sempre non va, si riprova con uno proporzionale a x.
+template<typename F> double ridders(F f,double x){
+    double err=0,best=0;
+    bool ok=false;
+    try{best=riddersStep(f,x,std::max(1e-3,std::abs(x)*1e-3),err);ok=true;}
+    catch(const MathError&){if(x==0||std::abs(x)>=1)throw;}
+    if(x!=0&&std::abs(x)<1&&(!ok||err>1e-9*std::abs(best))){
+        try{double e=0;const double v=riddersStep(f,x,0.1*std::abs(x),e);if(!ok||e<err)best=v;}
+        catch(const MathError&){if(!ok)throw;}
+    }
     return best;
 }
 
@@ -1561,7 +1667,7 @@ template<typename T> FXAI_NOINLINE T callCalculus(const ast::Node& n,Env& env){
         };
         if(f=="integral"||f=="integrate"){
             const double a=rarg(1),b=rarg(2);
-            double tol=1e-10;
+            double tol=0;
             if(n.children.size()==4){tol=rarg(3);if(!(tol>0)||tol>=1)throw MathError("Argument ERROR: tolleranza di \xE2\x88\xAB tra 0 e 1");}
             return R(integrateFn(fx,a,b,tol));
         }
@@ -1575,16 +1681,38 @@ template<typename T> FXAI_NOINLINE T callCalculus(const ast::Node& n,Env& env){
             if(n.children.size()==3)throw SyntaxError("Argument ERROR: Solve(f,stima,inferiore,superiore)");
             if(n.children.size()==4){lo=rarg(2);hi=rarg(3);if(!(lo<hi))throw MathError("Argument ERROR: inferiore < superiore");if(x<lo||x>hi)x=0.5*(lo+hi);}
             auto inside=[&](double v){return v>=lo&&v<=hi;};
-            for(int it=0;it<100;++it){
-                const double y=fx(x);if(!std::isfinite(y))throw MathError("Math ERROR: Solve fuori dominio");
-                if(std::abs(y)<1e-13&&inside(x))return R(x);
-                const double d=ridders(fx,x);
+            // v1.36.0 (R-25): conta solo un Newton che si ferma davvero. Prima bastava |f| < 1E-13: con 1/x e
+            // con e^(-x) rispondeva un punto lontanissimo, e una radice multipla aveva quattro cifre giuste.
+            double y=fx(x),bestX=x,bestY=std::abs(y),last=std::numeric_limits<double>::infinity();
+            if(!std::isfinite(y))throw MathError("Math ERROR: Solve fuori dominio");
+            int idle=0;
+            for(int it=0;it<100&&y!=0;++it){
+                double d=0;
+                try{d=ridders(fx,x);}catch(const MathError&){break;}
                 if(d==0||!std::isfinite(d))break;
                 double nx=x-y/d;
                 if(!std::isfinite(nx))break;
                 if(!inside(nx))nx=nx<lo?0.5*(x+lo):0.5*(x+hi);
-                if(std::abs(nx-x)<=1e-12*std::max(1.0,std::abs(x))){x=nx;if(std::abs(fx(x))<1e-9*std::max(1.0,std::abs(y)+1)&&inside(x))return R(x);break;}
-                x=nx;
+                // un passo che esce dal dominio (ln, √) si dimezza
+                double ny=0;
+                bool defined=false;
+                for(int k=0;k<40&&!defined;++k){
+                    try{ny=fx(nx);defined=std::isfinite(ny);}catch(const MathError&){}
+                    if(!defined)nx=0.5*(x+nx);
+                }
+                if(!defined)break;
+                last=std::abs(nx-x);x=nx;y=ny;
+                if(std::abs(y)<bestY){bestY=std::abs(y);bestX=x;idle=0;}
+                else if(last<=1e-6*std::max(1.0,std::abs(x))&&++idle>=3)break;
+            }
+            const double scale=std::max(1.0,std::abs(bestX));
+            if(inside(bestX)&&(bestY==0||(bestY<1e-9&&last<=1e-6*scale))){
+                // l'ultima cifra: il numero a 10 cifre vicino, o lo zero, se f non peggiora
+                const auto at=[&](double v){try{const double q=std::abs(fx(v));return std::isfinite(q)?q:HUGE_VAL;}catch(const MathError&){return HUGE_VAL;}};
+                const double zero=std::abs(bestX)<1e-6?at(0.0):HUGE_VAL;
+                if(zero<=bestY&&inside(0))return R(0.0);
+                if(bestY!=0){const double near=roundToDisplay(bestX,0,0);if(std::abs(near-bestX)<=1e-6*scale&&inside(near)&&at(near)<=bestY)return R(near);}
+                return R(bestX);
             }
             // Con i limiti: ricerca di un cambio di segno nell'intervallo.
             if(std::isfinite(lo)&&std::isfinite(hi)){
@@ -1653,6 +1781,19 @@ template<typename T> FXAI_NOINLINE T applyFunction(const std::string& f,const T*
             if(f=="f_cd"){return R(fCD(rarg(0),rarg(1),rarg(2),rarg(3)));}
             if(f=="invf_cd"){return R(invFCD(rarg(0),rarg(1),rarg(2)));}
             if(f=="binomial_pd"&&count==3){return R(binomialPD(rarg(0),rarg(1),rarg(2)));}
+#if FXAI_SERVICE_STATFULL
+            const std::size_t upperOnly=f=="binomial_cd"?3:f=="poisson_cd"||f=="geo_cd"?2:f=="hypergeo_cd"?4:MaxCallArguments;
+            if(count==upperOnly+1){
+                // P(Lower <= X <= Upper) dalle due code, come Distribution; prima il controllo dei parametri.
+                const double lower=std::ceil(rarg(0)),upper=std::floor(rarg(1));
+                for(std::size_t k=1;k<count;++k)v[k-1]=rarg(k);
+                (void)applyFunction<double>(f,v,count-1);
+                if(rarg(0)>rarg(1))throw MathError("Argument ERROR: Lower <= Upper");
+                const auto tails=[&](double x){return f=="binomial_cd"?distmath::binomialTails(x,v[1],v[2]):f=="poisson_cd"?distmath::poissonTails(x,v[1]):
+                                                 f=="geo_cd"?distmath::geometricTails(x,v[1]):distmath::hypergeometricTails(x,v[1],v[2],v[3]);};
+                return R(upper<lower?0.0:distmath::between(tails(lower-1),tails(upper)));
+            }
+#endif
             if(f=="binomial_cd"&&count==3){return R(binomialCD(rarg(0),rarg(1),rarg(2)));}
             if(f=="invbinomial_cd"){return R(invBinomialCD(rarg(0),rarg(1),rarg(2)));}
             if(f=="poisson_pd"){return R(poissonPD(rarg(0),rarg(1)));}
@@ -1706,14 +1847,9 @@ template<typename T> FXAI_NOINLINE T applyFunction(const std::string& f,const T*
     if(count==1){
         const T a=arg(0);
         if(f=="sin"||f=="cos"||f=="tan"){
-            if constexpr(std::is_same_v<T,double>){
-                double s=0,c=0;
-                if(exactAngle(a,s,c)){if(f=="sin")return s;if(f=="cos")return c;if(c==0)throw MathError("Math ERROR: tan non definita");return s/c;}
-                const double r=toRadians(a);
-                if(f=="sin")return snapTrig(std::sin(r));
-                if(f=="cos")return snapTrig(std::cos(r));
-                const double cr=std::cos(r);if(std::abs(cr)<1e-15)throw MathError("Math ERROR: tan non definita");return snapTrig(std::tan(r));
-            }else{
+            if constexpr(std::is_same_v<T,double>)return realTrig(f[0],a);
+            else{
+                if(a.imag()==0)return R(realTrig(f[0],a.real()));   // v1.36.0 (R-20): anche nei modi a+bi e r∠θ
                 const Complex r=a*toRadians(1.0);
                 if(f=="sin")return std::sin(r);
                 if(f=="cos")return std::cos(r);
@@ -1732,10 +1868,10 @@ template<typename T> FXAI_NOINLINE T applyFunction(const std::string& f,const T*
         if(f=="acosh"){if constexpr(std::is_same_v<T,double>){if(a<1)throw NonRealError("Non-Real ERROR: acosh(x<1)");}return std::acosh(a);}
         if(f=="atanh"){if constexpr(std::is_same_v<T,double>){if(a<=-1||a>=1)throw NonRealError("Non-Real ERROR: |x|>=1");}return std::atanh(a);}
         if(f=="sqrt"){if constexpr(std::is_same_v<T,double>){if(a<0)throw NonRealError("Non-Real ERROR: radice di un negativo");return std::sqrt(a);}else return std::sqrt(a);}
-        if(f=="cbrt"){if constexpr(std::is_same_v<T,double>)return std::cbrt(a);else{if(std::abs(a.imag())<1e-15&&a.real()>=0)return R(std::cbrt(a.real()));return std::pow(a,1.0/3.0);}}
+        if(f=="cbrt"){if constexpr(std::is_same_v<T,double>)return std::cbrt(a);else{if(std::abs(a.imag())<1e-15&&a.real()>=0)return R(std::cbrt(a.real()));return complexPow(a,Complex(1.0/3.0,0));}}
         if(isRootN(f)){const int idx=static_cast<int>(std::strtol(f.c_str()+4,nullptr,10));
             if constexpr(std::is_same_v<T,double>){if(a<0&&idx%2==0)throw NonRealError("Non-Real ERROR: radice pari di un negativo");return nthRoot(a,idx);}
-            else{if(std::abs(a.imag())<1e-15&&a.real()>=0)return R(nthRoot(a.real(),idx));return std::pow(a,1.0/idx);}}
+            else{if(std::abs(a.imag())<1e-15&&a.real()>=0)return R(nthRoot(a.real(),idx));return complexPow(a,Complex(1.0/idx,0));}}
         if(f=="abs"){if constexpr(std::is_same_v<T,double>)return std::abs(a);else return R(std::abs(a));}
         if(f=="ln"||f=="log"||f=="log10"||f=="log2"){
             if constexpr(std::is_same_v<T,double>){
@@ -1747,7 +1883,7 @@ template<typename T> FXAI_NOINLINE T applyFunction(const std::string& f,const T*
                 const Complex l=std::log(a);return f=="ln"?l:f=="log2"?l/std::log(2.0):l/std::log(10.0);
             }
         }
-        if(f=="exp")return std::exp(a);
+        if(f=="exp"){if constexpr(std::is_same_v<T,double>)return std::exp(a);else return complexExp(a);}
         if(f=="neg")return T(0)-a;
         if(f=="recip"){if(a==T(0))throw MathError("Math ERROR: divisione per zero");return T(1)/a;}
         if(f=="percent")return a/T(100);
@@ -1771,7 +1907,7 @@ template<typename T> FXAI_NOINLINE T applyFunction(const std::string& f,const T*
     }
 
     // ---- two or three arguments
-    if(f=="pow"){const T a=arg(0),b=arg(1);if constexpr(std::is_same_v<T,double>)return realPow(a,b);else{if(a==T(0)&&b.real()<0)throw MathError("Math ERROR: divisione per zero");return std::pow(a,b);}}
+    if(f=="pow"){const T a=arg(0),b=arg(1);if constexpr(std::is_same_v<T,double>)return realPow(a,b);else{if(a==T(0)){if(b.real()<0)throw MathError("Math ERROR: divisione per zero");if(b==T(0))throw MathError("Math ERROR: 0^0 non e' definito");return T(0);}return complexPow(a,b);}}
     if(f=="log"){
         // fx-CG50 convention: log(a,b) = log base a of b.
         const T base=arg(0),value=arg(1);
@@ -1793,7 +1929,7 @@ template<typename T> FXAI_NOINLINE T applyFunction(const std::string& f,const T*
         }
         if constexpr(std::is_same_v<T,double>){if(x<0&&static_cast<int>(idx)%2==0)throw NonRealError("Non-Real ERROR: radice pari di un negativo");return nthRoot(x,static_cast<int>(idx));}
         // Nei modi a+bi e r∠θ la radice di un negativo e' quella principale: 3ˣ√(-8) = 1+1.732i (2-36).
-        else{if(std::abs(x.imag())<1e-15&&x.real()>=0)return R(nthRoot(x.real(),static_cast<int>(idx)));return std::pow(x,1.0/idx);}
+        else{if(std::abs(x.imag())<1e-15&&x.real()>=0)return R(nthRoot(x.real(),static_cast<int>(idx)));return complexPow(x,Complex(1.0/idx,0));}
     }
     if(f=="frac"){const T a=arg(0),b=arg(1);if(b==T(0))throw MathError("Math ERROR: denominatore nullo");return a/b;}
     if(f=="mixed"){
@@ -2208,6 +2344,10 @@ template<typename T> FXAI_NOINLINE T evalToken(const ast::Node& n,Env& env){
         throw SyntaxError("Syntax ERROR: nome sconosciuto "+n.text);
 }
 
+// v1.36.0 (R-21): uno zero con il segno meno nella parte immaginaria mette radici e logaritmi di un
+// negativo dal lato sbagliato del taglio (√(i^-2) = -i). I risultati escono sempre con lo zero positivo.
+inline double plusZero(double v){return v;}
+inline Complex plusZero(const Complex& z){return Complex(z.real()==0?0.0:z.real(),z.imag()==0?0.0:z.imag());}
 template<typename T> FXAI_NOINLINE T applyBinary(char op,const T& a,const T& b){
         T r{};
         switch(op){
@@ -2242,7 +2382,7 @@ template<typename T> FXAI_NOINLINE T applyBinary(char op,const T& a,const T& b){
             const double radius=asReal<T>(a,"\xE2\x88\xA0"),angle=asReal<T>(b,"\xE2\x88\xA0");
             const double rad=toRadians(angle);
             double sn=0,cs=0;
-            if(!exactAngle(angle,sn,cs)){sn=snapTrig(std::sin(rad));cs=snapTrig(std::cos(rad));}
+            if(!exactAngle(angle,sn,cs)){sn=snapTrig(std::sin(rad),rad);cs=snapTrig(std::cos(rad),rad);}
             if constexpr(std::is_same_v<T,double>){
                 if(sn!=0&&radius!=0)throw NonRealError("Non-Real ERROR: r\xE2\x88\xA0\xCE\xB8 e' un numero complesso");
                 r=radius*cs;
@@ -2256,13 +2396,13 @@ template<typename T> FXAI_NOINLINE T applyBinary(char op,const T& a,const T& b){
                 else if(b.imag()==0&&isInteger(b.real())&&std::abs(b.real())<=64){
                     // Exact repeated multiplication keeps i^2 = -1 free of rounding noise.
                     T acc(1);T base=b.real()<0?T(1)/a:a;for(int k=0;k<static_cast<int>(std::abs(b.real()));++k)acc*=base;r=acc;
-                }else r=std::pow(a,b);
+                }else r=complexPow(a,b);
             }
             break;
         default: throw SyntaxError("Syntax ERROR: operatore sconosciuto");
         }
         checkFinite(r);
-        return r;
+        return plusZero(r);
 }
 
 // Operazione binaria nel dominio del contesto: interi a 32 bit nella modalita'
@@ -2378,7 +2518,7 @@ template<typename T> T evalNode(const ast::Node& node,Env& env){
         env.at=&n;
         return combine<T>(env,n.text.empty()?'?':n.text[0],a,b);
     }
-    case Kind::Call:{T r=callFunction<T>(n,env);env.at=&n;checkFinite(r);return r;}
+    case Kind::Call:{T r=callFunction<T>(n,env);env.at=&n;checkFinite(r);return plusZero(r);}
     default: break;
     }
     throw SyntaxError("Syntax ERROR: nodo non valutabile");
@@ -3518,8 +3658,26 @@ private:
                 tail=t=="\"L\""?-1:t=="\"R\""?1:t=="\"C\""?0:2;
                 if(tail==2)throw MathError("Argument ERROR: InvNormCD coda \"L\", \"R\" o \"C\"",first->pos,first->len);
                 k=1;
+            }else if(count>=2&&a[0].scalar()){
+                // v1.36.0: la coda anche come numero, -1, 1 o 0 (guida 3.60, 8-47): un'area non puo' valerli.
+                const double v=realOf(a[0],"InvNormCD");
+                if(v==-1||v==0||v==1){tail=static_cast<int>(v);k=1;}
             }
             if(count<k+1||count>k+3)throw SyntaxError("Argument ERROR: InvNormCD([coda,]area[,\xCF\x83,\xCE\xBC])");
+#if FXAI_SERVICE_STATFULL
+            if(a[k].list()){                                     // lista di aree: una lista (con "C" gli estremi sinistri)
+                const double s=count>k+1?realOf(a[k+1],"InvNormCD"):1.0,m=count>k+2?realOf(a[k+2],"InvNormCD"):0.0;
+                std::vector<double> v;
+                for(const auto& e:a[k].v){
+                    const double p=realOf(scalarOf(e),"InvNormCD");
+                    double lo=0,hi=0;
+                    if(tail==0)calclib::invNormCentral(p,s,m,lo,hi);else lo=calclib::invNormCD(tail,p,s,m);
+                    v.push_back(lo);
+                }
+                out=listFromDoubles(v);
+                return true;
+            }
+#endif
             const double area=realOf(a[k],"InvNormCD"),sigma=count>k+1?realOf(a[k+1],"InvNormCD"):1.0,mu=count>k+2?realOf(a[k+2],"InvNormCD"):0.0;
             if(tail==0){double lo=0,hi=0;calclib::invNormCentral(area,sigma,mu,lo,hi);out=listFromDoubles({lo,hi});}
             else out=scalarOf(D::fromDouble(calclib::invNormCD(tail,area,sigma,mu)));
@@ -4271,7 +4429,7 @@ double inverseValue(const std::string& e,double target,double lo,double hi,unsig
 }
 double integrateAdaptive(const CompiledExpression& f,double a,double b,double tolerance,const CalculatorMemory* memory){
     auto g=[&](double v){return f(v,memory);};
-    return integrateFn(g,a,b,tolerance);
+    return integrateFn(g,a,b,tolerance>1e-10?tolerance:0);
 }
 double differentiate(const CompiledExpression& f,double x,const CalculatorMemory* memory){
     auto g=[&](double v){return f(v,memory);};
@@ -4279,7 +4437,7 @@ double differentiate(const CompiledExpression& f,double x,const CalculatorMemory
 }
 double integrateFunction(const std::function<double(double)>& f,double a,double b,double tolerance){
     auto g=[&](double v){const double r=f(v);if(!std::isfinite(r))throw MathError("Math ERROR: funzione non definita nell'intervallo");return r;};
-    return integrateFn(g,a,b,tolerance);
+    return integrateFn(g,a,b,tolerance>1e-10?tolerance:0);
 }
 double differentiateFunction(const std::function<double(double)>& f,double x){
     auto g=[&](double v){return f(v);};

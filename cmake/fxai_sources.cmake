@@ -167,6 +167,10 @@ fxai_feature(MODE EACTIVITY    BOARDS PICO_PLUS_2W PICO2W SYMBOLS EActivityApp S
 fxai_feature(MODE SPREADSHEET  BOARDS PICO_PLUS_2W SYMBOLS SpreadsheetApp 2fx5sheet
   SOURCES src/spreadsheet.cpp src/spreadsheet_edit.cpp src/spreadsheet_format.cpp src/spreadsheet_file.cpp
           src/apps/spreadsheet_app.cpp src/apps/spreadsheet_forms.cpp src/apps/spreadsheet_view.cpp)
+# v1.36.0: le altre modalita' si possono escludere una per volta (tools/test_modes_off.sh); questa no.
+if(_fxai_feature_board STREQUAL "PICO_PLUS_2W" AND NOT FXAI_MODE_SPREADSHEET)
+  message(FATAL_ERROR "FXAI_MODE_SPREADSHEET=OFF non e' previsto: Memory e Link salvano il foglio, Statistics e Picture Plot usano i suoi dati (StatSource, colori delle liste)")
+endif()
 fxai_feature(MODE DYNAGRAPH    BOARDS PICO_PLUS_2W SYMBOLS DynaGraphApp SOURCES src/dyna.cpp src/apps/dyna_app.cpp)
 fxai_feature(MODE RECURSION    BOARDS PICO_PLUS_2W SYMBOLS RecursionApp SOURCES src/recursion.cpp src/apps/recursion_app.cpp)
 fxai_feature(MODE CONICGRAPHS  BOARDS PICO_PLUS_2W SYMBOLS ConicGraphsApp SOURCES src/conic.cpp src/apps/conic_app.cpp)
@@ -176,12 +180,13 @@ fxai_feature(SERVICE CONICMATH  BOARDS PICO_PLUS_2W SYMBOLS 2fx9conicmath SOURCE
 fxai_feature(MODE PROGRAM      BOARDS PICO_PLUS_2W SYMBOLS ProgramApp SOURCES src/program_mode.cpp src/apps/program_app.cpp)
 fxai_feature(MODE FINANCIAL    BOARDS PICO_PLUS_2W SYMBOLS FinancialApp SOURCES src/financial.cpp src/apps/financial_app.cpp)
 # v1.31.0: Link v2 e controller alla parita' del capitolo 13 (link_session.cpp, link_app.cpp).
-fxai_feature(MODE LINK         BOARDS PICO_PLUS_2W SYMBOLS LinkApp SOURCES src/link_protocol.cpp src/link_session.cpp src/apps/link_app.cpp)
+fxai_feature(MODE LINK         BOARDS PICO_PLUS_2W SYMBOLS LinkApp SOURCES src/apps/link_app.cpp)
 # v1.31.0: Memory e System alla parita' dei capitoli 11 e 12, disco USB con @MainMem,
 # Examination e risparmio energetico, solo sulla Pimoroni Pico Plus 2 W; sul Pico 2 W
 # congelato restano memory_app.cpp e system_app.cpp della v1.16.0.
 fxai_feature(SERVICE MEMSYS    BOARDS PICO_PLUS_2W SYMBOLS 2fx7mainmem 2fx4smem 2fx4exam 2fx5power 2fx3sys 2fx7usbdisk
   SOURCES src/main_memory.cpp src/storage_browser.cpp src/power_policy.cpp src/system_state.cpp src/system_manager.cpp
+          src/link_protocol.cpp src/link_session.cpp   # v1.36.0: le usano anche i servizi sopra le modalita' (plus_services.cpp)
           src/usb_disk.cpp src/exam_mode.cpp src/ui_language.cpp src/apps/plus_services.cpp src/apps/memory_browser.cpp src/apps/memory_plus_app.cpp src/apps/system_plus_app.cpp)
 # v1.19.0: Geometry alla parita' del capitolo 14 (nucleo puro in cinque file, controller e disegno).
 # v1.25.0: geometria analitica del piano (nucleo di calcolo puro geometry_analytic.cpp, Formule).
