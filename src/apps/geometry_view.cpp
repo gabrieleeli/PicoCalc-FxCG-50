@@ -238,7 +238,7 @@ std::string selectionText(const geo::State& s, const std::vector<geo::Id>& sel) 
 std::string toolPrompt(const View& v) {
     const std::size_t k = v.picks.size();
     switch (v.tool) {
-    case Tool::Point: return "Point: EXE mette il punto, EXIT finisce";
+    case Tool::Point: return "Point: EXE mette, EXIT finisce";
     case Tool::Line: return std::string(geo::kindName(v.lineKind)) + (k == 0 ? ": primo punto" : ": secondo punto");
     case Tool::Circle: return k == 0 ? "Circle: centro" : "Circle: punto della circonferenza";
     case Tool::Arc: return k == 0 ? "Arc: centro" : k == 1 ? "Arc: inizio" : "Arc: fine (antiorario)";

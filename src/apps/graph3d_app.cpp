@@ -569,7 +569,7 @@ void Graph3DApp::openSetup(Context& ctx) {
     const Settings& s = ctx.ws.settings;
     const g3d::Setup& g = ctx.ws.graph3d.set.setup;
     setup_.fields = {
-        choice("Input/Output", {"Math", "Line"}, s.inputMode == Settings::InputMode::Line ? 1 : 0),
+        choice("Input/Output", {mathInputName(), "Line"}, s.inputMode == Settings::InputMode::Line ? 1 : 0),
         choice("Angle", {"Deg", "Rad", "Gra"}, s.angle == AngleMode::Degrees ? 0 : s.angle == AngleMode::Radians ? 1 : 2),
         choice("Display", displayChoices(), displayIndex(s.display)),
         choice("Plot/LineCol", colorChoices(7), static_cast<int>(g.plot)),

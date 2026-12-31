@@ -42,8 +42,10 @@ void statusBar(gfx::Canvas& c, const StatusInfo& s) {
     if (s.busy) { right -= 12; c.circle(right + 4, 8, 3, Warn, true); }
     if (s.title && *s.title) {
         const int w = font::measure(font::Face::Small, s.title).width;
-        const int tx = std::max(x, right - 8 - w);
-        font::drawClipped(c, font::Face::Small, tx, 3, s.title, Muted, right - 8 - tx);
+        // v1.36.0 (R-31): un titolo che non sta usa anche i margini
+        const bool tight = w > right - 8 - x;
+        const int tx = tight ? x - 6 : std::max(x, right - 8 - w);
+        font::drawClipped(c, font::Face::Small, tx, 3, s.title, Muted, right - (tight ? 2 : 8) - tx);
     }
 }
 
@@ -141,39 +143,64 @@ void errorBox(gfx::Canvas& c, const char* title, const char* detail) {
     textCenter(c, ScreenW / 2, y + 12, title, Error);
     // Wrapped into fixed buffers: the box also reports out-of-memory errors,
     // so drawing it must not allocate.
-    char lines[3][128];
+    // v1.36.0 (R-31): un messaggio oltre tre righe da 30 caratteri usa tutta la finestra, quattro righe da
+    // 40; prima la fine spariva.
+    char lines[4][176];
     std::size_t n = 0;
-    const char* p = detail ? detail : "";
-    while (*p && n < 3) {
-        const char* start = p;
-        const char* lastSpace = nullptr;
-        std::size_t glyphs = 0;
-        const char* q = p;
-        while (*q && glyphs < 30) {
-            if (*q == ' ') lastSpace = q;
-            const auto* u = reinterpret_cast<const unsigned char*>(q);
-            (void)font::nextCodepoint(u);
-            q = reinterpret_cast<const char*>(u);
-            ++glyphs;
+    const auto wrap = [&](std::size_t maxLines, std::size_t maxGlyphs) {
+        n = 0;
+        const char* p = detail ? detail : "";
+        while (*p && n < maxLines) {
+            const char* start = p;
+            const char* lastSpace = nullptr;
+            std::size_t glyphs = 0;
+            const char* q = p;
+            while (*q && glyphs < maxGlyphs) {
+                if (*q == ' ') lastSpace = q;
+                const auto* u = reinterpret_cast<const unsigned char*>(q);
+                (void)font::nextCodepoint(u);
+                q = reinterpret_cast<const char*>(u);
+                ++glyphs;
+            }
+            const char* end = (*q && lastSpace && lastSpace > start) ? lastSpace : q;
+            std::size_t len = static_cast<std::size_t>(end - start);
+            if (len >= sizeof lines[0]) len = sizeof lines[0] - 1;
+            std::memcpy(lines[n], start, len);
+            lines[n][len] = 0;
+            ++n;
+            p = end;
+            while (*p == ' ') ++p;
         }
-        const char* end = (*q && lastSpace && lastSpace > start) ? lastSpace : q;
-        std::size_t len = static_cast<std::size_t>(end - start);
-        if (len >= sizeof lines[0]) len = sizeof lines[0] - 1;
-        std::memcpy(lines[n], start, len);
-        lines[n][len] = 0;
-        ++n;
-        p = end;
-        while (*p == ' ') ++p;
-    }
-    for (std::size_t i = 0; i < n; ++i) textCenter(c, ScreenW / 2, y + 36 + static_cast<int>(i) * 14, lines[i], Ink, font::Face::Small);
+        return *p == 0;
+    };
+    int top = 36;
+    if (!wrap(3, 30)) { (void)wrap(4, 40); top = 32; }
+    for (std::size_t i = 0; i < n; ++i) textCenter(c, ScreenW / 2, y + top + static_cast<int>(i) * 14, lines[i], Ink, font::Face::Small);
     textCenter(c, ScreenW / 2, y + h - 22, "Press:[EXIT]", Ink);
 }
 
 void toast(gfx::Canvas& c, const char* message) {
-    const int w = std::min(ScreenW - 20, font::measure(font::Face::Small, message).width + 20), h = 20;
-    const int x = (ScreenW - w) / 2, y = ScreenH - SoftKeyH - h - 6;
+    const int full = font::measure(font::Face::Small, message).width + 20;
+    const int w = std::min(ScreenW - 20, full);
+    // v1.36.0 (R-31): un avviso piu' largo dello schermo va su due righe (prima la fine spariva).
+    const char* second = nullptr;
+    if (full > w) {
+        const int limit = (w - 20) / font::advance(font::Face::Small);
+        int glyphs = 0;
+        for (const auto* q = reinterpret_cast<const unsigned char*>(message); *q && glyphs <= limit; ++glyphs) {
+            if (*q == ' ') second = reinterpret_cast<const char*>(q);
+            (void)font::nextCodepoint(q);
+        }
+    }
+    const int h = second ? 34 : 20, x = (ScreenW - w) / 2, y = ScreenH - SoftKeyH - h - 6;
     c.roundedRect(x, y, w, h, 6, KeyBg, true);
-    font::drawClipped(c, font::Face::Small, x + 10, y + 4, message, KeyInk, w - 20);
+    if (!second) { font::drawClipped(c, font::Face::Small, x + 10, y + 4, message, KeyInk, w - 20); return; }
+    char first[256];
+    const std::size_t n = std::min(static_cast<std::size_t>(second - message), sizeof first - 1);
+    std::memcpy(first, message, n);
+    first[n] = 0;
+    font::drawClipped(c, font::Face::Small, x + 10, y + 4, first, KeyInk, w - 20);
+    font::drawClipped(c, font::Face::Small, x + 10, y + 18, second + 1, KeyInk, w - 20);
 }
 
 std::size_t wrapText(const std::string& s, std::size_t maxGlyphs, std::string* lines, std::size_t maxLines) {

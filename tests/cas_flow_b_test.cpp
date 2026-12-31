@@ -619,7 +619,8 @@ void examination(Rig& r) {
     r.type("9"); r.settle(20); optn(r, '3'); CHECK(closed("Conic Graphs")); r.closeError(); r.home();
     (void)geo::addFunction(r.ws().geometry, "x+1");                            // un solo oggetto: Select All lo sceglie
     r.type("h"); r.settle(20);
-    CHECK(r.active<GeometryApp>() != nullptr); r.key(pk::F2); r.type("2"); CHECK(r.active<GeometryApp>() && r.active<GeometryApp>()->selection().size() == 1); r.key(pk::F2); r.type("7"); r.settle(20);
+    // v1.36.0: in ogni esame Geometry non si apre proprio (guida 3.60, β-1); prima si apriva e fermava solo il CAS
+    CHECK(r.active<GeometryApp>() == nullptr && r.error()); r.closeError(); r.key(pk::F2); r.type("7"); r.settle(20);
     CHECK(closed("Geometry")); r.closeError(); r.home();
     // il passaggio comune a tutti i collegamenti (CA-63 e CA-64 partono dal CAS, che non si apre)
     ctx.openCas("x+x", true); r.settle(20); CHECK(closed("openCas") && ctx.casRequest.input.empty()); r.closeError();

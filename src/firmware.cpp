@@ -266,7 +266,7 @@ void Firmware::startExam() {
     fresh->pixelProbe = ws_.pixelProbe;
     exam::makeWorkspace(ws_, *fresh);
     ws_ = std::move(*fresh);
-    exam::setActive(true);
+    exam::setActive(true, static_cast<exam::Type>(ws_.system.examType));
     manager_.context().examClock.start(platform_.millis());
     manager_.context().clearDirty();
 }
@@ -307,7 +307,7 @@ void Firmware::serviceExam() {
         renewApps();
         user->pixelProbe = ws_.pixelProbe;
         ws_ = std::move(*user);
-        ws_.system.exam = false;
+        ws_.system.exam = false; ws_.system.examType = 0;
         ctx.markDirty();
         (void)saveNow();
         manager_.start();
@@ -316,11 +316,11 @@ void Firmware::serviceExam() {
     }
     if (request == app::Context::ExamRequest::Enter && !exam::active()) {
         // Prima il record con il segno: senza un salvataggio riuscito non si entra.
-        ws_.system.exam = true;
+        ws_.system.exam = true; ws_.system.examType = static_cast<std::uint8_t>(ctx.examType);
         bool saved = false;
         try { saved = saveNow(); } catch (const std::bad_alloc&) {}
         if (!saved) {
-            ws_.system.exam = false;
+            ws_.system.exam = false; ws_.system.examType = 0;
             manager_.showError("Memory ERROR: la memoria principale non si puo' salvare, Examination non parte");
             return;
         }

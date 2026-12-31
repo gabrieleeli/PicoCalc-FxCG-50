@@ -109,6 +109,11 @@ Expansion decimalExpansion(const Rational& r, std::size_t maxDigits = 40);
 // c<100 (rational term: |d|<100, f<100); π forms as described in the manual.
 // The relaxed limits are used when the user explicitly asks for the exact form.
 bool fitsNatural(const Value& v, bool mixed) noexcept;
+#if FXAI_SERVICE_MEMSYS
+// v1.36.0: nell'esame NL i risultati con radici o pi greco si mostrano in decimali (guida 3.60, β-1).
+void setRationalOnly(bool on) noexcept;
+#endif
+bool hiddenIrrational(const Value& v) noexcept;
 bool fitsRelaxed(const Value& v) noexcept;
 std::size_t fractionChars(const Rational& r, bool mixed) noexcept;
 

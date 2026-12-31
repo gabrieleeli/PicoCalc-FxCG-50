@@ -20,6 +20,7 @@ struct State {
     std::uint8_t battery{0};                                  // un solo tipo: 18650 agli ioni di litio (D5)
     bool firstRun{false};                                     // dopo RESET › ALL: le schermate della prima accensione
     bool exam{false};                                         // Examination in corso (Q21)
+    std::uint8_t examType{0};                                 // v1.36.0: exam::Type; ha una sezione sua (0x0005), encode() resta quella di prima
     std::string userName, organization;
     bool hasPassword{false};
     std::array<std::uint8_t, 16> salt{};

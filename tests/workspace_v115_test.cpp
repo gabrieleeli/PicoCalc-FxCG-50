@@ -238,8 +238,8 @@ int main() {
                                  (features::kGraphParity ? 2u : 0u) +
                                  // v1.29.0: colori dei dati delle liste (0x0002) con Spreadsheet.
                                  features::kSpreadsheet +
-                                 // v1.31.0: SYSTEM (0x0003) sulla Plus.
-                                 features::kMemSys +
+                                 // v1.31.0: SYSTEM (0x0003) sulla Plus; v1.36.0: tipo di Examination (0x0005).
+                                 (features::kMemSys ? 2u : 0u) +
                                  // v1.33.0: CAS (0x0118) sulla Plus.
                                  features::kCas;
         CHECK(n == (features::kEActivity ? 1u : 0u) + base);

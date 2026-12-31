@@ -680,7 +680,10 @@ void examReboot() {
 void examBlockedModes() {
     using app::AppId;
     for (AppId a : {AppId::EActivity, AppId::Memory, AppId::Program, AppId::Python, AppId::AiChat, AppId::Conversion, AppId::Symbols, AppId::ECon4}) CHECK(!exam::allowed(a) && *exam::blockedReason(a));
-    for (AppId a : {AppId::RunMatrix, AppId::Statistics, AppId::Graph, AppId::Table, AppId::Equation, AppId::Link, AppId::System, AppId::Geometry, AppId::PicturePlot, AppId::Graph3D}) CHECK(exam::allowed(a) && !*exam::blockedReason(a));
+    for (AppId a : {AppId::RunMatrix, AppId::Statistics, AppId::Graph, AppId::Table, AppId::Equation, AppId::Link, AppId::System, AppId::Distribution}) CHECK(exam::allowed(a) && !*exam::blockedReason(a));
+    // v1.36.0: Geometry, Picture Plot e 3D Graph sono applicazioni aggiuntive (guida 3.60, β-1); fino
+    // alla v1.35.0 erano permesse. Resta 3D Graph, solo nell'esame UK. Per tipo: parity_v1360_test.
+    for (AppId a : {AppId::Geometry, AppId::PicturePlot, AppId::Graph3D}) CHECK(!exam::allowed(a) && *exam::blockedReason(a));
     CHECK(!exam::allowed(static_cast<AppId>(60)));                              // cio' che si aggiunge dopo nasce bloccato
 }
 void examCommands() {

@@ -104,6 +104,12 @@ void Context::toast(const char* message, std::uint32_t durationMs) {
     assignReserved(toast_, message ? message : "", message ? std::strlen(message) : 0);
     toastUntil_ = platform.millis() + durationMs;
 }
+const char* mathInputName() noexcept {
+#if FXAI_SERVICE_MEMSYS
+    if (exam::mathMix()) return "M/M";
+#endif
+    return "Math";
+}
 ui::StatusInfo Context::status(const char* title) const {
     ui::StatusInfo s;
     s.title = title;
@@ -111,7 +117,7 @@ ui::StatusInfo Context::status(const char* title) const {
     s.display = displayModeName(ws.settings.display);
     s.complex = complexName(ws.settings.complex);
     s.fraction = ws.settings.mixedFractions ? "ab/c" : "d/c";
-    s.input = ws.settings.inputMode == Settings::InputMode::Line ? "Line" : "Math";
+    s.input = ws.settings.inputMode == Settings::InputMode::Line ? "Line" : mathInputName();
     s.battery = platform.batteryPercent();
     s.charging = platform.charging();
     s.shift = shift_;

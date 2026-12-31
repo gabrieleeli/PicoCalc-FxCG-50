@@ -149,22 +149,37 @@ conicmath::Quadric axisQuadric(const Canonical& c) {
     q.F = q.A * c.x * c.x + q.C * c.y * c.y - 1;
     return q;
 }
-// Radici reali di a2 z² + a1 z + a0 = 0 in ordine; una tangenza conta una volta.
-std::vector<double> quadraticRoots(double a2, double a1, double a0) {
-    std::vector<double> r;
-    if (a2 == 0) {
-        if (a1 != 0) r.push_back(-a0 / a1);
-        return r;
+// Intercette con l'asse X (xi) o Y, in ordine; una tangenza conta una volta. v1.36.0 (R-34): dalla
+// forma canonica e non dalla quadrica, che perdeva cifre quando centro e semiassi sono grandi: una curva
+// tangente dava due intercette quasi nulle o nessuna.
+std::vector<double> axisIntercepts(const Canonical& c, bool xi) {
+    const bool vertical = std::abs(std::sin(c.phi)) > 0.5;
+    const double along = xi ? c.x : c.y, across = xi ? c.y : c.x;     // centro (vertice) lungo l'asse e attraverso
+    double w;                                                          // (z - along)² = w
+    if (c.type == Type::Parabola) {
+        const double s = vertical ? (std::sin(c.phi) > 0 ? 1 : -1) : (std::cos(c.phi) > 0 ? 1 : -1);
+        if (vertical != xi) {                                          // asse della parabola lungo questo asse: una sola
+            const double shift = across * across / (2 * c.p * s), z = along + shift;
+            return {std::abs(z) <= 4e-16 * std::abs(along) ? 0.0 : z};
+        }
+        w = -2 * c.p * s * across;
+        if (std::abs(w) <= 2e-15 * along * along) w = 0;
+    } else {
+        const bool focal = xi != vertical;                             // questo asse e' parallelo a quello dei fuochi
+        const double l = focal ? c.a : c.b, t = std::abs(across) / (focal ? c.b : c.a);
+        double u;                                                      // 1 ∓ t²
+        if (c.type != Type::Hyperbola) u = (1 - t) * (1 + t);
+        else u = focal ? 1 + t * t : (t - 1) * (t + 1);
+        if (std::abs(1 - t) <= 1e-14 && !(c.type == Type::Hyperbola && focal)) u = 0;
+        w = u * l * l;
     }
-    const double disc = a1 * a1 - 4 * a2 * a0;
-    const double tol = 1e-12 * std::max(a1 * a1, std::abs(4 * a2 * a0));
-    if (disc < -tol) return r;
-    if (disc <= tol) { r.push_back(-a1 / (2 * a2)); return r; }
-    const double q = -0.5 * (a1 + (a1 >= 0 ? 1 : -1) * std::sqrt(disc));
-    r.push_back(q / a2);
-    r.push_back(q != 0 ? a0 / q : -r[0]);
-    std::sort(r.begin(), r.end());
-    return r;
+    if (w < 0) return {};
+    if (w == 0) return {along};
+    const double d = std::sqrt(w);
+    double lo = along - d, hi = along + d;
+    if (std::abs(lo) <= 1e-14 * d) lo = 0;                             // la curva passa per l'origine
+    if (std::abs(hi) <= 1e-14 * d) hi = 0;
+    return {lo, hi};
 }
 Pt dirOf(double phi) { return {std::cos(phi), std::sin(phi)}; }
 // Verso positivo del secondo asse: x crescenti (y crescenti se verticale).
@@ -504,9 +519,8 @@ Result solve(const State& s, double angleScale, Solve what) {
         break;
     }
     case Solve::XIntercept: case Solve::YIntercept: {
-        const conicmath::Quadric q = axisQuadric(c);
         const bool xi = what == Solve::XIntercept;
-        const auto roots = xi ? quadraticRoots(q.A, q.D, q.F) : quadraticRoots(q.C, q.E, q.F);
+        const auto roots = axisIntercepts(c, xi);
         if (roots.empty()) throw MathError("Math ERROR: Not Found");
         for (double z : roots) r.items.push_back(pointItem(xi ? Pt{z, 0} : Pt{0, z}));
         break;

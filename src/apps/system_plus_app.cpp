@@ -471,7 +471,7 @@ void SystemApp::drawPages(Context& ctx, gfx::Canvas& c) {
         if (v.page == Page::Power) ui::text(c, 14, top + 100, tr("▲▼ riga, F1...F4 valore"), Muted, font::Face::Small);
         break;
     }
-    if (v.firstRun) ui::text(c, 8, ui::ContentBottom - 16, tr("Prima configurazione: EXIT passa alla schermata seguente"), Accent, font::Face::Small);
+    if (v.firstRun) ui::text(c, 8, ui::ContentBottom - 16, tr("Prima configurazione: EXIT va alla prossima"), Accent, font::Face::Small);
     v.shell.fkeys.draw(c, ctx.shift());
     v.shell.drawModals(c);
     if (!v.notice.empty()) drawNotice(c, v.notice);

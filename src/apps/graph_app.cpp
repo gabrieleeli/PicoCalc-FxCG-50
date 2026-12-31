@@ -56,6 +56,12 @@ FormField choice(const char* l, std::vector<std::string> c, int sel) {
     const std::string t = c[static_cast<std::size_t>(sel)];
     return {l, t, FormField::Type::Choice, std::move(c), sel};
 }
+// Esame Texas (guida 3.60, β-1): niente grafici di disequazioni.
+void allowType([[maybe_unused]] GraphType t) {
+#if FXAI_SERVICE_MEMSYS
+    if (isInequality(t)) exam::requireInequalityGraphs();
+#endif
+}
 std::vector<std::string> colorNames() { std::vector<std::string> v; for (std::uint8_t i = 0; i < GraphColorCount; ++i) v.emplace_back(graphColorName(i)); return v; }
 std::vector<std::string> styleNames() { std::vector<std::string> v; for (std::uint8_t i = 0; i < LineStyleCount; ++i) v.emplace_back(lineStyleName(static_cast<LineStyle>(i))); return v; }
 std::vector<std::string> displayChoices() {
@@ -529,6 +535,7 @@ void GraphApp::applySetup(Context& ctx) {
     const DualScreen dual = f[SDual].choice == 0 ? DualScreen::GraphGraph : f[SDual].choice == 1 ? DualScreen::GraphTable : DualScreen::Off;
     if (dual != ctx.ws.graph.dual.mode) { ctx.ws.graph.dual.mode = dual; tableActive_ = false; windowSub_ = false; }
 #endif
+    allowType(static_cast<GraphType>(f[SFunc].choice));
     g.funcType = static_cast<GraphType>(f[SFunc].choice);
     g.plotDraw = f[SDraw].choice == 1;
     g.derivative = f[SDeriv].choice == 0;
@@ -751,11 +758,13 @@ void GraphApp::menuChoice(Context& ctx, Menu menu, int c) {
             showMenu(Menu::Convert, "CONVERT", items);
             return;
         }
+        allowType(kTypeMenu[c]);
         ctx.ws.graph.settings.funcType = kTypeMenu[c];
         changed(ctx);
         return;
     case Menu::Convert: {
         const GraphType to = kConvert[c];
+        allowType(to);
         if (!f.defined()) throw MathError("Argument ERROR: riga vuota");
         if (!isConvertible(f.type)) throw MathError("Argument ERROR: CONVERT solo per funzioni rettangolari e disequazioni");
         if (isYType(f.type) != isYType(to)) {

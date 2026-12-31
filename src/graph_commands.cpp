@@ -2,6 +2,9 @@
 #include "graph_commands.hpp"
 #include "features.hpp"
 #include "expression.hpp"
+#if FXAI_SERVICE_MEMSYS
+#include "exam_mode.hpp"
+#endif
 #include "file_store.hpp"
 #include "graph_engine.hpp"
 #include "pict.hpp"
@@ -297,6 +300,9 @@ struct Runner {
                 throw MathError("Memory ERROR: massimo " + std::to_string(MaxCommandGraphs) + " grafici dei comandi (Cls li cancella)");
             CommandGraph cg;
             cg.type = graphTypeOf(cmd);
+#if FXAI_SERVICE_MEMSYS
+            if (isInequality(cg.type)) exam::requireInequalityGraphs();
+#endif
             if (styled) cg.style = style;
             const std::string body = graphText(keyLength);
             if (cmd == Cmd::GraphParam) {

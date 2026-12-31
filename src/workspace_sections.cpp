@@ -6,6 +6,9 @@
 #include "workspace.hpp"
 #include "app_registry.hpp"
 #include "features.hpp"
+#if FXAI_SERVICE_MEMSYS
+#include "exam_mode.hpp"
+#endif
 #if FXAI_SERVICE_UNITS
 #include <algorithm>
 #include <cmath>
@@ -200,6 +203,7 @@ void listColorsReset(Workspace& ws) { ws.listDataColors.clear(); }
 #endif
 #if FXAI_SERVICE_MEMSYS
 constexpr std::uint16_t SystemStateId = 0x0003;
+constexpr std::uint16_t ExamTypeId = 0x0005;
 #endif
 const SectionCodec kCodecs[] = {
     // v1.18.0: Statistics (0x0101: StatGraph, SET, SET UP, colori e formule delle liste, risultati).
@@ -213,7 +217,13 @@ const SectionCodec kCodecs[] = {
     {SystemStateId, 1, [](const Workspace& ws) { return !(ws.system == sys::State{}); },
      [](const Workspace& ws, std::vector<std::uint8_t>& out) { sys::encode(ws.system, out); },
      [](Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) { return sys::decode(ws.system, d, n); },
-     [](Workspace& ws) { ws.system = sys::State{}; }},
+     [](Workspace& ws) { const std::uint8_t type = ws.system.examType; ws.system = sys::State{}; ws.system.examType = type; }},
+    // v1.36.0: il tipo di Examination, solo durante un esame UK, NL o Texas. Sta in una sezione sua:
+    // la v1.35.0 la conserva senza leggerla e riapre l'esame unico di prima; un record vecchio e' IB.
+    {ExamTypeId, 1, [](const Workspace& ws) { return ws.system.exam && ws.system.examType != 0; },
+     [](const Workspace& ws, std::vector<std::uint8_t>& out) { out.push_back(ws.system.examType); },
+     [](Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) { if (n != 1 || d[0] == 0 || d[0] >= exam::TypeCount) return false; ws.system.examType = d[0]; return true; },
+     [](Workspace& ws) { ws.system.examType = 0; }},
 #endif
     // v1.36.0: versione 2 solo con i colori delle parti o Color Link dei tipi nuovi.
     {modeId(app::AppId::Statistics), 2, [](const Workspace& ws) { stats::State d; stats::reset(d); return !(ws.statistics == d); },

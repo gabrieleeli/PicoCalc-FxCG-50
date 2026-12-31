@@ -2,6 +2,7 @@
 // docs/reports/REVISIONE_v1.36.0.md (R-01...). Ogni gruppo riproduce l'errore della v1.35.0
 // (fallisce con quei sorgenti) e verifica la correzione. Vale per le due schede.
 #include "app_rig.hpp"
+#include "conic.hpp"
 #include "equation.hpp"
 #include "expression.hpp"
 #include "keyboard_input.hpp"
@@ -9,11 +10,13 @@
 #include "statistics.hpp"
 #include "storage.hpp"
 #include "test_util.hpp"
+#include "ui_kit.hpp"
 #include "workspace.hpp"
 #include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -321,6 +324,49 @@ void oldStrips() {
     CHECK(decodeParts(w, financial.data(), financial.size()) && w.financial.smplI == 5 && w.financial.pendingCash.size() == 2);
 }
 #endif
+// R-31: la fine di un messaggio lungo si deve vedere (finestra d'errore e avviso).
+std::vector<std::uint16_t> pixelsOf(const std::function<void(gfx::Canvas&)>& draw) {
+    std::vector<std::uint16_t> px(static_cast<std::size_t>(ui::ScreenW) * ui::ScreenH, 0xFFFF);
+    gfx::Canvas c(px.data(), ui::ScreenW, ui::ScreenH);
+    draw(c);
+    return px;
+}
+void longMessages() {
+    const std::string head = "selezionare un punto e un segmento, una retta, una circonferenza, un arco, una funzione o una ";
+    const auto box = [&](const std::string& d) { return pixelsOf([&](gfx::Canvas& c) { ui::errorBox(c, "Argument ERROR", d.c_str()); }); };
+    CHECK(box(head + "conica") != box(head + "curva"));
+    CHECK(box("breve") == box("breve") && box("breve") != box("brevi"));
+    const std::string note = "Copiato (Ctrl+V per incollare, risultato in Ans) ";
+    const auto toast = [&](const std::string& d) { return pixelsOf([&](gfx::Canvas& c) { ui::toast(c, d.c_str()); }); };
+    CHECK(toast(note + "ora si'") != toast(note + "ora no"));
+    // senza spazi, e più lungo di due righe: niente fuori dai margini
+    const auto wide = toast(std::string(300, 'x'));
+    bool margins = true;
+    for (std::size_t y = 0; y < static_cast<std::size_t>(ui::ScreenH); ++y) margins = margins && wide[y * ui::ScreenW] == 0xFFFF && wide[(y + 1) * ui::ScreenW - 1] == 0xFFFF;
+    CHECK(margins);
+}
+#if FXAI_MODE_CONICGRAPHS
+// R-34: intercette di una curva tangente all'asse o che passa per l'origine.
+void conicIntercepts() {
+    const auto solve = [](conic::Model m, std::initializer_list<std::pair<char, double>> v, conic::Solve what) {
+        conic::State s;
+        conic::select(s, m);
+        for (const auto& [k, x] : v) s.set(k, x);
+        std::vector<double> z;
+        for (const auto& i : conic::solve(s, 1, what).items) z.push_back(what == conic::Solve::XIntercept ? i.x : i.y);
+        return z;
+    };
+    using conic::Model; using conic::Solve;
+    using Z = std::vector<double>;
+    CHECK(solve(Model::L5, {{'A', 14.551}}, Solve::YIntercept) == Z{0});                       // r = 2A cos θ: tangente all'asse Y in 0
+    CHECK(solve(Model::L5, {{'A', 14.551}}, Solve::XIntercept) == (Z{0, 29.102}));
+    CHECK(solve(Model::L6, {{'A', -16.075}}, Solve::XIntercept) == Z{0});
+    CHECK(solve(Model::P3, {{'H', -1000}, {'K', -0.81195}, {'R', 1000}}, Solve::YIntercept) == Z{-0.81195});
+    CHECK(solve(Model::R4, {{'A', 1}, {'B', -2.2}, {'C', 1.21}}, Solve::XIntercept).size() == 1);
+    CHECK(solve(Model::R4, {{'A', 1}, {'B', -2.000001}, {'C', 1.000001}}, Solve::XIntercept).size() == 2);   // 1 e 1.000001
+    CHECK(solve(Model::R1, {{'A', 1}, {'K', 2}, {'H', -4}}, Solve::XIntercept) == Z{0});         // x = (y-2)² - 4
+}
+#endif
 } // namespace
 
 int main() {
@@ -333,6 +379,10 @@ int main() {
     calculus();
     smallRoots();
     yearRegressions();
+    longMessages();
+#if FXAI_MODE_CONICGRAPHS
+    conicIntercepts();
+#endif
 #if FXAI_BOARD_PICO_PLUS_2W
     oldStrips();
 #endif

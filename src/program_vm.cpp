@@ -703,9 +703,12 @@ void Vm::execute(std::size_t stopDepth) {
                         a = p;
                         break;
                     }
-                    VK k = a.k == b.k ? a.k : commonKind(a.k, b.k);
+                    // v1.36.0 (R-29): il risultato di uno scorrimento ha il tipo (promosso) del solo operando sinistro:
+                    // unsigned << int resta a 32 bit, e in Java int << long e' un int.
+                    const bool shift = in.op == Op::Shl || in.op == Op::Shr || in.op == Op::UShr;
+                    VK k = shift ? (isInt(a.k) && bitsOf(a.k) < 32 ? VK::I32 : a.k) : a.k == b.k ? a.k : commonKind(a.k, b.k);
                     if (a.k != k) a = convertTo(a, k);
-                    const Value bb = b.k != k && in.op != Op::Shl && in.op != Op::Shr && in.op != Op::UShr ? convertTo(b, k) : b;
+                    const Value bb = b.k != k && !shift ? convertTo(b, k) : b;
                     if (isFloat(k)) {
                         double r = 0;
                         switch (in.op) {

@@ -514,14 +514,14 @@ nuovo sulla v1.35.0 prima di correggere. Ordine del lavoro e regole: richiesta d
 | 0 | letture, build di riferimento, numeri di partenza | fatto (REVISIONE, «Punto di partenza») |
 | 1 | problemi noti (§5) | fatto, tabella in REVISIONE; `tests/test_modes_off.sh` per i build con una modalità spenta |
 | 2 | guida 3.60 capitolo per capitolo | fatto: PARITA, tutti i capitoli |
-| 3 | caccia agli errori, modalità per modalità | in corso: fatti Run-Matrix, Equation, Statistics, Distribution, Financial, Conversion, G-Solve di Graph, strisce di eActivity (R-08…R-28) |
+| 3 | caccia agli errori, modalità per modalità | in corso: calcoli di Run-Matrix, Equation, Statistics, Distribution, Financial, Conversion, G-Solve di Graph, Program, Python, Spreadsheet, Recursion, Conic (R-08…R-34); testi e finestre; i quattro esami della guida 3.60. Restano memoria esaurita, file rovinati, rilettura del codice |
 | 4 | CAS: almeno 200 esercizi nuovi, pila | da fare |
 | 5 | sicurezza | da fare |
 | 6 | documenti, recap, `docs/COLLAUDO_ESSENZIALE.md` | da fare |
 | fine | cancello completo, VERSION, rapporti, PR | da fare |
 
 Test nuovi: `tests/fixes_v1360_test.cpp` (errori, due schede) e `tests/parity_v1360_test.cpp` (voci della
-guida, Plus). Numerazione: errori da R-29, collaudo da HW-676, schermate da 634.
+guida, Plus). Numerazione: errori da R-35, collaudo da HW-676, schermate da 634.
 
 ### 2.0c Stato del branch `claude/hopeful-noether-rvgjho` (v1.35.0 fatta, unita con la PR #21) — «CAS completo»
 

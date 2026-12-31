@@ -155,5 +155,25 @@ voce mancante.
 
 ## Appendici
 
-Tabella degli errori (α), intervalli dei calcoli (α-13…α-16) e modalità d'esame (β): lette per
-correggere C2-06…C2-08 e per il punto 3 della revisione.
+Tabella degli errori (α) e intervalli dei calcoli (α-13…α-16): letti per correggere C2-06…C2-08 e per
+il punto 3 della revisione.
+
+### Appendice β — Examination
+
+La guida 3.00 aveva un esame solo; la 3.60 ne ha quattro. Che Geometry, Picture Plot e 3D Graph siano
+applicazioni aggiuntive lo dice, oltre alla guida (3D Graph a β-1, Picture Plot a 1-4), l'elenco delle
+applicazioni preinstallate di Casio Education UK; Distribution non ne fa parte e resta.
+
+| # | Voce | Pagina | Stato |
+|---|---|---|---|
+| CB-01 | ingresso: tipo, conferma, messaggio con il tasto 2, avviso per i tipi diversi da IB, EXIT | β-2 | **aggiunta**: Link › EXAM › ENTER, F1 IB, F2 UK, F3 NL, F4 Texas (i tasti all'accensione li legge il controllore della tastiera, D10) |
+| CB-02 | IB: vettori e applicazioni aggiuntive bloccati | β-1 | **diversa**: Geometry, Picture Plot e 3D Graph si aprivano |
+| CB-02 | UK: bloccate solo le aggiuntive, tranne 3D Graph; vettori permessi | β-1 | **aggiunta** |
+| CB-02 | NL: come IB; risultati con radici o π in decimali, Input/Output M/M | β-1, 1-35 | **aggiunta** |
+| CB-02 | Texas: come IB; niente grafici di disequazioni, in Graph e in Run-Matrix | β-1 | **aggiunta** |
+| CB-02 | cornice verde, magenta, gialla, ciano; icona diversa per tipo | β-3 | **aggiunta**: lettere IB, UK, NL, TX |
+| CB-04 | in un esame si rientra solo nello stesso tipo | β-3 | **aggiunta** |
+| CB-05 | senza tasti la luce scende al minimo dopo circa 30 secondi e non si spegne | β-1 | **diversa**: si spegneva |
+| CB-06 | la finestra del tempo mostra anche la versione | β-3 | **aggiunta** |
+| — | uscita con il PC, dopo 12 ore, da un'altra calcolatrice | β-4 | presente |
+| — | Catalog QR Code bloccato | β-1 | non applicabile: la funzione non c'è |

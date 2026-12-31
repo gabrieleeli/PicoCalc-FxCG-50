@@ -700,7 +700,7 @@ void ConversionApp::drawRates(Context& ctx, gfx::Canvas& c) {
     ui::text(c, 6, y + 2, "Tassi: unita' di valuta per 1 EUR", Ink);
     y += 22;
     const auto& rates = ctx.ws.conversion.rates;
-    const int rowH = 16, n = static_cast<int>(ConversionState::Currencies);
+    const int rowH = 15, n = static_cast<int>(ConversionState::Currencies);   // v1.36.0: con 16 l'ultima riga copriva l'aiuto
     for (int i = 0; i < n; ++i) {
         const int ry = y + i * rowH;
         const bool selected = i == sel_;

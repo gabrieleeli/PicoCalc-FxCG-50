@@ -952,7 +952,7 @@ EV Compiler::binary(Node* n) {
                 rvalue(n->a, nullptr); rvalue(n->b, nullptr);
             } else error("confronto non valido tra " + typeName(ta) + " e " + typeName(tb), n->pos);
         } else {
-            TypeP ct = arithmetic(ta, tb, n->pos);
+            TypeP ct = arithmetic(pa, pb, ta, tb, n->pos);
             rvalue(n->a, ct);
             rvalue(n->b, ct);
         }
@@ -980,7 +980,7 @@ EV Compiler::binary(Node* n) {
         r.type = lt;
         return r;
     }
-    TypeP ct = arithmetic(ta, tb, n->pos);
+    TypeP ct = arithmetic(pa, pb, ta, tb, n->pos);
     if ((op == Percent || op == Amp || op == Pipe || op == Caret) && !isIntegral(ct) && !(op == Percent && (cs || lang_ == Dialect::Java)))
         error("operazione '" + std::string(punctText(op)) + "' su numeri reali" + (op == Percent ? ": usa fmod" : ""), n->pos);
     rvalue(n->a, ct);
@@ -1315,7 +1315,7 @@ EV Compiler::conditional(Node* n) {
     if (ta != tb && smallWithConst(ta, pb, tb)) rt = ta;
     else if (ta != tb && smallWithConst(tb, pa, ta)) rt = tb;
     else if (ta != tb) {
-        if (isNumeric(ta) && isNumeric(tb)) rt = arithmetic(ta, tb, n->pos);
+        if (isNumeric(ta) && isNumeric(tb)) rt = arithmetic(pa, pb, ta, tb, n->pos);
         else if (lang_ == Dialect::Java && ta->k == TK::Null && (tb->boxed || isRefLike(tb) || tb->k == TK::Native || tb->k == TK::Array || tb->k == TK::Func || tb->k == TK::Dynamic)) rt = tb;
         else if (lang_ == Dialect::Java && tb->k == TK::Null && (ta->boxed || isRefLike(ta) || ta->k == TK::Native || ta->k == TK::Array || ta->k == TK::Func || ta->k == TK::Dynamic)) rt = ta;
         else if (lang_ == Dialect::Java && ta->k == TK::Null && isNumeric(tb)) rt = boxedFor(tb);     // c ? null : 1 -> Integer

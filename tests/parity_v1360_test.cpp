@@ -3,9 +3,13 @@
 // I numeri di confronto vengono da SciPy (o dagli esempi della guida, citati accanto).
 #include "app_rig.hpp"
 #include "dist_core.hpp"
+#include "equation.hpp"
+#include "exact.hpp"
+#include "exam_mode.hpp"
 #include "expression.hpp"
 #include "geometry.hpp"
 #include "run_matrix.hpp"
+#include "plus_services.hpp"
 #include "stat_engine.hpp"
 #include "test_util.hpp"
 #include "typed_files.hpp"
@@ -540,6 +544,80 @@ void geometry(Rig& r) {
     T("C14-03 EXIT annulla", s.objects.size() == count && g->screenName() == "main");
     r.home();
 }
+
+// ---------------------------------------------------------------- appendice β: i quattro esami
+void examRequest(Rig& r, Context::ExamRequest q, exam::Type t = exam::Type::IB) {
+    auto& c = r.fw.apps().context();
+    r.closeError(); r.home();
+    c.examType = t; c.examRequest = q;
+    r.settle();
+}
+void examOut(Rig& r) { examRequest(r, Context::ExamRequest::Exit); r.key(pk::Esc); r.closeError(); r.home(); }
+std::string lastText(Rig& r) { return r.ws().history.empty() ? std::string() : resultText(r.ws().history.back(), r.ws().settings); }
+std::string runLine(Rig& r, const char* text) { r.closeError(); r.home(); r.fw.apps().open(AppId::RunMatrix); r.key(pk::Break); r.enter(text); r.settle(); return r.error() ? r.errorTitle() + ": " + r.errorDetail() : lastText(r); }
+void exams(Rig& r) {
+    using exam::Press; using exam::Step; using exam::Type;
+    // β-2: gli altri tre tipi chiedono anche la conferma dell'avviso
+    T("CB-01 passi IB", exam::enterStep(Step::Message, Press::Two, Type::IB) == Step::Started);
+    T("CB-01 passi UK, NL, Texas", exam::enterStep(Step::Message, Press::Two, Type::UK) == Step::Attention && exam::enterStep(Step::Attention, Press::F1, Type::UK) == Step::Started && exam::enterStep(Step::Attention, Press::F6, Type::UK) == Step::Guide && exam::enterStep(Step::Attention, Press::Two, Type::UK) == Step::Attention);
+    r.ws().system = sys::State{};
+    r.ws().settings.inputMode = Settings::InputMode::Line;
+    T("CB-01 salvataggio", r.fw.saveNow());
+    struct Row { Type type; bool vectors, threeD, inequalities; const char* root; const char* input; };
+    for (const Row& w : {Row{Type::IB, false, false, true, "2\xE2\x88\x9A" "2", "Math"}, Row{Type::UK, true, true, true, "2\xE2\x88\x9A" "2", "Math"},
+                         Row{Type::NL, false, false, true, "2.828427125", "M/M"}, Row{Type::Texas, false, false, false, "2\xE2\x88\x9A" "2", "Math"}}) {
+        const std::string name = std::string("CB-02 ") + exam::typeName(w.type) + ": ";
+        // dalla schermata di Link, con i tasti
+        r.closeError(); r.home(); r.fw.apps().open(AppId::Link);
+        r.key(pk::F3); r.key(pk::F2);
+        r.key(static_cast<std::uint8_t>(w.type == Type::IB ? pk::F1 : w.type == Type::UK ? pk::F2 : w.type == Type::NL ? pk::F3 : pk::F4));
+        r.key(pk::F1); r.type("2");
+        if (w.type != Type::IB) r.key(pk::F1);
+        r.key(pk::Esc); r.settle();
+        T((name + "in esame").c_str(), exam::active() && exam::type() == w.type && r.ws().system.examType == static_cast<std::uint8_t>(w.type));
+        T((name + "colore della cornice").c_str(), colorPixels(r, exam::frameColor(w.type)) > 1000);
+        T((name + "Input/Output").c_str(), r.ws().settings.inputMode == (w.type == Type::NL ? Settings::InputMode::Math : Settings::InputMode::Line));
+        r.ws().settings.inputMode = Settings::InputMode::Math;
+        T((name + "barra di stato").c_str(), std::string(r.fw.apps().context().status("").input) == w.input);
+        T((name + "3D Graph").c_str(), exam::allowed(AppId::Graph3D) == w.threeD && !exam::allowed(AppId::Geometry) && !exam::allowed(AppId::PicturePlot) && !exam::allowed(AppId::Python) && exam::allowed(AppId::Distribution));
+        T((name + "vettori").c_str(), exam::blockedCommand("DotP(Vct A,Vct B)").empty() == w.vectors && !exam::blockedCommand("1:2").empty() && !exam::blockedCommand("1\xE2\x97\xA2" "2").empty());
+        T((name + "radici").c_str(), runLine(r, "sqrt(8)") == w.root);
+        T((name + "frazioni").c_str(), runLine(r, "1/3+1/4") == "7/12");
+        const std::string ineq = runLine(r, "Graph Y>x");
+        T((name + "comando di disequazione").c_str(), (ineq.find("Examination") != std::string::npos) != w.inequalities);
+        T((name + "Graph Y=").c_str(), runLine(r, "Graph Y=x").find("Examination") == std::string::npos);
+        // Graph: TYPE, Y>
+        r.closeError(); r.home(); r.fw.apps().open(AppId::Graph);
+        r.key(pk::F3);
+        for (int k = 0; k < 5; ++k) r.key(pk::Down);
+        r.key(pk::Enter);
+        T((name + "Graph TYPE Y>").c_str(), isInequality(r.ws().graph.settings.funcType) == w.inequalities && r.error() != w.inequalities);
+        r.closeError();
+        // riavvio: resta lo stesso esame
+        exam::setActive(false);
+        { Rig again; T((name + "dopo un riavvio").c_str(), exam::active() && exam::type() == w.type); examOut(again); T((name + "uscita").c_str(), !exam::active() && again.ws().system.examType == 0 && again.ws().settings.inputMode == Settings::InputMode::Line); }
+        r.ws().system = sys::State{}; r.ws().settings.inputMode = Settings::InputMode::Line;
+        T((name + "stato di prima").c_str(), r.fw.saveNow());
+    }
+    // POLY nell'esame NL: niente radici nemmeno li'
+    r.ws().settings.inputMode = Settings::InputMode::Math;
+    exam::setActive(true, exam::Type::NL);
+    exact::Value two; (void)exact::sqrt(exact::Value::fromInteger(8), two);
+    T("CB-03 NL: niente forma esatta con radici", !exact::fitsNatural(two, false) && !exact::fitsRelaxed(two));
+    exam::setActive(false);
+    T("CB-03 fuori dall'esame si'", exact::fitsNatural(two, false) && exact::fitsRelaxed(two));
+    // un esame alla volta: per un altro tipo prima si esce (β-3)
+    examRequest(r, Context::ExamRequest::Enter, Type::UK);
+    r.fw.apps().open(AppId::Link); r.key(pk::F3); r.key(pk::F2); r.key(pk::F1);
+    T("CB-04 altro tipo rifiutato", r.error() && exam::type() == Type::UK);
+    r.closeError();
+    examOut(r);
+    examRequest(r, Context::ExamRequest::Enter);
+    // luce: si abbassa e non si spegne (β-1)
+    board::host::advance(40'000); (void)r.fw.step();
+    T("CB-05 luce al minimo dopo 30 secondi", board::host::hardware().lcd > 0 && board::host::hardware().lcd < 40);
+    examOut(r);
+}
 } // namespace
 
 int main() {
@@ -551,5 +629,6 @@ int main() {
     runMatrix(r);
     lists(r);
     geometry(r);
+    exams(r);
     return testutil::finish("parity_v1360_test");
 }

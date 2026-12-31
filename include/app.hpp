@@ -25,6 +25,8 @@ namespace net { class Fetcher; }
 
 namespace app {
 
+const char* mathInputName() noexcept;                         // "Math"; "M/M" nell'esame NL (guida 3.60, 1-35)
+
 // Hardware services an application may use (implemented by the Pico and host ports).
 class Platform {
 public:
@@ -178,6 +180,7 @@ public:
     enum class ExamRequest : std::uint8_t { None, Enter, Restart, Exit };
     ExamRequest examRequest{ExamRequest::None};
     exam::ExitReason examReason{exam::ExitReason::None};
+    exam::Type examType{exam::Type::IB};                      // v1.36.0: il tipo scelto per l'ingresso
     exam::Clock examClock;
     // Il workspace va salvato adesso (prima del riposo o di uno spegnimento).
     void requestSave() noexcept { saveNow_ = true; }

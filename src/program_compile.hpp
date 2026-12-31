@@ -244,6 +244,7 @@ public:
     void convert(TypeP from, TypeP to, ast::Pos at, bool explicitCast = false, const EV* src = nullptr);
     int convCost(TypeP from, TypeP to, const EV* src) const;   // 0 esatta, 1 promozione, 2 conversione, -1 impossibile
     TypeP arithmetic(TypeP a, TypeP b, ast::Pos at);
+    TypeP arithmetic(const EV& a, const EV& b, TypeP ta, TypeP tb, ast::Pos at);
     TypeP condition(ast::Node* n);
     EV name(ast::Node* n);
     EV member(ast::Node* n, bool arrow);

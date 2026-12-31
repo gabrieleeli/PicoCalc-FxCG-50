@@ -43,8 +43,6 @@ const FKeyPage kListPage{{{"SELECT", ActSelect}, {"ALL", ActAll}, {}, {}, {}, {"
 const FKeyMenu kList{&kListPage, 1, nullptr};
 const FKeyPage kContentsPage{{{"APPLY", ActApply}, {}, {}, {}, {}, {}}};
 const FKeyMenu kContents{&kContentsPage, 1, nullptr};
-const FKeyPage kGuidePage{{{"NEXT", ActYes}, {}, {}, {}, {}, {}}};
-const FKeyMenu kGuide{&kGuidePage, 1, nullptr};
 const FKeyPage kNonePage{{{}, {}, {}, {}, {}, {}}};
 const FKeyMenu kNone{&kNonePage, 1, nullptr};
 enum class Screen : std::uint8_t { Main, Source, How, List, Transfer, Contents, Guide, Disk };
@@ -348,23 +346,34 @@ void readDisk(Context& ctx, View& v) {
 
 // ---------------------------------------------------------------- EXAM
 const char* const kGuideTitles[] = {"EXAM: ENTER", "EXAM: APP", "EXAM: EXIT"};
-const char* const kGuides[3][8] = {
+const char* const kGuides[3][9] = {
     {"Durante l'esame la memoria principale e' vuota; la tua resta al sicuro e torna all'uscita.",
      "Restano: Input/Output, Frac Result, Angle, Complex Mode, Display, Q1Q3 Type e le lingue.",
-     "Cornice verde e icona EXAM lampeggiante per tutto l'esame.",
+     "Cornice colorata e icona lampeggiante (IB, UK, NL, TX) per tutto l'esame.",
      "ALPHA (Alt) e - : tempo trascorso.",
      "Non e' una garanzia per una commissione: chiedi prima se la PicoCalc e' ammessa.", nullptr},
-    {"Non disponibili: eActivity, Memory, Program, Python, AI Chat, Conversion, Symbols.",
-     "In Run-Matrix: comandi dei vettori, : e \xE2\x97\xA2.",
-     "Non disponibili: file della microSD, librerie, rete, trasferimenti, nome utente, OS Update.", nullptr},
+    {"Non disponibili: eActivity, Memory, Program, Python, CAS, AI Chat, Conversion, Symbols; in Run-Matrix : e \xE2\x97\xA2.",
+     "Non disponibili: file della microSD, librerie, rete, trasferimenti, nome utente, OS Update.",
+     "IB: bloccati anche i vettori, Geometry, Picture Plot e 3D Graph.",
+     "UK: bloccati anche Geometry e Picture Plot.",
+     "NL: come IB; i risultati con radici o \xCF\x80 sono decimali (Input/Output M/M).",
+     "Texas (US): come IB; niente grafici di disequazioni.", nullptr},
     {"Collega un PC, F1 USB Flash, poi chiudi il collegamento.",
      "Oppure, dopo 12 ore, riaccendi la calcolatrice dopo un riposo.",
      "Oppure con un'altra PicoCalc e un cavo USB-C - USB-C: qui RECV, sull'altra EXAM, UNLOCK.",
      "All'uscita torna la memoria principale di prima.", nullptr}};
 void examKey(Context& ctx, View& v, const KeyEvent& ev) {
     if (v.guide != 0) { if (ev.is(Key::Exit) || ev.is(Key::Exe)) show(v, Screen::Main); return; }
+    if (v.step == exam::Step::Guide && (ev.is(Key::F1) || ev.is(Key::F2) || ev.is(Key::F3) || ev.is(Key::F4))) {
+        const auto type = static_cast<exam::Type>(ev.is(Key::F1) ? 0 : ev.is(Key::F2) ? 1 : ev.is(Key::F3) ? 2 : 3);
+        // Dentro un esame si rientra solo nello stesso (β-3): per cambiare prima si esce.
+        if (exam::active() && type != exam::type()) throw MathError("Examination: per un altro tipo di esame prima uscire da questo");
+        ctx.examType = type;
+        v.step = exam::Step::Confirm;
+        return;
+    }
     const exam::Press p = ev.is(Key::F1) ? exam::Press::F1 : ev.is(Key::F6) ? exam::Press::F6 : ev.isChar('2') ? exam::Press::Two : ev.is(Key::Exit) ? exam::Press::Exit : exam::Press::Other;
-    v.step = exam::enterStep(v.step, p);
+    v.step = exam::enterStep(v.step, p, ctx.examType);
     if (v.step == exam::Step::Cancelled) { v.step = exam::Step::Guide; show(v, Screen::Main); return; }
     if (v.step == exam::Step::Finished) ctx.examRequest = exam::active() ? Context::ExamRequest::Restart : Context::ExamRequest::Enter;
 }
@@ -677,12 +686,13 @@ void LinkApp::draw(Context& ctx, gfx::Canvas& c) {
         break;
     }
     if (v.screen == Screen::Guide && v.guide == 0 && v.step == exam::Step::Guide) {
-        const char* k[6] = {"NEXT", nullptr, nullptr, nullptr, nullptr, nullptr};
+        const char* k[6] = {"IB", "UK", "NL", "Texas", nullptr, nullptr};
         ui::softKeys(c, k);
     } else v.shell.fkeys.draw(c, ctx.shift());
     if (v.screen == Screen::Guide && v.guide == 0) {
-        if (v.step == exam::Step::Confirm) { ConfirmBox box; box.open("Iniziare Examination?"); box.draw(c); }
+        if (v.step == exam::Step::Confirm) { ConfirmBox box; box.open(trf("Iniziare Examination per %s?", exam::typeName(ctx.examType))); box.draw(c); }
         if (v.step == exam::Step::Message) drawNotice(c, tr("Tutte le funzioni bloccate restano tali fino all'uscita. Premi il tasto 2 per continuare."));
+        if (v.step == exam::Step::Attention) { ConfirmBox box; box.open(trf("Per un esame IB vale solo il tipo IB. Continuare con %s?", exam::typeName(ctx.examType))); box.draw(c); }
         if (v.step == exam::Step::Started) drawNotice(c, tr("Examination comincia alla chiusura di questa finestra."));
     }
     v.shell.drawModals(c);

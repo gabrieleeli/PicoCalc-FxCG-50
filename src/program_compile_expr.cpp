@@ -467,6 +467,17 @@ void Compiler::convert(TypeP from, TypeP to, Pos at, bool explicitCast, const EV
     error("conversione da " + typeName(from) + " a " + typeName(to) + " non possibile", at);
 }
 
+// v1.36.0 (R-30): in C# una costante int non negativa accanto a uint o ulong ha quel tipo: u + 1 e' uint
+// (prima diventava long, e u = u % 15 + 1 non si compilava).
+TypeP Compiler::arithmetic(const EV& a, const EV& b, TypeP ta, TypeP tb, Pos at) {
+    if (lang_ == Dialect::CSharp) {
+        const auto unsignedType = [](TypeP t) { return t->k == TK::U32 || t->k == TK::U64; };
+        const auto plainConstant = [](const EV& v, TypeP t) { return v.hasConst && (t->k == TK::I32 || t->k == TK::I64 || t->k == TK::I16 || t->k == TK::I8) && isInt(v.constValue.k) && v.constValue.i >= 0; };
+        if (unsignedType(ta) && plainConstant(b, tb) && (tb->k != TK::I64 || ta->k == TK::U64)) tb = ta;
+        else if (unsignedType(tb) && plainConstant(a, ta) && (ta->k != TK::I64 || tb->k == TK::U64)) ta = tb;
+    }
+    return arithmetic(ta, tb, at);
+}
 TypeP Compiler::arithmetic(TypeP a, TypeP b, Pos at) {
     a = stripRef(a);
     b = stripRef(b);

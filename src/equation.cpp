@@ -1305,7 +1305,7 @@ bool showsExact(const Number& n, const View& v) {
     if (polarView(n, v)) {
         // r∠θ: 1∠π (manuale 4-4) anche per un intero; 2∠0 resta decimale.
         Value m, a;
-        if (!exactPolar(n.exact, v.angle, m, a) || (integerExact(m) && integerExact(a))) return false;
+        if (!exactPolar(n.exact, v.angle, m, a) || (integerExact(m) && integerExact(a)) || exact::hiddenIrrational(m) || exact::hiddenIrrational(a)) return false;
         return v.mode == 2 || (v.natural && v.fractionResults && !n.decimal && v.display.mode != DisplayMode::Eng);
     }
     if (allInteger(n.exact)) return false;

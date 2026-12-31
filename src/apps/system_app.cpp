@@ -73,7 +73,7 @@ void SystemApp::enter(Context& ctx) {
 #endif
     const Settings& s = ctx.ws.settings;
     form_.fields = {
-        choice("Input/Output", {"Math", "Line"}, s.inputMode == Settings::InputMode::Line ? 1 : 0),
+        choice("Input/Output", {mathInputName(), "Line"}, s.inputMode == Settings::InputMode::Line ? 1 : 0),
         choice("Angolo", {"Deg", "Rad", "Gra"}, s.angle == AngleMode::Degrees ? 0 : s.angle == AngleMode::Radians ? 1 : 2),
         choice("Display", displayChoices(), displayIndex(s.display)),
         choice("Complessi", {"Real", "a+bi", "r\xE2\x88\xA0\xCE\xB8"}, static_cast<int>(s.complex)),
@@ -331,6 +331,7 @@ void SystemApp::draw(Context& ctx, gfx::Canvas& c) {
             const auto& l = diagLines_[static_cast<std::size_t>(i)];
             std::string wrapped[3];
             const std::size_t n = ui::wrapText(l.second, 49, wrapped, 3);
+            if (i > diagTop_ && y + static_cast<int>(n) * 13 > ui::ContentBottom - 22) break;   // v1.36.0: una voce lunga copriva la riga in fondo
             ui::text(c, 4, y, l.first ? "+" : "!", l.first ? Accent : Error, font::Face::Small);
             for (std::size_t k = 0; k < n; ++k) { ui::text(c, 14, y, wrapped[k].c_str(), l.first ? Ink : Error, font::Face::Small); y += 13; }
             y += 2;
