@@ -114,7 +114,7 @@ Build di riferimento nel worktree `/home/user/ref135` (`4602f73`, Pico SDK 2.2.0
 
 ## Correzioni che valgono anche per il Raspberry Pi Pico 2 W
 
-Nessuna funzione nuova: sono errori del codice comune. L'immagine passa da 1 965 784 a @@PICO@@ B, con un
+Nessuna funzione nuova: sono errori del codice comune. L'immagine passa da 1 965 784 a 1 991 932 B, con un
 limite di 2 064 384.
 
 - **Dati**: R-01 (record di un'altra versione), R-35 (memoria finita a metà di un tasto).

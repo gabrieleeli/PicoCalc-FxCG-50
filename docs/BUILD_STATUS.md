@@ -1,7 +1,42 @@
-# Build status — v1.35.0 (CAS completo, sulla Plus; Pico 2 W invariato)
+# Build status — v1.36.0 (revisione completa, sulle due schede)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.35.0" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.36.0" descrivono le build delle versioni precedenti.
+
+## v1.36.0 — branch `claude/stoic-meitner-cqdamx`
+
+Build con `scripts/build.sh --board <scheda>` (Release, stesse opzioni della v1.35.0), Pico SDK
+2.2.0, `gcc-arm-none-eabi` 13.2.1 ([reports/SVILUPPO_v1.36.0.md](reports/SVILUPPO_v1.36.0.md)).
+**Nessuna prova su hardware.**
+
+> **Raspberry Pi Pico 2 W**: cambia, ma solo per errori veri del codice comune, elencati in
+> [REVISIONE](reports/REVISIONE_v1.36.0.md#correzioni-che-valgono-anche-per-il-raspberry-pi-pico-2-w).
+> Le modalità sono le stesse della v1.16.0.
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (21 464 576 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (3 984 384 byte) |
+| Partizione | invariata (0x000000–0xEFBFFF, record 0xEFF000) | 2 MB, invariata |
+| Immagine flash | **10 731 900 byte** = 68 % della partizione; budget 90 % = 14 141 030 B: restano **3 409 130 B**; **+94 256 byte** sulla v1.35.0 | **1 991 932 byte** = 94 %; budget 2 064 384 B: restano **72 452 B**; **+26 148 byte** |
+| RAM statica | `__end__` = `0x200510BC`, **+152 B** | `__end__` = `0x2004A8EC`, **+32 B** |
+| Pila del CAS | al più 4 256 B oltre il controllo; riserva 8 192 B | — |
+| Warning | **nessuno** | nessuno |
+| SHA-256 dell'UF2 locale | `509a5fae97a42a15d2da55459d01d2b9e6df2a99aaad480eb938c0593ed48249` | `377cb218da226e2a313960ff680813a9be0b4481acf50b6f94e8bf72b608fce3` |
+
+### Test
+
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | **136/136** | **58/58** |
+| AddressSanitizer + UBSan (`--sanitize`) | **136/136**, nessun rapporto | **58/58**, nessun rapporto |
+| ThreadSanitizer (`--tsan`) | superato (`mem_pools_tsan`) | superato |
+| Relay AI (Python, `unittest`) | 18/18 | — |
+| Riferimenti | `tools/cas_reference.py --check` (857 esercizi): uguale | — |
+| Fuzzing | @@FUZZ@@ | — |
+| Una modalità spenta per volta (`tests/test_modes_off.sh`) | @@OFF@@ | — |
+| Ricorsioni (`tools/recursion_check.py`) | 140 cicli in 219 sorgenti, nessuno senza limite | — |
+| Compatibilità | record scritti dalla v1.36.0 e letti dalla v1.35.0, e al contrario: uguali | come la Plus |
+| Simulatore (`tools/sim_compare.py`) | **623 schermate**: 599 identiche alla v1.35.0, **6 nuove** (634–639), 18 rifatte | 604 a confronto con la v1.35.0: 9 diverse, tutte volute |
 
 ## v1.35.0 — branch `claude/hopeful-noether-rvgjho`
 

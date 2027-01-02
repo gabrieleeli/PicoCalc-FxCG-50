@@ -25,7 +25,7 @@ Quattro livelli diversi, da non confondere:
 | Riferimenti esterni | SymPy, mpmath, SciPy, statsmodels, gcc, g++, .NET e Mono, javac 21, CPython, più riferimenti scritti a parte in Python |
 | Memoria e comportamenti indefiniti | ASan e UBSan bloccanti (`--sanitize`) |
 | Corse tra i due core | ThreadSanitizer sull'allocatore (`--tsan`) |
-| Dati malevoli | libFuzzer con ASan e UBSan, 36 programmi in `tools/fuzz` |
+| Dati malevoli | libFuzzer con ASan e UBSan, 38 programmi in `tools/fuzz` |
 | Memoria esaurita | `oom_test`, `oom_keys_test`: si fa fallire ogni allocazione, una per volta |
 | Pila | `-fstack-usage` a ogni build; `tools/recursion_check.py` (nessuna ricorsione senza limite); `tools/cas_probe/stack_probe.sh` (pila del CAS su ARM) |
 | microSD | scheda SD simulata a livello di protocollo; immagini vere con `fsck` e mtools |

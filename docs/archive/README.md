@@ -6,6 +6,7 @@ Conservati come riferimento: descrivono fasi precedenti e **possono non corrispo
 |---|---|
 | [CONTINUE_v1.35.0.md](CONTINUE_v1.35.0.md) | il punto di ripresa com'era alla v1.35.0: storia dei branch, decisioni e riferimenti al codice versione per versione |
 | [ROADMAP_v1.35.0.md](ROADMAP_v1.35.0.md) | la roadmap com'era alla v1.35.0, versione per versione |
+| [TESTING_v1.35.0.md](TESTING_v1.35.0.md) | le suite di prova com'erano alla v1.35.0, caso per caso |
 | [AUTO_SYMBOL_INPUT.md](AUTO_SYMBOL_INPUT.md) | input automatico di simboli (v1.5.1) |
 | [CG50_PARITY_ROADMAP.md](CG50_PARITY_ROADMAP.md) | obiettivi di parità delle versioni 1.x |
 | [DISPLAY_DRIVER.md](DISPLAY_DRIVER.md) | driver display PIO-SPI (sostituito da SPI1 hardware) |

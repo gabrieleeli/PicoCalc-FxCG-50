@@ -26,7 +26,8 @@ Branch `claude/stoic-meitner-cqdamx`, base `main` = `4602f73` (v1.35.0, PR #21).
 
 ## 2. Che cosa si è trovato
 
-48 errori: 23 di gravità alta, 16 media, 9 bassa. I più gravi non si vedevano sul PC:
+48 voci: 23 di gravità alta, 16 media, 9 bassa; due (R-13 e R-36) sono sospetti corretti per prudenza, mai
+riprodotti. I più gravi non si vedevano sul PC:
 
 - **Pila** (R-45, R-46). Il PC ha 8 MB di pila, la PicoCalc 32 KB. Un livello di parentesi ne chiedeva 1,1 KB e
   il limite dichiarato era di 32 livelli; un programma con una somma di 13 termini arrivava a 32 KB. Si sono
@@ -62,11 +63,35 @@ Elenco con le fonti in [REVISIONE](REVISIONE_v1.36.0.md#risultati-attesi-cambiat
 
 ## 5. Verifica
 
-@@GATE@@
+Con i sorgenti della consegna; fra parentesi i numeri di partenza della v1.35.0.
+
+| Prova | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest | 136/136 (133) | 58/58 (56) |
+| AddressSanitizer + UBSan | 136/136, nessun rapporto | 58/58, nessun rapporto |
+| ThreadSanitizer | `mem_pools_tsan` superato | superato |
+| Esercizi del CAS con SymPy e mpmath | 857 (653) | — |
+| Relay | 18/18 (15) | — |
+| Fuzzing | @@FUZZ@@ | — |
+| Build con una modalità spenta per volta | @@OFF@@ | — |
+| Simulatore | 623 schermate (617): 6 nuove e 18 rifatte, guardate una per una | 604 a confronto con la v1.35.0: 9 diverse, tutte volute |
+| Ricorsioni (`tools/recursion_check.py`) | 219 sorgenti, 140 cicli, 0 senza limite | stessi sorgenti comuni |
+| Pila su ARM con qemu | principale 19 KB su 32; CAS al più 4,2 KB oltre il controllo, riserva 8 KB; compilatore di Program 576 KB su 768; programma 38,5 KB su 48 | principale, come la Plus |
+| Firmware | nessun avviso | nessun avviso |
+
+`cas_reference_py` è saltato da CTest quando manca SymPy: lo si è eseguito a parte, il file è quello che lo script
+rigenera. Qemu esegue il codice ARM a 32 bit, ma non è la scheda: tempi e memorie vere restano da misurare.
 
 ## 6. Firmware e memoria
 
-@@FW@@
+| Voce | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| Immagine | **10 731 900 B**, 68 % della partizione (v1.35.0: 10 637 644) | **1 991 932 B**, 94 % (v1.35.0: 1 965 784) |
+| Margine sul limite | 3 409 130 B su 14 141 030 | 72 452 B su 2 064 384 |
+| RAM statica | `__end__` = `0x200510BC`, +152 B | `0x2004A8EC`, +32 B |
+
+Sul Pico 2 W crescono soprattutto l'analizzatore delle espressioni (circa 17 KB: tante funzioni piccole al posto di
+una, perché la pila non si riempia) e le correzioni dei calcoli.
 
 ## 7. Errori introdotti e trovati durante la revisione
 
