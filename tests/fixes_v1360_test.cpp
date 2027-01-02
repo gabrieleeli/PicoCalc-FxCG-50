@@ -597,7 +597,7 @@ void typedPowers() {
     CHECK(t.same("ln3[2]", std::log(9.0)) && t.same("cos2[2]", std::cos(4.0)) && t.same("sinx[2]", std::sin(4.0)) && t.same("2ln3[2]+1", 2 * std::log(9.0) + 1));
     CHECK(t.same("sin(x)[2]", std::sin(2.0) * std::sin(2.0)) && t.same("3sin(x)[2]", 3 * std::sin(2.0) * std::sin(2.0)));
     CHECK(t.same("2E3[2]", 4e6) && t.same("2E-3[2]", 4e-6) && t.same("3![2]", 36) && t.same("3[2]!", 362880));
-    CHECK(t.same("x[2]3", 12) && t.same("x[2]3x", 24) && t.same("x[2]sin(x)", 4 * std::sin(2.0)));
+    CHECK(t.same("x[2]3", 12) && t.same("x[2]3x", 24) && t.same("x[1.5x]", 8) && t.same("x[xx]A", 112) && t.same("x[2]sin(x)", 4 * std::sin(2.0)));
     CHECK(t.same("sin1/2]x", std::sin(1.0)) && t.same("ln1/2]", std::log(0.5)) && t.same("6/2]!", 6));
     CHECK(std::abs(t.value("sin2(3)") - 3 * std::sin(2.0)) < 1e-12 && std::abs(t.value("sinx(x+1)") - 3 * std::sin(2.0)) < 1e-12);
     CHECK(std::abs(t.value("sin2(x)^(2)") - std::sin(8.0)) < 1e-12 && std::abs(t.value("sin2((1)/(2))x") - std::sin(2.0)) < 1e-12);      // parentesi dell'editor

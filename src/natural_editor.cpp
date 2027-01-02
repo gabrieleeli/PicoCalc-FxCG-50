@@ -530,12 +530,32 @@ std::string part(const NaturalNode& n) {
     const std::string t = linearOf(n);
     return simpleText(t) ? t : "(" + t + ")";
 }
+// Un solo numero o un solo nome: base ed esponente di una potenza senza parentesi. "1.5x" e "xA" sono prodotti:
+// x^(1.5x) in riga non e' x^1.5x (R-51).
+bool singleText(const std::string& t) {
+    if (!simpleText(t)) return false;
+    std::size_t k = 0;
+    while (k < t.size() && (std::isdigit(static_cast<unsigned char>(t[k])) || t[k] == '.')) ++k;
+    if (k > 0) {
+        if (k + 1 < t.size() && (t[k] == 'E' || t[k] == 'e')) { ++k; while (k < t.size() && std::isdigit(static_cast<unsigned char>(t[k]))) ++k; }
+        return k == t.size();
+    }
+    if (t.size() == utf8Len(static_cast<unsigned char>(t[0]))) return true;
+    const std::string rest = t.compare(0, 3, "Mat") == 0 || t.compare(0, 3, "Vct") == 0 ? t.substr(3) : std::string();
+    if (rest.size() == 1 || lowerCopy(rest) == "ans") return true;
+    if (t.compare(0, 4, "List") == 0 && t.size() > 4 && std::all_of(t.begin() + 4, t.end(), [](char ch) { return ch >= '0' && ch <= '9'; })) return true;
+    return isReservedWord(lowerCopy(t)) && !variableBesideFunction(t) && !isFunctionWord(t);
+}
+std::string exponentText(const NaturalNode& n) {
+    const std::string t = linearOf(n);
+    return singleText(t) ? t : "(" + t + ")";
+}
 // La base di una potenza: 30°^2 e 3!^2 si leggono come (30°)^2 e (3!)^2.
 std::string powerBase(const NaturalNode& n) {
     const std::string t = linearOf(n);
     std::size_t k = 0;
     while (k < t.size() && !ast::detail::postfixText(t, k)) k += utf8Len(static_cast<unsigned char>(t[k]));
-    bool signs = k > 0 && simpleText(t.substr(0, std::min(k, t.size())));
+    bool signs = k > 0 && singleText(t.substr(0, std::min(k, t.size())));
     while (signs && k < t.size()) { signs = ast::detail::postfixText(t, k); k += t[k] == '#' ? 2 : utf8Len(static_cast<unsigned char>(t[k])); }
     return signs ? t : "(" + t + ")";
 }
@@ -552,7 +572,7 @@ std::string linearOf(const NaturalNode& n) {
             if (!implied && n.children[i]->kind == Kind::Power && i + 1 < n.children.size() && n.children[i + 1]) {
                 const std::string exponent = linearOf(*n.children[i]->children.at(1)), next = linearOf(*n.children[i + 1]);
                 const unsigned char c = next.empty() ? 0 : static_cast<unsigned char>(next[0]), last = exponent.empty() ? 0 : static_cast<unsigned char>(exponent.back());
-                if (simpleText(exponent) && (std::isdigit(c) || c == '.' || c == '_' || c == 'e' || c == 'E' || (std::isalpha(last) && std::isalpha(c))))
+                if (singleText(exponent) && (std::isdigit(c) || c == '.' || c == '_' || c == 'e' || c == 'E' || (std::isalpha(last) && std::isalpha(c))))
                     t = powerBase(*n.children[i]->children.at(0)) + "^(" + exponent + ")";
             }
             if (ast::detail::operandOfFunction(n, i) && (implied || t[0] == '(')) out += '+';      // ln3^2, ma ln+(1/2)^2 (R-51)
@@ -561,7 +581,7 @@ std::string linearOf(const NaturalNode& n) {
         return out;
     case Kind::Token: return n.text;
     case Kind::Fraction: return part(*n.children.at(0)) + "/" + part(*n.children.at(1));
-    case Kind::Power: return powerBase(*n.children.at(0)) + "^" + part(*n.children.at(1));
+    case Kind::Power: return powerBase(*n.children.at(0)) + "^" + exponentText(*n.children.at(1));
     case Kind::Radical: return (n.text.empty() || n.text == "2" ? "sqrt(" : "root(" + n.text + ",") + child(0) + ")";
     case Kind::Group: return "(" + child(0) + ")";
     case Kind::Matrix: {
