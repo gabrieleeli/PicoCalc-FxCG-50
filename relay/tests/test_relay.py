@@ -1,8 +1,11 @@
 """Relay tests. No real API keys are used and nothing is billed: provider
 adapters run through the official SDKs against local fake API servers."""
 import hashlib
+import io
 import json
+import logging
 import os
+import socket
 import ssl
 import subprocess
 import tempfile
@@ -21,7 +24,7 @@ from picocalc_relay.providers import Reply
 from picocalc_relay.providers.anthropic_provider import AnthropicProvider
 from picocalc_relay.providers.openai_provider import OpenAIProvider
 from picocalc_relay.ratelimit import RateLimiter
-from picocalc_relay.server import Relay, sanitize_reply, serve
+from picocalc_relay.server import Relay, configure_logging, sanitize_reply, serve
 
 TOKEN = "test-device-token-0123456789"
 HASH = hashlib.sha256(TOKEN.encode()).hexdigest()
@@ -187,6 +190,21 @@ class HttpServerTest(unittest.TestCase):
         # A client that does not trust the relay certificate must refuse to connect.
         with self.assertRaises(urllib.error.URLError):
             self._post(url, body(), ctx=ssl.create_default_context(cafile=None, capath=tmp + "/none"))
+        # v1.36.0: a client that connects and never speaks must not stop the others.
+        with socket.create_connection(("127.0.0.1", httpd.server_address[1])):
+            self.assertEqual(self._post(url, body(), ctx=trusted)[:2], (200, "ok-tls"))
+
+    def test_slow_client_is_dropped(self):
+        httpd = serve(config(), "127.0.0.1", 0, None, None, providers={"claude": FakeProvider()}, client_timeout=0.5)
+        self._run(httpd)
+        with socket.create_connection(("127.0.0.1", httpd.server_address[1])) as s:
+            s.sendall(b"POST /v1/chat HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\nshort")
+            s.settimeout(5)
+            self.assertIn(b"408", s.recv(200))
+
+    def test_malformed_history(self):
+        relay = Relay(config(max_messages=1), {"claude": FakeProvider()})
+        self.assertEqual(relay.handle("Bearer " + TOKEN, body(messages=[1, 2, 3]))[0], 400)
 
 
 class FakeApi(BaseHTTPRequestHandler):
@@ -251,6 +269,21 @@ class ProviderAdapterTest(unittest.TestCase):
         self.assertNotIn("Limita", sent["system"])          # no length hint when not requested
         self.assertEqual(sent["messages"], [{"role": "user", "content": "2+2?"}])
         self.assertNotIn("thinking", sent)            # thinking is always on for Opus 5.5: not sent
+
+    def test_verbose_never_logs_contents_or_keys(self):
+        # The SDKs log whole requests at DEBUG: --verbose must not turn that on.
+        root = logging.getLogger()
+        before, level = root.handlers[:], root.level
+        stream = io.StringIO()
+        root.handlers = [logging.StreamHandler(stream)]
+        self.addCleanup(lambda: (setattr(root, "handlers", before), root.setLevel(level)))
+        configure_logging(verbose=True)
+        FakeApi.responses = [(200, self.message([{"type": "text", "text": "SECRET-ANSWER"}]))]
+        relay = Relay(config(), {"claude": self.anthropic_provider()})
+        self.assertEqual(relay.handle("Bearer " + TOKEN, body(messages=[{"role": "user", "content": "SECRET-QUESTION"}]))[0], 200)
+        for secret in ("SECRET-QUESTION", "SECRET-ANSWER", "sk-test", TOKEN):
+            self.assertNotIn(secret, stream.getvalue())
+        self.assertIn("status=200", stream.getvalue())
 
     def test_anthropic_refusal_truncation_and_errors(self):
         FakeApi.responses = [(200, self.message([], stop="refusal", stop_details={"type": "refusal", "category": "cyber", "explanation": None}))]

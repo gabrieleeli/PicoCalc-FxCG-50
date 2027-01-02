@@ -11,6 +11,29 @@ namespace fx::cas {
 namespace {
 constexpr double Inf = std::numeric_limits<double>::infinity();
 int infinity(const E& e) { return isConst(e, "inf") ? 1 : isMinusInf(e) ? -1 : 0; }
+// v1.36.0 (R-39): Giac risponde anche «∞!» o «1/∞!». Il fattoriale di ∞ e' ∞, un numero diviso ∞ e' 0; il
+// resto rimane com'e' e il chiamante lo rifiuta.
+E foldInfinity(const E& e, const Env& env) {
+    if (e->args.empty() || infinity(e)) return e;
+    std::vector<E> a;
+    for (const E& c : e->args) a.push_back(foldInfinity(c, env));
+    if (e->op == Op::Fn && (e->text == "factorial" || e->text == "!") && infinity(a[0]) > 0) return a[0];
+    if (e->op == Op::Pow && infinity(a[0]) > 0) if (const auto p = constantValue(a[1], env)) return *p > 0 ? a[0] : *p < 0 ? num(0) : num(1);
+    if (e->op == Op::Mul) {
+        int sign_ = 1, far = 0;
+        bool nil = false, known = true;
+        for (const E& c : a) {
+            if (const int i = infinity(c)) { sign_ *= i; ++far; continue; }
+            const auto v = constantValue(c, env);
+            if (!v) { known = false; break; }
+            if (*v == 0) nil = true;
+            if (*v < 0) sign_ = -sign_;
+        }
+        if (known && far && !nil) return sign_ > 0 ? constant("inf") : neg(constant("inf"));
+        if (known && !far && nil) return num(0);
+    }
+    return std::make_shared<Expr>(e->op, e->text, std::move(a));
+}
 // Le funzioni circolari in un'altra unita': sin(u) in gradi = sin(πu/180) in radianti,
 // atan(u) in gradi = atan(u)·180/π. back: dai radianti ai gradi.
 E angles(const E& e, AngleUnit unit, bool back) {
@@ -264,8 +287,12 @@ Machine::LimitState Machine::oneSided(const E& f, const std::string& x, const E&
     const port::Settings saved = settings;
     if (!radians) settings.angle = port::Settings::Angle::Radian;
     std::string raw;
-    const E answer = side ? ask(G::LimitSide, {g, var(x), point, num(side)}, &raw) : ask(G::Limit, {g, var(x), point}, &raw);
+    E answer = side ? ask(G::LimitSide, {g, var(x), point, num(side)}, &raw) : ask(G::Limit, {g, var(x), point}, &raw);
     settings = saved;
+    if (answer && !infinity(answer) && contains(answer, Op::Const, "inf")) {
+        answer = foldInfinity(answer, env);
+        if (!infinity(answer) && contains(answer, Op::Const, "inf")) return LimitState::Unknown;
+    }
     if (!radians && answer) for (const char* n : {"sin", "cos", "tan", "asin", "acos", "atan"}) if (contains(answer, Op::Fn, n)) return LimitState::Unknown;
     if (raw.find("bounded_function") != std::string::npos) {
         // Oscilla davvero? I valori non si avvicinano a niente.
@@ -339,6 +366,7 @@ E Machine::limit(const E& f, const std::string& x, const E& at, int side) {
 
 // ---------------------------------------------------------------- integrali definiti
 E Machine::definite(const E& f, const std::string& x, const E& a, const E& b) {
+    guardStack();
     std::vector<std::string> names;
     collectVars(f, names);
     collectVars(a, names);
@@ -389,7 +417,24 @@ E Machine::definite(const E& f, const std::string& x, const E& a, const E& b) {
         cuts.push_back({v, at});
     };
     const std::size_t noteCount = notes.size();
-    for (const Need& n : list) {
+    // v1.36.0 (R-40): anche dove un valore assoluto, un segno o un tratto cambia. Li' la primitiva puo'
+    // saltare e la quadratura non converge: senza dividere, ∫|sin x| da 0 a 2π dava 0.
+    std::size_t kinks = 0;
+    const std::size_t improper = list.size();
+    const std::function<void(const E&)> bends = [&](const E& e) {
+        if (isFn(e, "abs") || isFn(e, "sign")) list.push_back({Need::Kind::NonZero, e->args[0]});
+        if (isFn(e, "floor") || isFn(e, "ceil")) list.push_back({Need::Kind::NonZero, fn("sin", {mul({env.angle == AngleUnit::Radian ? constant("pi") : num(env.angle == AngleUnit::Degree ? 180 : 200), e->args[0]})})});   // zero negli interi
+       
+        if (isFn(e, "piecewise")) for (std::size_t i = 0; i + 1 < e->args.size(); i += 2) {
+            const std::function<void(const E&)> relations = [&](const E& c) { if (c->op == Op::Rel) list.push_back({Need::Kind::NonZero, sub(c->args[0], c->args[1])}); else for (const E& r : c->args) relations(r); };
+            relations(e->args[i]);
+        }
+        for (const E& c : e->args) bends(c);
+    };
+    bends(f);
+    for (std::size_t which = 0; which < list.size(); ++which) {
+        const Need& n = list[which];
+        if (which == improper) kinks = cuts.size();
         if (!containsVar(n.u, x)) continue;
         Roots r;
         try { r = solve(n.u, num(0), x); } catch (const Refusal&) { r.numeric = true; }
@@ -407,6 +452,7 @@ E Machine::definite(const E& f, const std::string& x, const E& a, const E& b) {
         if (!std::isinf(lo) && !std::isinf(hi))
             for (double q : findRoots(n.u, x, lo, hi, env, 300)) cut(dec(q), q);
     }
+    const bool any = list.size() > improper ? kinks > 0 : !cuts.empty();   // punti dove f non esiste, non solo spigoli
     notes.resize(noteCount);
     std::sort(cuts.begin(), cuts.end(), [](const Point& p, const Point& q) { return p.at < q.at; });
     std::vector<Point> limits{{a, lo}};
@@ -451,11 +497,12 @@ E Machine::definite(const E& f, const std::string& x, const E& a, const E& b) {
         if (!exact) break;
         const E piece = simplest(sub(ends[1], ends[0]));
         const auto v = constantValue(piece, env);
-        if (!v || (q.converged && !close(*v, q.value, 1e-6))) { exact = false; continue; }
+        // senza convergenza il confronto e' piu' largo, ma c'e' sempre
+        if (!v || !(q.converged ? close(*v, q.value, 1e-6) : std::abs(*v - q.value) <= 1e-2 * (1 + std::abs(*v)) + 4 * q.error)) { exact = false; continue; }
         pieces.push_back(piece);
     }
     if (exact) {
-        if (cuts.size() && !converged) note("integrale improprio");
+        if (any && !converged) note("integrale improprio");
         return simplest(add(pieces));
     }
     // ---- il valore di Giac, se la quadratura lo conferma (∫ e^-x² tra infiniti = √π)
@@ -602,6 +649,14 @@ E Machine::sum(const E& f, const std::string& k, const E& a, const E& b, bool pr
         if (names.empty() && others.empty()) return compact;
     }
     if (good < (names.empty() && others.empty() ? 1 : 3)) throw Refusal{"Risultato non verificato"};
+    // v1.36.0 (R-37): Σq^k = (q^(n+1)-1)/(q-1) solo con q≠1
+    std::vector<Need> all;
+    needs(compact, all);
+    for (const Need& u : all) {
+        std::vector<std::string> in;
+        collectVars(u.u, in);
+        if (u.kind == Need::Kind::NonZero && in.size() == 1 && std::find(others.begin(), others.end(), in[0]) != others.end()) for (const auto& s : parameterRange({u}, in[0], "con ")) note(s);
+    }
     return compact;
 }
 

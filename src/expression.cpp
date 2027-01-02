@@ -6,6 +6,7 @@
 // parentheses take an implicit-product argument (sin 2x = sin(2x)).
 #include "expression.hpp"
 #include "calc_library.hpp"
+#include "dist_math.hpp"
 #if FXAI_MODE_FINANCIAL
 #include "financial.hpp"
 #endif
@@ -44,9 +45,18 @@ namespace fx {
 namespace {
 constexpr double kPi = 3.14159265358979323846;
 std::size_t gEvalStackBudget = FXAI_EVAL_STACK_BUDGET;
+BreakAsk gBreakAsk = nullptr;
+void* gBreakOwner = nullptr;
+unsigned gBreakCount = 0;
 
 // ---------------------------------------------------------------- names
 struct FnInfo { const char* name; std::uint8_t minArgs, maxArgs; bool lazy; };
+// v1.36.0 (Plus): BinomialCD, PoissonCD, GeoCD e HypergeoCD anche con Lower davanti (guida 3.60, 8-44, 8-45).
+#if FXAI_SERVICE_STATFULL
+constexpr std::uint8_t LowerBound=1;
+#else
+constexpr std::uint8_t LowerBound=0;
+#endif
 constexpr FnInfo kFunctions[] = {
     {"sin",1,1,false},{"cos",1,1,false},{"tan",1,1,false},{"asin",1,1,false},{"acos",1,1,false},
     {"atan",1,1,false},{"sinh",1,1,false},{"cosh",1,1,false},{"tanh",1,1,false},{"asinh",1,1,false},
@@ -70,10 +80,14 @@ constexpr FnInfo kFunctions[] = {
     {"prob_t",1,1,false},{"num_rnd",1,1,false},{"fromrad",1,1,false},{"fromgrad",1,1,false},
     {"norm_pd",1,3,false},{"norm_cd",2,4,false},{"invnorm_cd",1,4,false},{"t_pd",2,2,false},{"t_cd",3,3,false},{"invt_cd",2,2,false},
     {"chi_pd",2,2,false},{"chi_cd",3,3,false},{"invchi_cd",2,2,false},{"f_pd",3,3,false},{"f_cd",4,4,false},{"invf_cd",3,3,false},
-    {"binomial_pd",2,3,false},{"binomial_cd",2,3,false},{"invbinomial_cd",3,3,false},{"poisson_pd",2,2,false},
-    {"poisson_cd",2,2,false},{"invpoisson_cd",2,2,false},{"geo_pd",2,2,false},{"geo_cd",2,2,false},{"invgeo_cd",2,2,false},
-    {"hypergeo_pd",4,4,false},{"hypergeo_cd",4,4,false},{"invhypergeo_cd",4,4,false},
+    {"binomial_pd",2,3,false},{"binomial_cd",2,3+LowerBound,false},{"invbinomial_cd",3,3,false},{"poisson_pd",2,2,false},
+    {"poisson_cd",2,2+LowerBound,false},{"invpoisson_cd",2,2,false},{"geo_pd",2,2,false},{"geo_cd",2,2+LowerBound,false},{"invgeo_cd",2,2,false},
+    {"hypergeo_pd",4,4,false},{"hypergeo_cd",4,4+LowerBound,false},{"invhypergeo_cd",4,4,false},
     {"x_hat",1,1,false},{"y_hat",1,1,false},{"s_dev",1,2,false},{"stat_var",1,2,false},
+#if FXAI_BOARD_PICO_PLUS_2W
+    {"s_dev_p",1,2,false},{"stat_var_p",1,2,false},          // v1.36.0: StdDev_σ, Variance_σ² (6-31)
+#endif
+   
 #if FXAI_MODE_FINANCIAL
     // v1.28.0 (Plus): P/Y e C/Y facoltativi (= 12, manuale 8-49); Bond_PRC e Bond_YLD (8-50).
     {"smpl_si",3,3,false},{"smpl_sfv",3,3,false},{"cmpd_pv",4,6,false},{"cmpd_fv",4,6,false},{"cmpd_pmt",4,6,false},
@@ -112,6 +126,9 @@ bool isCollectionFunction(const std::string& f,std::size_t argCount){
         "solve_n","f_min","f_max","pol","rec","ran_list","ran_samp","s_dev","stat_var","cash_npv","cash_irr","cash_pbp",
         "cash_nfv","invnorm_cd","x_hat"};
     for(const char* n:names)if(f==n)return true;
+#if FXAI_BOARD_PICO_PLUS_2W
+    if(f=="s_dev_p"||f=="stat_var_p")return true;
+#endif
 #if FXAI_MODE_FINANCIAL
     if(f=="bond_prc")return true;                       // v1.28.0: {PRC, INT, CST} in List Ans (8-50)
 #endif
@@ -350,6 +367,7 @@ public:
     }
 private:
     const std::string& s_; std::size_t p_{};
+    std::size_t word_{};                                // dove comincia la parola che identifier() sta leggendo
     unsigned base_{10};
     bool integer_{false};
     bool cells_{false};
@@ -369,10 +387,17 @@ private:
                 std::string low=raw.substr(k);
                 for(char& c:low)c=static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
                 if(symbolic_->find(raw.substr(k)))break;
-                if(symbolic_->find(low)){raw.replace(k,low.size(),low);break;}
+                if(symbolic_->find(low)&&!variableBesideFunction(raw.substr(k))){raw.replace(k,low.size(),low);break;}
             }
         // Un nome «attached» vale solo alla fine della parola, con «(» subito dopo.
-        const auto known=[&](const std::string& piece,std::size_t end){const SymbolicNames::Name* n=symbolic_->find(piece);return n&&(!n->attached||(opened&&end==raw.size()));};
+        // Lo stesso per log2 e log10: log25 e' log 25 (R-49).
+        const auto known=[&](const std::string& piece,std::size_t end){
+            const SymbolicNames::Name* n=symbolic_->find(piece);
+            if(!n)return false;
+            std::size_t letters=piece.size();
+            while(letters&&std::isdigit(static_cast<unsigned char>(piece[letters-1])))--letters;
+            return (!n->attached&&(letters==piece.size()||!symbolic_->find(piece.substr(0,letters))))||(opened&&end==raw.size());
+        };
         const auto word=[&](std::size_t k,std::size_t len,const std::string& text){
             if(text=="and")out.push_back({TT::Op,{},'&',at(b+k),at(len)});
             else if(text=="or")out.push_back({TT::Op,{},'|',at(b+k),at(len)});
@@ -388,9 +413,7 @@ private:
             }
             if(best){loose=0;word(k,best,raw.substr(k,best));k+=best;continue;}
             if(std::isdigit(static_cast<unsigned char>(raw[k]))){
-                std::size_t e=k;while(e<raw.size()&&std::isdigit(static_cast<unsigned char>(raw[e])))++e;
-                loose=0;
-                out.push_back({TT::Num,raw.substr(k,e-k),0,at(b+k),at(e-k)});k=e;continue;
+                p_=b+k;return;                                     // ln2.5, x1E3: il lexer riprende dal numero (R-49)
             }
             if(raw[k]=='_')throw SyntaxError("Syntax ERROR: _ fuori da un nome",static_cast<int>(b+k),1);
             // v1.34.0: C_1 e' un nome solo; y' e y'' (derivate, per dsolve) anche
@@ -472,8 +495,9 @@ private:
             std::size_t best=0;
             for(std::size_t len=raw.size()-k;len>=2;--len){
                 const std::string piece=lower(raw.substr(k,len));
-                if(!internalName(piece)&&(isFunctionName(piece)||isConstantName(piece)||operatorWord(piece))){best=len;break;}
+                if(!internalName(piece)&&(nameAt(raw.substr(k,len),base+k+len)||operatorWord(piece))){best=len;break;}
             }
+            if(best<=3&&gluedWord(raw,base,k,out))return;
             if(best){
                 const std::string word=lower(raw.substr(k,best));
                 if(const char op=operatorWord(word))out.push_back({TT::Op,{},op,at(base+k),at(best)});
@@ -486,7 +510,8 @@ private:
                 p_=base+raw.size();
             }
             if(raw[k]=='_')throw SyntaxError("Syntax ERROR: _ fuori da un nome",static_cast<int>(base+k),1);
-            splitIdentifier(raw.substr(k,1),base+k,out);++k;
+            if(std::isdigit(static_cast<unsigned char>(raw[k]))){p_=base+k;return;}        // R-49
+            out.push_back({TT::Ident,raw.substr(k,1),0,at(base+k),1});++k;
         }
     }
 #else
@@ -672,6 +697,7 @@ private:
         const std::size_t b=p_;
         while(p_<s_.size()&&(std::isalnum(static_cast<unsigned char>(s_[p_]))||s_[p_]=='_'))++p_;
         const std::string raw=s_.substr(b,p_-b);
+        word_=b;
         // v1.15.0 (F8): nome legato dal chiamante (variabile di un programma): una parola sola.
         if(bound_)for(const std::string& n:*bound_)if(n==raw){out.push_back({TT::Ident,"var_"+lower(raw),0,at(b),at(raw.size())});return;}
         // fx-CG50 "Int÷" (integer quotient) is written as Int followed by the division sign.
@@ -700,6 +726,18 @@ private:
                 std::size_t k=n;
                 while(k<raw.size()&&std::isdigit(static_cast<unsigned char>(raw[k])))++k;
                 if(k>n)out.push_back({TT::Num,raw.substr(n,k-n),0,at(b+n),at(k-n)});
+#if FXAI_MODE_SPREADSHEET
+                // Nel foglio la lettera (o Ans) e' il nome, e dopo puo' esserci una cella: MatAB1 = Mat A x B1 (R-49).
+                if(cells_){
+                    if(k==n&&k<raw.size()){
+                        const std::size_t len=lower(raw.substr(k,3))=="ans"?3:1;
+                        out.push_back({TT::Ident,len==3?std::string("ans"):raw.substr(k,1),0,at(b+k),at(len)});
+                        k+=len;
+                    }
+                    if(k<raw.size())splitWithCells(raw.substr(k),b+k,out);
+                    return;
+                }
+#endif
                 if(k<raw.size())splitIdentifier(raw.substr(k),b+k,out);
                 return;
             }
@@ -709,28 +747,50 @@ private:
 #endif
         splitIdentifier(raw,b,out);
     }
+    // v1.36.0 (R-49): "log25" e' log 25 e "ln20" e' ln 20: un nome che e' una funzione seguita da cifre
+    // (log2, log10, atan2, root3; le costanti ln2, ln10, sqrt2) vale solo se e' una funzione con "(" subito dopo.
+    bool nameAt(const std::string& written,std::size_t end)const{
+        if(variableBesideFunction(written))return false;
+        const std::string name=lower(written);
+        const bool function=isFunctionName(name);
+        if(!function&&!isConstantName(name))return false;
+        std::size_t n=name.size();
+        while(n&&std::isdigit(static_cast<unsigned char>(name[n-1])))--n;
+        if(n==name.size()||!findFunction(name.substr(0,n)))return true;
+        while(end<s_.size()&&std::isspace(static_cast<unsigned char>(s_[end])))++end;
+        return function&&end<s_.size()&&s_[end]=='(';
+    }
+    // Dopo una lettera (l'editor toglie gli spazi): "AInt÷2" e' A Int÷ 2 e "AMatB" e' A Mat B (R-50).
+    bool gluedWord(const std::string& raw,std::size_t base,std::size_t k,std::vector<Tok>& out){
+        const std::size_t end=base+raw.size();
+        if(k+3==raw.size()&&lower(raw.substr(k))=="int"&&s_.compare(end,2,"\xC3\xB7")==0){out.push_back({TT::Op,{},'q',at(base+k),5});p_=end+2;return true;}
+        for(const char* word:{"Mat","Vct","List"}){
+            const std::size_t n=k+std::strlen(word);
+            if(base+k>word_&&raw.compare(k,n-k,word)==0){p_=base+k;return true;}       // all'inizio lo legge gia' identifier()
+        }
+        return false;
+    }
     // Resolves an identifier, splitting e.g. "sinx" -> sin x, "2pix" -> pi x, "ab" -> a b.
-    static void splitIdentifier(const std::string& raw,std::size_t base,std::vector<Tok>& out){
+    void splitIdentifier(const std::string& raw,std::size_t base,std::vector<Tok>& out){
         const std::string low=lower(raw);
         if(const char op=operatorWord(low)){out.push_back({TT::Op,{},op,at(base),at(raw.size())});return;}
-        if(raw.size()==1||isFunctionName(low)||isConstantName(low)){out.push_back({TT::Ident,raw.size()==1?raw:low,0,at(base),at(raw.size())});return;}
+        if(raw.size()==1||nameAt(raw,base+raw.size())){out.push_back({TT::Ident,raw.size()==1?raw:low,0,at(base),at(raw.size())});return;}
         std::size_t k=0;
         while(k<raw.size()){
             std::size_t best=0;
             for(std::size_t len=raw.size()-k;len>=2;--len){
                 const std::string piece=lower(raw.substr(k,len));
-                if(isFunctionName(piece)||isConstantName(piece)||operatorWord(piece)){best=len;break;}
+                if(nameAt(raw.substr(k,len),base+k+len)||operatorWord(piece)){best=len;break;}
             }
+            if(best<=3&&gluedWord(raw,base,k,out))return;
             if(best){
                 const std::string word=lower(raw.substr(k,best));
                 if(const char op=operatorWord(word))out.push_back({TT::Op,{},op,at(base+k),at(best)});
                 else out.push_back({TT::Ident,word,0,at(base+k),at(best)});
                 k+=best;continue;
             }
-            if(std::isdigit(static_cast<unsigned char>(raw[k]))){
-                std::size_t e=k;while(e<raw.size()&&std::isdigit(static_cast<unsigned char>(raw[e])))++e;
-                out.push_back({TT::Num,raw.substr(k,e-k),0,at(base+k),at(e-k)});k=e;continue;
-            }
+            // un numero attaccato ("sin12.5", "ln1E3") si legge come ogni altro: il lexer riprende da qui (R-49)
+            if(std::isdigit(static_cast<unsigned char>(raw[k]))){p_=base+k;return;}
             if(!std::isalpha(static_cast<unsigned char>(raw[k])))throw SyntaxError("Syntax ERROR: nome non valido '"+raw+"'",static_cast<int>(base+k),1);
             out.push_back({TT::Ident,raw.substr(k,1),0,at(base+k),1});++k;
         }
@@ -781,6 +841,7 @@ public:
         // t_ always ends with an End token.
         if(t_.size()>MaxExpressionTokens+1)throw MathError("Memory ERROR: espressione troppo lunga",t_[MaxExpressionTokens].pos,t_[MaxExpressionTokens].len);
     }
+    Parser& leftPower(bool on){leftPower_=on;return *this;}
 #if FXAI_MODE_CAS
     Parser(std::vector<Tok> t,const SymbolicNames& symbolic):t_(std::move(t)),symbolic_(&symbolic){
         const std::size_t limit=symbolic.maxTokens;
@@ -803,15 +864,24 @@ private:
     // Every nested level (parentheses, function arguments, signs, exponents)
     // passes through unary() or powerOperand(); bounding it bounds the
     // recursion of the parser and of the evaluator.
+    // v1.36.0 (R-45): 32 livelli devono stare nella pila da 32 KB. Le funzioni che restano aperte mentre
+    // si scende (expr, polar, implicitProduct, unary, power, postfix, group, arguments) tengono solo i
+    // nodi: errori, nomi e nodi nuovi si costruiscono in funzioni a parte (FXAI_NOINLINE).
     struct Nest {
         int& d;
-        Nest(int& depth,const Tok& where):d(depth){
-            if(++d>MaxExpressionNesting){--d;throw MathError("Stack ERROR: troppi livelli annidati",where.pos,where.len);}
-        }
+        Nest(int& depth,const Tok& where):d(depth){if(++d>MaxExpressionNesting){--d;tooDeep(where);}}
         ~Nest(){--d;}
         Nest(const Nest&)=delete;
         Nest& operator=(const Nest&)=delete;
     };
+    [[noreturn]] FXAI_NOINLINE static void tooDeep(const Tok& where){throw MathError("Stack ERROR: troppi livelli annidati",where.pos,where.len);}
+    [[noreturn]] FXAI_NOINLINE void fail(const char* what) const {throw error(what);}
+    [[noreturn]] FXAI_NOINLINE void fail(const char* what,const std::string& name) const {throw error(what+name);}
+    [[noreturn]] FXAI_NOINLINE static void failOn(const char* what,const Tok& k){throw errorAt(what,k);}
+    [[noreturn]] FXAI_NOINLINE static void failAt(const char* before,const Tok& k,const char* after){throw errorAt(before+k.text+after,k);}
+    [[noreturn]] FXAI_NOINLINE void failArguments(const Tok& k) const {
+        throw SyntaxError("Argument ERROR: "+k.text+" numero di argomenti errato",k.pos,static_cast<int>(t_[i_-1].pos+t_[i_-1].len)-k.pos);
+    }
     const Tok& peek() const {return t_[i_];}
     bool isOp(char c) const {return peek().type==TT::Op&&peek().op==c;}
     bool eat(char c){if(isOp(c)){++i_;return true;}return false;}
@@ -839,10 +909,16 @@ private:
         n->flags=flagsOf(*n);
         return span(n,s);
     }
+    FXAI_NOINLINE void join(ast::NodePtr& a,char op,ast::NodePtr& b,std::size_t s) const {a=bin(op,std::move(a),std::move(b),s);}
+    FXAI_NOINLINE void negate(ast::NodePtr& a,std::size_t s) const {
+        auto n=ast::make(ast::Kind::Unary,"-");n->children={std::move(a)};n->flags=flagsOf(*n);a=span(n,s);
+    }
+    FXAI_NOINLINE ast::NodePtr token(const std::string& text,std::size_t s) const {return span(ast::make(ast::Kind::Token,text),s);}
     bool startsAtom() const {
         const Tok& k=peek();
         return k.type==TT::Num||k.type==TT::Ident||k.type==TT::Ref||(k.type==TT::Op&&(k.op=='('||k.op=='['||k.op=='{'));
     }
+    bool leftPower_{false};
 #if FXAI_MODE_CAS
     const SymbolicNames* symbolic_{nullptr};
     bool atFunction() const {
@@ -857,86 +933,128 @@ private:
         const SymbolicNames::Name* name=symbolic_->find(k.text);
         const bool listed=name&&name->maxArgs>0;
         const bool opened=isOp('(');
-        if(!listed&&!(opened&&(symbolic_->engine||symbolic_->isFunction(k.text))))return span(ast::make(ast::Kind::Token,k.text),s);
+        if(!listed&&!(opened&&(symbolic_->engine||symbolic_->isFunction(k.text))))return token(k.text,s);
         auto call=ast::make(ast::Kind::Call,k.text);
-        if(eat('(')){
-            if(!isOp(')')){do{call->children.push_back(expr());}while(eat(','));}
-            if(!eat(')')&&peek().type!=TT::End)throw error("Syntax ERROR: manca ) in "+k.text);
-        }else{
-            if(name->minArgs>1)throw errorAt("Syntax ERROR: "+k.text+" richiede parentesi",k);
+        if(eat('('))arguments(*call,k.text);
+        else{
+            if(name->minArgs>1)failAt("Syntax ERROR: ",k," richiede parentesi");
             call->children.push_back(implicitProduct(true));
         }
         const std::size_t count=call->children.size();
-        if(count==0||(listed&&(count<name->minArgs||count>name->maxArgs)))
-            throw SyntaxError("Argument ERROR: "+k.text+" numero di argomenti errato",k.pos,static_cast<int>(t_[i_-1].pos+t_[i_-1].len)-k.pos);
+        if(count==0||(listed&&(count<name->minArgs||count>name->maxArgs)))failArguments(k);
         call->flags=flagsOf(*call);
         return span(call,s);
     }
 #else
     bool atFunction() const {return peek().type==TT::Ident&&isFunctionName(peek().text);}
 #endif
-    // Lowest priorities (fx-CG50 order): Or/Xor < And < relational operators < + -.
-    ast::NodePtr expr(){
-        const std::size_t s=i_;
-        auto n=logicAnd();
-        for(;;){
-            if(eat('|'))n=bin('|',n,logicAnd(),s);
-            else if(eat('x'))n=bin('x',n,logicAnd(),s);
-            else if(eat('X'))n=bin('X',n,logicAnd(),s);      // Xnor (Base-N)
-            else return n;
-        }
-    }
-    ast::NodePtr logicAnd(){
-        const std::size_t s=i_;
-        auto n=relation();
-        while(eat('&'))n=bin('&',n,relation(),s);
-        return n;
-    }
-    ast::NodePtr relation(){
-        const std::size_t s=i_;
-        auto n=addSub();
-        for(;;){
-            bool matched=false;
-            for(char op:{'=','n','<','>','l','g'})if(eat(op)){n=bin(op,n,addSub(),s);matched=true;break;}
+    // Priorita' degli operatori tra due operandi (ordine della fx-CG50): Or/Xor/Xnor < And < relazioni
+    // < + - < × ÷. 0: non e' uno di questi.
+    int binaryLevel() const {
+        if(peek().type!=TT::Op)return 0;
+        switch(peek().op){
+            case '|':case 'x':case 'X':return 1;                                       // X: Xnor (Base-N)
+            case '&':return 2;
+            case '=':case 'n':case '<':case '>':case 'l':case 'g':return 3;
 #if FXAI_MODE_CAS
-            if(!matched&&symbolic_&&eat('~')){n=bin('~',n,addSub(),s);matched=true;}
+            case '~':return symbolic_?3:0;
 #endif
-            if(!matched)return n;
+            case '+':case '-':return 4;
+            case '*':case '/':case '%':case 'q':case 'r':return 5;
+            default:return 0;
         }
     }
-    ast::NodePtr addSub(){
-        const std::size_t s=i_;
-        auto n=polar();
-        for(;;){if(eat('+'))n=bin('+',n,polar(),s);else if(eat('-'))n=bin('-',n,polar(),s);else return n;}
+    // Un solo ciclo con gli operatori in attesa del secondo operando (le priorita' crescono, quindi al
+    // piu' cinque): una funzione per priorita' costava cinque chiamate a ogni parentesi (R-45).
+    ast::NodePtr expr(){
+        struct Waiting{ast::NodePtr left;std::uint16_t start{};std::uint8_t level{};char op{};};
+        Waiting waiting[5];
+        int top=0;
+        for(;;){
+            std::size_t s=i_;
+            auto n=polar();
+            const int level=binaryLevel();
+            while(top>0&&waiting[top-1].level>=level){
+                Waiting& w=waiting[--top];
+                join(w.left,w.op,n,w.start);
+                n=std::move(w.left);s=w.start;
+            }
+            if(level==0)return n;
+            Waiting& w=waiting[top++];
+            w.left=std::move(n);w.start=static_cast<std::uint16_t>(s);w.level=static_cast<std::uint8_t>(level);w.op=peek().op;
+            ++i_;
+        }
     }
-    // r∠θ (v1.12.0): forma polare di un complesso, sotto × e ÷ e sopra + e −.
+    // r∠θ, n nPr r e n nCr r: prima di × e ÷, dopo il prodotto senza segno (manuale 2-3, punto 8).
+    // Fino alla v1.35.0 ∠ stava sotto × e ÷ (2∠30×3∠45 era un errore) e nPr, nCr solo tra parentesi.
     ast::NodePtr polar(){
         const std::size_t s=i_;
-        auto n=mulDiv();
-        while(eat('A'))n=bin('A',n,mulDiv(),s);
-        return n;
-    }
-    ast::NodePtr mulDiv(){
-        const std::size_t s=i_;
-        auto n=implicitProduct();
+        ast::NodePtr left;
+        std::size_t op=0;                                    // indice del token ∠, nPr o nCr in attesa
         for(;;){
-            if(eat('*'))n=bin('*',n,implicitProduct(),s);
-            else if(eat('/'))n=bin('/',n,implicitProduct(),s);
-            else if(eat('%'))n=bin('%',n,implicitProduct(),s);
-            else if(eat('q'))n=bin('q',n,implicitProduct(),s);
-            else if(eat('r'))n=bin('r',n,implicitProduct(),s);
-            else return n;
+            auto n=implicitProduct();
+            if(left)infix(left,op,n,s);else left=std::move(n);
+            if(!isOp('A')&&!infixCount())return left;
+            op=i_++;
         }
+    }
+    FXAI_NOINLINE void infix(ast::NodePtr& left,std::size_t op,ast::NodePtr& right,std::size_t s) const {
+        if(t_[op].type==TT::Op){join(left,'A',right,s);return;}
+        auto call=ast::make(ast::Kind::Call,t_[op].text);
+        call->children={std::move(left),std::move(right)};
+        call->flags=flagsOf(*call);left=span(call,s);
+    }
+    // Dopo un operando, nPr o nCr tra i due numeri (10nCr4, 10nCr(4)); con una virgola tra le
+    // parentesi e' la funzione di sempre, nCr(10,4).
+    bool infixCount() const {
+        const Tok& k=peek();
+        if(k.type!=TT::Ident||(k.text!="npr"&&k.text!="ncr"))return false;
+        if(t_[i_+1].type!=TT::Op||t_[i_+1].op!='(')return true;
+        int depth=0;
+        for(std::size_t j=i_+1;j<t_.size();++j){
+            if(t_[j].type!=TT::Op)continue;
+            if(t_[j].op=='('||t_[j].op=='['||t_[j].op=='{')++depth;
+            else if(t_[j].op==')'||t_[j].op==']'||t_[j].op=='}'){if(--depth==0)return true;}
+            else if(t_[j].op==','&&depth==1)return false;
+        }
+        return true;
     }
     // Juxtaposition (2x, 2(3), x sin x) has higher priority than * and /.
     // stopAtFunction: the argument of a prefix function ends before the next
     // function name, so "sin x cos x" is sin(x)*cos(x).
+    std::size_t closing(std::size_t open) const {             // la ")" della "(" in open, o la fine
+        int depth=0;
+        for(std::size_t k=open;k<t_.size();++k){
+            if(t_[k].type!=TT::Op)continue;
+            if(t_[k].op=='(')++depth;
+            else if(t_[k].op==')'&&--depth==0)return k;
+        }
+        return t_.size()-1;
+    }
+    bool opAt(std::size_t k,char op) const {return k<t_.size()&&t_[k].type==TT::Op&&t_[k].op==op;}
+    // v1.36.0 (R-51; guida 3.60, 2-3): la moltiplicazione sottintesa davanti a una parentesi viene dopo le
+    // funzioni senza parentesi: sin 2(3) e' sin(2)·3, come A log 2. Le parentesi di una potenza o di una frazione
+    // dell'editor, "(x)^(2)" e "((1)/(2))", non sono scritte dall'utente: sin2x² resta sin(2x²).
+    FXAI_NOINLINE bool atGroup() const {
+        if(!isOp('('))return false;
+        const std::size_t end=closing(i_);
+        if(!opAt(end,')'))return true;                                                     // parentesi non chiusa: e' dell'utente
+        if((opAt(end+1,'^')||opAt(end+1,'/'))&&opAt(end+2,'(')){
+            std::size_t first=i_+1;
+            if(t_[first].type==TT::Ident&&isFunctionName(t_[first].text))++first;          // (sin(x))^(2)
+            return opAt(first,'(')&&closing(first)==end-1;                                  // ((x+1))^(2)
+        }
+        if(!opAt(i_+1,'('))return true;
+        const std::size_t top=closing(i_+1);
+        return !((opAt(top+1,'^')||opAt(top+1,'/'))&&opAt(top+2,'(')&&closing(top+2)==end-1);
+    }
     ast::NodePtr implicitProduct(bool stopAtFunction=false){
         const std::size_t s=i_;
         auto n=unary();
-        while(startsAtom()&&!(stopAtFunction&&atFunction())){
-            if(peek().type==TT::Num&&i_>0&&t_[i_-1].type==TT::Num)throw error("Syntax ERROR: numeri adiacenti");
-            n=bin('*',n,unary(),s);
+        while(startsAtom()&&!(stopAtFunction&&(atFunction()||atGroup()))&&!infixCount()){
+            if(peek().type==TT::Num&&i_>0&&t_[i_-1].type==TT::Num)fail("Syntax ERROR: numeri adiacenti");
+            auto right=unary();
+            join(n,'*',right,s);
         }
         return n;
     }
@@ -944,19 +1062,21 @@ private:
         const Nest nest(depth_,peek());
         const std::size_t s=i_;
         if(eat('+'))return unary();
-        if(eat('-')){auto n=ast::make(ast::Kind::Unary,"-");n->children={unary()};n->flags=flagsOf(*n);return span(n,s);}
+        if(eat('-')){auto n=unary();negate(n,s);return n;}
         return power();
     }
     ast::NodePtr power(){
         const std::size_t s=i_;
         auto base=postfix();
-        if(eat('^')){
-            // Right-associative; the exponent may carry its own sign (2^-2).
-            ast::NodePtr e;
+        while(eat('^')){
+            // Right-associative; the exponent may carry its own sign (2^-2). In Line si legge da sinistra (R-12).
             const std::size_t es=i_;
-            if(eat('-')){e=ast::make(ast::Kind::Unary,"-");e->children={powerOperand()};e->flags=flagsOf(*e);e=span(e,es);}
-            else{(void)eat('+');e=powerOperand();}
-            return bin('^',base,e,s);
+            const bool minus=eat('-');
+            if(!minus)(void)eat('+');
+            auto e=leftPower_?postfix():powerOperand();
+            if(minus)negate(e,es);
+            join(base,'^',e,s);
+            if(!leftPower_)break;
         }
         return base;
     }
@@ -964,7 +1084,11 @@ private:
     ast::NodePtr postfix(){
         const std::size_t s=i_;
         auto n=atom();
-        for(;;){
+        while(suffix(n,s)){}
+        return n;
+    }
+    // Un segno dopo l'operando (!, °, ʳ, ᵍ, [unita']▶[unita'], simbolo ingegneristico). false: non c'e'.
+    FXAI_NOINLINE bool suffix(ast::NodePtr& n,std::size_t s){
             if(eat('!')){auto c=ast::make(ast::Kind::Call,"factorial");c->children={n};c->flags=flagsOf(*c);n=span(c,s);}
             else if(eat('d')){
                 // 2°20′30″: gradi, minuti, secondi (sessagesimale, nessuna conversione d'angolo).
@@ -1000,28 +1124,30 @@ private:
                 ++i_;
                 n=bin('*',n,span(factor,fs),s);
             }
-            else return n;
-        }
+            else return false;
+            return true;
+    }
+    [[noreturn]] FXAI_NOINLINE void failRow(const Tok& first) const {
+        throw DimensionError("Dimension ERROR: le righe della matrice hanno lunghezze diverse",first.pos,static_cast<int>(t_[i_-1].pos+t_[i_-1].len)-first.pos);
     }
     // [[a,b][c,d]]: formato di input delle matrici (e dei vettori) della fx-CG50, un gruppo [ ] per riga.
     ast::NodePtr matrixLiteral(){
         const std::size_t s=i_;
         ++i_;                                    // '[' esterna
-        if(!isOp('['))throw error("Syntax ERROR: una matrice si scrive [[a,b][c,d]]");
+        if(!isOp('['))fail("Syntax ERROR: una matrice si scrive [[a,b][c,d]]");
         auto m=ast::make(ast::Kind::Matrix);
         std::size_t cols=0;
         while(isOp('[')){
-            const Tok rowStart=peek();
+            const Tok& rowStart=peek();
             ++i_;
             std::size_t n=0;
             do{m->children.push_back(expr());++n;}while(eat(','));
-            if(!eat(']')&&peek().type!=TT::End)throw error("Syntax ERROR: manca ] in una riga della matrice");
+            if(!eat(']')&&peek().type!=TT::End)fail("Syntax ERROR: manca ] in una riga della matrice");
             if(cols==0)cols=n;
-            else if(n!=cols)throw DimensionError("Dimension ERROR: le righe della matrice hanno lunghezze diverse",rowStart.pos,
-                                                 static_cast<int>(t_[i_-1].pos+t_[i_-1].len)-rowStart.pos);
+            else if(n!=cols)failRow(rowStart);
         }
         // Come per le parentesi, la quadra di chiusura puo' mancare alla fine dell'input.
-        if(!eat(']')&&peek().type!=TT::End)throw error("Syntax ERROR: manca ] alla fine della matrice");
+        if(!eat(']')&&peek().type!=TT::End)fail("Syntax ERROR: manca ] alla fine della matrice");
         m->text=std::to_string(cols);
         m->flags=ast::FlagCollection;
         return span(m,s);
@@ -1030,10 +1156,10 @@ private:
     ast::NodePtr listLiteral(){
         const std::size_t s=i_;
         ++i_;                                    // '{'
-        if(isOp('}'))throw error("Syntax ERROR: lista vuota");
+        if(isOp('}'))fail("Syntax ERROR: lista vuota");
         auto l=ast::make(ast::Kind::List);
         do{l->children.push_back(expr());}while(eat(','));
-        if(!eat('}')&&peek().type!=TT::End)throw error("Syntax ERROR: manca } alla fine della lista");
+        if(!eat('}')&&peek().type!=TT::End)fail("Syntax ERROR: manca } alla fine della lista");
         l->flags=ast::FlagCollection;
         return span(l,s);
     }
@@ -1102,76 +1228,86 @@ private:
     }
 #endif
     ast::NodePtr atom(){
-        const std::size_t s=i_;
-        const Tok k=peek();
-        if(k.type==TT::Num){++i_;return span(ast::make(ast::Kind::Token,k.text),s);}
-        if(k.type==TT::Str){++i_;return span(ast::make(ast::Kind::Token,"\""+k.text+"\""),s);}
-        if(k.type==TT::Op&&k.op=='('){
-            ++i_;
-            if(isOp(')'))throw error("Syntax ERROR: parentesi vuote");
-            auto inner=expr();
-            // Casio allows omitting closing parentheses at the end of the input.
-            if(!eat(')')&&peek().type!=TT::End)throw error("Syntax ERROR: manca )");
-            auto g=ast::make(ast::Kind::Group);g->children={inner};g->flags=flagsOf(*g);return span(g,s);
-        }
+        const Tok& k=peek();
+        if(k.type==TT::Op&&k.op=='(')return group();
         if(k.type==TT::Op&&k.op=='[')return matrixLiteral();
         if(k.type==TT::Op&&k.op=='{')return listLiteral();
         if(k.type==TT::Ref)return memoryReference();
-        if(k.type==TT::Ident){
-            ++i_;
-#if FXAI_MODE_CAS
-            if(symbolic_)return symbolicAtom(k,s);
-#endif
-            if(!k.text.empty()&&k.text[0]=='@'){
-                // Y1, Y1(x), Y1(Y2), Y1(A=2): optional arguments in parentheses.
-                auto call=ast::make(ast::Kind::Call,k.text);
-                if(eat('(')){
-                    if(!isOp(')')){do{call->children.push_back(expr());}while(eat(','));}
-                    if(!eat(')')&&peek().type!=TT::End)throw error("Syntax ERROR: manca ) in un riferimento");
-                }
-                if(call->children.size()>3)throw errorAt("Argument ERROR: troppi argomenti nel riferimento",k);
-                call->flags=flagsOf(*call);
-                return span(call,s);
-            }
-            if(isFunctionName(k.text)){
-                auto call=ast::make(ast::Kind::Call,k.text);
-                const FnInfo* info=findFunction(k.text);
-                const bool fnMemory=functionMemoryIndex(k.text)!=0;
-                const unsigned minArgs=info?info->minArgs:fnMemory?0:1,maxArgs=info?info->maxArgs:1;
-                if(eat('(')){
-                    if(!isOp(')')){
-                        do{call->children.push_back(expr());}while(eat(','));
-                    }
-                    if(!eat(')')&&peek().type!=TT::End)throw error("Syntax ERROR: manca ) in "+k.text);
-                }else{
-                    // Ran# n (sequenze 1-10, 0 le reinizializza): il numero che segue.
-                    if(minArgs==0){if(k.text=="ran"&&peek().type==TT::Num){call->children.push_back(span(ast::make(ast::Kind::Token,peek().text),i_));++i_;}}
-                    else if(minArgs>1)throw errorAt("Syntax ERROR: "+k.text+" richiede parentesi",k);
-                    else call->children.push_back(implicitProduct(true));
-                }
-                const std::size_t count=call->children.size();
-                // Sum / Prod di una lista hanno un argomento, i calcoli Σ / Π tre.
-                const bool sumLike=k.text=="sum"||k.text=="prod";
-                if(count<minArgs||count>maxArgs||(sumLike&&count==2))
-                    throw SyntaxError("Argument ERROR: "+k.text+" numero di argomenti errato",k.pos,
-                                      static_cast<int>(t_[i_-1].pos+t_[i_-1].len)-k.pos);
-#if FXAI_MODE_SPREADSHEET
-                if(isCellFunction(k.text)){                  // v1.29.0: risultato sempre un numero (flags 0)
-                    checkCellCall(*call,k);
-                    return span(call,s);
-                }
-#endif
-                call->flags=flagsOf(*call);
-                if(isCollectionFunction(k.text,count))call->flags|=ast::FlagCollection;
-                return span(call,s);
-            }
-            auto token=ast::make(ast::Kind::Token,k.text);
-            if(isListName(k.text)||specialCollection(k.text)||equationMatrixIndex(k.text)>=0)token->flags=ast::FlagCollection;
-            return span(token,s);
-        }
+        if(k.type==TT::Ident)return identifier();
+        return literal();
+    }
+    FXAI_NOINLINE ast::NodePtr literal(){
+        const std::size_t s=i_;
+        const Tok& k=peek();
+        if(k.type==TT::Num){++i_;return token(k.text,s);}
+        if(k.type==TT::Str){++i_;return token("\""+k.text+"\"",s);}
         if(k.type==TT::End)throw error("Syntax ERROR: operando mancante");
-        if(k.type==TT::Op&&k.op==')')throw error("Syntax ERROR: ) inattesa");
+        if(k.op==')')throw error("Syntax ERROR: ) inattesa");
         throw error(std::string("Syntax ERROR: operatore '")+k.op+"' inatteso");
+    }
+    ast::NodePtr group(){
+        const std::size_t s=i_++;
+        if(isOp(')'))fail("Syntax ERROR: parentesi vuote");
+        auto inner=expr();
+        // Casio allows omitting closing parentheses at the end of the input.
+        if(!eat(')')&&peek().type!=TT::End)fail("Syntax ERROR: manca )");
+        enclose(inner,s);
+        return inner;
+    }
+    FXAI_NOINLINE void enclose(ast::NodePtr& inner,std::size_t s) const {
+        auto g=ast::make(ast::Kind::Group);g->children={std::move(inner)};g->flags=flagsOf(*g);inner=span(g,s);
+    }
+    // Gli argomenti dopo la parentesi aperta, fino a quella chiusa (che alla fine del testo puo' mancare).
+    void arguments(ast::Node& call,const std::string& name){
+        if(!isOp(')')){do{call.children.push_back(expr());}while(eat(','));}
+        if(!eat(')')&&peek().type!=TT::End)fail("Syntax ERROR: manca ) in ",name);
+    }
+    ast::NodePtr identifier(){
+        const std::size_t s=i_;
+        const Tok& k=t_[i_++];
+#if FXAI_MODE_CAS
+        if(symbolic_)return symbolicAtom(k,s);
+#endif
+        if(!k.text.empty()&&k.text[0]=='@')return graphReference(k,s);
+        if(isFunctionName(k.text))return functionCall(k,s);
+        return name(k,s);
+    }
+    FXAI_NOINLINE ast::NodePtr name(const Tok& k,std::size_t s) const {
+        auto n=ast::make(ast::Kind::Token,k.text);
+        if(isListName(k.text)||specialCollection(k.text)||equationMatrixIndex(k.text)>=0)n->flags=ast::FlagCollection;
+        return span(n,s);
+    }
+    // Y1, Y1(x), Y1(Y2), Y1(A=2): optional arguments in parentheses.
+    ast::NodePtr graphReference(const Tok& k,std::size_t s){
+        auto call=ast::make(ast::Kind::Call,k.text);
+        if(eat('('))arguments(*call,"un riferimento");
+        if(call->children.size()>3)failOn("Argument ERROR: troppi argomenti nel riferimento",k);
+        call->flags=flagsOf(*call);
+        return span(call,s);
+    }
+    ast::NodePtr functionCall(const Tok& k,std::size_t s){
+        auto call=ast::make(ast::Kind::Call,k.text);
+        const FnInfo* info=findFunction(k.text);
+        const unsigned minArgs=info?info->minArgs:functionMemoryIndex(k.text)!=0?0:1,maxArgs=info?info->maxArgs:1;
+        if(eat('('))arguments(*call,k.text);
+        else if(minArgs==0){
+            // Ran# n (sequenze 1-10, 0 le reinizializza): il numero che segue.
+            if(k.text=="ran"&&peek().type==TT::Num){call->children.push_back(token(peek().text,i_));++i_;}
+        }
+        else if(minArgs>1)failAt("Syntax ERROR: ",k," richiede parentesi");
+        else call->children.push_back(implicitProduct(true));
+        const std::size_t count=call->children.size();
+        // Sum / Prod di una lista hanno un argomento, i calcoli Σ / Π tre.
+        if(count<minArgs||count>maxArgs||(count==2&&(k.text=="sum"||k.text=="prod")))failArguments(k);
+#if FXAI_MODE_SPREADSHEET
+        if(isCellFunction(k.text)){                  // v1.29.0: risultato sempre un numero (flags 0)
+            checkCellCall(*call,k);
+            return span(call,s);
+        }
+#endif
+        call->flags=flagsOf(*call);
+        if(isCollectionFunction(k.text,count))call->flags|=ast::FlagCollection;
+        return span(call,s);
     }
 };
 
@@ -1179,7 +1315,9 @@ private:
 std::uint32_t g_rng=0x9E3779B9u;
 std::uint32_t nextRandom(){std::uint32_t x=g_rng;x^=x<<13;x^=x>>17;x^=x<<5;g_rng=x?x:0x9E3779B9u;return g_rng;}
 
-double snapTrig(double v){return std::abs(v)<1e-15?0.0:v;}
+// v1.36.0 (R-19): il residuo da togliere e' quello vicino a un multiplo di π; sotto 1 rad il valore e' giusto
+// anche se piccolissimo (sin(1E-16) non e' 0).
+double snapTrig(double v,double radians){return std::abs(v)<1e-15&&std::abs(radians)>=1?0.0:v;}
 // Exact values at multiples of 90 deg (or 100 grad) avoid sin(180)=1.2e-16 artefacts.
 bool exactAngle(double x,double& sinOut,double& cosOut){
     double quarter=0;
@@ -1190,7 +1328,28 @@ bool exactAngle(double x,double& sinOut,double& cosOut){
     static const double s[4]={0,1,0,-1},c[4]={1,0,-1,0};
     sinOut=s[k];cosOut=c[k];return true;
 }
+// sin, cos o tan ('s', 'c', 't') di un angolo reale nell'unita' del SET UP: valori esatti ai multipli
+// dell'angolo retto, tan(90) e' un errore. v1.36.0 (R-20): lo stesso calcolo in tutti i Complex Mode.
+double realTrig(char f,double a){
+    double s=0,c=0;
+    if(exactAngle(a,s,c)){if(f=='s')return s;if(f=='c')return c;if(c==0)throw MathError("Math ERROR: tan non definita");return s/c;}
+    const double r=toRadians(a);
+    if(f=='s')return snapTrig(std::sin(r),r);
+    if(f=='c')return snapTrig(std::cos(r),r);
+    if(std::abs(std::cos(r))<1e-15)throw MathError("Math ERROR: tan non definita");
+    return snapTrig(std::tan(r),r);
+}
 bool isInteger(double v){return std::isfinite(v)&&v==std::floor(v);}
+// v1.36.0 (R-22): e^z e z^w senza il residuo dei multipli di π/2 (e^(iπ) = -1, non -1+1.2E-16 i).
+Complex polarClean(double r,double th){return Complex(r*snapTrig(std::cos(th),th),r*snapTrig(std::sin(th),th));}
+Complex complexExp(const Complex& z){return z.imag()==0?Complex(std::exp(z.real()),0):polarClean(std::exp(z.real()),z.imag());}
+Complex complexPow(const Complex& a,const Complex& b){
+    if(a.imag()==0&&a.real()>0&&b.imag()==0)return Complex(std::pow(a.real(),b.real()),0);
+    const double r=std::abs(a),th=std::arg(a);
+    if(b.imag()==0)return polarClean(std::pow(r,b.real()),b.real()*th);
+    const double lr=std::log(r);
+    return polarClean(std::exp(b.real()*lr-b.imag()*th),b.imag()*lr+b.real()*th);
+}
 double requireReal(const Complex& z,const char* what){
     if(std::abs(z.imag())>1e-12*std::max(1.0,std::abs(z.real())))throw MathError(std::string("Argument ERROR: ")+what+" richiede un valore reale");
     return z.real();
@@ -1221,6 +1380,7 @@ bool smallRational(double v,long long maxQ,long long& p,long long& q){
 // with odd denominators: (-8)^(1/3) = -2.
 double realPow(double a,double b){
     if(a==0&&b<0)throw MathError("Math ERROR: divisione per zero");
+    if(a==0&&b==0)throw MathError("Math ERROR: 0^0 non e' definito");      // α-15 (R-14)
     if(a<0&&!isInteger(b)){
         long long p=0,q=0;
         if(smallRational(b,999,p,q)&&q%2==1){const double m=std::pow(-a,b);return (p%2!=0)?-m:m;}
@@ -1363,6 +1523,26 @@ bool lookupBinding(const Env& env,const std::string& name,double& out){
 }
 
 template<typename T> T evalNode(const ast::Node& n,Env& env);
+// R-10: con EvalContext::realArguments una funzione di soli argomenti reali si calcola come nel modo Real.
+template<typename T> bool realOnly(const Env& env,const T* args,std::size_t count){
+    if constexpr(!std::is_same_v<T,double>){
+        if(!env.ctx.realArguments)return false;
+        for(std::size_t i=0;i<count;++i)if(args[i].imag()!=0.0)return false;
+        return true;
+    }else{(void)env;(void)args;(void)count;return false;}
+}
+template<typename T> T applyFunction(const std::string& f,const T* args,std::size_t count);
+template<typename T> T applyBinary(char op,const T& a,const T& b);
+template<typename T> T applyIn(const Env& env,const std::string& f,const T* args,std::size_t count){
+    if constexpr(!std::is_same_v<T,double>){
+        if(count<=MaxCallArguments&&realOnly(env,args,count)){
+            double r[MaxCallArguments]={};
+            for(std::size_t i=0;i<count;++i)r[i]=args[i].real();
+            return Complex(applyFunction<double>(f,r,count),0.0);
+        }
+    }
+    return applyFunction<T>(f,args,count);
+}
 
 template<typename T> double asReal(const T& v,const char* what){
     if constexpr(std::is_same_v<T,double>){(void)what;return v;}
@@ -1411,33 +1591,96 @@ double sequenceRandom(int n){
     return static_cast<double>(x>>8)/16777216.0;
 }
 
-// Adaptive Gauss-Kronrod G7/K15 quadrature.
-template<typename F> double gk15(F& f,double a,double b,double& err){
+// ---- ∫: Gauss-Kronrod G7/K15 adattivo. v1.36.0 (R-23): si divide sempre il tratto con l'errore piu'
+// grande (prima ogni tratto si fermava dopo 18 dimezzamenti: ∫(1/x,1,1E10) dava 19.49 invece di
+// 23.03, senza avviso); se non basta si prova la formula tanh-sinh, fatta per gli estremi singolari
+// (∫1/√x); se la tolleranza non si raggiunge, Time Out (guida 2-32).
+struct QuadPart{double a,b,value,err,mass;};
+inline bool lessError(const QuadPart& x,const QuadPart& y){return x.err<y.err;}
+template<typename F> QuadPart gk15(F& f,double a,double b){
     static const double xk[8]={0.991455371120812639,0.949107912342758525,0.864864423359769073,0.741531185599394440,0.586087235467691130,0.405845151377397167,0.207784955007898468,0.0};
     static const double wk[8]={0.022935322010529225,0.063092092629978553,0.104790010322250184,0.140653259715525919,0.169004726639267903,0.190350578064785410,0.204432940075298892,0.209482141084727828};
     static const double wg[4]={0.129484966168869693,0.279705391489276668,0.381830050505118945,0.417959183673469388};
-    const double c=0.5*(a+b),h=0.5*(b-a);
-    const double fc=f(c);double resK=fc*wk[7],resG=fc*wg[3];
-    for(int j=0;j<7;++j){const double dx=h*xk[j];const double f1=f(c-dx),f2=f(c+dx);resK+=wk[j]*(f1+f2);if(j%2==1)resG+=wg[j/2]*(f1+f2);}
-    err=std::abs((resK-resG)*h);return resK*h;
+    const double c=0.5*a+0.5*b,h=0.5*b-0.5*a;
+    const double fc=f(c);double resK=fc*wk[7],resG=fc*wg[3],mass=std::abs(fc)*wk[7];
+    for(int j=0;j<7;++j){const double dx=h*xk[j];const double f1=f(c-dx),f2=f(c+dx);resK+=wk[j]*(f1+f2);mass+=wk[j]*(std::abs(f1)+std::abs(f2));if(j%2==1)resG+=wg[j/2]*(f1+f2);}
+    const QuadPart p{a,b,resK*h,std::abs((resK-resG)*h),mass*std::abs(h)};
+    if(!std::isfinite(p.value)||!std::isfinite(p.err)||!std::isfinite(p.mass))throw MathError("Math ERROR: integrale non convergente (singolarita)");
+    return p;
 }
-template<typename F> double adaptiveIntegrate(F& f,double a,double b,double tol,int depth,int& evals){
-    double err=0;const double r=gk15(f,a,b,err);evals+=15;
-    if(!std::isfinite(r))throw MathError("Math ERROR: integrale non convergente (singolarita)");
-    if(err<=std::max(tol,1e-14*std::abs(r))||depth>=18||evals>20000)return r;
-    const double m=0.5*(a+b);
-    return adaptiveIntegrate(f,a,m,tol*0.5,depth+1,evals)+adaptiveIntegrate(f,m,b,tol*0.5,depth+1,evals);
+// I nodi si misurano dall'estremo piu' vicino: con a = 0 arrivano a 1E-300. `err` comprende l'ultimo nodo
+// quando non e' trascurabile: allora l'integrale diverge (1/x) o si perde la coda. `accepted`: errore che si
+// accetta quando la precisione piena non arriva (0: solo quella piena).
+template<typename F> bool tanhSinh(F& f,double a,double b,double accepted,double& value,double& err){
+    constexpr double Pi=3.14159265358979323846;
+    const double w=b-a;
+    double sum=f(0.5*a+0.5*b)*w*Pi/4,mass=std::abs(sum),previous=0,step=1;
+    err=HUGE_VAL;
+    for(int level=0;level<=6;++level){
+        if(level>0)step*=0.5;
+        double tail=0;
+        for(int side=0;side<2;++side){
+            double last=0;
+            for(int k=1;;k+=level>0?2:1){
+                const double t=k*step,u=std::exp(-Pi*std::sinh(t)),d=w*(u/(1+u)),x=side?b-d:a+d;
+                if(t>6.1||x==(side?b:a))break;
+                double fv=0;
+                try{fv=f(x);}catch(const MathError&){if(std::abs(d)>1e-10*std::abs(w))throw;break;}   // l'estremo stesso
+                const double term=fv*w*Pi*std::cosh(t)*(u/((1+u)*(1+u)));
+                if(!std::isfinite(term))return false;
+                sum+=term;last=std::abs(term);mass+=last;
+                if(last<=1e-17*mass&&t>2){last=0;break;}
+            }
+            tail+=last;
+        }
+        value=sum*step;err=std::abs(value-previous)+tail;
+        if(level>=3&&err<=1e-10*mass*step)return true;
+        previous=value;
+    }
+    return err<=std::min(accepted,1e-4*mass*step);
 }
+// tol = 0: la precisione di sempre (errore relativo 1E-11, accettato fino alla tolleranza predefinita).
 template<typename F> double integrateFn(F f,double a,double b,double tol){
     if(!std::isfinite(a)||!std::isfinite(b))throw MathError("Math ERROR: limiti di integrazione non finiti");
     if(a==b)return 0.0;
-    int evals=0;
-    return adaptiveIntegrate(f,a,b,tol,0,evals);
+    constexpr std::size_t MaxParts=board::config::kIsPicoPlus2W?600:200;
+    std::vector<QuadPart> parts;                               // mucchio: in testa l'errore piu' grande
+    parts.push_back(gk15(f,a,b));
+    double value=parts[0].value,err=parts[0].err,mass=parts[0].mass;
+    int stalled=0;
+    const auto accepted=[&]{return std::max({tol,1e-9*mass,std::min(1e-5,1e-4*mass)});};
+    // Tutto l'intervallo con tanh-sinh: subito precisa, o almeno entro la tolleranza.
+    double whole=0,wholeErr=HUGE_VAL;
+    const auto endpoints=[&](bool last){
+        try{return tanhSinh(f,a,b,last?std::max(tol,1e-5):0.0,whole,wholeErr);}catch(const MathError&){return false;}
+    };
+    try{
+        while(err>std::max(tol,(tol>0?1e-14:1e-11)*mass)&&parts.size()<MaxParts&&stalled<8){
+            if(parts.size()==40&&endpoints(false))return whole;
+            std::pop_heap(parts.begin(),parts.end(),lessError);
+            const QuadPart p=parts.back();
+            const double m=0.5*p.a+0.5*p.b;
+            if(m==p.a||m==p.b)break;
+            const QuadPart l=gk15(f,p.a,m),r=gk15(f,m,p.b);
+            if(l.err+r.err>=0.5*p.err&&std::abs(l.value+r.value-p.value)<=1e-10*mass)++stalled;   // resta solo l'arrotondamento
+            parts.back()=l;std::push_heap(parts.begin(),parts.end(),lessError);
+            parts.push_back(r);std::push_heap(parts.begin(),parts.end(),lessError);
+            value=err=mass=0;
+            for(const QuadPart& q:parts){value+=q.value;err+=q.err;mass+=q.mass;}
+        }
+    }catch(const MathError&){
+        if(endpoints(true))return whole;                       // la funzione non e' definita solo in un estremo
+        throw;
+    }
+    if(err<=std::max(tol,(tol>0?1e-14:1e-11)*mass))return value;
+    const bool ends=endpoints(true);                           // con la sua stima dell'errore
+    if(err<=accepted())return ends&&10*wholeErr<err?whole:value;
+    if(ends)return whole;
+    throw MathError("Time Out: \xE2\x88\xAB non raggiunge la tolleranza");
 }
-// Ridders' extrapolation of central differences.
-template<typename F> double ridders(F f,double x){
-    double h=std::max(1e-3,std::abs(x)*1e-3);
-    constexpr int N=10;double a[N][N];double best=0,err=std::numeric_limits<double>::max();
+// Ridders' extrapolation of central differences. `err`: stima dell'errore.
+template<typename F> double riddersStep(F& f,double x,double h,double& err){
+    constexpr int N=10;double a[N][N];double best=0;err=std::numeric_limits<double>::max();
     a[0][0]=(f(x+h)-f(x-h))/(2*h);best=a[0][0];
     for(int i=1;i<N;++i){
         h/=1.4;a[0][i]=(f(x+h)-f(x-h))/(2*h);double fac=1.96;
@@ -1447,6 +1690,19 @@ template<typename F> double ridders(F f,double x){
         if(std::abs(a[i][i]-a[i-1][i-1])>=2*err)break;
     }
     if(!std::isfinite(best))throw MathError("Math ERROR: derivata non definita");
+    return best;
+}
+// v1.36.0 (R-24): vicino a zero il passo 1E-3 usciva dal dominio (d/dx(ln x) in 1E-5: Non-Real ERROR) o
+// era troppo grande. Se il passo di sempre non va, si riprova con uno proporzionale a x.
+template<typename F> double ridders(F f,double x){
+    double err=0,best=0;
+    bool ok=false;
+    try{best=riddersStep(f,x,std::max(1e-3,std::abs(x)*1e-3),err);ok=true;}
+    catch(const MathError&){if(x==0||std::abs(x)>=1)throw;}
+    if(x!=0&&std::abs(x)<1&&(!ok||err>1e-9*std::abs(best))){
+        try{double e=0;const double v=riddersStep(f,x,0.1*std::abs(x),e);if(!ok||e<err)best=v;}
+        catch(const MathError&){if(!ok)throw;}
+    }
     return best;
 }
 
@@ -1488,6 +1744,7 @@ template<typename T> FXAI_NOINLINE T callCalculus(const ast::Node& n,Env& env){
             if(b->kind==ast::Kind::Binary&&b->text=="="&&b->children.size()==2&&b->children[0]&&b->children[1]){lhs=b->children[0].get();rhs=b->children[1].get();}
         }
         auto fx=[&](double v)->double{
+            pollBreak();
             bind.set(v);
             double r=asReal<T>(evalNode<T>(*lhs,env),"funzione integranda");
             if(rhs)r-=asReal<T>(evalNode<T>(*rhs,env),"funzione");
@@ -1495,7 +1752,7 @@ template<typename T> FXAI_NOINLINE T callCalculus(const ast::Node& n,Env& env){
         };
         if(f=="integral"||f=="integrate"){
             const double a=rarg(1),b=rarg(2);
-            double tol=1e-10;
+            double tol=0;
             if(n.children.size()==4){tol=rarg(3);if(!(tol>0)||tol>=1)throw MathError("Argument ERROR: tolleranza di \xE2\x88\xAB tra 0 e 1");}
             return R(integrateFn(fx,a,b,tol));
         }
@@ -1509,16 +1766,38 @@ template<typename T> FXAI_NOINLINE T callCalculus(const ast::Node& n,Env& env){
             if(n.children.size()==3)throw SyntaxError("Argument ERROR: Solve(f,stima,inferiore,superiore)");
             if(n.children.size()==4){lo=rarg(2);hi=rarg(3);if(!(lo<hi))throw MathError("Argument ERROR: inferiore < superiore");if(x<lo||x>hi)x=0.5*(lo+hi);}
             auto inside=[&](double v){return v>=lo&&v<=hi;};
-            for(int it=0;it<100;++it){
-                const double y=fx(x);if(!std::isfinite(y))throw MathError("Math ERROR: Solve fuori dominio");
-                if(std::abs(y)<1e-13&&inside(x))return R(x);
-                const double d=ridders(fx,x);
+            // v1.36.0 (R-25): conta solo un Newton che si ferma davvero. Prima bastava |f| < 1E-13: con 1/x e
+            // con e^(-x) rispondeva un punto lontanissimo, e una radice multipla aveva quattro cifre giuste.
+            double y=fx(x),bestX=x,bestY=std::abs(y),last=std::numeric_limits<double>::infinity();
+            if(!std::isfinite(y))throw MathError("Math ERROR: Solve fuori dominio");
+            int idle=0;
+            for(int it=0;it<100&&y!=0;++it){
+                double d=0;
+                try{d=ridders(fx,x);}catch(const MathError&){break;}
                 if(d==0||!std::isfinite(d))break;
                 double nx=x-y/d;
                 if(!std::isfinite(nx))break;
                 if(!inside(nx))nx=nx<lo?0.5*(x+lo):0.5*(x+hi);
-                if(std::abs(nx-x)<=1e-12*std::max(1.0,std::abs(x))){x=nx;if(std::abs(fx(x))<1e-9*std::max(1.0,std::abs(y)+1)&&inside(x))return R(x);break;}
-                x=nx;
+                // un passo che esce dal dominio (ln, √) si dimezza
+                double ny=0;
+                bool defined=false;
+                for(int k=0;k<40&&!defined;++k){
+                    try{ny=fx(nx);defined=std::isfinite(ny);}catch(const MathError&){}
+                    if(!defined)nx=0.5*(x+nx);
+                }
+                if(!defined)break;
+                last=std::abs(nx-x);x=nx;y=ny;
+                if(std::abs(y)<bestY){bestY=std::abs(y);bestX=x;idle=0;}
+                else if(last<=1e-6*std::max(1.0,std::abs(x))&&++idle>=3)break;
+            }
+            const double scale=std::max(1.0,std::abs(bestX));
+            if(inside(bestX)&&(bestY==0||(bestY<1e-9&&last<=1e-6*scale))){
+                // l'ultima cifra: il numero a 10 cifre vicino, o lo zero, se f non peggiora
+                const auto at=[&](double v){try{const double q=std::abs(fx(v));return std::isfinite(q)?q:HUGE_VAL;}catch(const MathError&){return HUGE_VAL;}};
+                const double zero=std::abs(bestX)<1e-6?at(0.0):HUGE_VAL;
+                if(zero<=bestY&&inside(0))return R(0.0);
+                if(bestY!=0){const double near=roundToDisplay(bestX,0,0);if(std::abs(near-bestX)<=1e-6*scale&&inside(near)&&at(near)<=bestY)return R(near);}
+                return R(bestX);
             }
             // Con i limiti: ricerca di un cambio di segno nell'intervallo.
             if(std::isfinite(lo)&&std::isfinite(hi)){
@@ -1541,13 +1820,15 @@ template<typename T> FXAI_NOINLINE T callCalculus(const ast::Node& n,Env& env){
         double step=1;
         if(sumLike&&n.children.size()==5){step=rarg(4);if(!isInteger(step)||step<1)throw MathError("Argument ERROR: il passo di \xCE\xA3 e' un intero positivo");}
         if(!isInteger(a)||!isInteger(b))throw MathError("Argument ERROR: limiti di \xCE\xA3/\xCE\xA0 interi");
+        // Il termine finale non sta prima di quello iniziale (manuale 2-34); fino alla v1.35.0 dava 0.
+        if(a>b)throw MathError("Argument ERROR: in \xCE\xA3 e \xCE\xA0 il primo termine viene prima dell'ultimo");
         if(std::abs(b-a)/step>100000)throw MathError("Argument ERROR: massimo 100001 termini");
         T acc=R(f=="sum"?0.0:1.0);
         // v1.13.1 (E12): si contano i termini (al piu' 100001) invece di convertire gli
         // estremi in long long: con |a| oltre 9.2E18 la conversione era indefinita e
         // sulla PicoCalc (conversione saturata) k+=passo traboccava in un ciclo senza fine.
         if(a<=b){const long long terms=static_cast<long long>((b-a)/step);
-            for(long long i=0;i<=terms;++i){bind.set(a+static_cast<double>(i)*step);const T v=evalNode<T>(body,env);if(f=="sum")acc+=v;else acc*=v;checkFinite(acc);}}
+            for(long long i=0;i<=terms;++i){pollBreak();bind.set(a+static_cast<double>(i)*step);const T v=evalNode<T>(body,env);if(f=="sum")acc+=v;else acc*=v;checkFinite(acc);}}
         env.at=&n;
         return acc;
     }
@@ -1585,6 +1866,19 @@ template<typename T> FXAI_NOINLINE T applyFunction(const std::string& f,const T*
             if(f=="f_cd"){return R(fCD(rarg(0),rarg(1),rarg(2),rarg(3)));}
             if(f=="invf_cd"){return R(invFCD(rarg(0),rarg(1),rarg(2)));}
             if(f=="binomial_pd"&&count==3){return R(binomialPD(rarg(0),rarg(1),rarg(2)));}
+#if FXAI_SERVICE_STATFULL
+            const std::size_t upperOnly=f=="binomial_cd"?3:f=="poisson_cd"||f=="geo_cd"?2:f=="hypergeo_cd"?4:MaxCallArguments;
+            if(count==upperOnly+1){
+                // P(Lower <= X <= Upper) dalle due code, come Distribution; prima il controllo dei parametri.
+                const double lower=std::ceil(rarg(0)),upper=std::floor(rarg(1));
+                for(std::size_t k=1;k<count;++k)v[k-1]=rarg(k);
+                (void)applyFunction<double>(f,v,count-1);
+                if(rarg(0)>rarg(1))throw MathError("Argument ERROR: Lower <= Upper");
+                const auto tails=[&](double x){return f=="binomial_cd"?distmath::binomialTails(x,v[1],v[2]):f=="poisson_cd"?distmath::poissonTails(x,v[1]):
+                                                 f=="geo_cd"?distmath::geometricTails(x,v[1]):distmath::hypergeometricTails(x,v[1],v[2],v[3]);};
+                return R(upper<lower?0.0:distmath::between(tails(lower-1),tails(upper)));
+            }
+#endif
             if(f=="binomial_cd"&&count==3){return R(binomialCD(rarg(0),rarg(1),rarg(2)));}
             if(f=="invbinomial_cd"){return R(invBinomialCD(rarg(0),rarg(1),rarg(2)));}
             if(f=="poisson_pd"){return R(poissonPD(rarg(0),rarg(1)));}
@@ -1638,14 +1932,9 @@ template<typename T> FXAI_NOINLINE T applyFunction(const std::string& f,const T*
     if(count==1){
         const T a=arg(0);
         if(f=="sin"||f=="cos"||f=="tan"){
-            if constexpr(std::is_same_v<T,double>){
-                double s=0,c=0;
-                if(exactAngle(a,s,c)){if(f=="sin")return s;if(f=="cos")return c;if(c==0)throw MathError("Math ERROR: tan non definita");return s/c;}
-                const double r=toRadians(a);
-                if(f=="sin")return snapTrig(std::sin(r));
-                if(f=="cos")return snapTrig(std::cos(r));
-                const double cr=std::cos(r);if(std::abs(cr)<1e-15)throw MathError("Math ERROR: tan non definita");return snapTrig(std::tan(r));
-            }else{
+            if constexpr(std::is_same_v<T,double>)return realTrig(f[0],a);
+            else{
+                if(a.imag()==0)return R(realTrig(f[0],a.real()));   // v1.36.0 (R-20): anche nei modi a+bi e r∠θ
                 const Complex r=a*toRadians(1.0);
                 if(f=="sin")return std::sin(r);
                 if(f=="cos")return std::cos(r);
@@ -1664,10 +1953,10 @@ template<typename T> FXAI_NOINLINE T applyFunction(const std::string& f,const T*
         if(f=="acosh"){if constexpr(std::is_same_v<T,double>){if(a<1)throw NonRealError("Non-Real ERROR: acosh(x<1)");}return std::acosh(a);}
         if(f=="atanh"){if constexpr(std::is_same_v<T,double>){if(a<=-1||a>=1)throw NonRealError("Non-Real ERROR: |x|>=1");}return std::atanh(a);}
         if(f=="sqrt"){if constexpr(std::is_same_v<T,double>){if(a<0)throw NonRealError("Non-Real ERROR: radice di un negativo");return std::sqrt(a);}else return std::sqrt(a);}
-        if(f=="cbrt"){if constexpr(std::is_same_v<T,double>)return std::cbrt(a);else{if(std::abs(a.imag())<1e-15)return R(std::cbrt(a.real()));return std::pow(a,1.0/3.0);}}
+        if(f=="cbrt"){if constexpr(std::is_same_v<T,double>)return std::cbrt(a);else{if(std::abs(a.imag())<1e-15&&a.real()>=0)return R(std::cbrt(a.real()));return complexPow(a,Complex(1.0/3.0,0));}}
         if(isRootN(f)){const int idx=static_cast<int>(std::strtol(f.c_str()+4,nullptr,10));
             if constexpr(std::is_same_v<T,double>){if(a<0&&idx%2==0)throw NonRealError("Non-Real ERROR: radice pari di un negativo");return nthRoot(a,idx);}
-            else{if(std::abs(a.imag())<1e-15&&(a.real()>=0||idx%2==1))return R(nthRoot(a.real(),idx));return std::pow(a,1.0/idx);}}
+            else{if(std::abs(a.imag())<1e-15&&a.real()>=0)return R(nthRoot(a.real(),idx));return complexPow(a,Complex(1.0/idx,0));}}
         if(f=="abs"){if constexpr(std::is_same_v<T,double>)return std::abs(a);else return R(std::abs(a));}
         if(f=="ln"||f=="log"||f=="log10"||f=="log2"){
             if constexpr(std::is_same_v<T,double>){
@@ -1679,7 +1968,7 @@ template<typename T> FXAI_NOINLINE T applyFunction(const std::string& f,const T*
                 const Complex l=std::log(a);return f=="ln"?l:f=="log2"?l/std::log(2.0):l/std::log(10.0);
             }
         }
-        if(f=="exp")return std::exp(a);
+        if(f=="exp"){if constexpr(std::is_same_v<T,double>)return std::exp(a);else return complexExp(a);}
         if(f=="neg")return T(0)-a;
         if(f=="recip"){if(a==T(0))throw MathError("Math ERROR: divisione per zero");return T(1)/a;}
         if(f=="percent")return a/T(100);
@@ -1703,7 +1992,7 @@ template<typename T> FXAI_NOINLINE T applyFunction(const std::string& f,const T*
     }
 
     // ---- two or three arguments
-    if(f=="pow"){const T a=arg(0),b=arg(1);if constexpr(std::is_same_v<T,double>)return realPow(a,b);else{if(a==T(0)&&b.real()<0)throw MathError("Math ERROR: divisione per zero");return std::pow(a,b);}}
+    if(f=="pow"){const T a=arg(0),b=arg(1);if constexpr(std::is_same_v<T,double>)return realPow(a,b);else{if(a==T(0)){if(b.real()<0)throw MathError("Math ERROR: divisione per zero");if(b==T(0))throw MathError("Math ERROR: 0^0 non e' definito");return T(0);}return complexPow(a,b);}}
     if(f=="log"){
         // fx-CG50 convention: log(a,b) = log base a of b.
         const T base=arg(0),value=arg(1);
@@ -1717,10 +2006,15 @@ template<typename T> FXAI_NOINLINE T applyFunction(const std::string& f,const T*
     }
     if(f=="root"){
         const double idx=rarg(0);
-        if(idx<2||idx>99||!isInteger(idx))throw MathError("Argument ERROR: indice della radice tra 2 e 99");
         const T x=arg(1);
+        if(idx<2||idx>99||!isInteger(idx)){
+            // Qualsiasi indice diverso da zero (α-15): x√y = y^(1/x).
+            if(idx==0)throw MathError("Math ERROR: indice della radice nullo");
+            return applyBinary<T>('^',x,R(1.0/idx));
+        }
         if constexpr(std::is_same_v<T,double>){if(x<0&&static_cast<int>(idx)%2==0)throw NonRealError("Non-Real ERROR: radice pari di un negativo");return nthRoot(x,static_cast<int>(idx));}
-        else{if(std::abs(x.imag())<1e-15&&(x.real()>=0||static_cast<int>(idx)%2==1))return R(nthRoot(x.real(),static_cast<int>(idx)));return std::pow(x,1.0/idx);}
+        // Nei modi a+bi e r∠θ la radice di un negativo e' quella principale: 3ˣ√(-8) = 1+1.732i (2-36).
+        else{if(std::abs(x.imag())<1e-15&&x.real()>=0)return R(nthRoot(x.real(),static_cast<int>(idx)));return complexPow(x,Complex(1.0/idx,0));}
     }
     if(f=="frac"){const T a=arg(0),b=arg(1);if(b==T(0))throw MathError("Math ERROR: denominatore nullo");return a/b;}
     if(f=="mixed"){
@@ -2066,7 +2360,7 @@ template<typename T> FXAI_NOINLINE T callFunction(const ast::Node& n,Env& env){
         args[i]=evalNode<T>(*n.children[i],env);
     }
     env.at=&n;
-    return applyFunction<T>(n.text,args,count);
+    return applyIn<T>(env,n.text,args,count);
 }
 
 template<typename T> FXAI_NOINLINE T evalToken(const ast::Node& n,Env& env){
@@ -2135,6 +2429,10 @@ template<typename T> FXAI_NOINLINE T evalToken(const ast::Node& n,Env& env){
         throw SyntaxError("Syntax ERROR: nome sconosciuto "+n.text);
 }
 
+// v1.36.0 (R-21): uno zero con il segno meno nella parte immaginaria mette radici e logaritmi di un
+// negativo dal lato sbagliato del taglio (√(i^-2) = -i). I risultati escono sempre con lo zero positivo.
+inline double plusZero(double v){return v;}
+inline Complex plusZero(const Complex& z){return Complex(z.real()==0?0.0:z.real(),z.imag()==0?0.0:z.imag());}
 template<typename T> FXAI_NOINLINE T applyBinary(char op,const T& a,const T& b){
         T r{};
         switch(op){
@@ -2169,7 +2467,7 @@ template<typename T> FXAI_NOINLINE T applyBinary(char op,const T& a,const T& b){
             const double radius=asReal<T>(a,"\xE2\x88\xA0"),angle=asReal<T>(b,"\xE2\x88\xA0");
             const double rad=toRadians(angle);
             double sn=0,cs=0;
-            if(!exactAngle(angle,sn,cs)){sn=snapTrig(std::sin(rad));cs=snapTrig(std::cos(rad));}
+            if(!exactAngle(angle,sn,cs)){sn=snapTrig(std::sin(rad),rad);cs=snapTrig(std::cos(rad),rad);}
             if constexpr(std::is_same_v<T,double>){
                 if(sn!=0&&radius!=0)throw NonRealError("Non-Real ERROR: r\xE2\x88\xA0\xCE\xB8 e' un numero complesso");
                 r=radius*cs;
@@ -2179,17 +2477,17 @@ template<typename T> FXAI_NOINLINE T applyBinary(char op,const T& a,const T& b){
         case '^':
             if constexpr(std::is_same_v<T,double>)r=realPow(a,b);
             else{
-                if(a==T(0)){if(b.real()<0)throw MathError("Math ERROR: divisione per zero");r=(b==T(0))?T(1):T(0);}
+                if(a==T(0)){if(b.real()<0)throw MathError("Math ERROR: divisione per zero");if(b==T(0))throw MathError("Math ERROR: 0^0 non e' definito");r=T(0);}
                 else if(b.imag()==0&&isInteger(b.real())&&std::abs(b.real())<=64){
                     // Exact repeated multiplication keeps i^2 = -1 free of rounding noise.
                     T acc(1);T base=b.real()<0?T(1)/a:a;for(int k=0;k<static_cast<int>(std::abs(b.real()));++k)acc*=base;r=acc;
-                }else r=std::pow(a,b);
+                }else r=complexPow(a,b);
             }
             break;
         default: throw SyntaxError("Syntax ERROR: operatore sconosciuto");
         }
         checkFinite(r);
-        return r;
+        return plusZero(r);
 }
 
 // Operazione binaria nel dominio del contesto: interi a 32 bit nella modalita'
@@ -2197,6 +2495,10 @@ template<typename T> FXAI_NOINLINE T applyBinary(char op,const T& a,const T& b){
 template<typename T> T combine(const Env& env,char op,const T& a,const T& b){
     if constexpr(std::is_same_v<T,double>){if(env.ctx.integerBase)return baseNBinary(op,a,b,env.ctx.integerBase);}
     else{if(env.ctx.integerBase)return Complex(baseNBinary(op,requireReal(a,"Base-N"),requireReal(b,"Base-N"),env.ctx.integerBase),0.0);}
+    if constexpr(!std::is_same_v<T,double>){
+        const T args[2]={a,b};
+        if(op=='^'&&realOnly(env,args,2))return Complex(applyBinary<double>(op,a.real(),b.real()),0.0);
+    }
     return applyBinary<T>(op,a,b);
 }
 
@@ -2301,7 +2603,7 @@ template<typename T> T evalNode(const ast::Node& node,Env& env){
         env.at=&n;
         return combine<T>(env,n.text.empty()?'?':n.text[0],a,b);
     }
-    case Kind::Call:{T r=callFunction<T>(n,env);env.at=&n;checkFinite(r);return r;}
+    case Kind::Call:{T r=callFunction<T>(n,env);env.at=&n;checkFinite(r);return plusZero(r);}
     default: break;
     }
     throw SyntaxError("Syntax ERROR: nodo non valutabile");
@@ -2415,7 +2717,7 @@ bool exactCompare(const Value& a,const Value& b,int& sign){
 bool exactPow(const Value& a,const Value& b,Value& out){
     Rational e;
     if(!b.rational(e))return false;
-    if(a.isZero()&&e.sign()<=0)return e.isZero()?(out=exactInt(1),true):false;
+    if(a.isZero()&&e.sign()<=0)return false;                   // 0^0 e 0^-n: Math ERROR (α-15, x = 0: y > 0)
     return exact::powRational(a,e,out);
 }
 FXAI_NOINLINE bool exactBinary(char op,const Value& a,const Value& b,Value& out){
@@ -2451,6 +2753,11 @@ FXAI_NOINLINE bool exactBinary(char op,const Value& a,const Value& b,Value& out)
 }
 // Exact counterparts of the scalar functions; false for functions whose
 // values are transcendental (or random) at the given argument.
+// Nei modi a+bi e r∠θ la radice di indice n di un negativo e' complessa (R-11): nessuna forma esatta.
+bool principalRoot(const Env& env,const std::string& f,const Value* a,std::size_t count){
+    if(env.ctx.complexMode==ComplexMode::Real||env.ctx.realArguments)return false;
+    return (count==2&&f=="root"&&a[1].toDouble()<0)||(count==1&&(f=="cbrt"||isRootN(f))&&a[0].toDouble()<0);
+}
 FXAI_NOINLINE bool exactApply(const std::string& f,const Value* a,std::size_t count,Value& out){
     long long i0=0,i1=0,i2=0;
     Rational r0,r1,deg;
@@ -2648,14 +2955,16 @@ FXAI_NOINLINE bool exactSum(const ast::Node& n,Env& env,Value& out){
     long long a=0,b=0,step=1;
     if(!exactNode(*n.children[first],env,lo)||!exactNode(*n.children[first+1],env,hi)||!exactInteger(lo,a)||!exactInteger(hi,b))return false;
     if(count==5){Value st;if(!exactNode(*n.children[4],env,st)||!exactInteger(st,step)||step<1)return false;}
-    if((b-a)/step>10000)return false;
+    if(a>b||(static_cast<double>(b)-static_cast<double>(a))/static_cast<double>(step)>10000)return false;   // la differenza intera puo' traboccare (R-13)
     if(++env.depth>4){--env.depth;return false;}
     struct DepthGuard{Env& e;~DepthGuard(){--e.depth;}} guard{env};
     const bool sum=n.text=="sum";
     Value acc=exactInt(sum?0:1);
     LocalBind bind(env,letterName(var),0.0);
-    for(long long k=a;k<=b;k+=step){
-        bind.set(static_cast<double>(k));
+    const long long terms=(b-a)/step;
+    for(long long i=0;i<=terms;++i){
+        pollBreak();
+        bind.set(static_cast<double>(a+i*step));
         Value term;
         if(!exactNode(*n.children[0],env,term))return false;
         if(!(sum?exact::add(acc,term,acc):exact::mul(acc,term,acc)))return false;
@@ -2674,6 +2983,7 @@ FXAI_NOINLINE bool exactCall(const ast::Node& n,Env& env,Value& out){
     for(std::size_t i=0;i<count;++i){
         if(!n.children[i]||!exactNode(*n.children[i],env,args[i]))return false;
     }
+    if(principalRoot(env,f,args,count))return false;
     if(!exactApply(f,args,count,out))return false;
     // Rounding to decimal places gives a decimal result (fx-CG50 RndFix); un
     // valore sessagesimale (2°20′30″) si mostra in decimale come sulla calcolatrice.
@@ -2776,7 +3086,7 @@ struct NumDomain {
             for(std::size_t i=0;i<count&&i<3;++i)r[i]=args[i].real();
             const double v=applyFunction<double>(f,r,count);checkFinite(v);return Complex(v,0.0);
         }
-        const Complex v=applyFunction<Complex>(f,args,count);checkFinite(v);return v;
+        const Complex v=applyIn<Complex>(env,f,args,count);checkFinite(v);return v;
     }
     static Elem fromInt(long long v){return Complex(static_cast<double>(v),0.0);}
     static Elem fromDouble(double v){return Complex(v,0.0);}
@@ -2806,7 +3116,7 @@ struct ExactDomain {
     static Elem negate(const Elem& a,Env&){Elem out;if(!exact::neg(a,out))throw NoExactForm{};return out;}
     static Elem apply(const std::string& f,const Elem* args,std::size_t count,Env& env){
         Elem out;
-        if(count>3||!exactApply(f,args,count,out))throw NoExactForm{};
+        if(count>3||principalRoot(env,f,args,count)||!exactApply(f,args,count,out))throw NoExactForm{};
         if(f=="rndfix"||(f=="round"&&count==2))env.decimal=true;
         return out;
     }
@@ -3259,6 +3569,7 @@ private:
         struct DepthGuard{Env& e;~DepthGuard(){--e.depth;}} guard{env};
         LocalBind bind(env,name,start);
         for(std::size_t k=0;k<out.v.size();++k){
+            pollBreak();
             bind.set(start+static_cast<double>(k)*step);
             const C v=eval(*n.children[0]);
             if(!v.scalar()){env.at=n.children[0].get();typeError("l'espressione di Seq deve dare un numero");}
@@ -3347,6 +3658,9 @@ private:
         const std::size_t count=a.size();
         const bool random=isRandomFunction(f)&&(count==3||f=="ran_list"||f=="ran_samp");
         const bool numeric=random||f=="pol"||f=="rec"||f.compare(0,5,"cash_")==0||f=="invnorm_cd"||f=="x_hat"||f=="s_dev"||f=="stat_var"||
+#if FXAI_BOARD_PICO_PLUS_2W
+                           f=="s_dev_p"||f=="stat_var_p"||
+#endif
 #if FXAI_MODE_FINANCIAL
                            f=="bond_prc"||
 #endif
@@ -3429,8 +3743,26 @@ private:
                 tail=t=="\"L\""?-1:t=="\"R\""?1:t=="\"C\""?0:2;
                 if(tail==2)throw MathError("Argument ERROR: InvNormCD coda \"L\", \"R\" o \"C\"",first->pos,first->len);
                 k=1;
+            }else if(count>=2&&a[0].scalar()){
+                // v1.36.0: la coda anche come numero, -1, 1 o 0 (guida 3.60, 8-47): un'area non puo' valerli.
+                const double v=realOf(a[0],"InvNormCD");
+                if(v==-1||v==0||v==1){tail=static_cast<int>(v);k=1;}
             }
             if(count<k+1||count>k+3)throw SyntaxError("Argument ERROR: InvNormCD([coda,]area[,\xCF\x83,\xCE\xBC])");
+#if FXAI_SERVICE_STATFULL
+            if(a[k].list()){                                     // lista di aree: una lista (con "C" gli estremi sinistri)
+                const double s=count>k+1?realOf(a[k+1],"InvNormCD"):1.0,m=count>k+2?realOf(a[k+2],"InvNormCD"):0.0;
+                std::vector<double> v;
+                for(const auto& e:a[k].v){
+                    const double p=realOf(scalarOf(e),"InvNormCD");
+                    double lo=0,hi=0;
+                    if(tail==0)calclib::invNormCentral(p,s,m,lo,hi);else lo=calclib::invNormCD(tail,p,s,m);
+                    v.push_back(lo);
+                }
+                out=listFromDoubles(v);
+                return true;
+            }
+#endif
             const double area=realOf(a[k],"InvNormCD"),sigma=count>k+1?realOf(a[k+1],"InvNormCD"):1.0,mu=count>k+2?realOf(a[k+2],"InvNormCD"):0.0;
             if(tail==0){double lo=0,hi=0;calclib::invNormCentral(area,sigma,mu,lo,hi);out=listFromDoubles({lo,hi});}
             else out=scalarOf(D::fromDouble(calclib::invNormCD(tail,area,sigma,mu)));
@@ -3510,6 +3842,9 @@ private:
             double mean=0;for(std::size_t i=0;i<x.size();++i)mean+=x[i]*w[i];mean/=total;
             if(f=="mean"){out=scalarOf(D::fromDouble(mean));return true;}
             double ss=0;for(std::size_t i=0;i<x.size();++i)ss+=w[i]*(x[i]-mean)*(x[i]-mean);
+#if FXAI_BOARD_PICO_PLUS_2W
+            if(f=="s_dev_p"||f=="stat_var_p"){const double v=ss/total;out=scalarOf(D::fromDouble(f=="s_dev_p"?std::sqrt(v):v));return true;}
+#endif
             if(total<=1)throw MathError("Math ERROR: servono almeno due dati");
             const double var=ss/(total-1);
             out=scalarOf(D::fromDouble(f=="s_dev"?std::sqrt(var):var));
@@ -3527,6 +3862,7 @@ private:
         }
     };
     double objectiveAt(const Objective& o,LocalBind& bind,double v){
+        pollBreak();
         bind.set(v);
         try{
             double r=evalNode<double>(*o.lhs,env);
@@ -3585,7 +3921,8 @@ private:
             xpp=xp;fpp=fp;xp=xc;fp=fc;
         }
         env.at=&n;
-        if(roots.empty())throw MathError("Can't Solve!: nessuna soluzione nell'intervallo");
+        if(roots.empty())throw MathError("No Solution: nessuna soluzione nell'intervallo");   // 2-28
+        if(roots.size()>=10&&env.ctx.info)env.ctx.info->moreSolutions=true;
         std::sort(roots.begin(),roots.end());
         for(double& r:roots)if(std::abs(r)<1e-13)r=0;
         return listFromDoubles(roots);
@@ -3984,6 +4321,7 @@ ast::NodePtr parseExpression(const std::string& expression,const ParseOptions& o
 #if FXAI_MODE_CAS
     if(options.symbolic)return Parser(Lexer(expression,*options.symbolic).run(),*options.symbolic).run();
 #endif
+    if(options.leftPower&&!options.cellReferences&&!options.boundNames&&options.integerBase==0)return Parser(Lexer(expression).run()).leftPower(true).run();
     if(!options.cellReferences&&!options.boundNames)return parseExpression(expression,options.integerBase);
     if(options.integerBase!=0)throw std::invalid_argument("celle o nomi legati e Base-N insieme");
     return Parser(Lexer(expression,10,false,options.cellReferences,options.boundNames).run()).run();
@@ -4047,6 +4385,11 @@ ast::NodePtr parseExpression(const std::string& expression,unsigned integerBase)
     if(integerBase!=2&&integerBase!=8&&integerBase!=10&&integerBase!=16)throw std::invalid_argument("base non valida");
     return Parser(Lexer(expression,integerBase,true).run()).run();
 }
+void setBreakAsk(BreakAsk ask,void* owner) noexcept{gBreakAsk=ask;gBreakOwner=owner;gBreakCount=0;}
+void pollBreak(){
+    if(!gBreakAsk||(++gBreakCount&31u))return;
+    if(gBreakAsk(gBreakOwner))throw BreakError();
+}
 void setEvalStackBudget(std::size_t bytes) noexcept{gEvalStackBudget=bytes;}
 std::size_t evalStackBudget() noexcept{return gEvalStackBudget;}
 
@@ -4057,6 +4400,15 @@ double evaluateReal(const ast::Node& parsed,const EvalContext& context){
     const double v=evalNode<double>(parsed,env);
     env.at=&parsed;
     return tidyReal(v);
+}
+bool hasImaginary(const ast::Node& n,const EvalContext& context) noexcept{
+    if(n.kind==ast::Kind::Token){
+        if(n.text=="i")return true;
+        if(context.memory&&n.text.size()==3&&lower(n.text)=="ans")return context.memory->answerImag()!=0;
+        return false;
+    }
+    for(const auto& c:n.children)if(c&&hasImaginary(*c,context))return true;
+    return false;
 }
 Complex evaluateComplex(const ast::Node& parsed,const EvalContext& context){
     Env env{context};
@@ -4162,7 +4514,7 @@ double inverseValue(const std::string& e,double target,double lo,double hi,unsig
 }
 double integrateAdaptive(const CompiledExpression& f,double a,double b,double tolerance,const CalculatorMemory* memory){
     auto g=[&](double v){return f(v,memory);};
-    return integrateFn(g,a,b,tolerance);
+    return integrateFn(g,a,b,tolerance>1e-10?tolerance:0);
 }
 double differentiate(const CompiledExpression& f,double x,const CalculatorMemory* memory){
     auto g=[&](double v){return f(v,memory);};
@@ -4170,7 +4522,7 @@ double differentiate(const CompiledExpression& f,double x,const CalculatorMemory
 }
 double integrateFunction(const std::function<double(double)>& f,double a,double b,double tolerance){
     auto g=[&](double v){const double r=f(v);if(!std::isfinite(r))throw MathError("Math ERROR: funzione non definita nell'intervallo");return r;};
-    return integrateFn(g,a,b,tolerance);
+    return integrateFn(g,a,b,tolerance>1e-10?tolerance:0);
 }
 double differentiateFunction(const std::function<double(double)>& f,double x){
     auto g=[&](double v){return f(v);};
@@ -4224,6 +4576,24 @@ const char* equationMatrixName(int index) noexcept{
     return index>=0&&index<4?names[index]:"";
 }
 bool isReservedWord(const std::string& lowerName){return isFunctionName(lowerName)||isConstantName(lowerName)||operatorWord(lowerName)!=0;}
+bool isFunctionWord(const std::string& word){return isFunctionName(lower(word))&&!variableBesideFunction(word);}
+bool isPrefixFunction(const std::string& word){
+    if(word=="\xE2\x88\x9A"||word=="\xE2\x88\x9B")return true;          // √ ∛
+    const FnInfo* f=findFunction(lower(word));
+    return f&&!f->lazy&&f->minArgs<=1&&f->maxArgs>=1;
+}
+bool variableBesideFunction(const std::string& word){
+    const std::size_t n=word.size();
+    if(n<4)return false;
+    const auto up=[&](std::size_t i){return std::isupper(static_cast<unsigned char>(word[i]))!=0;};
+    const std::string low=lower(word);
+    if(up(n-1)&&!up(n-2)&&findFunction(low.substr(0,n-1)))return true;                 // cosH, intG
+    if(low[0]!='a')return false;
+    bool upper=false,small=false;
+    for(std::size_t i=0;i<n;++i){if(up(i))upper=true;else small=true;}
+    const std::string rest=low.substr(1);
+    return upper&&small&&(rest=="sin"||rest=="cos"||rest=="tan"||rest=="sinh"||rest=="cosh"||rest=="tanh");   // Asin, Acosh
+}
 #if FXAI_SERVICE_PHYSCONST
 bool isNonConstantName(const std::string& lowerName){
     if(isFunctionName(lowerName)||operatorWord(lowerName)||explicitVariable(lowerName)||specialCollection(lowerName)||

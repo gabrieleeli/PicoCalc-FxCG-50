@@ -41,6 +41,15 @@ struct DimensionError : MathError { using MathError::MathError; };
 // fx-CG50 "Invalid Type" / "Input value must be a matrix...": tipo di valore sbagliato per l'operazione.
 struct TypeError : MathError { using MathError::MathError; };
 
+// v1.36.0 (R-03): AC durante un calcolo lungo (manuale 2-28, 2-34, 2-35). Non e' un MathError: chi
+// campiona una funzione e salta i punti fuori dominio non deve scambiarlo per un punto da saltare.
+struct BreakError : std::runtime_error { BreakError() : std::runtime_error("Break: calcolo interrotto (AC)") {} };
+// Chi guida i tasti (Firmware) dice al motore come sapere se AC e' premuto; il motore lo chiede
+// ogni 32 valutazioni di Σ, Π, ∫, d/dx, Solve, SolveN, FMin, FMax e Seq. nullptr: mai.
+using BreakAsk = bool (*)(void* owner);
+void setBreakAsk(BreakAsk ask, void* owner) noexcept;
+void pollBreak();                                             // lancia BreakError
+
 enum class ComplexMode : std::uint8_t { Real = 0, Rectangular = 1, Polar = 2 };
 
 // Variables bound by the caller (graph X, polar theta, parametric T, surface Y).
@@ -131,6 +140,7 @@ public:
 // Facts about one evaluation that the caller may want to show.
 struct EvalInfo {
     bool numerical{};      // an iterative numerical method (integral, d/dx, SOLVE) produced the value
+    bool moreSolutions{};  // v1.36.0: SolveN si e' fermato alla decima soluzione (guida 3.60, 2-28)
     ErrorLocation error;   // sotto-espressione in valutazione quando e' stato lanciato un errore
 };
 
@@ -152,6 +162,10 @@ struct EvalContext {
     // v1.12.0: SET UP Display per Rnd (0 Norm1, 1 Norm2, 2 Fix, 3 Sci, 4 Eng; cifre di Fix/Sci).
     std::uint8_t displayMode{0};
     std::uint8_t displayDigits{0};
+    // v1.36.0 (R-10): Complex Mode Real con un numero immaginario nell'espressione (manuale 2-35, *1):
+    // si calcola con i complessi, ma una funzione di argomenti reali che non da' un reale resta un
+    // Non-Real ERROR (ln 2i vale, ln 2i + ln(-2) no).
+    bool realArguments{false};
     const ServiceResolver* services{};
     EvalContext& bind(const char* name, double value);
 };
@@ -248,6 +262,9 @@ struct ParseOptions {
     unsigned integerBase{0};
     bool cellReferences{false};
     const std::vector<std::string>* boundNames{nullptr};
+    // v1.36.0 (R-12): Input/Output Line: 2^3^2 = (2^3)^2 = 64 (manuale 2-16). In Math l'esponente
+    // sta in alto, quindi 2^(3^2) = 512, ed e' anche la lettura di ogni altro testo.
+    bool leftPower{false};
 #if FXAI_MODE_CAS
     const SymbolicNames* symbolic{nullptr};
 #endif
@@ -285,6 +302,8 @@ std::size_t evalStackBudget() noexcept;
 // result does not exist; evaluateComplex() uses principal branches.
 double evaluateReal(const ast::Node& parsed, const EvalContext& context);
 Complex evaluateComplex(const ast::Node& parsed, const EvalContext& context);
+// Vero se l'espressione ha un numero immaginario: i oppure un Ans complesso (R-10).
+bool hasImaginary(const ast::Node& parsed, const EvalContext& context) noexcept;
 // Evaluates according to context.complexMode.
 Complex evaluateValue(const ast::Node& parsed, const EvalContext& context);
 // Valuta un'espressione il cui risultato puo' essere un numero, una lista, una
@@ -359,6 +378,10 @@ std::string rewriteIdentifiers(const std::string& expression, const std::functio
 // True for function, constant and special names known to the parser
 // (lower-case input). The editor uses it to merge typed letters into words.
 bool isReservedWord(const std::string& lowerName);
+// v1.36.0 (R-51): una lettera variabile attaccata a una funzione, distinta dalle maiuscole: "Asin" e' A x sin
+// (arcoseno e' "asin"), "cosH" e' cos x H (coseno iperbolico e' "cosh").
+bool variableBesideFunction(const std::string& word);
+bool isFunctionWord(const std::string& word);          // il nome di una funzione (sin, log, nCr, norm_cd, f_1), non di una costante
 #if FXAI_SERVICE_PHYSCONST
 // v1.22.1 (Plus): true per i nomi del parser che NON sono costanti della tabella
 // (physical_constants.hpp): funzioni (anche rootN, f_1..f_20), operatori a

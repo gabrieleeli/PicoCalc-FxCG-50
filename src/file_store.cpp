@@ -208,6 +208,11 @@ bool AtomicWrite::fail(Status s) {
 }
 void AtomicWrite::cancelled() { if (phase_ < 4) (void)fail(Status::IoError); }
 bool AtomicWrite::step(step::Budget& budget) {
+    // v1.36.0 (R-35): se la memoria finisce il lavoro si chiude; prima il passo seguente usava un file mai aperto.
+    try { return advance(budget); }
+    catch (...) { writer_.reset(); reader_.reset(); phase_ = 4; status_ = Status::IoError; throw; }
+}
+bool AtomicWrite::advance(step::Budget& budget) {
     constexpr std::size_t Chunk = 4096;
     if (phase_ == 4) return true;
     if (phase_ == 0) {                                 // come writeAtomic: scheda, cartella con lo stesso nome, salvataggio interrotto
@@ -459,15 +464,24 @@ Status RamFileSystem::remove(const std::string& path) {
 Status RamFileSystem::rename(const std::string& from, const std::string& to) {
     const Status st = gate(true);
     if (st != Status::Ok) return st;
-    const std::string a = key(from), b = key(to);
+    const std::string a = key(from);
+    std::string b = key(to);
     auto it = nodes_.find(a);
     if (it == nodes_.end()) return Status::NotFound;
     if (a != b && nodes_.count(b)) return Status::Exists;
     const std::string parent = parentKey(b);
     if (!parent.empty()) { auto p = nodes_.find(parent); if (p == nodes_.end() || !p->second.directory) return Status::NotFound; }
+    std::string name = lastComponent(to);
+    if (!it->second.directory) {                       // un file: lo stesso nodo con un altro nome, senza altra memoria
+        auto node = nodes_.extract(it);
+        node.key() = std::move(b);
+        node.mapped().name = std::move(name);
+        nodes_.insert(std::move(node));
+        return Status::Ok;
+    }
     Node n = std::move(it->second);
     nodes_.erase(it);
-    n.name = lastComponent(to);
+    n.name = std::move(name);
     if (n.directory) {
         // Move the contents of a directory.
         std::vector<std::pair<std::string, Node>> moved;

@@ -140,6 +140,16 @@ void Firmware::registerApps() {
 }
 Firmware::~Firmware() = default;
 
+// v1.36.0 (A1): un record integro (CRC giusto) che non si legge non e' un record perso: di solito
+// lo ha scritto un firmware piu' recente. Si prova la copia precedente dell'altro slot e, letta o
+// no, i salvataggi si sospendono: due salvataggi li cancellerebbero tutti e due.
+void Firmware::loadRecord(std::vector<std::uint8_t>& blob) {
+    loaded_ = deserializeWorkspace(blob.data(), blob.size(), ws_);
+    if (loaded_) return;
+    unreadable_ = storageLocked_ = true;
+    loaded_ = store_.loadPrevious(blob) && deserializeWorkspace(blob.data(), blob.size(), ws_);
+}
+
 void Firmware::boot() {
     try {
         std::vector<std::uint8_t> blob;
@@ -148,11 +158,11 @@ void Firmware::boot() {
         // in sola lettura qui sotto avvisa se c'e' ancora (installare la v1.23.0).
         if (store_.load(blob)) {
             recordFound_ = true;
-            loaded_ = deserializeWorkspace(blob.data(), blob.size(), ws_);
+            loadRecord(blob);
         }
 #else
         if (store_.load(blob)) {
-            loaded_ = deserializeWorkspace(blob.data(), blob.size(), ws_);
+            loadRecord(blob);
         } else if (legacy_) {
             // No record yet: import the workspace of the older firmware (its store
             // is only read; the next autosave writes the record to the new store).
@@ -180,7 +190,10 @@ void Firmware::boot() {
         manager_.context().markDirty();
         manager_.context().toast("Dati della v1.8.0 importati", 3000);
     }
-    if (storageLocked_)
+    if (unreadable_)
+        manager_.showError(loaded_ ? "Data ERROR: si vede la copia precedente dei dati, nulla si salva. Per salvare: SYSTEM, RESET"
+                                   : "Data ERROR: dati salvati da un'altra versione, conservati. Per salvare ancora: SYSTEM, RESET");
+    else if (storageLocked_)
         manager_.showError("Memory ERROR: dati salvati troppo grandi per la memoria libera; salvataggio sospeso per non perderli");
 #if FXAI_BOARD_PICO_PLUS_2W
     // v1.17.0 (record v12): sezioni di modalita' danneggiate isolate alla lettura.
@@ -217,9 +230,33 @@ void Firmware::notice(const char* message) {
     redraw_ = true;
 }
 void Firmware::rawKey(std::uint16_t raw) { key(decoder_.decode(raw)); }
+struct Firmware::BreakWatch {
+    Firmware& f;
+    BreakWatch(Firmware& fw, bool key) : f(fw) {
+        f.inKey_ = key; f.broken_ = false;
+        f.callStart_ = f.lastAsk_ = f.platform_.millis();
+        setBreakAsk(&Firmware::askBreak, &f);
+    }
+    ~BreakWatch() {
+        setBreakAsk(nullptr, nullptr);
+        if (f.inKey_ && f.broken_) f.platform_.dropKeys();   // l'AC ha gia' fatto il suo lavoro
+    }
+};
+bool Firmware::askBreak(void* self) {
+    auto& f = *static_cast<Firmware*>(self);
+    if (f.broken_) return true;                               // finche' la chiamata non e' finita
+    const std::uint32_t now = f.platform_.millis();
+    if (!f.inKey_ && now - f.callStart_ < 1500) return false;
+    if (now - f.lastAsk_ < 30 && now != f.lastAsk_) return false;
+    f.lastAsk_ = now;
+    return f.broken_ = f.platform_.breakPending();
+}
 void Firmware::key(const KeyEvent& ev) {
     if (ev.none()) return;
-    manager_.key(ev);
+    {
+        const BreakWatch watch(*this, true);
+        manager_.key(ev);
+    }
     lastInput_ = platform_.millis();
     redraw_ = true;
 }
@@ -229,7 +266,7 @@ void Firmware::startExam() {
     fresh->pixelProbe = ws_.pixelProbe;
     exam::makeWorkspace(ws_, *fresh);
     ws_ = std::move(*fresh);
-    exam::setActive(true);
+    exam::setActive(true, static_cast<exam::Type>(ws_.system.examType));
     manager_.context().examClock.start(platform_.millis());
     manager_.context().clearDirty();
 }
@@ -270,7 +307,7 @@ void Firmware::serviceExam() {
         renewApps();
         user->pixelProbe = ws_.pixelProbe;
         ws_ = std::move(*user);
-        ws_.system.exam = false;
+        ws_.system.exam = false; ws_.system.examType = 0;
         ctx.markDirty();
         (void)saveNow();
         manager_.start();
@@ -279,11 +316,11 @@ void Firmware::serviceExam() {
     }
     if (request == app::Context::ExamRequest::Enter && !exam::active()) {
         // Prima il record con il segno: senza un salvataggio riuscito non si entra.
-        ws_.system.exam = true;
+        ws_.system.exam = true; ws_.system.examType = static_cast<std::uint8_t>(ctx.examType);
         bool saved = false;
         try { saved = saveNow(); } catch (const std::bad_alloc&) {}
         if (!saved) {
-            ws_.system.exam = false;
+            ws_.system.exam = false; ws_.system.examType = 0;
             manager_.showError("Memory ERROR: la memoria principale non si puo' salvare, Examination non parte");
             return;
         }
@@ -305,7 +342,10 @@ bool Firmware::saveNow() {
     return true;
 }
 bool Firmware::step() {
-    if (manager_.tick()) redraw_ = true;
+    {
+        const BreakWatch watch(*this, false);
+        if (manager_.tick()) redraw_ = true;
+    }
     auto& ctx = manager_.context();
 #if FXAI_SERVICE_MEMSYS
     serviceExam();
@@ -315,6 +355,7 @@ bool Firmware::step() {
     // Leaving an app or a quiet period after changes triggers an autosave.
     const bool appChanged = manager_.activeId() != lastApp_;
     lastApp_ = manager_.activeId();
+    if (ctx.takeRelease() && unreadable_) unreadable_ = storageLocked_ = false;   // RESET scelto dall'utente (A1)
     if (storageLocked_ && ctx.dirty()) ctx.clearDirty();     // salvataggi sospesi (vedi boot())
     if (ctx.dirty() && (appChanged || platform_.millis() - lastInput_ > AutosaveDelayMs)) {
         // The autosave runs outside the AppManager: no exception may leave it

@@ -18,19 +18,6 @@ bool identChar(char c) { return std::isalnum(static_cast<unsigned char>(c)) || c
 } // namespace
 
 std::string encodeProgram(prog::Dialect d, const std::string& source) { return std::string(MarkerPrefix) + prog::dialectName(d) + "\n" + source; }
-std::string decodeProgram(const std::string& text, prog::Dialect fallback, prog::Dialect& dialect) {
-    dialect = fallback;
-    const std::size_t prefix = std::strlen(MarkerPrefix);
-    if (text.compare(0, prefix, MarkerPrefix) != 0) return text;
-    const std::size_t eol = text.find('\n');
-    std::string name = text.substr(prefix, eol == std::string::npos ? std::string::npos : eol - prefix);
-    while (!name.empty() && (name.back() == '\r' || name.back() == ' ')) name.pop_back();
-    if (name == "C") dialect = prog::Dialect::C;
-    else if (name == "C#") dialect = prog::Dialect::CSharp;
-    else if (name == "C++") dialect = prog::Dialect::Cpp;
-    else return text;                                   // riga sconosciuta: resta nel testo
-    return eol == std::string::npos ? std::string() : text.substr(eol + 1);
-}
 std::vector<Tok> highlight(const std::string& line, prog::Dialect d, bool& inComment) {
     std::vector<Tok> out(line.size(), Tok::Plain);
     std::size_t i = 0;

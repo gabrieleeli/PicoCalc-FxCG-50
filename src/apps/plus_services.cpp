@@ -54,6 +54,7 @@ link::Hello PlusServices::hello() const {
 void PlusServices::start() {
     window_ = Window::None;
     work_ = busy_ = false;
+    if (exam::active()) stopScreenServer();                    // v1.36.0 (R-33): ScreenRecv aperto prima dell'esame mandava ancora lo schermo
     applySettings();
     act(power_.wake(ctx_.now()));
     lights();
@@ -61,12 +62,14 @@ void PlusServices::start() {
 void PlusServices::applySettings() {
     const sys::State& s = ctx_.ws.system;
     lang::set(s.message, s.menu);
-    // Durante Examination lo spegnimento e' sempre dopo circa 60 minuti (β-2).
-    power_.configure(power::backlightMs(s.backlight), exam::active() ? exam::AutoOffMs : power::autoOffMs(s.autoOff));
+    // Durante Examination lo spegnimento e' sempre dopo circa 60 minuti (β-2) e la luce scende dopo 30 secondi (β-1).
+    power_.configure(exam::active() ? 30'000u : power::backlightMs(s.backlight), exam::active() ? exam::AutoOffMs : power::autoOffMs(s.autoOff));
 }
+constexpr std::uint8_t DimLevel = 16;                          // il gradino piu' basso che si legge ancora
 void PlusServices::lights() {
     const Settings& s = ctx_.ws.settings;
     if (power_.state() == power::State::Lit) ctx_.platform.setBacklight(s.lcdBacklight, s.kbdBacklight);
+    else if (exam::active() && power_.state() == power::State::Dark) ctx_.platform.setBacklight(std::min<std::uint8_t>(s.lcdBacklight, DimLevel), 0);   // β-1: la luce si abbassa, non si spegne
     else ctx_.platform.setBacklight(0, 0);
 }
 void PlusServices::act(power::Action a) {
@@ -175,6 +178,7 @@ bool PlusServices::tick(bool appRedraw) {
         (void)screen_->step(budget);
         if (screen_->status() != link::Status::Running) screen_.reset();
     }
+#if FXAI_MODE_LINK
     // Un computer o un'altra PicoCalc si collega.
     const bool usb = ctx_.platform.usbConfigured();
     const bool dialog = watch_.update(usb, busy_ || ctx_.linkRequest != Context::LinkRequest::None || manager_.activeId() == AppId::Link, now);
@@ -191,6 +195,7 @@ bool PlusServices::tick(bool appRedraw) {
         redraw = true;
     }
     usbWas_ = usb;
+#endif
     if (exam::active()) {
         ctx_.examClock.tick(now);
         const std::uint64_t ms = ctx_.examClock.elapsedMs();
@@ -205,17 +210,18 @@ bool PlusServices::tick(bool appRedraw) {
 // ---------------------------------------------------------------- disegno
 void PlusServices::draw(gfx::Canvas& c) {
     if (exam::active()) {
-        const std::uint16_t green = gfx::rgb888To565(0, 170, 60);
-        for (int k = 0; k < 3; ++k) c.rect(k, k, ui::ScreenW - 2 * k, ui::ScreenH - 2 * k, green, false);
+        const exam::Type type = exam::type();
+        const std::uint16_t color = exam::frameColor(type);
+        for (int k = 0; k < 3; ++k) c.rect(k, k, ui::ScreenW - 2 * k, ui::ScreenH - 2 * k, color, false);
         if (iconOn_) {                                        // icona nella barra di stato, accanto alla batteria
-            c.roundedRect(ui::ScreenW - 58, 3, 28, 13, 3, green, true);
-            ui::textCenter(c, ui::ScreenW - 44, 4, "EXAM", 0xFFFF, font::Face::Small);
+            c.roundedRect(ui::ScreenW - 58, 3, 28, 13, 3, Accent, true);
+            ui::textCenter(c, ui::ScreenW - 44, 4, exam::typeIcon(type), 0xFFFF, font::Face::Small);
         }
     }
     switch (window_) {
     case Window::None: return;
     case Window::Notice: drawNotice(c, notice_); return;
-    case Window::ExamTime: drawNotice(c, lang::trf("Examination: tempo trascorso %s", exam::elapsedText(ctx_.examClock.elapsedMs()))); return;
+    case Window::ExamTime: drawNotice(c, lang::trf("Examination: tempo trascorso %s", exam::elapsedText(ctx_.examClock.elapsedMs())) + "  v" FXAI_VERSION_STRING); return;
     case Window::Capture: {
         const gfx::Rect r{40, 110, ui::ScreenW - 80, 76};
         ui::panel(c, r, Bg, Ink);

@@ -48,6 +48,7 @@ inline double plain(const E& e, const Vars& v) {
 inline double infinite(const E& e) { return isConst(e, "inf") ? 1 : isMinusInf(e) ? -1 : 0; }
 inline E number(double v) { char b[48]; std::snprintf(b, sizeof b, "%.17g", v); return std::make_shared<Expr>(Op::Dec, b); }
 inline bool diverges = false;                         // lo mette value(): un limite che cresce senza fermarsi
+inline double drift = 0;                              // lo mette value(): ±1 se i passi non calano e vanno tutti da una parte (ln(x) in 0)
 // Il valore di un'espressione con diff e limit ancora scritti: calcolati qui, con i numeri.
 inline double value(const E& e, const Vars& v) {
     bool lost = false;
@@ -64,10 +65,12 @@ inline double value(const E& e, const Vars& v) {
         } else {
             const double far = infinite(n->args[2]);
             const double p = far ? 0 : plain(n->args[2], v), side = n->args.size() > 3 ? plain(n->args[3], v) : 1;
-            double best = Nan, gap = Inf, before = Nan, last = Nan, growth = 0;       // last: prima che e^x esca dai double
+            double best = Nan, gap = Inf, before = Nan, last = Nan, growth = 0, move = Nan, earlier = Nan;       // last: prima che e^x esca dai double
             for (int k = 1; k <= 22; ++k) {
                 const double h = std::pow(2.0, -k), y = f(far ? far / h * 4 : p + side * h);
                 if (k > 7 && !std::isnan(y) && !std::isnan(before) && std::abs(y - before) < gap) { gap = std::abs(y - before); best = 2 * y - before; }
+                earlier = move; move = std::abs(y - before);
+                if (k > 12) drift = move > 0 && move >= 0.97 * earlier && (k == 13 || drift * (y - before) > 0) ? (y > before ? 1 : -1) : 0;
                 before = y;
                 if (std::isfinite(y)) { growth = std::abs(y / last); last = y; }
             }
@@ -77,6 +80,8 @@ inline double value(const E& e, const Vars& v) {
             diverges = diverges || (std::abs(last) > 1e5 && growth > 1.5);                    // cresce ancora: limite infinito
             if (std::abs(last) > 1e2 && growth > 1.2) out = last;                              // va all'infinito, piano: ln(x)/√x in 0
             else if (std::abs(out) <= 1e5 && gap > 1e-3 * std::max(1.0, std::abs(out))) out = Nan;      // come 1/ln(x): cosi' lento che i numeri non decidono
+            // ln(3x-1)/ln(2x+5): i passi calano come 1/k², e a quello che manca contribuiscono tutti (trovato da fuzz_cas, v1.36.0)
+            else if (far && move > 0.8 * earlier && 22 * move > 1e-3 * std::max(1.0, std::abs(out))) out = Nan;
         }
         if (std::isnan(out)) lost = true;
         return number(std::isnan(out) ? 0 : out);
@@ -132,7 +137,13 @@ inline std::string sameValues(const Result& r, const std::string& x, double tole
             for (const auto& [n, y] : s.values) v[n] = y;
             v[x] = v.count(x) ? v[x] : 0.7;
             const E inf = parseStored(d.text);
-            if (infinite(inf)) { const double a = value(first, v); if (std::isnan(a) || a * infinite(inf) < 50) return d.title + ": " + d.text; ++seen; break; }
+            if (infinite(inf)) {
+                drift = 0;
+                const double a = value(first, v);
+                // ln(3x)/√(4x+5) in 0 arriva solo a -7 (trovato da fuzz_cas, v1.36.0): contano i passi, uguali e nello stesso verso
+                if ((std::isnan(a) || a * infinite(inf) < 50) && drift * infinite(inf) <= 0) return d.title + ": " + d.text;
+                ++seen; break;
+            }
             diverges = false;
             const double a = value(first, v);
             const bool far = std::exchange(diverges, false);

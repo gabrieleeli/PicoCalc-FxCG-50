@@ -90,7 +90,7 @@ public:
             t.spaceBefore = space;
             lineStart = false;
             space = false;
-            if (o_.dialect == Dialect::CSharp && c == '#' && t.lineStart) { csDirective(t.pos); lineStart = true; continue; }
+            if (o_.dialect == Dialect::CSharp && c == '#' && t.lineStart) { if (csDirective(t.pos)) skipInactive(); lineStart = true; continue; }
             if (std::isdigit(static_cast<unsigned char>(c)) || (c == '.' && p_ + 1 < s_.size() && std::isdigit(static_cast<unsigned char>(s_[p_ + 1])))) {
                 number(t);
             } else if (identStart(c) || (c == '$' && o_.dialect == Dialect::Java)) {
@@ -571,7 +571,9 @@ private:
     // Direttive di C#: #region/#endregion/#pragma/#nullable ignorate;
     // #define, #undef, #if, #elif, #else, #endif con simboli, !, &&, ||, ( ).
     struct CsIf { bool active, taken, parentActive; Pos pos; };
-    void csDirective(Pos at) {
+    // true: il ramo che segue e' spento e va saltato (skipInactive). Fino alla v1.35.0 le due funzioni si
+    // chiamavano a vicenda, un livello di pila per direttiva (R-47).
+    [[nodiscard]] bool csDirective(Pos at) {
         std::string lineText;
         while (p_ < s_.size() && s_[p_] != '\n') lineText += take();
         std::size_t k = 1;
@@ -583,38 +585,35 @@ private:
         const auto cut = rest.find("//");
         if (cut != std::string::npos) rest.erase(cut);
         const bool active = cs_.empty() || cs_.back().active;
-        if (word == "region" || word == "endregion" || word == "pragma" || word == "nullable" || word == "warning" || word == "line") { if (active) return; }
+        if (word == "region" || word == "endregion" || word == "pragma" || word == "nullable" || word == "warning" || word == "line") { if (active) return false; }
         if (word == "define" || word == "undef") {
-            if (!active) { skipInactive(); return; }
+            if (!active) return true;
             std::string name;
             for (char c : rest) if (!std::isspace(static_cast<unsigned char>(c))) name += c;
             if (word == "define") csSymbols_.insert(name); else csSymbols_.erase(name);
-            return;
+            return false;
         }
-        if (word == "if") { const bool v = active && csEval(rest, at); cs_.push_back({v, v, active, at}); if (!v) skipInactive(); return; }
+        if (word == "if") { const bool v = active && csEval(rest, at); cs_.push_back({v, v, active, at}); return !v; }
         if (word == "elif") {
             if (cs_.empty()) fail("#elif senza #if", at);
             CsIf& c = cs_.back();
             const bool v = c.parentActive && !c.taken && csEval(rest, at);
             c.active = v; c.taken = c.taken || v;
-            if (!v) skipInactive();
-            return;
+            return !v;
         }
         if (word == "else") {
             if (cs_.empty()) fail("#else senza #if", at);
             CsIf& c = cs_.back();
             c.active = c.parentActive && !c.taken; c.taken = true;
-            if (!c.active) skipInactive();
-            return;
+            return !c.active;
         }
         if (word == "endif") {
             if (cs_.empty()) fail("#endif senza #if", at);
             cs_.pop_back();
-            if (!cs_.empty() && !cs_.back().active) skipInactive();
-            return;
+            return !cs_.empty() && !cs_.back().active;
         }
+        if (!active) return true;                             // anche #error: in un ramo spento non conta
         if (word == "error") fail("#error" + rest, at);
-        if (!active) { skipInactive(); return; }
         fail("direttiva #" + word + " non supportata", at);
     }
     // Salta le righe di un ramo inattivo fino alla prossima direttiva.
@@ -625,8 +624,8 @@ private:
             while (q < s_.size() && (s_[q] == ' ' || s_[q] == '\t')) ++q;
             if (q < s_.size() && s_[q] == '#') {
                 while (p_ < q) take();
-                csDirective(here());
-                return;
+                if (!csDirective(here())) return;
+                continue;
             }
             while (p_ < s_.size() && s_[p_] != '\n') take();
         }
@@ -636,6 +635,7 @@ private:
         std::function<bool()> orE, andE, unary;
         auto ws = [&] { while (i < e.size() && std::isspace(static_cast<unsigned char>(e[i]))) ++i; };
         unary = [&]() -> bool {
+            if (stackLow()) fail("Stack ERROR: condizione di #if troppo annidata", at);
             ws();
             if (i < e.size() && e[i] == '!') { ++i; return !unary(); }
             if (i < e.size() && e[i] == '(') { ++i; const bool v = orE(); ws(); if (i >= e.size() || e[i] != ')') fail("')' attesa in #if", at); ++i; return v; }

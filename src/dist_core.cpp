@@ -347,6 +347,17 @@ GraphModel graphModel(Kind k, const Input& in, const Result& r) {
 void useWindow(GraphModel& g, double xmin, double xmax, double ymin, double ymax) noexcept {
     g.xmin = xmin; g.xmax = xmax; g.ymin = ymin; g.ymax = ymax; g.window = true;
 }
+std::vector<double> testPoints(const stats::Outcome& o) {
+    const double s = o.stat;
+    if (o.curve == stats::Curve::None) return {};
+    if (o.tail != 0 || o.curve == stats::Curve::Chi) return {s};
+    if (o.curve != stats::Curve::F) return s == 0 ? std::vector<double>{0} : std::vector<double>{-std::abs(s), std::abs(s)};
+    // F a due code: l'altro punto lascia la stessa area dall'altra parte.
+    const double lower = stats::fLowerTail(s, o.df1, o.df2), upper = stats::fUpperTail(s, o.df1, o.df2), area = std::min(lower, upper);
+    if (!(area > 0) || !(area < 0.5)) return {s};
+    const double other = calclib::invFCD(lower < upper ? area : 1 - area, o.df1, o.df2);
+    return {std::min(s, other), std::max(s, other)};
+}
 GraphModel testGraph(const stats::Outcome& o) {
     GraphModel g;
     switch (o.curve) {
@@ -365,6 +376,10 @@ GraphModel testGraph(const stats::Outcome& o) {
         // chi^2/F a due code: l'area dalla parte della statistica.
         const double lower = o.curve == stats::Curve::F ? stats::fLowerTail(s, o.df1, o.df2) : 1 - stats::chiUpperTail(s, o.df1);
         if (lower < 0.5) g.areas.emplace_back(-kInf, s); else g.areas.emplace_back(s, kInf);
+        if (o.curve == stats::Curve::F) {                       // v1.36.0: le due code, come Z e t
+            const std::vector<double> p = testPoints(o);
+            if (p.size() == 2) { g.areas.clear(); g.areas.emplace_back(-kInf, p[0]); g.areas.emplace_back(p[1], kInf); }
+        }
     }
     g.hasMark = true; g.markX = s; g.markY = density(g, s);
     window(g);

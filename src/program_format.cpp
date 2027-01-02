@@ -410,6 +410,7 @@ std::string formatComposite(Vm& vm, const std::string& fmt, const Value* args, i
 
 // ---------------------------------------------------------------- testo dei valori
 std::string Vm::format(const Value& v, Dialect d) {
+    guardStack();
     const bool cs = d == Dialect::CSharp, java = d == Dialect::Java;
     switch (v.k) {
     case VK::Void: return cs || java ? "" : "";

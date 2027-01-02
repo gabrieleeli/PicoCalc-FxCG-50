@@ -36,10 +36,10 @@ namespace fx::prog {
 enum class Dialect : std::uint8_t { C = 0, Cpp = 1, CSharp = 2, Java = 3 };
 constexpr int DialectCount = 4;
 // Dall'estensione: .c/.h C, .cpp/.cc/.cxx/.hpp/.hh C++, .cs C#, .java Java (altrimenti C++).
-Dialect dialectOf(const std::string& fileName) noexcept;
+Dialect dialectOf(const std::string& fileName);
 const char* dialectName(Dialect d) noexcept;            // "C", "C++", "C#", "Java"
 // File sorgente compilato (non solo incluso) per il dialetto: .c, .cpp, .cs, .java.
-bool isTranslationUnit(const std::string& fileName, Dialect d) noexcept;
+bool isTranslationUnit(const std::string& fileName, Dialect d);
 
 // Limiti di un'esecuzione (docs/reports/ANALISI_FONTI_v1.20.0.md §5.7).
 struct Limits {

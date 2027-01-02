@@ -7,6 +7,24 @@
 #include <cctype>
 #include <cstring>
 
+// v1.36.0: qui e non in program_mode.cpp, perche' serve anche alla copia dei programmi vecchi quando la
+// modalita' Program e' esclusa dal build.
+namespace fx::progmode {
+std::string decodeProgram(const std::string& text, prog::Dialect fallback, prog::Dialect& dialect) {
+    dialect = fallback;
+    const std::size_t prefix = std::strlen(MarkerPrefix);
+    if (text.compare(0, prefix, MarkerPrefix) != 0) return text;
+    const std::size_t eol = text.find('\n');
+    std::string name = text.substr(prefix, eol == std::string::npos ? std::string::npos : eol - prefix);
+    while (!name.empty() && (name.back() == '\r' || name.back() == ' ')) name.pop_back();
+    if (name == "C") dialect = prog::Dialect::C;
+    else if (name == "C#") dialect = prog::Dialect::CSharp;
+    else if (name == "C++") dialect = prog::Dialect::Cpp;
+    else return text;                                   // riga sconosciuta: resta nel testo
+    return eol == std::string::npos ? std::string() : text.substr(eol + 1);
+}
+} // namespace fx::progmode
+
 namespace fx::code {
 
 // ================================================================ linguaggi
@@ -70,7 +88,7 @@ bool underPath(const std::string& p, const std::string& base) {
     return lp == lb || lp.rfind(lb + "/", 0) == 0;
 }
 } // namespace
-bool langOfFile(const std::string& f, Lang& out) noexcept {
+bool langOfFile(const std::string& f, Lang& out) {
     const std::string e = extOf(f);
     if (e == ".c" || e == ".h") { out = Lang::C; return true; }
     if (e == ".cpp" || e == ".cc" || e == ".cxx" || e == ".hpp" || e == ".hh") { out = Lang::Cpp; return true; }
@@ -79,7 +97,7 @@ bool langOfFile(const std::string& f, Lang& out) noexcept {
     if (e == ".py") { out = Lang::Python; return true; }
     return false;
 }
-bool isSource(const std::string& f) noexcept { Lang l; return langOfFile(f, l); }
+bool isSource(const std::string& f) { Lang l; return langOfFile(f, l); }
 prog::Dialect dialectOf(Lang l) noexcept {
     switch (l) {
     case Lang::C: return prog::Dialect::C;
@@ -310,7 +328,8 @@ void Store::movePasswords(const std::string& from, const std::string& to, bool k
     for (auto& a : added) pw.push_back(std::move(a));
     (void)savePasswords(pw);
 }
-files::Status Store::copyTree(const std::string& from, const std::string& to) {
+files::Status Store::copyTree(const std::string& from, const std::string& to, int depth) {
+    if (depth > 32) return files::Status::InvalidName;
     files::Entry e;
     files::Status st = fs_->stat(from, e);
     if (st != files::Status::Ok) return st;
@@ -326,7 +345,7 @@ files::Status Store::copyTree(const std::string& from, const std::string& to) {
     st = fs_->list(from, entries);
     if (st != files::Status::Ok) return st;
     for (const auto& c : entries) {
-        st = copyTree(from + "/" + c.name, to + "/" + c.name);
+        st = copyTree(from + "/" + c.name, to + "/" + c.name, depth + 1);
         if (st != files::Status::Ok) return st;
     }
     return files::Status::Ok;

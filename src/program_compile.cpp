@@ -258,6 +258,7 @@ std::int64_t Compiler::alignOf(TypeP t) {
     }
 }
 std::int64_t Compiler::sizeOf(TypeP t, Pos at) {
+    guardStack();
     if (!t) error("sizeof di un tipo sconosciuto", at);
     switch (t->k) {
     case TK::Void: error("sizeof(void) non valido", at);
@@ -678,6 +679,7 @@ TK builtinKind(const std::string& w, Dialect d, bool& ok) {
 } // namespace
 
 TypeP Compiler::resolveType(TypeNode* t, bool allowVoid) {
+    guardStack();
     if (!t) return tDyn_;
     switch (t->f) {
     case TF::Auto: { TypeRef a; a.k = TK::Dynamic; a.size = -2; return intern(a); }
@@ -949,6 +951,7 @@ void Compiler::declareUnit(Unit& u, std::uint16_t unitIndex) {
 }
 // Prima passata: nomi di namespace, classi, template, typedef (C/C++ in ordine).
 void Compiler::declareIn(Namespace* ns, Node* n, ClassInfo* owner) {
+    guardStack();
     if (++polls_ % 256 == 0 && poll_) poll_();
     switch (n->k) {
     case K::Namespace: {

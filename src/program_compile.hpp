@@ -187,6 +187,8 @@ public:
 
     // ------------------------------------------------------------ errori
     [[noreturn]] void error(const std::string& msg, ast::Pos at) const;
+    // Per le funzioni che scendono nei tipi (campi, classi basi, conversioni) senza passare da expr() (R-46).
+    void guardStack() const { if (ast::stackLow()) error("Stack ERROR: tipi troppo annidati", pos_); }
     [[noreturn]] void error(const std::string& msg, const ast::Node* n) const { error(msg, n ? n->pos : ast::Pos{}); }
     const std::string& name(ast::Sym s) const { return syms_[s]; }
 
@@ -244,6 +246,7 @@ public:
     void convert(TypeP from, TypeP to, ast::Pos at, bool explicitCast = false, const EV* src = nullptr);
     int convCost(TypeP from, TypeP to, const EV* src) const;   // 0 esatta, 1 promozione, 2 conversione, -1 impossibile
     TypeP arithmetic(TypeP a, TypeP b, ast::Pos at);
+    TypeP arithmetic(const EV& a, const EV& b, TypeP ta, TypeP tb, ast::Pos at);
     TypeP condition(ast::Node* n);
     EV name(ast::Node* n);
     EV member(ast::Node* n, bool arrow);
@@ -551,6 +554,6 @@ inline void dupComponents(Compiler& c, const EV& e) {
 }
 
 // Nomi semplici dei file e del dialetto di un'unita'.
-Dialect unitDialect(const std::string& file) noexcept;
+Dialect unitDialect(const std::string& file);
 
 } // namespace fx::prog

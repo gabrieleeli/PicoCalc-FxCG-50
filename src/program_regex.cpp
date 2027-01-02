@@ -64,7 +64,7 @@ private:
     bool more() const { return i_ < p_.size(); }
     char16_t peek() const { return p_[i_]; }
     std::unique_ptr<RNode> alt() {
-        if (++depth_ > 200) fail("Pattern too complex", i_);
+        if (++depth_ > 200 || vm_.stackLow()) fail("Pattern too complex", i_);
         auto first = concat();
         if (!more() || peek() != '|') { --depth_; return first; }
         auto n = std::make_unique<RNode>();
@@ -288,6 +288,7 @@ class Emitter {
 public:
     explicit Emitter(Vm& vm, Program& p) : vm_(vm), p_(p) {}
     void emit(const RNode* n) {
+        vm_.guardStack();
         if (p_.code.size() > 40000) vm_.raise("PatternSyntaxException", "espressione regolare troppo grande");
         switch (n->k) {
         case NK2::Empty: break;

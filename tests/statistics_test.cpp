@@ -62,7 +62,23 @@ void plusEngine() {
     // La v1.16.0 (Std) resta identica: stesso risultato di oneVariable.
     { const OneVar a = oneVariable(ds1_x, &ds1_f), b = oneVarEx(ds1_x, &ds1_f, QuartileRule::Std); CHECK(a.q1 == b.q1 && a.q3 == b.q3 && a.mean == b.mean); }
     CHECK_THROWS_AS(oneVarEx(ds1_x, &q_b, QuartileRule::Std), fx::DimensionError);       // frequenze di lunghezza diversa
-    { std::vector<double> bad = ds1_f; bad[0] = 1.5; CHECK_THROWS_AS(oneVarEx(ds1_x, &bad, QuartileRule::Std), fx::MathError); }
+    // v1.36.0 (R-06): le frequenze decimali sono ammesse (guida 3.60, 6-13); negative: Out of Domain (6-2).
+    { std::vector<double> bad = ds1_f; bad[0] = -1; CHECK_THROWS_AS(oneVarEx(ds1_x, &bad, QuartileRule::Std), fx::MathError); }
+    {
+        // Esempio di 6-13: Q1 = 3, Med = 4, Q3 = 5.
+        const std::vector<double> x = {1, 2, 3, 4, 5, 6, 7}, f = {0.1, 0.1, 0.2, 0.3, 0.1, 0.1, 0.1};
+        const OneVar o = oneVarEx(x, &f, QuartileRule::Std);
+        CHECK(o.q1 == 3 && o.median == 4 && o.q3 == 5);
+        CHECK_NEAR(o.n, 1.0, 1e-15); CHECK_NEAR(o.mean, 3.9, 1e-14); CHECK_NEAR(o.popSd, 1.7, 1e-13);
+        // Esempio di 6-14 (OnData, frequenze 1 1 2 3 1 1 1).
+        const std::vector<double> g = {1, 1, 2, 3, 1, 1, 1};
+        const OneVar d = oneVarEx(x, &g, QuartileRule::OnData);
+        CHECK(d.q1 == 3 && d.median == 4 && d.q3 == 5);
+        // A un quarto esatto OnData resta su un dato, Std con decimali fa la media con il successivo.
+        const std::vector<double> y = {1, 2, 3, 4}, q = {0.5, 0.5, 0.5, 0.5};
+        const OneVar a = oneVarEx(y, &q, QuartileRule::OnData), b = oneVarEx(y, &q, QuartileRule::Std);
+        CHECK(a.q1 == 1 && a.q3 == 3 && b.q1 == 1.5 && b.q3 == 3.5 && b.median == 2.5);
+    }
     // ---- C04 2-VAR con le frequenze
     for (const char* p : {"desc2.ds2", "desc2.ds2f"}) {
         const bool f = std::strcmp(p, "desc2.ds2f") == 0;

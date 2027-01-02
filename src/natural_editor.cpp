@@ -48,7 +48,7 @@ std::string lowerCopy(std::string s) { for (char& c : s) c = static_cast<char>(s
 bool isWord(const std::string& s) {
     if (s.size() < 2) return false;
     const std::string low = lowerCopy(s);
-    if (isReservedWord(low)) return true;
+    if (isReservedWord(low)) return !variableBesideFunction(s);
     for (const char* g : kGreek) if (low == g) return true;
     return false;
 }
@@ -78,6 +78,10 @@ unsigned autoRootIndex(const std::string& s) {
     }
     return 0;
 }
+// Il token e' un operando, o la sua fine, a sinistra di ^ e della frazione (π e 3! compresi, v1.36.0).
+bool endsOperand(const NaturalNode& n) {
+    return alnumToken(n) || (n.kind == Kind::Token && (n.text == ")" || n.text == "]" || n.text == "}" || n.text == "\xCF\x80" || n.text == "\xCE\xB8" || ast::detail::postfixToken(n)));
+}
 // Trailing operand for ^ and fraction templates: a number/identifier run, a
 // parenthesised group "( ... )" or a single template box.
 std::pair<std::size_t, NodePtr> takeTrailingOperand(NaturalNode& line, std::size_t cursor) {
@@ -97,8 +101,28 @@ std::pair<std::size_t, NodePtr> takeTrailingOperand(NaturalNode& line, std::size
             if (depth == 0) break;
         }
         if (depth != 0) throw SyntaxError("Syntax ERROR: parentesi non bilanciate");
-        // Include a function name directly before the parenthesis: sin(x)^2.
-        while (begin > 0 && alnumToken(*line.children[begin - 1]) && alphaWord(line.children[begin - 1]->text)) --begin;
+        // La funzione subito prima della parentesi fa parte dell'operando, sin(x)², e cosi' Mat A e List 1 prima di
+        // [1,2]. Una variabile no: x(x+1)² e' x·(x+1)² (v1.36.0, R-51: diventava (x(x+1))²).
+        const auto word = [&](std::size_t at) { const NaturalNode& n = *line.children[at]; return n.kind == Kind::Token ? n.text : std::string(); };
+        if (begin > 0 && word(begin) == "(" && isFunctionWord(word(begin - 1))) --begin;
+        else if (begin > 0 && word(begin) == "[") {
+            std::size_t k = begin;
+            while (k > 0 && !word(k - 1).empty() && std::all_of(word(k - 1).begin(), word(k - 1).end(), [](char ch) { return ch >= '0' && ch <= '9'; })) --k;
+            if (k == begin && k > 0 && alphaWord(word(k - 1))) --k;                 // la lettera, o Ans
+            if (k > 0 && k < begin && (word(k - 1) == "Mat" || word(k - 1) == "Vct" || word(k - 1) == "List")) begin = k - 1;
+        }
+    } else if (ast::detail::postfixToken(last)) {
+        // 3!², 30°², 2k²: il segno con il suo operando (v1.36.0)
+        std::size_t signs = cursor;
+        while (signs > 0 && ast::detail::postfixToken(*line.children[signs - 1])) --signs;
+        auto inner = takeTrailingOperand(line, signs);                 // un solo livello: prima dei segni non c'e' un altro segno
+        for (std::size_t k = signs; k < cursor; ++k) {                 // i segni sono scalati al posto dell'operando
+            inner.second->children.push_back(line.children[inner.first]);
+            line.children.erase(line.children.begin() + static_cast<std::ptrdiff_t>(inner.first));
+        }
+        return inner;
+    } else if (last.kind == Kind::Token && !alnumToken(last) && endsOperand(last)) {
+        --begin;                                                        // π, θ
     } else if (last.kind == Kind::Token) {
         if (!alnumToken(last)) throw SyntaxError("Syntax ERROR: operando non valido prima del modello");
         // Come sulla fx-CG50 l'operando e' il valore subito prima del cursore: un
@@ -108,7 +132,21 @@ std::pair<std::size_t, NodePtr> takeTrailingOperand(NaturalNode& line, std::size
             for (unsigned char ch : n.text) if (!(std::isdigit(ch) || ch == '.')) return false;
             return true;
         };
-        if (numeric(last)) { while (begin > 0 && alnumToken(*line.children[begin - 1]) && numeric(*line.children[begin - 1])) --begin; }
+        const auto run = [&](std::size_t at) { while (at > 0 && alnumToken(*line.children[at - 1]) && numeric(*line.children[at - 1])) --at; return at; };
+        if (numeric(last)) {
+            begin = run(begin);
+            // 2E3, 2E-3: l'esponente fa parte del numero (v1.36.0, R-51)
+            bool whole = true;
+            for (std::size_t k = begin; k < cursor; ++k) if (line.children[k]->text.find('.') != std::string::npos) whole = false;
+            const std::size_t sign = begin > 0 && line.children[begin - 1]->kind == Kind::Token && line.children[begin - 1]->text == "-" ? begin - 1 : begin;
+            if (whole && sign > 1 && line.children[sign - 1]->kind == Kind::Token && (line.children[sign - 1]->text == "E" || line.children[sign - 1]->text == "e")) {
+                const std::size_t mantissa = run(sign - 1);
+                std::string name;                                              // List 1·e·3²: l'1 e' il numero della lista
+                for (std::size_t k = mantissa; k > 0 && name.size() < 4 && line.children[k - 1]->kind == Kind::Token; --k) name.insert(0, line.children[k - 1]->text);
+                const bool list = name == "List";
+                if (mantissa < sign - 1 && !list) begin = mantissa;
+            }
+        }
         else --begin;
         // Mat A, Vct B, List 12: il nome della memoria (un token o le lettere
         // digitate una per una) fa parte dell'operando.
@@ -156,6 +194,57 @@ std::vector<std::string> splitArgs(const std::string& s) {
     out.push_back(s.substr(start));
     return out;
 }
+// Fine dell'esponente scritto senza parentesi dopo "^", da i (v1.36.0, R-51): quello che legge il parser, cioe' un
+// numero o un nome con i suoi argomenti e i "!". "x^2sin(x)" e' x²·sin(x), prima diventava x^(2sin)·(x).
+std::size_t exponentEnd(const std::string& s, std::size_t i) {
+    const auto digit = [&](std::size_t k) { return k < s.size() && std::isdigit(static_cast<unsigned char>(s[k])) != 0; };
+    const auto letter = [&](std::size_t k) { return k < s.size() && std::isalpha(static_cast<unsigned char>(s[k])) != 0; };
+    while (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;
+    while (s.compare(i, 3, "\xE2\x88\x9A") == 0 || s.compare(i, 3, "\xE2\x88\x9B") == 0) {       // √, ∛ e il loro operando
+        i += 3;
+        if (i < s.size() && s[i] == '(') { const std::size_t close = matchParen(s, i); return close == std::string::npos ? s.size() : close + 1; }
+    }
+    if (digit(i) || (i < s.size() && s[i] == '.')) {
+        while (digit(i) || (i < s.size() && s[i] == '.')) ++i;
+        if (i < s.size() && (s[i] == 'E' || s[i] == 'e')) {
+            const std::size_t k = i + (i + 1 < s.size() && (s[i + 1] == '-' || s[i + 1] == '+') ? 2 : 1);
+            if (digit(k)) { i = k; while (digit(i)) ++i; }
+        }
+        if (i < s.size() && s[i] == '_' && digit(i + 1)) { ++i; while (digit(i)) ++i; }
+    } else if (letter(i) || (i < s.size() && s[i] == '@')) {
+        std::size_t e = i + 1, len = 1;
+        while (e < s.size() && (std::isalnum(static_cast<unsigned char>(s[e])) || s[e] == '_')) ++e;
+        bool function = s[i] == '@';
+        const std::size_t memory = s.compare(i, 3, "Mat") == 0 || s.compare(i, 3, "Vct") == 0 ? 3 : s.compare(i, 4, "List") == 0 ? 4 : 0;
+        if (function) len = e - i;
+        else if (memory && i + memory < e && !isReservedWord(lowerCopy(s.substr(i, e - i)))) {          // Mat A, Mat Ans, List 12
+            len = memory;
+            if (digit(i + len)) while (digit(i + len)) ++len;
+            else len += lowerCopy(s.substr(i + len, 3)) == "ans" ? 3 : 1;
+        }
+        else for (std::size_t n = e - i; n >= 2; --n) {
+            const std::string word = s.substr(i, n);
+            const bool open = i + n < s.size() && s[i + n] == '(';
+            std::size_t letters = n;
+            while (letters && std::isdigit(static_cast<unsigned char>(word[letters - 1]))) --letters;
+            if (!isReservedWord(lowerCopy(word)) || variableBesideFunction(word) || (letters < n && !open && isFunctionWord(word.substr(0, letters)))) continue;   // ln25, log2
+            len = n;
+            function = isFunctionWord(word);
+            break;
+        }
+        i += len;
+        if (function && i < s.size() && s[i] == '(') { const std::size_t close = matchParen(s, i); return close == std::string::npos ? s.size() : close + 1; }
+        if (function && s[i - 1] != ')') while (i < s.size() && (std::isalnum(static_cast<unsigned char>(s[i])) || s[i] == '.')) ++i;   // x^sin2x
+    } else if (i < s.size() && static_cast<unsigned char>(s[i]) >= 0x80) {
+        const unsigned char c = static_cast<unsigned char>(s[i]);                                       // π, θ
+        i = std::min(s.size(), i + (c < 0xE0 ? 2u : c < 0xF0 ? 3u : 4u));
+    }
+    while (ast::detail::postfixText(s, i)) {
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        i = std::min(s.size(), i + (c == '!' ? 1 : c < 0xE0 ? 2 : 3));             // ! , #k e °, ᵍ
+    }
+    return i;
+}
 void importInto(NaturalNode& target, const std::string& s, int depth, bool linear = false);
 NodePtr importRow(const std::string& s, int depth) { auto r = row(); importInto(*r, s, depth + 1); return r; }
 // "[[a,b][c,d]]" a partire da `open`: modello Matrix con una riga per cella.
@@ -188,12 +277,33 @@ std::size_t importMatrix(NaturalNode& target, const std::string& s, std::size_t 
     return i + 1;
 }
 std::size_t utf8Len(unsigned char c) { return c < 0x80 ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : 4; }
+// e·tan scritto lettera per lettera: "eta" era gia' diventato η. Se le ultime lettere sono una funzione che
+// comincia dentro un nome greco, il nome torna lettere (v1.36.0, R-51; prima si vedeva ηn).
+void splitGreek(NaturalNode& r, std::size_t begin, std::size_t& end, const std::string& tail) {
+    for (std::size_t from = 1; from + 2 <= tail.size(); ++from) {
+        if (!isFunctionWord(tail.substr(from))) continue;
+        std::size_t at = begin, offset = 0;
+        while (at < end && offset + r.children[at]->text.size() <= from) offset += r.children[at++]->text.size();
+        if (offset == from || at >= end) return;
+        const std::string name = lowerCopy(r.children[at]->text);
+        if (isReservedWord(name) || std::none_of(std::begin(kGreek), std::end(kGreek), [&](const char* g) { return name == g; })) return;   // non List + Ans
+        const std::string word = r.children[at]->text;
+        std::vector<NodePtr> letters;
+        for (const char ch : word) letters.push_back(token(std::string(1, ch)));
+        r.children.erase(r.children.begin() + static_cast<std::ptrdiff_t>(at));
+        r.children.insert(r.children.begin() + static_cast<std::ptrdiff_t>(at), letters.begin(), letters.end());
+        end += word.size() - 1;
+        return;
+    }
+}
 void appendToken(NaturalNode& r, std::string text) {
     r.children.push_back(token(std::move(text)));
     // Merge letters into known words (sin, pi, ans, ...).
     std::size_t begin = r.children.size(); std::string tail;
     while (begin > 0) { const auto& n = *r.children[begin - 1]; if (n.kind != Kind::Token || !alphaWord(n.text)) break; tail.insert(0, n.text); --begin; }
     if (tail.size() < 2) return;
+    std::size_t end = r.children.size();
+    splitGreek(r, begin, end, tail);
     // Longest suffix (aligned with token boundaries) that is a known word.
     std::size_t pos = begin, offset = 0;
     while (pos < r.children.size()) {
@@ -300,8 +410,11 @@ void importInto(NaturalNode& target, const std::string& s, int depth, bool linea
                     // tornano la sola frazione, il serializzatore le rimette.
                     if (inner->children.size() == 1 && inner->children[0]->kind == Kind::Fraction) {
                         const bool before = !target.children.empty() && ast::detail::operandBefore(*target.children.back());
-                        const bool after = ast::detail::implicitFactorText(s, close + 1);
+                        const bool after = ast::detail::implicitFactorText(s, close + 1) || ast::detail::postfixText(s, close + 1);
                         if (before || after) { target.children.push_back(inner->children[0]); i = close + 1; continue; }
+                    }
+                    if (inner->children.size() == 1 && inner->children[0]->kind == Kind::Power && ast::detail::postfixText(s, close + 1)) {   // ((3)^(2))! e' 3²!
+                        target.children.push_back(inner->children[0]); i = close + 1; continue;
                     }
                     auto g = node(Kind::Group);
                     g->children = {inner};
@@ -309,6 +422,22 @@ void importInto(NaturalNode& target, const std::string& s, int depth, bool linea
                 }
             }
             appendToken(target, "("); ++i; continue;
+        }
+        // "ln+(3)^(2)", "sin+((1)/(2))x": il segno che il serializzatore mette dopo una funzione (R-51)
+        if (c == '+' && i + 1 < s.size() && s[i + 1] == '(' && !target.children.empty() && target.children.back()->kind == Kind::Token &&
+            isPrefixFunction(target.children.back()->text)) {
+            const std::size_t close = matchParen(s, i + 1);
+            NodePtr box;
+            if (close != std::string::npos && close + 2 < s.size() && s[close + 1] == '^' && s[close + 2] == '(' && matchParen(s, close + 2) != std::string::npos) {
+                const std::size_t end = matchParen(s, close + 2);
+                box = node(Kind::Power);
+                box->children = {importRow(s.substr(i + 2, close - i - 2), depth), importRow(s.substr(close + 3, end - close - 3), depth)};
+                i = end + 1;
+            } else if (close != std::string::npos) {
+                auto inner = importRow(s.substr(i + 2, close - i - 2), depth);
+                if (inner->children.size() == 1 && (inner->children[0]->kind == Kind::Fraction || inner->children[0]->kind == Kind::Power)) { box = inner->children[0]; i = close + 1; }
+            }
+            if (box) { target.children.push_back(box); continue; }
         }
         if (c == '^') {
             ++i;
@@ -321,9 +450,8 @@ void importInto(NaturalNode& target, const std::string& s, int depth, bool linea
                 if (close == std::string::npos) { exponent = s.substr(i + 1); i = s.size(); }
                 else { exponent = s.substr(i + 1, close - i - 1); i = close + 1; }
             } else {
-                std::size_t b = i;
-                if (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;
-                while (i < s.size() && (std::isalnum(static_cast<unsigned char>(s[i])) || s[i] == '.')) ++i;
+                const std::size_t b = i;
+                i = exponentEnd(s, i);
                 exponent = s.substr(b, i - b);
             }
             box->children = {operand.second, importRow(exponent, depth)};
@@ -404,6 +532,35 @@ std::string part(const NaturalNode& n) {
     const std::string t = linearOf(n);
     return simpleText(t) ? t : "(" + t + ")";
 }
+// Un solo numero o un solo nome: base ed esponente di una potenza senza parentesi. "1.5x" e "xA" sono prodotti:
+// x^(1.5x) in riga non e' x^1.5x (R-51).
+bool singleText(const std::string& t) {
+    if (!simpleText(t)) return false;
+    std::size_t k = 0;
+    while (k < t.size() && (std::isdigit(static_cast<unsigned char>(t[k])) || t[k] == '.')) ++k;
+    if (k > 0) {
+        if (k + 1 < t.size() && (t[k] == 'E' || t[k] == 'e')) { ++k; while (k < t.size() && std::isdigit(static_cast<unsigned char>(t[k]))) ++k; }
+        return k == t.size();
+    }
+    if (t.size() == utf8Len(static_cast<unsigned char>(t[0]))) return true;
+    const std::string rest = t.compare(0, 3, "Mat") == 0 || t.compare(0, 3, "Vct") == 0 ? t.substr(3) : std::string();
+    if (rest.size() == 1 || lowerCopy(rest) == "ans") return true;
+    if (t.compare(0, 4, "List") == 0 && t.size() > 4 && std::all_of(t.begin() + 4, t.end(), [](char ch) { return ch >= '0' && ch <= '9'; })) return true;
+    return isReservedWord(lowerCopy(t)) && !variableBesideFunction(t) && !isFunctionWord(t);
+}
+std::string exponentText(const NaturalNode& n) {
+    const std::string t = linearOf(n);
+    return singleText(t) ? t : "(" + t + ")";
+}
+// La base di una potenza: 30°^2 e 3!^2 si leggono come (30°)^2 e (3!)^2.
+std::string powerBase(const NaturalNode& n) {
+    const std::string t = linearOf(n);
+    std::size_t k = 0;
+    while (k < t.size() && !ast::detail::postfixText(t, k)) k += utf8Len(static_cast<unsigned char>(t[k]));
+    bool signs = k > 0 && singleText(t.substr(0, std::min(k, t.size())));
+    while (signs && k < t.size()) { signs = ast::detail::postfixText(t, k); k += t[k] == '#' ? 2 : utf8Len(static_cast<unsigned char>(t[k])); }
+    return signs ? t : "(" + t + ")";
+}
 std::string linearOf(const NaturalNode& n) {
     std::string out;
     auto child = [&](std::size_t i) { return n.children.size() > i && n.children[i] ? linearOf(*n.children[i]) : std::string(); };
@@ -411,14 +568,22 @@ std::string linearOf(const NaturalNode& n) {
     case Kind::Row:
         for (std::size_t i = 0; i < n.children.size(); ++i) {
             if (!n.children[i]) continue;
-            const bool implied = ast::detail::impliedFraction(n, i);
-            const std::string t = linearOf(*n.children[i]);
+            const bool implied = ast::detail::impliedFraction(n, i) || ast::detail::impliedPower(n, i);
+            std::string t = linearOf(*n.children[i]);
+            // x²3 in riga e' x^(2)3, non x^23; x²e3 non e' x^2e3 (R-51)
+            if (!implied && n.children[i]->kind == Kind::Power && i + 1 < n.children.size() && n.children[i + 1]) {
+                const std::string exponent = linearOf(*n.children[i]->children.at(1)), next = linearOf(*n.children[i + 1]);
+                const unsigned char c = next.empty() ? 0 : static_cast<unsigned char>(next[0]), last = exponent.empty() ? 0 : static_cast<unsigned char>(exponent.back());
+                if (singleText(exponent) && (std::isdigit(c) || c == '.' || c == '_' || c == 'e' || c == 'E' || (std::isalpha(last) && std::isalpha(c))))
+                    t = powerBase(*n.children[i]->children.at(0)) + "^(" + exponent + ")";
+            }
+            if (ast::detail::operandOfFunction(n, i) && (implied || t[0] == '(')) out += '+';      // ln3^2, ma ln+(1/2)^2 (R-51)
             out += implied ? "(" + t + ")" : t;
         }
         return out;
     case Kind::Token: return n.text;
     case Kind::Fraction: return part(*n.children.at(0)) + "/" + part(*n.children.at(1));
-    case Kind::Power: return part(*n.children.at(0)) + "^" + part(*n.children.at(1));
+    case Kind::Power: return powerBase(*n.children.at(0)) + "^" + exponentText(*n.children.at(1));
     case Kind::Radical: return (n.text.empty() || n.text == "2" ? "sqrt(" : "root(" + n.text + ",") + child(0) + ")";
     case Kind::Group: return "(" + child(0) + ")";
     case Kind::Matrix: {
@@ -486,9 +651,12 @@ void NaturalEditor::setTree(const NaturalNode& tree) {
     autoRootParenPending_ = false; autoRootParenOpened_ = false;
 }
 NaturalNode& NaturalEditor::activeRow() {
+    // v1.36.0 (R-35): se la memoria finisce a meta' di una modifica il cursore resta fuori posto. Si
+    // rimette dentro la riga (o in fondo all'input) invece di leggere oltre la fine o rifiutare ogni tasto.
     NaturalNode* n = root_.get();
-    for (auto i : rowPath_) { if (i >= n->children.size()) throw std::logic_error("Percorso cursore non valido"); n = n->children[i].get(); }
-    if (n->kind != Kind::Row) throw std::logic_error("Il cursore non punta a una riga");
+    for (auto i : rowPath_) { n = i < n->children.size() ? n->children[i].get() : nullptr; if (!n) break; }
+    if (!n || n->kind != Kind::Row) { rowPath_.clear(); n = root_.get(); cursor_ = n->children.size(); }
+    if (cursor_ > n->children.size()) cursor_ = n->children.size();
     return *n;
 }
 const NaturalNode& NaturalEditor::activeRow() const { return const_cast<NaturalEditor*>(this)->activeRow(); }
@@ -571,6 +739,7 @@ void NaturalEditor::mergeWord() {
         tail.insert(0, n.text); --begin;
     }
     if (tail.size() < 2) return;
+    splitGreek(r, begin, cursor_, tail);
     std::size_t pos = begin, offset = 0;
     while (pos < cursor_) {
         const std::string suffix = tail.substr(offset);
@@ -602,7 +771,7 @@ void NaturalEditor::insert(char c) {
     // '"' delimita il testo del comando grafico Text (v1.11.0).
     // ':' separa le istruzioni di una riga (v1.12.0, manuale 2-9).
     if (!(std::isalnum(static_cast<unsigned char>(c)) || std::strchr(".+-*/%!,()=<>~[]{}@\":", c) != nullptr))
-        throw std::invalid_argument("Carattere non ammesso nell'espressione");
+        throw std::invalid_argument("Syntax ERROR: carattere non ammesso nell'espressione");
     pushUndo();
     argumentPending_ = false;
     overwriteAtCursor();
@@ -775,7 +944,7 @@ void NaturalEditor::insertFraction() {
     // and the cursor moves to the denominator.
     if (cursor_ > 0) {
         const auto& prev = *r.children[cursor_ - 1];
-        if (alnumToken(prev) || (prev.kind == Kind::Token && (prev.text == ")" || prev.text == "]" || prev.text == "}")) || isBox(prev)) {
+        if (endsOperand(prev) || isBox(prev)) {
             auto operand = takeTrailingOperand(r, cursor_); at = operand.first; f->children[0] = operand.second; tookOperand = true;
         }
     }
@@ -823,9 +992,7 @@ void NaturalEditor::insertPower() {
     auto& r = activeRow();
     pushUndo();
     autoRootParenPending_ = false;
-    const bool hasOperand = cursor_ > 0 && (alnumToken(*r.children[cursor_ - 1]) ||
-        (r.children[cursor_ - 1]->kind == Kind::Token && (r.children[cursor_ - 1]->text == ")" || r.children[cursor_ - 1]->text == "]" ||
-                                                          r.children[cursor_ - 1]->text == "}")) || isBox(*r.children[cursor_ - 1]));
+    const bool hasOperand = cursor_ > 0 && (endsOperand(*r.children[cursor_ - 1]) || isBox(*r.children[cursor_ - 1]));
     if (!hasOperand) {
         // Like the CG50 x^ key without a preceding value: empty base box, cursor in the base.
         auto p = node(Kind::Power); p->children = {row(), row()};

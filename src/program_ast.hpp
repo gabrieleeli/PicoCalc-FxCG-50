@@ -179,6 +179,10 @@ struct ParseContext {
 // Profondita' massima delle funzioni ricorsive del parser e dell'analisi
 // (circa cinque per livello di parentesi: ~50 livelli di annidamento).
 constexpr int ParseDepth = 256;
+// v1.36.0 (R-46): chi compila gira su una pila sua (program_project.cpp) e qui se ne scrive il punto da non
+// superare. Ogni funzione ricorsiva lo guarda insieme alla profondita': un livello costa da 0,1 a 5 KB.
+extern std::uintptr_t stackLimit;
+inline bool stackLow() noexcept { return reinterpret_cast<std::uintptr_t>(__builtin_frame_address(0)) < stackLimit; }
 // Parser per famiglia (lanciano Error con la posizione).
 void parseCFamily(const Lexed& lexed, Unit& unit, ParseContext& ctx);   // C e C++
 void parseCSharp(const Lexed& lexed, Unit& unit, ParseContext& ctx);

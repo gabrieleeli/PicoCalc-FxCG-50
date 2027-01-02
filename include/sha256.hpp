@@ -18,7 +18,7 @@ public:
     void update(const void* data, std::size_t size) noexcept;
     void update(std::string_view s) noexcept { update(s.data(), s.size()); }
     std::array<std::uint8_t, 32> finish() noexcept;      // poi reset() per un nuovo calcolo
-    std::string hex() noexcept;                          // finish() in 64 cifre esadecimali minuscole
+    std::string hex();                                   // finish() in 64 cifre esadecimali minuscole
 private:
     void block(const std::uint8_t* p) noexcept;
     std::uint32_t h_[8];

@@ -417,7 +417,7 @@ int main() {
         CHECK(millis(t0) < 500);
         CHECK_NEAR(runValue(w, "sum(x,x,1,100)"), 5050.0, 0.0);
         CHECK_NEAR(runValue(w, "sum(x^2,x,-3,3)"), 28.0, 0.0);
-        CHECK_NEAR(runValue(w, "sum(x,x,5,1)"), 0.0, 0.0);              // nessun termine
+        CHECK(runFails<MathError>(w, "sum(x,x,5,1)"));                  // v1.36.0: errore, guida 3.60 (2-34); prima 0
         CHECK_NEAR(runValue(w, "prod(x,x,1,6)"), 720.0, 0.0);
         CHECK(runFails<MathError>(w, "sum(x,x,1,200000)"));
         CHECK(runFails<MathError>(w, "sum(x,x,1.5,3)"));

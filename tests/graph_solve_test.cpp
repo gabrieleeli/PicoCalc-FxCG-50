@@ -34,6 +34,14 @@ int main() {
     CHECK(near(findRoots(fn("x^2"), -6.3, 6.3), {0}, 1e-7));                            // touching root
     CHECK(near(findRoots(fn("(x-1)^2(x+2)"), -6.3, 6.3), {-2, 1}, 1e-7));
     CHECK(findRoots(fn("x^2+1"), -6.3, 6.3).empty());
+    // v1.36.0 (R-28): prima cento radici false (la tolleranza seguiva il massimo della finestra) e 0 perso
+    CHECK(near(findRoots(fn("e^(10x)-1"), -6.3, 6.3), {0}, 1e-14));
+    CHECK(findRoots(fn("x^4+1"), -1000, 1000).empty() && findRoots(fn("cosh(x)"), -20, 20).empty());
+    CHECK(near(findRoots(fn("(x-0.5)(x-0.501)"), -6.3, 6.3), {0.5, 0.501}, 1e-12));       // piu' vicine di un campione
+    CHECK(near(findRoots(fn("x^2-2x+1"), -6.3, 6.3), {1}, 1e-7) && near(findRoots(fn("x^2-2000x+1000000"), 990, 1013), {1000}, 1e-4));
+    // code piatte: nessun massimo o minimo dell'arrotondamento
+    CHECK(near(findExtrema(fn("e^(-x^2)-0.5"), -6.3, 6.3, true), {0}, 1e-7) && findExtrema(fn("e^(-x^2)-0.5"), -6.3, 6.3, false).empty());
+    CHECK(findExtrema(fn("e^(10x)-1"), -6.3, 6.3, false).empty() && near(findExtrema(fn("x^10-1"), -6.3, 6.3, false), {0}, 1e-12));
     CHECK(findRoots(fn("1/x"), -6.3, 6.3).empty());                                     // pole: sign change, no root
     CHECK(near(findRoots(fn("tan(x)"), -6.3, 6.3), {-2 * kPi, -kPi, 0, kPi, 2 * kPi}, 1e-12));
     CHECK(findRoots(fn("int(x)+0.5"), -1.5, 1.5).empty());                              // jump -0.5 -> 0.5 at x = -1

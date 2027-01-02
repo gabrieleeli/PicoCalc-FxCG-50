@@ -56,8 +56,9 @@ int main() {
         CHECK_EQ_STR(calc(w, "solve_n(x^2-x-6)"), "{-2,3}");
         CHECK_EQ_STR(calc(w, "solve_n(x^2=4,x,0,5)"), "{2}");
         CHECK_EQ_STR(calc(w, "solve_n((x-1)^2)"), "{1}");                          // radice doppia
-        CHECK(failText(w, "solve_n(1/x)").rfind("Can't Solve!", 0) == 0);              // un polo non e' una soluzione
-        CHECK(failText(w, "solve_n(x^2+1)").rfind("Can't Solve!", 0) == 0);
+        // v1.36.0: il messaggio di SolveN e' «No Solution» (guida 3.60, 2-28); «Can't Solve!» e' del SOLVER
+        CHECK(failText(w, "solve_n(1/x)").rfind("No Solution", 0) == 0);              // un polo non e' una soluzione
+        CHECK(failText(w, "solve_n(x^2+1)").rfind("No Solution", 0) == 0);
         CHECK_EQ_STR(calc(w, "Dim(solve_n(x^3-6x^2+11x-6))"), "3");
         CHECK(w.history.back().error.empty());
         // FMin / FMax: {x, f(x)} (manuale 2-35)

@@ -47,7 +47,7 @@ bool decode(State& s, const std::uint8_t* data, std::size_t size) {
 }
 void strip(State& s) {
     s.hasPassword = false; s.salt.fill(0); s.hash.fill(0);
-    s.exam = false; s.firstRun = false;
+    s.exam = false; s.examType = 0; s.firstRun = false;
 }
 bool validUserText(const std::string& s) noexcept { return s.size() <= MaxUserText && printable(s); }
 bool validPassword(const std::string& s) noexcept { return !s.empty() && s.size() <= MaxPassword && printable(s); }

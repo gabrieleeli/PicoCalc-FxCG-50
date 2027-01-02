@@ -466,6 +466,16 @@ bool stringValue(const Workspace& ws, const std::string& expr, std::string& text
         text = ws.strings[static_cast<std::size_t>(n - 1)];
         return true;
     }
+#if FXAI_BOARD_PICO_PLUS_2W
+    // v1.36.0 (3-5): List n[0] e' il sottonome della lista.
+    if (t.size() >= 8 && t.compare(0, 4, "List") == 0 && t.compare(t.size() - 3, 3, "[0]") == 0) {
+        std::size_t i = 4;
+        while (i < t.size() && t[i] == ' ') ++i;
+        const std::string digits = t.substr(i, t.size() - 3 - i);
+        const int n = !digits.empty() && digits.size() <= 2 && std::all_of(digits.begin(), digits.end(), [](char c) { return c >= '0' && c <= '9'; }) ? std::atoi(digits.c_str()) : 0;
+        if (n >= 1 && n <= 26) { text = ws.listName(static_cast<std::size_t>(n - 1)); return true; }
+    }
+#endif
     return false;
 }
 // Comandi delle righe di una matrice (fx-CG50 Swap, *Row, *Row+, Row+):
@@ -618,11 +628,20 @@ RunOutcome evaluateStatement(Workspace& ws, const std::string& raw, const std::s
         // Base-N: interi a 32 bit nella base del SET UP (o di quando la riga e' stata calcolata).
         const std::uint8_t baseMode = options.base >= 0 ? static_cast<std::uint8_t>(options.base) : static_cast<std::uint8_t>(ws.settings.baseMode);
         const unsigned base = integerBaseOf(baseMode);
-        const auto tree = base ? parseExpression(expr, base) : parseExpression(expr);
+        // Input/Output Line: 2^3^2 si legge da sinistra (R-12).
+        ParseOptions parse;
+        parse.leftPower = ws.settings.inputMode == Settings::InputMode::Line;
+        const auto tree = base ? parseExpression(expr, base) : parseExpression(expr, parse);
         EvalContext ctx = ws.evalContext();
         ctx.info = &info;
+        // Complex Mode Real con un numero immaginario: conto complesso, risultato a+bi (R-10).
+        if (!base && ctx.complexMode == ComplexMode::Real && hasImaginary(*tree, ctx)) { ctx.complexMode = ComplexMode::Rectangular; ctx.realArguments = true; }
         if (base) { ctx.integerBase = static_cast<std::uint8_t>(base); ctx.complexMode = ComplexMode::Real; }
         CalcValue value = evaluateAny(*tree, ctx);
+        out.moreSolutions = info.moreSolutions;
+#if FXAI_SERVICE_STATFULL
+        if (!base) graphcmd::storeDistribution(ws, *tree, value, ctx);
+#endif
         const HistoryEntry* previous = answerEntry(ws, options.previous);
         if (value.isScalar()) scalarResult(ws, raw, *tree, ctx, info, target, value.scalar(), out, entry, simp, previous, base ? baseMode : 0);
         else {
@@ -715,6 +734,11 @@ std::size_t recalculateHistory(Workspace& ws, std::size_t from, ErrorLocation* f
         }
         catch (const SyntaxError& e) { failed(e.what(), e.where); }
         catch (const MathError& e) { failed(e.what(), e.where); }
+        catch (const BreakError& e) {                          // AC: le righe dopo restano com'erano
+            failed(e.what(), ErrorLocation{});
+            hist[i] = std::move(fresh);
+            return failures;
+        }
         catch (const std::exception& e) { failed(e.what(), ErrorLocation{}); }
         hist[i] = std::move(fresh);
     }

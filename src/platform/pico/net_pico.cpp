@@ -29,7 +29,7 @@ public:
     bool configureWifi(const std::string& ssid, const std::string& password) override {
         if (ssid.empty() || !ensureInit()) return false;
         const int link = linkStatus();
-        if (ssid == ssid_ && (link == CYW43_LINK_UP || link == CYW43_LINK_JOIN || link == CYW43_LINK_NOIP)) return true;
+        if (ssid == ssid_ && password == password_ && (link == CYW43_LINK_UP || link == CYW43_LINK_JOIN || link == CYW43_LINK_NOIP)) return true;
         ssid_ = ssid; password_ = password;
         const int r = cyw43_arch_wifi_connect_async(ssid_.c_str(), password_.empty() ? nullptr : password_.c_str(),
                                                     password_.empty() ? CYW43_AUTH_OPEN : CYW43_AUTH_WPA2_AES_PSK);
@@ -57,12 +57,14 @@ public:
         written_ = 0;
         parser_.reset();
         error_.clear();
+        noMemory_ = false;
         started_ = nowMs();
         step_ = Step::WaitWifi;
         return true;
     }
     ChatState poll() override {
         service();
+        if (noMemory_) { noMemory_ = false; error_ = "memoria insufficiente per la risposta"; }
         // Connections are closed here, in the main loop, never inside lwIP callbacks.
         if ((step_ == Step::Done || step_ == Step::Failed) && pcb_) closePcb();
         if (step_ != Step::Idle && step_ != Step::Done && step_ != Step::Failed && nowMs() - started_ > TotalTimeoutMs)
@@ -149,23 +151,30 @@ private:
         altcp_output(pcb_);
         if (written_ >= wire_.size()) step_ = Step::Receiving;
     }
-    static void onDns(const char*, const ip_addr_t* addr, void* arg) {
+    // I richiami arrivano da lwIP e mbedTLS, che sono in C: nessuna eccezione li puo' attraversare. Se la
+    // memoria finisce la richiesta fallisce e il motivo lo scrive poll() (v1.36.0, R-36).
+    template <class F> void guarded(F f) noexcept {
+        try { f(); } catch (...) { noMemory_ = true; step_ = Step::Failed; }
+    }
+    static void onDns(const char* name, const ip_addr_t* addr, void* arg) {
         auto* self = static_cast<PicoTransport*>(arg);
         if (self->step_ != Step::Dns || !self->pcb_) return;
-        if (!addr) { self->fail("host del relay non trovato (DNS)"); return; }
-        self->connectTo(addr);
+        if (!name || self->req_.host != name) return;            // risposta per una richiesta annullata prima (R-36)
+        self->guarded([&] { if (addr) self->connectTo(addr); else self->fail("host del relay non trovato (DNS)"); });
     }
     static err_t onConnected(void* arg, altcp_pcb*, err_t err) {
         auto* self = static_cast<PicoTransport*>(arg);
         if (!self) return ERR_OK;
-        if (err != ERR_OK) { self->fail("handshake TLS fallito"); return ERR_OK; }
-        self->step_ = Step::Sending;
-        self->writeMore();
+        self->guarded([&] {
+            if (err != ERR_OK) { self->fail("handshake TLS fallito"); return; }
+            self->step_ = Step::Sending;
+            self->writeMore();
+        });
         return ERR_OK;
     }
     static err_t onSent(void* arg, altcp_pcb*, u16_t) {
         auto* self = static_cast<PicoTransport*>(arg);
-        if (self) self->writeMore();
+        if (self) self->guarded([&] { self->writeMore(); });
         return ERR_OK;
     }
     static err_t onRecv(void* arg, altcp_pcb* pcb, pbuf* p, err_t err) {
@@ -174,31 +183,37 @@ private:
         if (!p || err != ERR_OK) {                       // remote closed: response complete or truncated
             if (p) pbuf_free(p);
             if (self->step_ == Step::Done || self->step_ == Step::Failed) return ERR_OK;
-            if (self->parser_.finish()) self->step_ = Step::Done;
-            else self->fail(self->parser_.error());
+            self->guarded([&] { if (self->parser_.finish()) self->step_ = Step::Done; else self->fail(self->parser_.error()); });
             return ERR_OK;
         }
-        char buf[512];
-        for (u16_t off = 0; off < p->tot_len;) {
-            const u16_t n = pbuf_copy_partial(p, buf, static_cast<u16_t>(std::min<std::size_t>(sizeof(buf), p->tot_len - off)), off);
-            if (n == 0) break;
-            if (!self->parser_.feed(buf, n)) break;
-            off = static_cast<u16_t>(off + n);
-        }
+        self->guarded([&] {
+            char buf[512];
+            for (u16_t off = 0; off < p->tot_len;) {
+                const u16_t n = pbuf_copy_partial(p, buf, static_cast<u16_t>(std::min<std::size_t>(sizeof(buf), p->tot_len - off)), off);
+                if (n == 0) break;
+                if (!self->parser_.feed(buf, n)) break;
+                off = static_cast<u16_t>(off + n);
+            }
+        });
         altcp_recved(pcb, p->tot_len);
         pbuf_free(p);
-        if (self->parser_.failed()) self->fail(self->parser_.error());
-        else if (self->parser_.complete()) self->step_ = Step::Done;
+        if (self->step_ == Step::Failed) return ERR_OK;
+        self->guarded([&] {
+            if (self->parser_.failed()) self->fail(self->parser_.error());
+            else if (self->parser_.complete()) self->step_ = Step::Done;
+        });
         return ERR_OK;
     }
     static void onError(void* arg, err_t err) {
         auto* self = static_cast<PicoTransport*>(arg);
         if (!self) return;
         self->pcb_ = nullptr;                            // lwIP already freed the pcb
-        if (self->step_ == Step::Receiving && self->parser_.finish()) { self->step_ = Step::Done; return; }
-        self->error_ = err == ERR_ABRT ? "connessione interrotta" : err == ERR_RST ? "connessione chiusa dal relay" :
-                       self->step_ == Step::Connecting ? "certificato o handshake TLS non valido" : "errore di rete";
-        self->step_ = Step::Failed;
+        self->guarded([&] {
+            if (self->step_ == Step::Receiving && self->parser_.finish()) { self->step_ = Step::Done; return; }
+            self->error_ = err == ERR_ABRT ? "connessione interrotta" : err == ERR_RST ? "connessione chiusa dal relay" :
+                           self->step_ == Step::Connecting ? "certificato o handshake TLS non valido" : "errore di rete";
+            self->step_ = Step::Failed;
+        });
     }
 
     bool inited_{false};
@@ -211,6 +226,7 @@ private:
     std::size_t written_{0};
     fx::ai::HttpResponseParser parser_{16384};
     std::string error_;
+    bool noMemory_{false};
     std::uint32_t started_{0};
 };
 

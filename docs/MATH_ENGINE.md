@@ -263,12 +263,19 @@ più rispetto alla valutazione numerica.
 5. **moltiplicazione implicita** (`2x`, `2(3)`, `2pi`, `x sin x`), più forte di `*` e `/`
    (`6/2(1+2) = 1`, `1/2x = 1/(2x)`);
 6. funzioni prefisse senza parentesi prendono il prodotto implicito che segue
-   (`sin 2x = sin(2x)`), fermandosi alla funzione successiva (`sin x cos x`);
+   (`sin 2x = sin(2x)`), fermandosi alla funzione successiva (`sin x cos x`) e, dalla v1.36.0, a una
+   parentesi (`sin 2(3) = sin(2)·3`; guida 3.60, 2-3). Le parentesi che il testo interno mette
+   attorno alle potenze e alle frazioni, `(x)^(2)` e `((1)/(2))`, non contano;
 7. `*`, `/`, `%` (modulo), `Int÷` (quoziente intero), `Rmdr` (resto);
 8. `+`, `-`;
 9. relazioni, poi `And`, poi `Or`/`Xor` (vedi punto 0).
 
-Le lettere digitate vengono unite in parole note (`sinx`, `2pix`); le variabili sono
+Un numero attaccato a una funzione è il suo operando (`log25`, `sin12.5`, `ln1E3`): `log2`, `log10`,
+`atan2` e `root3` sono nomi solo davanti a «(». Nel testo interno una potenza, o una frazione con un
+fattore dopo, che segue una funzione senza parentesi ha un `+` davanti: `ln3²` è `ln+(3)^(2)`, perché
+`ln(3)^(2)` è (ln 3)²; l'editor lo toglie riaprendo (v1.36.0, R-49…R-51).
+
+Le lettere digitate vengono unite in parole note (`sinx`, `2pix`); `Asin` è A × sin e `asin` l'arcoseno; le variabili sono
 le lettere A–Z, `Ans`, `PreAns`, `θ` e le variabili legate dalle app (x, y, …).
 Letterali `0x`, `0b`, `0o` per Base-N; decimali periodici `0.1_6` = 0.1666…
 (nell'editor: modello "periodo" con la linea sopra le cifre). Nomi condivisi
@@ -409,11 +416,16 @@ e riporta gli errori della destinazione dopo `→` sulla freccia.
 | Limite | Valore | Errore |
 |---|---|---|
 | Token per espressione (`MaxExpressionTokens`) | 320 | Memory ERROR |
-| Livelli annidati: parentesi, segni, esponenti, argomenti (`MaxExpressionNesting`) | 32 | Stack ERROR |
+| Livelli annidati: parentesi, segni, esponenti, argomenti (`MaxExpressionNesting`) | 32, circa 450 B l'uno (v1.36.0; prima 1,1 KB, e 32 livelli non stavano nella pila) | Stack ERROR |
 | Funzioni di calcolo annidate (∫, d/dx, Σ, Π, SOLVE) | 4 | Stack ERROR |
 | Budget di stack per valutazione (`FXAI_EVAL_STACK_BUDGET`) | 16 KB sul firmware | Stack ERROR |
 | Modelli annidati nell'editor (`NaturalEditor::MaxTemplateDepth`) | 12 | Stack ERROR (modifica annullata) |
 | Nodi nell'editor (`NaturalEditor::MaxNodes`) | 400 | Memory ERROR (modifica annullata) |
+
+**v1.36.0**: AC ferma Σ, Π, ∫, d/dx, Solve, SolveN, FMin, FMax e Seq: il motore lo chiede ogni 32 valutazioni
+(`pollBreak`). ∫ divide il tratto con l'errore più grande e poi prova una formula per gli estremi singolari; se
+la tolleranza non si raggiunge dà Time Out. Pila misurata su ARM con le espressioni più annidate, compresi
+tasti, calcolo e disegno: 19 KB su 32.
 
 Le catene associative a sinistra (`1+2+3+…`, `2·x·y…`) sono valutate in modo
 iterativo: la ricorsione dipende dall'annidamento, non dalla lunghezza.

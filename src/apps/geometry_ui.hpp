@@ -19,10 +19,11 @@ enum class Tool : std::uint8_t {
     Tangent, AnglePosition, Axis, Vector, Center,                          // Construct e Transform
     ZoomBox, Pan, Scroll, Move, PlaceText, PlaceExpression,                // View, Edit, Option
     SlopePoint,                                                            // v1.25.0: Draw > Analytic > Line Point-Slope
-    ConicPoints                                                            // v1.25.0: Draw > Conic (punti scelti con EXE)
+    ConicPoints,                                                           // v1.25.0: Draw > Conic (punti scelti con EXE)
+    AreaPick                                                               // v1.36.0: Option > Area Calc (figura con le frecce)
 };
 enum class Screen : std::uint8_t { Main, Help, Form, Animations, Table, Formula };   // v1.25.0: Formula
-enum class FormKind : std::uint8_t { None, Setup, Window, Format, Animation, Text, Label, Expression };
+enum class FormKind : std::uint8_t { None, Setup, Window, Format, Animation, Text, Label, Expression, AreaCalc };
 enum class BoxState : std::uint8_t { Hidden, Shown, Focused };
 enum class Job : std::uint8_t { None, Animate, Table, Solve };
 // Menu a tendina (indice = tasto F1-F6; Format e Pict sono elenchi di scelta).
@@ -72,6 +73,10 @@ struct View {
     // Undo/Redo: un livello che si alterna (E01)
     std::vector<std::uint8_t> undo;
     bool undoValid{false};
+    bool sized{false};                           // v1.36.0 (14-46): la prima lunghezza e' gia' stata scritta
+    // v1.36.0 (14-53): Area Calc, figure con Area Color tra cui scegliere e quella evidenziata
+    std::vector<geo::Id> areaFigs;
+    std::size_t areaAt{0};
     // spostamento (v): stato all'inizio, per EXIT
     std::vector<std::uint8_t> moveStart;
     // lavori a passi (animazioni, tabella, risolutore)

@@ -75,9 +75,9 @@ extern "C" __attribute__((naked, noinline)) void fx_coro_switch(void** /*saveSp*
 
 namespace fx::coro {
 
-Coroutine::Coroutine(std::size_t stackBytes, Body body, void* arg) : size_(stackBytes), body_(body), arg_(arg) {
+Coroutine::Coroutine(std::size_t stackBytes, Body body, void* arg, bool psram) : size_(stackBytes), body_(body), arg_(arg) {
     impl_ = new Impl();
-    stack_ = static_cast<std::uint8_t*>(mem::tryAlloc(mem::Pool::SRAM, size_, 16));
+    stack_ = static_cast<std::uint8_t*>(mem::tryAlloc(psram ? mem::Pool::PSRAM_BOARD : mem::Pool::SRAM, size_, 16));
     if (!stack_) {
         delete impl_;
         impl_ = nullptr;

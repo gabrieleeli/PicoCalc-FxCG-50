@@ -1,7 +1,42 @@
-# Build status — v1.35.0 (CAS completo, sulla Plus; Pico 2 W invariato)
+# Build status — v1.36.0 (revisione completa, sulle due schede)
 
 Stato delle build per versione; le novità sono in [CHANGELOG.md](CHANGELOG.md).
-Le sezioni dopo "v1.35.0" descrivono le build delle versioni precedenti.
+Le sezioni dopo "v1.36.0" descrivono le build delle versioni precedenti.
+
+## v1.36.0 — branch `claude/stoic-meitner-cqdamx`
+
+Build con `scripts/build.sh --board <scheda>` (Release, stesse opzioni della v1.35.0), Pico SDK
+2.2.0, `gcc-arm-none-eabi` 13.2.1 ([reports/SVILUPPO_v1.36.0.md](reports/SVILUPPO_v1.36.0.md)).
+**Nessuna prova su hardware.**
+
+> **Raspberry Pi Pico 2 W**: cambia, ma solo per errori veri del codice comune, elencati in
+> [REVISIONE](reports/REVISIONE_v1.36.0.md#correzioni-che-valgono-anche-per-il-raspberry-pi-pico-2-w).
+> Le modalità sono le stesse della v1.16.0.
+
+| Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
+|---|---|---|
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (21 480 960 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (4 006 400 byte) |
+| Partizione | invariata (0x000000–0xEFBFFF, record 0xEFF000) | 2 MB, invariata |
+| Immagine flash | **10 740 224 byte** = 68 % della partizione; budget 90 % = 14 141 030 B: restano **3 400 806 B**; **+102 580 byte** sulla v1.35.0 | **2 002 724 byte** = 95 %; budget 2 064 384 B: restano **61 660 B**; **+36 940 byte** |
+| RAM statica | `__end__` = `0x200510BC`, **+152 B** | `__end__` = `0x2004A8EC`, **+32 B** |
+| Pila del CAS | al più 4 256 B oltre il controllo; riserva 8 192 B | — |
+| Warning | **nessuno** | nessuno |
+| SHA-256 dell'UF2 locale | `70f024abc98a2990a29ba712bc70580efeaa5980341dff8cacc1b65da9d98de8` | `97e24baa65b703a996265299a41dd623b0316f8dd79fab158a592487b40ae76c` |
+
+### Test
+
+| Suite | Pico Plus 2 W | Pico 2 W |
+|---|---|---|
+| CTest (`tests/run_host_tests.sh`) | **136/136** | **58/58** |
+| AddressSanitizer + UBSan (`--sanitize`) | **136/136**, nessun rapporto | **58/58**, nessun rapporto |
+| ThreadSanitizer (`--tsan`) | superato (`mem_pools_tsan`) | superato |
+| Relay AI (Python, `unittest`) | 18/18 | — |
+| Riferimenti | `tools/cas_reference.py --check` (857 esercizi): uguale | — |
+| Fuzzing | 38 programmi, 41 giri da almeno 300 s; i 28 che toccano il codice cambiato dopo, ripetuti. Cinque casi trovati: due difetti del firmware (R-49, colore dei grafici) e tre controlli sbagliati dei fuzzer; corretti, e nell'ultimo giro nessun artefatto | — |
+| Una modalità spenta per volta (`tests/test_modes_off.sh`) | 12 build su 12 superate | — |
+| Ricorsioni (`tools/recursion_check.py`) | 141 cicli in 219 sorgenti, nessuno senza limite | — |
+| Compatibilità | record scritti dalla v1.36.0 e letti dalla v1.35.0, e al contrario: uguali | come la Plus |
+| Simulatore (`tools/sim_compare.py`) | **623 schermate**: 599 identiche alla v1.35.0, **6 nuove** (634–639), 18 rifatte | 604 a confronto con la v1.35.0: 9 diverse, tutte volute |
 
 ## v1.35.0 — branch `claude/hopeful-noether-rvgjho`
 

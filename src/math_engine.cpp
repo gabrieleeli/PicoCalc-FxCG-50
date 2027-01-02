@@ -18,7 +18,8 @@ double factorial(unsigned n){ if(n>170) throw std::overflow_error("n! troppo gra
 unsigned long long nPr(unsigned n,unsigned r){ if(r>n) return 0; unsigned long long v=1; for(unsigned i=0;i<r;++i)v*=n-i; return v; }
 unsigned long long nCr(unsigned n,unsigned r){ if(r>n)return 0; r=std::min(r,n-r); unsigned long long v=1; for(unsigned i=1;i<=r;++i)v=v*(n-r+i)/i; return v; }
 QuadraticResult solveLinearEquation(double a,double b){ return solveQuadratic(0.0,a,b); }
-QuadraticResult solveQuadratic(double a,double b,double c){ constexpr double e=1e-12; QuadraticResult q{}; if(std::abs(a)<e){ if(std::abs(b)<e){q.kind=std::abs(c)<e?QuadraticResult::Identity:QuadraticResult::Impossible;return q;} q.kind=QuadraticResult::Linear;q.x1=-c/b;return q;} q.delta=b*b-4*a*c; if(q.delta>e){double s=std::sqrt(q.delta), z=-.5*(b+std::copysign(s,b)); q.kind=QuadraticResult::TwoReal; if(std::abs(z)<e){q.x1=(-b+s)/(2*a);q.x2=(-b-s)/(2*a);}else{q.x1=z/a;q.x2=c/z;} if(q.x1>q.x2)std::swap(q.x1,q.x2);return q;} if(std::abs(q.delta)<=e){q.kind=QuadraticResult::Double;q.x1=-b/(2*a);return q;} q.kind=QuadraticResult::Complex;q.real=-b/(2*a);q.imag=std::sqrt(-q.delta)/(2*std::abs(a));return q; }
+// v1.36.0 (R-26): il discriminante si confronta con i suoi termini, non con 1E-12: x²-3E-7x+2E-14=0 ha due radici.
+QuadraticResult solveQuadratic(double a,double b,double c){ constexpr double e=0; QuadraticResult q{}; if(a==0){ if(b==0){q.kind=c==0?QuadraticResult::Identity:QuadraticResult::Impossible;return q;} q.kind=QuadraticResult::Linear;q.x1=-c/b;return q;} q.delta=b*b-4*a*c; if(std::abs(q.delta)<=1e-15*(b*b+std::abs(4*a*c)))q.delta=0; if(q.delta>e){double s=std::sqrt(q.delta), z=-.5*(b+std::copysign(s,b)); q.kind=QuadraticResult::TwoReal; if(z==0){q.x1=(-b+s)/(2*a);q.x2=(-b-s)/(2*a);}else{q.x1=z/a;q.x2=c/z;} if(q.x1>q.x2)std::swap(q.x1,q.x2);return q;} if(std::abs(q.delta)<=e){q.kind=QuadraticResult::Double;q.x1=-b/(2*a);return q;} q.kind=QuadraticResult::Complex;q.real=-b/(2*a);q.imag=std::sqrt(-q.delta)/(2*std::abs(a));return q; }
 std::vector<SolutionInterval> solvePolynomialInequality(double a,double b,double c,InequalityRelation rel){
  const bool inclusive=(rel==InequalityRelation::LessEqual||rel==InequalityRelation::GreaterEqual);
  const bool wantPositive=(rel==InequalityRelation::Greater||rel==InequalityRelation::GreaterEqual);
@@ -147,7 +148,32 @@ double solveNewton(double(*f)(double),double x,unsigned it,double tol){for(unsig
 double median(std::vector<double> v){if(v.empty())throw std::invalid_argument("Lista vuota");std::sort(v.begin(),v.end());size_t n=v.size();return n%2?v[n/2]:(v[n/2-1]+v[n/2])/2.0;}
 std::pair<double,double> quartiles(std::vector<double> v){if(v.size()<2)throw std::invalid_argument("Servono almeno due dati");std::sort(v.begin(),v.end());size_t n=v.size(),m=n/2;std::vector<double> lo(v.begin(),v.begin()+m),hi(v.begin()+(n%2?m+1:m),v.end());return {median(lo),median(hi)};}
 DescriptiveStats describe(const std::vector<double>&v){if(v.empty())throw std::invalid_argument("Lista vuota");auto mm=std::minmax_element(v.begin(),v.end());auto q=quartiles(v);DescriptiveStats d;d.count=v.size();d.sum=std::accumulate(v.begin(),v.end(),0.0);d.mean=d.sum/v.size();d.minimum=*mm.first;d.maximum=*mm.second;d.median=median(v);d.q1=q.first;d.q3=q.second;d.population_sd=stddev(v,false);d.sample_sd=v.size()>1?stddev(v,true):0;return d;}
-Regression polynomialRegression(const std::vector<double>&x,const std::vector<double>&y,unsigned degree,std::vector<double>*out){if(x.size()!=y.size()||x.size()<=degree||degree<1||degree>4)throw std::invalid_argument("Regressione: dati o grado non validi");size_t n=degree+1;Matrix a(n,std::vector<double>(n));std::vector<double>b(n);for(size_t r=0;r<n;++r){for(size_t c=0;c<n;++c)for(double xv:x)a[r][c]+=std::pow(xv,static_cast<int>(r+c));for(size_t i=0;i<x.size();++i)b[r]+=y[i]*std::pow(x[i],static_cast<int>(r));}auto sol=solveLinearSystem(a,b);if(sol.kind!=LinearResult::Unique)throw std::domain_error("Regressione singolare");if(out)*out=sol.solution;double ss=0,tot=0,my=mean(y);for(size_t i=0;i<x.size();++i){double yh=0;for(size_t j=0;j<n;++j)yh+=sol.solution[j]*std::pow(x[i],static_cast<int>(j));ss+=(y[i]-yh)*(y[i]-yh);tot+=(y[i]-my)*(y[i]-my);}double r2=tot>0?1-ss/tot:1;return {0,sol.solution[0],std::sqrt(std::max(0.0,r2))};}
+// v1.36.0 (R-27): con X lontane da zero e vicine tra loro (anni: 2000, 2001...) le equazioni normali con le
+// potenze di x danno coefficienti falsi; si calcola con t = (x - centro) / semiampiezza e si sviluppa.
+Regression polynomialRegression(const std::vector<double>&xs,const std::vector<double>&y,unsigned degree,std::vector<double>*out){
+ if(xs.size()!=y.size()||xs.size()<=degree||degree<1||degree>4)throw std::invalid_argument("Regressione: dati o grado non validi");
+ const auto ends=std::minmax_element(xs.begin(),xs.end());
+ const double centre=0.5*(*ends.first)+0.5*(*ends.second),half=0.5*(*ends.second)-0.5*(*ends.first);
+ const bool shift=half>0&&std::abs(centre)>2*half;
+ std::vector<double> x=xs;
+ if(shift)for(double& v:x)v=(v-centre)/half;
+ const size_t n=degree+1;Matrix a(n,std::vector<double>(n));std::vector<double>b(n);
+ for(size_t r=0;r<n;++r){for(size_t c=0;c<n;++c)for(double xv:x)a[r][c]+=std::pow(xv,static_cast<int>(r+c));for(size_t i=0;i<x.size();++i)b[r]+=y[i]*std::pow(x[i],static_cast<int>(r));}
+ auto sol=solveLinearSystem(a,b);if(sol.kind!=LinearResult::Unique)throw std::domain_error("Regressione singolare");
+ double ss=0,tot=0,my=mean(y);
+ for(size_t i=0;i<x.size();++i){double yh=0;for(size_t j=0;j<n;++j)yh+=sol.solution[j]*std::pow(x[i],static_cast<int>(j));ss+=(y[i]-yh)*(y[i]-yh);tot+=(y[i]-my)*(y[i]-my);}
+ if(shift){                                                   // Horner con il polinomio (x - centro)/semiampiezza, potenze crescenti
+  std::vector<double> p{sol.solution[n-1]};
+  for(size_t j=n-1;j-->0;){
+   std::vector<double> next(p.size()+1,0);
+   for(size_t q=0;q<p.size();++q){next[q+1]+=p[q]/half;next[q]-=p[q]*(centre/half);}
+   next[0]+=sol.solution[j];p=std::move(next);
+  }
+  sol.solution=std::move(p);
+ }
+ if(out)*out=sol.solution;
+ double r2=tot>0?1-ss/tot:1;return {0,sol.solution[0],std::sqrt(std::max(0.0,r2))};
+}
 double normalPdf(double x,double m,double s){if(!(s>0))throw std::invalid_argument("Deviazione standard non valida");double z=(x-m)/s;return std::exp(-0.5*z*z)/(s*std::sqrt(2*M_PI));}
 double normalCdf(double x,double m,double s){if(!(s>0))throw std::invalid_argument("Deviazione standard non valida");return 0.5*std::erfc(-(x-m)/(s*std::sqrt(2.0)));}
 double inverseNormalCdf(double p,double m,double s){if(!(p>0&&p<1)||!(s>0))throw std::invalid_argument("Probabilita o deviazione standard non valida");static const double a[]={-3.969683028665376e+01,2.209460984245205e+02,-2.759285104469687e+02,1.383577518672690e+02,-3.066479806614716e+01,2.506628277459239e+00};static const double b[]={-5.447609879822406e+01,1.615858368580409e+02,-1.556989798598866e+02,6.680131188771972e+01,-1.328068155288572e+01};static const double c[]={-7.784894002430293e-03,-3.223964580411365e-01,-2.400758277161838e+00,-2.549732539343734e+00,4.374664141464968e+00,2.938163982698783e+00};static const double d[]={7.784695709041462e-03,3.224671290700398e-01,2.445134137142996e+00,3.754408661907416e+00};double q,r,z;if(p<0.02425){q=std::sqrt(-2*std::log(p));z=(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}else if(p>1-0.02425){q=std::sqrt(-2*std::log(1-p));z=-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}else{q=p-.5;r=q*q;z=(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);}return m+s*z;}

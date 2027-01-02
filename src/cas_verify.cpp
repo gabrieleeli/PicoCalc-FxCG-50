@@ -189,6 +189,7 @@ struct Evaluator {
     }
 
     Value eval(const E& e) const {
+        guardStack();
         switch (e->op) {
         case Op::Num: case Op::Dec: return numeric(e);
         case Op::Var: {
@@ -347,6 +348,27 @@ void fitPoint(const std::vector<E>& conditions, Env& env) {
     }
 }
 
+std::vector<Env> borderPoints(const std::vector<E>& all, const std::vector<std::string>& names, const Env& env) {
+    std::vector<Env> out;
+    if (names.empty() || names.size() > 3) return out;
+    const std::string& name = names[0];                   // si muove la prima lettera, le altre hanno tre valori
+    std::vector<E> inner;
+    const std::function<void(const E&)> walk = [&](const E& e) {
+        std::int64_t n, d;
+        const bool root = isFn(e, "sqrt") || isFn(e, "abs") || (e->op == Op::Pow && rational(e->args[1], n, d) && d % 2 == 0);
+        if (root && containsVar(e->args[0], name) && inner.size() < 6 && std::none_of(inner.begin(), inner.end(), [&](const E& s) { return same(s, e->args[0]); })) inner.push_back(e->args[0]);
+        for (const E& c : e->args) walk(c);
+    };
+    for (const E& e : all) walk(e);
+    Env e = env;
+    for (int t = 0; t < (names.size() == 1 ? 1 : 3) && !inner.empty(); ++t) {
+        if (names.size() > 1) samplePoint(names, 2 * t + 1, e);
+        for (const E& u : inner)
+            for (double zero : findRoots(u, name, -20.37, 20.11, e, 160))
+                for (double step : {-0.61, -0.11, -0.013, 0.013, 0.11, 0.61}) if (out.size() < 90) { e.set(name, zero + step); out.push_back(e); }
+    }
+    return out;
+}
 Check equalValues(const E& a, const E& b, const Env& base, const CheckOptions& o) {
     Check out;
     std::vector<std::string> names, extra;
@@ -378,6 +400,22 @@ Check equalValues(const E& a, const E& b, const Env& base, const CheckOptions& o
         if (m == Match::Same) ++out.agreed;
     }
     out.ok = out.agreed >= wanted || (out.agreed >= 3 && out.agreed == out.tried);
+    if (!out.ok) return out;
+    for (const Env& at : borderPoints({a, b}, names, base)) {
+        Job::checkpoint();
+        env = at;
+        bool allowed = true;
+        for (const E& c : o.conditions) allowed = allowed && holds(c, env).value_or(false);
+        if (!allowed) continue;
+        const Value x = evaluate(a, env);
+        if (!x.ok()) continue;
+        const Value y = evaluate(b, env);
+        if (compare(x, y) == Match::Different || (y.state == Value::State::Undefined && !o.mayShrink)) {
+            out.ok = false;
+            out.where = names[0] + "=" + std::to_string(*env.find(names[0]));
+            return out;
+        }
+    }
     return out;
 }
 

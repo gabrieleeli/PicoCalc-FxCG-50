@@ -286,10 +286,6 @@ key DOWN
 key DOWN
 key DOWN
 key DOWN
-key DOWN
-key DOWN
-key DOWN
-key DOWN
 key EXE
 key SHIFT
 type 5
@@ -301,7 +297,6 @@ key RIGHT
 key EXIT
 key AC
 key LEFT
-key UP
 key UP
 key UP
 key EXE

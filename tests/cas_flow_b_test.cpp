@@ -262,7 +262,11 @@ void strip(Rig& r) {
     for (const auto& l : d.lines) {
         if (l.kind != eact::LineKind::Strip || l.data.empty()) continue;
         auto ws = std::make_unique<Workspace>();
-        CHECK(decodeParts(*ws, l.data.data(), l.data.size()) && encodeParts(*ws, eact::stripParts(static_cast<eact::StripKind>(l.strip))) == l.data);
+        // v1.36.0 (R-16): le strisce di Statistics scrivono anche StatGraph e SET; i dati vecchi restano gli stessi
+        const auto kind = static_cast<eact::StripKind>(l.strip);
+        const bool statistics = kind == eact::StripKind::StatGraph || kind == eact::StripKind::ListEditor;
+        CHECK(decodeParts(*ws, l.data.data(), l.data.size()) && encodeParts(*ws, statistics ? std::vector<std::uint8_t>{part::Lists} : eact::stripParts(kind)) == l.data);
+        if (statistics) { const auto now = encodeParts(*ws, eact::stripParts(kind)); CHECK(now.size() > l.data.size() && decodeParts(*ws, now.data(), now.size())); }
         ++opened;
     }
     CHECK(opened == 22);
@@ -615,7 +619,8 @@ void examination(Rig& r) {
     r.type("9"); r.settle(20); optn(r, '3'); CHECK(closed("Conic Graphs")); r.closeError(); r.home();
     (void)geo::addFunction(r.ws().geometry, "x+1");                            // un solo oggetto: Select All lo sceglie
     r.type("h"); r.settle(20);
-    CHECK(r.active<GeometryApp>() != nullptr); r.key(pk::F2); r.type("2"); CHECK(r.active<GeometryApp>() && r.active<GeometryApp>()->selection().size() == 1); r.key(pk::F2); r.type("7"); r.settle(20);
+    // v1.36.0: in ogni esame Geometry non si apre proprio (guida 3.60, β-1); prima si apriva e fermava solo il CAS
+    CHECK(r.active<GeometryApp>() == nullptr && r.error()); r.closeError(); r.key(pk::F2); r.type("7"); r.settle(20);
     CHECK(closed("Geometry")); r.closeError(); r.home();
     // il passaggio comune a tutti i collegamenti (CA-63 e CA-64 partono dal CAS, che non si apre)
     ctx.openCas("x+x", true); r.settle(20); CHECK(closed("openCas") && ctx.casRequest.input.empty()); r.closeError();

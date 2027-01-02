@@ -51,7 +51,10 @@ int main(){
  assert(std::abs(fx::evaluate("factorial(5)")-120.0)<1e-12);
  assert(std::abs(fx::evaluate("nCr(5,2)")-10.0)<1e-12);
  assert(std::abs(fx::evaluate("nPr(5,2)")-20.0)<1e-12);
- bool badRoot=false;try{(void)fx::evaluate("root(2.5,16)");}catch(const std::domain_error&){badRoot=true;}assert(badRoot);
+ // v1.36.0: l'indice puo' essere un numero qualsiasi diverso da 0 (guida 3.60, alfa-15); 16^(1/2.5) con mpmath
+ assert(std::abs(fx::evaluate("root(2.5,16)")-3.0314331330207964)<1e-12);
+ bool badRoot=false;try{(void)fx::evaluate("root(0,16)");}catch(const std::domain_error&){badRoot=true;}assert(badRoot);
+ assert(std::abs(fx::evaluate("root(2.5,-16)")-3.0314331330207964)<1e-12);   // 2.5 = 5/2: radice quinta di (-16)^2
  bool badFraction=false;try{(void)fx::evaluate("frac(1,0)");}catch(const std::domain_error&){badFraction=true;}assert(badFraction);
  assert(std::abs(fx::evaluate("sqrt(81)+cbrt(8)")-11)<1e-9);
  assert(std::abs(fx::evaluate("2pi")-2*std::acos(-1.0))<1e-9);

@@ -93,6 +93,14 @@ bool RecordStore::load(std::vector<std::uint8_t>& out) {
     slot_ = pick; seq_ = h.sequence;
     return true;
 }
+bool RecordStore::loadPrevious(std::vector<std::uint8_t>& out) {
+    if (slot_ < 0) return false;
+    const int other = slot_ == 0 ? 1 : 0;
+    Header h{};
+    if (!slotValid(other, h)) return false;
+    out.resize(h.length);
+    return !h.length || dev_.read(slotOffset(other) + dev_.programSize(), out.data(), h.length);
+}
 bool RecordStore::save(const std::vector<std::uint8_t>& payload) {
     if (payload.size() > capacity()) return false;
     if (slot_ < 0) { std::vector<std::uint8_t> tmp; (void)load(tmp); }

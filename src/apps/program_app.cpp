@@ -898,7 +898,7 @@ int bracketPartner(V& v, std::size_t& l0, std::size_t& c0, std::size_t& l1, std:
     const std::size_t line = v.editor.cursorLine(), col = v.editor.cursorColumn();
     auto at = [&](std::size_t c) -> const Bracket* {
         const auto it = std::lower_bound(b->begin(), b->end(), std::make_pair(line, c),
-                                         [](const Bracket& x, const std::pair<std::size_t, std::size_t>& k) { return std::make_pair<std::size_t, std::size_t>(x.line, x.col) < k; });
+                                         [](const Bracket& x, const std::pair<std::size_t, std::size_t>& k) { return std::pair<std::size_t, std::size_t>(x.line, x.col) < k; });
         return it != b->end() && it->line == line && it->col == c ? &*it : nullptr;
     };
     const Bracket* hit = at(col);

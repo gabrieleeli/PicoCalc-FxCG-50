@@ -29,7 +29,8 @@ void item(const std::uint8_t* p, std::size_t m) {
     if (mainmem::encode(*x, i) != again) fail("VOCE DIVERSA");
     // il workspace resta un record valido, e la voce si cancella
     const auto rec = mainmem::publicRecord(*w);
-    if (has(rec, "segretissima") || has(rec, "gettone-1234")) fail("SEGRETO");
+    const std::vector<std::uint8_t> input(p, p + m);                 // libFuzzer copia nei dati le parole dei confronti (v1.36.0)
+    for (const char* secret : {"segretissima", "gettone-1234"}) if (has(rec, secret) && !has(input, secret)) fail("SEGRETO");
     Workspace y;
     if (!rec.empty() && !mainmem::loadRecord(y, rec.data(), rec.size())) fail("RECORD");
     mainmem::erase(*w, i);

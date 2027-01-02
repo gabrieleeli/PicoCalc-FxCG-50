@@ -92,6 +92,7 @@ public:
     Status status() const noexcept { return status_; }
 private:
     bool fail(Status s);
+    bool advance(step::Budget& budget);
     FileSystem& fs_;
     std::string path_;
     std::vector<std::uint8_t> data_;

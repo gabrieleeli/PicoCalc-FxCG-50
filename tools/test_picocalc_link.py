@@ -6,6 +6,7 @@ Uso: python3 tools/test_picocalc_link.py PERCORSO/link_peer
 """
 import os
 import random
+import re
 import sys
 import tempfile
 import unittest
@@ -53,6 +54,23 @@ class Unit(unittest.TestCase):
         for name, folder in (("a.c", "CODE/C"), ("a.cpp", "CODE/CPP"), ("a.cs", "CODE/CS"), ("A.java", "CODE/JAVA"), ("a.py", "CODE/PY"), ("a.csv", "CSV"),
                              ("a.pcplot", "PICT"), ("a.pcbook", "PICT"), ("a.pcgraph", "GRAPH"), ("a.pcmem", "MEM")):
             self.assertEqual(pl.device_path(name, ""), "PICOCALC/%s/%s" % (folder, name))
+
+    def test_every_typed_file_has_its_folder(self):
+        # v1.36.0 (R-02): .pccas mancava. Ogni tipo di src/typed_files.cpp ha la sua cartella; fanno
+        # eccezione i tipi solo letti per la migrazione e i pacchetti, che si mandano aperti.
+        source = open(os.path.join(HERE, "..", "src", "typed_files.cpp"), encoding="utf-8").read()
+        known = {}                                                            # la prima tabella e' quella della Plus
+        for name, exts in re.findall(r'const char\* const (k\w+Ext)\[\] = \{("[^}]*")', source):
+            known.setdefault(name, exts)
+        rows = re.findall(r'\{FileType::\w+, "[^"]*", "PICOCALC/([^"]+)", (k\w+Ext)', source)
+        self.assertGreater(len(rows), 10)
+        elsewhere = {"PROG": "CODE", "PY": "CODE", "PPLOT": "PICT"}           # cartelle della v1.17.0
+        for folder, ext in rows:
+            for e in re.findall(r'"(\.\w+)"', known[ext]):
+                if e in (".pcprog", ".pclink"):
+                    continue
+                got = pl.device_path("a" + e, "")
+                self.assertTrue(got.startswith("PICOCALC/" + elsewhere.get(folder, folder)), (e, got))
 
     def test_memory_file_and_paths(self):
         items = [(22, 0, "STRING 1", 1, b"\x04\x00ciao"), (13, 26, "MAT Ans", 1, b"")]

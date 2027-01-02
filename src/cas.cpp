@@ -65,6 +65,12 @@ Job::~Job() {
     if (!finished_) cancelled();
 }
 
+#ifdef FXAI_CAS_STACK_PROBE
+std::size_t stackProbe = StackReserve;            // tools/cas_probe/stack_probe.cpp la sposta per misurare
+static std::size_t reserve() noexcept { return stackProbe; }
+#else
+static constexpr std::size_t reserve() noexcept { return StackReserve; }
+#endif
 void Job::entry(void* p) {
     Job& self = *static_cast<Job*>(p);
     // Le eccezioni non attraversano il cambio di pila: si riportano in step().
@@ -98,8 +104,10 @@ bool Job::step(step::Budget& budget) {
     Job* outer = g_job;
     g_job = this;
     port::setPoll(&Job::poll, this);
-    port::setStackLimit(coroutine_->stackBottom() + StackReserve);
+    port::setStackLimit(coroutine_->stackBottom() + reserve());
+    stackFloor = reinterpret_cast<std::uintptr_t>(coroutine_->stackBottom()) + reserve();
     coroutine_->resume();
+    stackFloor = outer ? reinterpret_cast<std::uintptr_t>(outer->coroutine_->stackBottom()) + reserve() : 0;
     port::setStackLimit(nullptr);
     port::setPoll(nullptr, nullptr);
     g_job = outer;
@@ -134,6 +142,15 @@ void Job::cancelled() {
         try { (void)step(unlimited); } catch (...) {}
     }
     if (stop_ == Stop::None) stop_ = Stop::Break;
+}
+
+std::uintptr_t stackFloor = 0;
+
+void outOfStack() { Job::stackExhausted(); }
+
+void Job::stackExhausted() {
+    if (g_job) g_job->stop_ = Stop::Stack;
+    throw port::detail::StopError{};
 }
 
 void Job::checkpoint() {
@@ -385,6 +402,7 @@ E Machine::condition(const Need& n) {
 }
 
 void Machine::needs(const E& e, std::vector<Need>& out) {
+    guardStack();
     using K = Need::Kind;
     const std::function<void(K, const E&)> put = [&](K k, const E& u) {
         std::int64_t n, d;
@@ -531,33 +549,118 @@ void Machine::noteParameters(const E& result, const std::string& except) {
         if (names.empty() || impliedByAssumptions(condition(n))) continue;
         if (names.size() == 1 && !containsVar(n.u, except)) { single[names[0]].push_back(n); continue; }
         const bool real = n.kind != Need::Kind::NonZero;
+        if (std::find(notes.begin(), notes.end(), "con " + human(condition(n))) != notes.end()) continue;
         note((real ? "reali per " : "con ") + human(rel(real ? (n.kind == Need::Kind::Positive ? ">" : GreaterEqual) : NotEqual, tidy(n.u), num(0))));
     }
-    for (const auto& [name, all] : single) {
-        std::vector<Need> ranges;
-        for (const Need& n : all) if (n.kind != Need::Kind::NonZero) ranges.push_back(n);
-        const std::vector<std::string> saved = notes;
-        std::vector<std::string> found;
-        E inside;
-        if (!ranges.empty()) {
-            try { inside = region(ranges, nullptr, name); found.push_back("reali per " + human(inside)); }
-            catch (const Message&) {}
-            catch (const Refusal&) { for (const Need& n : ranges) found.push_back("reali per " + human(condition(n))); }
+    for (const auto& [name, all] : single) for (const auto& f : parameterRange(all, name, "reali per ")) note(f);
+}
+std::vector<std::string> Machine::parameterRange(const std::vector<Need>& all, const std::string& name, const char* prefix) {
+    std::vector<Need> ranges;
+    for (const Need& n : all) if (n.kind != Need::Kind::NonZero) ranges.push_back(n);
+    for (std::size_t i = 0, n = ranges.size(); i < n; ++i) { const E u = ranges[i].u; needs(u, ranges); }      // -a/(a-1)≥0: anche a≠1
+    const std::vector<std::string> saved = notes;
+    std::vector<std::string> found;
+    E inside;
+    if (!ranges.empty()) {
+        try {
+            inside = region(ranges, nullptr, name);
+            // «con a≥-2» dice gia' «reali per a≥-9/4»
+            bool told = rootRange != nullptr;
+            Env e = env;
+            for (int k = 0; told && k < 80; ++k) {
+                e.set(name, 0.25 * (k - 40) + 0.0037);
+                told = !holds(rootRange, e).value_or(true) || holds(inside, e).value_or(false);
+            }
+            if (!told) found.push_back(prefix + human(inside));
+            lastRange = inside;
         }
-        for (const Need& n : all) {
-            if (n.kind != Need::Kind::NonZero) continue;
-            try {
-                for (const Root& r : solve(n.u, num(0), name).list) {
-                    Env e = env;
-                    e.set(name, r.at);
-                    if (!r.family && inside && !holds(inside, e).value_or(true)) continue;
-                    found.push_back("con " + human(rel(NotEqual, var(name), r.value)));
-                }
-            } catch (const Refusal&) { found.push_back("con " + human(condition(n))); }
-        }
-        notes = saved;
-        for (const auto& f : found) note(f);
+        catch (const Message&) {}
+        catch (const Refusal&) { for (const Need& n : ranges) found.push_back(prefix + human(condition(n))); }
     }
+    for (const Need& n : all) {
+        if (n.kind != Need::Kind::NonZero) continue;
+        try {
+            for (const Root& r : solve(n.u, num(0), name).list) {
+                Env e = env;
+                e.set(name, r.at);
+                if (!r.family && ((inside && !holds(inside, e).value_or(true)) || (rootRange && !holds(rootRange, e).value_or(true)))) continue;
+                const std::string s = "con " + human(rel(NotEqual, var(name), r.value));
+                if (std::find(found.begin(), found.end(), s) == found.end()) found.push_back(s);
+            }
+        } catch (const Refusal&) { found.push_back("con " + human(condition(n))); }
+    }
+    notes = saved;
+    return found;
+}
+
+// v1.36.0 (R-37): una soluzione con un parametro vale solo dove l'equazione esiste in quel punto (i
+// denominatori, le radici, i logaritmi) e dove un valore assoluto si e' aperto con il segno giusto.
+void Machine::noteRoots(const E& lhs, const E& rhs, const std::string& x, const Roots& roots) {
+    struct Told { E value; std::vector<std::string> conditions; };
+    rootRange = nullptr;
+    rootRanges.clear();
+    std::vector<Told> told;
+    for (const Root& root : roots.list) {
+        Told t{root.value, {}};
+        if (!root.family) {
+            const E l = substitute(lhs, x, root.value), r = substitute(rhs, x, root.value);
+            std::vector<Need> all, kept;
+            needs(l, all);
+            needs(r, all);
+            const auto letters = [](const E& u) { std::vector<std::string> v; collectVars(u, v); return v; };
+            if (root.partly && settings.complexNumbers) t.conditions.push_back("valida se " + human(rel("=", simplest(l), simplest(r))));
+            else if (root.partly) {
+                // a sinistra e a destra lo stesso, a meno di |u|: serve u≥0 oppure u≤0
+                const E a = simplest(l), b = simplest(r);
+                std::vector<E> bars;
+                const std::function<void(const E&)> find = [&](const E& e) { if (isFn(e, "abs") && std::none_of(bars.begin(), bars.end(), [&](const E& s) { return same(s, e->args[0]); })) bars.push_back(e->args[0]); for (const E& c : e->args) find(c); };
+                find(a);
+                find(b);
+                bool clear = same(a, b) || (bars.empty() && zero(sub(a, b)));
+                if (!clear && bars.size() == 1)
+                    for (int s : {1, -1}) {
+                        const E open = s > 0 ? bars[0] : neg(bars[0]);
+                        const std::function<E(const E&)> without = [&](const E& e) -> E {
+                            if (isFn(e, "abs")) return open;
+                            if (e->args.empty()) return e;
+                            std::vector<E> args;
+                            for (const E& c : e->args) args.push_back(without(c));
+                            return std::make_shared<Expr>(e->op, e->text, std::move(args));
+                        };
+                        if (!zero(sub(without(a), without(b)))) continue;
+                        all.push_back({Need::Kind::NonNegative, simplest(open)});
+                        clear = true;
+                        break;
+                    }
+                if (!clear) t.conditions.push_back("valida se " + human(rel("=", a, b)));
+            }
+            for (Need& n : all) {
+                if (n.kind != Need::Kind::NonZero && (!root.partly || settings.complexNumbers)) continue;       // vale gia' ovunque la soluzione e' reale
+                n.u = simplest(n.u);
+                if (!letters(n.u).empty() && !impliedByAssumptions(condition(n))) kept.push_back(n);
+            }
+            std::vector<std::string> names;
+            for (const Need& n : kept) for (const auto& s : letters(n.u)) if (std::find(names.begin(), names.end(), s) == names.end()) names.push_back(s);
+            lastRange = nullptr;
+            if (names.size() == 1) {
+                for (const auto& s : parameterRange(kept, names[0], "con ")) t.conditions.push_back(s);
+                if (roots.list.size() == 1) rootRange = lastRange;
+                else if (lastRange) rootRanges.push_back({text(root.value), lastRange});
+            } else for (const Need& n : kept) {
+                Env e = env;
+                bool always = true;                    // un quadrato ≥ 0 non e' una condizione
+                for (int k = 0; always && k < 60; ++k) { samplePoint(names, k, e); always = holds(condition(n), e).value_or(true); }
+                for (const Env& b : borderPoints({root.value}, names, env)) always = always && holds(condition(n), b).value_or(true);
+                if (!always) t.conditions.push_back("con " + human(condition(n)));
+            }
+        }
+        told.push_back(std::move(t));
+    }
+    for (const Told& t : told)
+        for (const std::string& s : t.conditions) {
+            const bool everywhere = std::all_of(told.begin(), told.end(), [&](const Told& o) { return std::find(o.conditions.begin(), o.conditions.end(), s) != o.conditions.end(); });
+            note(everywhere ? s : human(rel("=", var(x), t.value)) + " solo " + s);
+        }
 }
 
 // ---------------------------------------------------------------- comandi dell'utente
@@ -1295,6 +1398,7 @@ struct Interpreter {
 
     // Valuta i comandi dall'interno; un'espressione senza comandi resta com'e'.
     E run(const E& e) {
+        guardStack();
         if (isFn(e, "steps")) return explained(e);
         if (e->op == Op::Fn && (isCommandName(e->text) || e->text == "integral" || e->text == "derivative" || e->text == "derivative2")) return command(e);
         if (e->args.empty()) return e;

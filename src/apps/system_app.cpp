@@ -73,7 +73,7 @@ void SystemApp::enter(Context& ctx) {
 #endif
     const Settings& s = ctx.ws.settings;
     form_.fields = {
-        choice("Input/Output", {"Math", "Line"}, s.inputMode == Settings::InputMode::Line ? 1 : 0),
+        choice("Input/Output", {mathInputName(), "Line"}, s.inputMode == Settings::InputMode::Line ? 1 : 0),
         choice("Angolo", {"Deg", "Rad", "Gra"}, s.angle == AngleMode::Degrees ? 0 : s.angle == AngleMode::Radians ? 1 : 2),
         choice("Display", displayChoices(), displayIndex(s.display)),
         choice("Complessi", {"Real", "a+bi", "r\xE2\x88\xA0\xCE\xB8"}, static_cast<int>(s.complex)),
@@ -110,6 +110,7 @@ void SystemApp::enter(Context& ctx) {
 }
 
 void SystemApp::apply(Context& ctx) {
+    if (form_.fields.empty()) return;                         // modulo non aperto: la memoria non e' bastata (R-35)
     Settings& s = ctx.ws.settings;
     const auto& f = form_.fields;
     s.inputMode = f[FInput].choice == 1 ? Settings::InputMode::Line : Settings::InputMode::Math;
@@ -169,9 +170,10 @@ void SystemApp::key(Context& ctx, const KeyEvent& ev) {
             const sys::State system = ctx.ws.system;
             ctx.ws.resetAll();
             ctx.ws.system = system;
+            ctx.releaseRecord();
             ctx.markDirty(); enterForm(ctx); ctx.toast("Memoria azzerata");
 #else
-            ctx.ws.resetAll(); ctx.markDirty(); enter(ctx); ctx.toast("Memoria azzerata");
+            ctx.ws.resetAll(); ctx.releaseRecord(); ctx.markDirty(); enter(ctx); ctx.toast("Memoria azzerata");
 #endif
         }
         confirmReset_ = false; return;
@@ -330,6 +332,7 @@ void SystemApp::draw(Context& ctx, gfx::Canvas& c) {
             const auto& l = diagLines_[static_cast<std::size_t>(i)];
             std::string wrapped[3];
             const std::size_t n = ui::wrapText(l.second, 49, wrapped, 3);
+            if (i > diagTop_ && y + static_cast<int>(n) * 13 > ui::ContentBottom - 22) break;   // v1.36.0: una voce lunga copriva la riga in fondo
             ui::text(c, 4, y, l.first ? "+" : "!", l.first ? Accent : Error, font::Face::Small);
             for (std::size_t k = 0; k < n; ++k) { ui::text(c, 14, y, wrapped[k].c_str(), l.first ? Ink : Error, font::Face::Small); y += 13; }
             y += 2;

@@ -71,14 +71,26 @@ ricevono e si applicano ancora.
 
 ## Examination
 
-EXAM › **ENTER** › F1, il messaggio, tasto **2**, EXIT. Durante l'esame:
+EXAM › **ENTER**, poi il tipo di esame, F1 per confermare, il messaggio, tasto **2**, EXIT. Per i
+tipi diversi da IB c'è un avviso in più: F1 continua, F6 torna alla scelta.
 
-- cornice verde su tutta la schermata e icona EXAM lampeggiante, più lenta dopo
-  15 minuti; ALPHA (Alt) e `-` mostrano il tempo trascorso;
+| Tasto | Tipo | Cornice, icona | Bloccato in più |
+|---|---|---|---|
+| F1 | IB | verde, IB | comandi dei vettori, Geometry, Picture Plot, 3D Graph |
+| F2 | UK | magenta, UK | Geometry, Picture Plot |
+| F3 | NL | gialla, NL | come IB; i risultati con radici o π sono decimali (Input/Output diventa **M/M**) |
+| F4 | Texas (US) | ciano, TX | come IB; niente grafici di disequazioni, in Graph e in Run-Matrix |
+
+I quattro tipi sono quelli della guida 3.60 (v1.36.0; fino alla v1.35.0 ce n'era uno, che lasciava
+aprire Geometry, Picture Plot e 3D Graph). In un esame si rientra solo nello stesso tipo. Per tutti:
+
+- cornice colorata su tutta la schermata e icona lampeggiante, più lenta dopo 15 minuti; ALPHA (Alt)
+  e `-` mostrano il tempo trascorso e la versione;
+- senza tasti la luce scende al minimo dopo 30 secondi e non si spegne;
 - la memoria principale parte vuota; la tua resta nella flash e torna all'uscita;
-- spente eActivity, Memory, Program, Python, AI Chat, Conversion e Symbols; i
-  comandi dei vettori, `:` e `◢`; la microSD, la rete, i trasferimenti, il nome
-  utente e OS Update;
+- spente eActivity, Memory, Program, Python, CAS, AI Chat, Conversion e Symbols; `:` e `◢` in
+  Run-Matrix; la microSD, la rete, i trasferimenti, lo schermo al PC (anche se era già aperto), il
+  nome utente e OS Update;
 - un riavvio o un RESET restano in esame e fanno ripartire il tempo.
 
 Si esce collegando un computer (USB Flash e fine del collegamento), con UNLOCK o

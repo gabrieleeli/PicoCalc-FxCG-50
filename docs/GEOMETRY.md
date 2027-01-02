@@ -290,6 +290,10 @@ scelgono il tipo di misura secondo la selezione:
   con denominatore fino a 10 000, altrimenti decimale nel Number Format delle
   Option. EXIT torna alla casella.
 - Un valore che porta la figura fuori dallo schermo fa inquadrare la vista.
+- **La prima lunghezza scritta** in una costruzione (segmento, vettore, lato, circonferenza, arco)
+  **ridimensiona tutto**, vista compresa: la forma resta quella disegnata (v1.36.0, guida 14-46). Non vale
+  se c'è già un oggetto dato da un'equazione o una funzione.
+- **`**`** davanti a un'area: i lati della figura si tagliano e il numero non è l'area che si vede.
 
 ![Lunghezza scritta e bloccata](screenshots/186_geometry_measure_lock.png)
 
@@ -348,7 +352,7 @@ dei tasti.
 | Option › Number Format | formato delle misure incollate scelte (senza selezione: quello iniziale) |
 | Option › Clr Constraint | toglie i blocchi e i vincoli delle figure di Draw Spec (che diventano poligoni liberi); le costruzioni e le trasformazioni restano legate |
 | Option › Show All / Hide | mostra tutto / nasconde la selezione |
-| Option › Area Calc | aree delle figure chiuse colorate scelte, incollate e (se più d'una) sommate |
+| Option › Area Calc | ◀ ▶ scelgono la figura, si scrive un calcolo con le aree e il risultato porta i nomi delle figure; con le figure già scelte, la loro somma |
 | Properties › to the front / to the back / All TEXT | ordine di disegno |
 | Properties › Fade I/O | luminosità dello sfondo (0–100 %) |
 | Properties › Store Picture | l'area del disegno in Pict 1–20 (gli stessi file di Graph, `PICOCALC/PICT`) |

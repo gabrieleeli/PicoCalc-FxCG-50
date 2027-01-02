@@ -26,6 +26,7 @@
 // Ogni comando e' tutto o niente: errori di sintassi o di calcolo (Syntax
 // ERROR, Math ERROR, Memory ERROR con 64 elementi SKETCH o 10 grafici) non
 // cambiano i dati.
+#include "expression.hpp"
 #include <string>
 
 namespace fx {
@@ -45,12 +46,18 @@ std::size_t keywordLength(const std::string& text);
 // grafico (GraphState::commandScreen). Lancia SyntaxError / MathError con la
 // posizione nel testo.
 void execute(Workspace& ws, const std::string& text);
-#if FXAI_MODE_DYNAGRAPH
+// v1.36.0: serve anche a Financial e ai comandi TEST, con Dyna Graph esclusa dal build.
+#define FXAI_COMMANDS_WITHOUT_GRAPH (FXAI_MODE_DYNAGRAPH || FXAI_MODE_FINANCIAL || FXAI_SERVICE_STATFULL)
+#if FXAI_COMMANDS_WITHOUT_GRAPH
 // v1.26.0 (Plus): falso per i comandi di Dyna Graph (D SelOn n, D SelOff n,
 // D Var v, Y=Type, r=Type, ParamType, LocusOn, LocusOff, Y=DrawSpeedNorm,
 // Y=DrawSpeedHigh, DrawDyna), che non aprono GRAPH: DrawDyna chiede Dyna
 // (dyna::State::drawRequest), gli altri cambiano solo le impostazioni.
 bool opensGraph(const std::string& text);
+#endif
+#if FXAI_SERVICE_STATFULL
+// v1.36.0 (guida 3.60, 8-42…8-45): risultati di una funzione di distribuzione in VARS › STAT › RESULT › DIST.
+void storeDistribution(Workspace& ws, const ast::Node& tree, const CalcValue& value, const EvalContext& ctx);
 #endif
 // Cartella delle catture dello schermo di Run-Matrix (CAPTURE, RclCapt n).
 constexpr const char* CaptureFolder = "PICOCALC/CAPT";

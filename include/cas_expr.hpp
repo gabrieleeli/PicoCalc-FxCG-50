@@ -18,6 +18,12 @@
 
 namespace fx::cas {
 
+// v1.36.0 (R-45): la pila del CAS e' di 48 KB. Giac la guarda a ogni allocazione; le nostre funzioni che
+// scendono in un albero la guardano da qui. Fuori da un calcolo stackFloor e' 0 e non si controlla niente.
+extern std::uintptr_t stackFloor;
+[[noreturn]] void outOfStack();              // «Stack ERROR», come se l'avesse deciso Giac
+inline void guardStack() { if (reinterpret_cast<std::uintptr_t>(__builtin_frame_address(0)) < stackFloor) outOfStack(); }
+
 enum class Op : std::uint8_t {
     Num,    // intero, text = cifre con il segno (nessun limite a 64 bit)
     Dec,    // valore approssimato, text = decimale

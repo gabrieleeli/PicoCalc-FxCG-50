@@ -28,7 +28,7 @@
 #if FXAI_MODE_PROGRAM
 #include "program_mode.hpp"
 #endif
-#if FXAI_MODE_LINK
+#if FXAI_MODE_LINK || FXAI_SERVICE_MEMSYS
 #include "link_protocol.hpp"
 #endif
 #if FXAI_MODE_GEOMETRY
@@ -316,10 +316,8 @@ struct SectionCodec {
 #if FXAI_BOARD_PICO_PLUS_2W
     // v1.17.0: valori iniziali della modalita' (resetPart delle strisce, sezione isolata).
     void (*reset)(Workspace& ws) = nullptr;
-#if FXAI_MODE_CAS
     // v1.34.0: versione scritta per questi dati, se puo' essere piu' vecchia di `version` (nullptr: version).
     std::uint16_t (*written)(const Workspace& ws) = nullptr;
-#endif
 #endif
 };
 // Codifiche delle sezioni compilate in questa build (dipendono dalle modalita' della scheda).
@@ -401,7 +399,7 @@ struct Workspace final : NameResolver, CollectionResolver, ServiceResolver {
 #if FXAI_MODE_PROGRAM
     progmode::State program;
 #endif
-#if FXAI_MODE_LINK
+#if FXAI_MODE_LINK || FXAI_SERVICE_MEMSYS
     link::State link;
 #endif
 #if FXAI_MODE_GEOMETRY

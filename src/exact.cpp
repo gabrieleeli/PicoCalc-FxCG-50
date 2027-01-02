@@ -3,6 +3,7 @@
 // checks; nothing recurses.
 #include "exact.hpp"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <limits>
@@ -342,7 +343,7 @@ bool parseDecimal(const std::string& t, Rational& out) noexcept {
         while (i < t.size() && t[i] >= '0' && t[i] <= '9') { if (!digit(t[i])) return false; ++scale; ++i; any = true; }
         if (i < t.size() && t[i] == '_') {
             ++i;
-            while (i < t.size() && t[i] >= '0' && t[i] <= '9') period.push_back(t[i++]);
+            while (i < t.size() && t[i] >= '0' && t[i] <= '9') { if (period.size() >= 15) return false; period.push_back(t[i++]); }   // entro 15 cifre: nessuna memoria dinamica
             if (period.empty() || period.size() > 15) return false;
         }
     }
@@ -407,8 +408,16 @@ std::size_t fractionChars(const Rational& r, bool mixed) noexcept {
     if (mixed && n > r.den) return digits(n / r.den) + 1 + digits(n % r.den) + 1 + digits(r.den);
     return digits(n) + 1 + digits(r.den);
 }
+#if FXAI_SERVICE_MEMSYS
+namespace { std::atomic<bool> g_rationalOnly{false}; }
+void setRationalOnly(bool on) noexcept { g_rationalOnly.store(on, std::memory_order_relaxed); }
+bool hiddenIrrational(const Value& v) noexcept { return g_rationalOnly.load(std::memory_order_relaxed) && !v.isRational(); }
+#else
+bool hiddenIrrational(const Value&) noexcept { return false; }
+#endif
 bool fitsNatural(const Value& v, bool mixed) noexcept {
     if (v.isZero()) return true;
+    if (hiddenIrrational(v)) return false;
     if (v.form() == Value::Form::Pi) {
         const Rational& c = v.term(0).coef;
         if (c.isInteger()) return iabs(c.num) < 1000000;
@@ -426,6 +435,7 @@ bool fitsNatural(const Value& v, bool mixed) noexcept {
     return true;
 }
 bool fitsRelaxed(const Value& v) noexcept {
+    if (hiddenIrrational(v)) return false;
     for (std::size_t i = 0; i < v.termCount(); ++i) {
         const Term& t = v.term(i);
         const i64 lim = v.termCount() == 1 && t.radicand == 1 ? 1000000000000LL : 10000000LL;

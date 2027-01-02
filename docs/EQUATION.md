@@ -166,6 +166,6 @@ Schermo 320×320 (4 colonne visibili con scorrimento), tasti dei modelli sui
 tasti funzione durante l'immissione, S⇔D su F5, nomi `X1…X6` da 4
 incognite, "No Solution" per POLY senza radici reali nel modo Real, RECALL /
 DELETE del Solver interpretati (il manuale non li descrive), variabili del
-Solver A–Z (r è la memoria R, θ non è una variabile), nessuna interruzione
-con AC (il calcolo è limitato e termina con Time Out). Dettagli e motivi nel
+Solver A–Z (r è la memoria R, θ non è una variabile). Dalla v1.36.0 **AC** ferma
+il calcolo («Break»); senza AC termina comunque con Time Out. Dettagli e motivi nel
 rapporto delle fonti, §5.

@@ -121,7 +121,7 @@ files::Status removeLibrary(files::FileSystem& fs, std::string_view language, st
 // Copia manuale (PC -> SD): una cartella con library.json messa in LIB/<LING>/:
 // la registra controllando nome, file e impronte (VERIFY).
 // Cancellazione ricorsiva di una cartella (anche per il gestore dei file).
-files::Status removeTree(files::FileSystem& fs, const std::string& path);
+files::Status removeTree(files::FileSystem& fs, const std::string& path, int depth = 0);   // InvalidName oltre 32 cartelle
 // Giornale dell'installazione: completa o annulla un'installazione interrotta.
 bool recoverInstall(files::FileSystem& fs, std::string& note);
 

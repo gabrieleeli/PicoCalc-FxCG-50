@@ -14,364 +14,61 @@ usa MicroPython ([Licenze](#licenze)).
 
 ![Menu principale](docs/screenshots/01_main_menu.png) ![Run-Matrix](docs/screenshots/12_run_matrix_exact.png) ![Matrici](docs/screenshots/46_run_matrix_matrices.png) ![Comandi grafici](docs/screenshots/61_graph_commands.png) ![CATALOG](docs/screenshots/79_catalog.png) ![Base-N](docs/screenshots/60_base_n.png) ![Equation](docs/screenshots/70_equation_poly_complex.png) ![Graph](docs/screenshots/22_graph_multi.png) ![3D Graph](docs/screenshots/90_graph3d_sphere.png) ![3D Graph: INTSECT](docs/screenshots/93_graph3d_intsect.png) ![3D Graph: CROSS](docs/screenshots/97_graph3d_cross.png) ![eActivity](docs/screenshots/112_eact_calc_lines.png) ![eActivity: striscia](docs/screenshots/118_eact_doc_strip.png) ![Modalità Base](docs/screenshots/128_main_menu_base.png) ![Spreadsheet](docs/screenshots/129_spreadsheet_formulas.png) ![Python](docs/screenshots/146_python_shell.png) ![Python: turtle](docs/screenshots/253_python_turtle.png) ![Python: matplotl](docs/screenshots/254_python_matplotl.png) ![Geometry: costruzioni](docs/screenshots/185_geometry_construct_result.png) ![Geometry: omotetia](docs/screenshots/196_geometry_dilation_2.png) ![Conversion](docs/screenshots/256_conversion_menu.png) ![Conversion: fotone](docs/screenshots/261_conversion_photon.png) ![CONST](docs/screenshots/265_const_groups.png) ![Symbols: costanti](docs/screenshots/269_symbols_atomic_scroll.png) ![Graph: G+G](docs/screenshots/274_graph_gg_list.png) ![Graph to Table](docs/screenshots/277_graph_gtot_table.png) ![Table: T+G](docs/screenshots/282_table_tg.png) ![Recursion: tabella con Σ](docs/screenshots/302_recursion_table_sigma.png) ![Recursion: fase](docs/screenshots/305_recursion_phase.png) ![Recursion: ragnatela](docs/screenshots/307_recursion_web_verdict.png) ![Recursion: T+G](docs/screenshots/308_recursion_dual_screen.png) ![Conic Graphs: POL](docs/screenshots/355_conic_pol.png) ![Conic Graphs: MODIFY](docs/screenshots/362_conic_modify.png) ![Conic Graphs: FOCUS](docs/screenshots/365_conic_focus.png) ![Financial: Bond](docs/screenshots/396_financial_bond_prc.png) ![Financial: Depreciation](docs/screenshots/395_financial_depr_graph.png) ![Flash ≤ v1.22.1: avviso](docs/screenshots/296_storage_old_flash_notice.png) ![eActivity: FLASHOLD](docs/screenshots/293_storage_eact_flashold_doc.png)
 
-## Stato (v1.35.0)
+## Stato (v1.36.0)
 
-La **v1.35.0** completa il **CAS** (MENU › P, solo sulla **Pimoroni Pico Plus 2 W**): corregge i
-limiti della v1.34.0 (comandi sconosciuti, valori assoluti, parametri, sistemi di disequazioni,
-funzioni miste) e aggiunge **equazioni differenziali** di tutti i tipi del primo anno, **algebra
-lineare** e vettori, **più variabili**, **serie**, **trasformate** di Laplace e di Fourier, con i
-**passaggi** ([docs/CAS.md](docs/CAS.md)). Il **Raspberry Pi Pico 2 W** resta identico alla v1.34.0
-salvo la versione. **Nessuna prova su hardware**: i tempi sulla scheda non sono misurati. Rapporti:
-[docs/reports/ANALISI_FONTI_v1.35.0.md](docs/reports/ANALISI_FONTI_v1.35.0.md),
-[docs/reports/SVILUPPO_v1.35.0.md](docs/reports/SVILUPPO_v1.35.0.md).
+Sulla **Pimoroni Pico Plus 2 W** ci sono 20 delle 21 modalità della fx-CG50, tutte alla parità con la
+guida 3.60 salvo le differenze inevitabili, scritte in un posto solo (manca E-CON4, che vuole un
+accessorio); in più ci sono CAS, Conversion, AI Chat e Symbols. Il **Raspberry Pi Pico 2 W** è congelato
+alle funzioni della v1.16.0 e riceve solo le correzioni di errori.
 
-### Versioni precedenti
+La **v1.36.0** è una revisione completa: nessuna modalità nuova, errori trovati confrontando ogni
+modalità con riferimenti esterni e voci completate con la guida 3.60.
 
-La **v1.34.0** completa la modalità **CAS** (MENU › P, **Available**, solo sulla **Pimoroni
-Pico Plus 2 W**): **studio di funzione** con il grafico, **passaggi** di scomposizioni,
-derivate, integrali, limiti, equazioni e disequazioni, matrici con lettere, equazioni
-differenziali, sistemi non lineari, numeri complessi, CATALOG con gli esempi. Graph,
-Equation, Conic Graphs e Geometry aprono il CAS; il CAS scrive in Graph, Table e nelle Mat
-A–Z; c'è anche in eActivity, Python e Program ([docs/CAS.md](docs/CAS.md)). Rapporti:
-[docs/reports/ANALISI_FONTI_v1.34.0.md](docs/reports/ANALISI_FONTI_v1.34.0.md),
-[docs/reports/SVILUPPO_v1.34.0.md](docs/reports/SVILUPPO_v1.34.0.md).
+- parità modalità per modalità e differenze: [docs/reports/RECAP_v1.36.0.md](docs/reports/RECAP_v1.36.0.md)
+- errori trovati e corretti: [docs/reports/REVISIONE_v1.36.0.md](docs/reports/REVISIONE_v1.36.0.md)
 
-La **v1.33.0** aggiunge la modalità **CAS** (MENU › P, stato **Base**, solo sulla
-**Pimoroni Pico Plus 2 W**): calcolo simbolico esatto con il motore **Giac** 2.1.0
-modificato (GPL-3.0-or-later). Scompone, semplifica, deriva, integra, calcola limiti,
-sviluppi e somme, risolve equazioni, disequazioni e sistemi lineari; ogni risultato è
-ricontrollato con i numeri da codice nostro prima di essere mostrato
-([docs/CAS.md](docs/CAS.md)). Il **Raspberry Pi Pico 2 W** resta identico alla v1.32.0
-salvo la versione. I tempi sulla scheda **non sono ancora misurati**: SYSTEM › DIAG ›
-CAS li mostra. Rapporti:
-[docs/reports/ANALISI_FONTI_v1.33.0.md](docs/reports/ANALISI_FONTI_v1.33.0.md),
-[docs/reports/SVILUPPO_v1.33.0.md](docs/reports/SVILUPPO_v1.33.0.md).
+> **Nessuna prova su hardware.** Il firmware è compilato e verificato sul PC; sulla PicoCalc non è mai
+> stato provato. Le prime prove da fare, scritte per chi non programma:
+> [docs/COLLAUDO_ESSENZIALE.md](docs/COLLAUDO_ESSENZIALE.md).
 
-La **v1.32.0** porta **Distribution** alla parità con il capitolo 18 della fx-CG50
-(**Available**, solo sulla Pimoroni Pico Plus 2 W): otto distribuzioni, grafico con la
-formula modificabile e calcolo inverso, colori, sfondo e PICTURE; in più anteprima
-mentre si scrive, limiti con il cursore, tabella dei valori e striscia di eActivity
-([docs/DISTRIBUTION.md](docs/DISTRIBUTION.md)). **Su entrambe le schede** corregge i
-calcoli delle distribuzioni in Statistics e Run-Matrix (χ² con molti gradi di libertà,
-code molto piccole, HypergeoPD con argomenti grandi); il **Raspberry Pi Pico 2 W** non
-ha altre novità. Rapporti:
-[docs/reports/ANALISI_FONTI_v1.32.0.md](docs/reports/ANALISI_FONTI_v1.32.0.md),
-[docs/reports/SVILUPPO_v1.32.0.md](docs/reports/SVILUPPO_v1.32.0.md).
+Numeri di test e dimensioni: [docs/BUILD_STATUS.md](docs/BUILD_STATUS.md) · stato per funzione:
+[docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md) · ripresa del lavoro: [CONTINUE.md](CONTINUE.md).
 
-La **v1.31.0**, **solo sulla Pimoroni Pico Plus 2 W** (il **Raspberry Pi Pico
-2 W resta congelato**: immagine identica alla v1.30.0 salvo la versione), porta
-**Memory, System e Link** alla parità con i capitoli 11–13 della fx-CG50
-(**Available**): memoria principale voce per voce con COPY, DELETE, BACKUP e
-OPT; file e cartelle della microSD; risparmio energetico, lingua, otto RESET e
-nome utente; trasferimenti tra **due PicoCalc con un cavo USB-C – USB-C**, la
-microSD come **disco USB** del computer, schermo dal vivo e file con
-`tools/picocalc_link.py`, CAPTURE in ogni schermata e la modalità
-**Examination** ([docs/MEMORY.md](docs/MEMORY.md),
-[docs/SYSTEM.md](docs/SYSTEM.md), [docs/LINK.md](docs/LINK.md)). Rapporti:
-[docs/reports/ANALISI_FONTI_v1.31.0.md](docs/reports/ANALISI_FONTI_v1.31.0.md),
-[docs/reports/SVILUPPO_v1.31.0.md](docs/reports/SVILUPPO_v1.31.0.md).
+### Versioni
 
-La **v1.30.0**, **solo sulla Pimoroni Pico Plus 2 W** (il **Raspberry Pi Pico
-2 W resta congelato**: immagine identica alla v1.29.0 salvo la versione),
-porta **Picture Plot** alla parità con il capitolo 15 della fx-CG50
-(**Available**): punti su fotografie e su flipbook `.pcbook` fino a 30
-fotogrammi (un punto per fotogramma, PLAY), lista dei file con DETAIL e MAKE,
-Plot List con il tempo T, STORE e RECALL, AXTRANS con i grafici T-Y e T-X,
-regressioni con le schermate di Statistics, funzioni Y=f(x) e MODIFY, TRACE,
-ZOOM, SKETCH, G-SOLVE e PICTURE di Graph sopra l'immagine, Fade I/O, SET UP e
-i dati nel file compagno `.pcplot` accanto all'immagine; fotografie e
-**video** del PC si convertono con `tools/pict_tool.py` (un video diventa un
-flipbook con il tempo T già in secondi)
-([docs/PICTURE_PLOT.md](docs/PICTURE_PLOT.md)). Rapporti:
-[docs/reports/ANALISI_FONTI_v1.30.0.md](docs/reports/ANALISI_FONTI_v1.30.0.md),
-[docs/reports/SVILUPPO_v1.30.0.md](docs/reports/SVILUPPO_v1.30.0.md).
-
-La **v1.29.0**, **solo sulla Pimoroni Pico Plus 2 W** (il **Raspberry Pi Pico
-2 W resta congelato**: immagine identica alla v1.28.0 salvo la versione e la
-data), porta **Spreadsheet** alla parità con il capitolo 9 della fx-CG50
-(**Available**): costanti, testi e formule con GRAB, comandi CellIf…CellProd,
-SEQ, FILL, SORT, INSERT, DELETE, CLEAR, FORMAT e formattazione condizionale,
-GRAPH e CALC con le schermate di Statistics, STORE e RECALL, CSV, salvataggio
-automatico dei `.pcsheet` sulla microSD, striscia di eActivity, S-SHEET in
-MEMORY e STORE › S-SHT in Geometry
-([docs/SPREADSHEET.md](docs/SPREADSHEET.md)). Rapporti:
-[docs/reports/ANALISI_FONTI_v1.29.0.md](docs/reports/ANALISI_FONTI_v1.29.0.md),
-[docs/reports/SVILUPPO_v1.29.0.md](docs/reports/SVILUPPO_v1.29.0.md).
-
-La **v1.28.0**, **solo sulla Pimoroni Pico Plus 2 W** (il **Raspberry Pi Pico
-2 W resta congelato**: immagine identica alla v1.27.0 salvo la versione),
-porta **Financial** alla parità con il capitolo 7 della fx-CG50
-(**Available**): menu a due schermate, SET UP con Payment, Date Mode 365/360,
-Periods/YR. e Graph Color, interesse semplice e composto, Cash Flow sulle
-liste, ammortamento, conversione dei tassi, **Cost/Sel/Margin**, giorni e date
-con l'anno di 360 giorni, **Depreciation** (SL, FP, SYD, DB con la tabella),
-**Bond** (PRC, YLD, MEMO), GRAPH con TRACE e FORMAT, OPTN › FINANCE e i
-comandi di SET UP in Run-Matrix e Program
-([docs/FINANCIAL.md](docs/FINANCIAL.md)). Rapporti:
-[docs/reports/ANALISI_FONTI_v1.28.0.md](docs/reports/ANALISI_FONTI_v1.28.0.md),
-[docs/reports/SVILUPPO_v1.28.0.md](docs/reports/SVILUPPO_v1.28.0.md).
-
-La **v1.27.0**, **solo sulla Pimoroni Pico Plus 2 W** (il **Raspberry Pi Pico
-2 W resta congelato**: immagine identica alla v1.26.0 salvo la versione),
-porta **Conic Graphs** alla parità con la fx-CG50 (5-48/5-49, 5-59…5-61,
-Modify 5-36…5-38, **Available**): F1 RECT, F2 POL, F3 PARAM con i 30 modelli
-delle tre liste, coefficienti con le condizioni, MODIFY con Step e COPY verso
-Graph, SHIFT 5 FORMAT, SHIFT F1 TRACE, ZOOM, V-WIN, SKETCH, OPTN PAN, SET UP
-di Graph e SHIFT F5 G-SOLVE per tipo della curva (FOCUS, VERTEX, LENGTH, e,
-DIRECTX, SYMMETRY, CENTER, RADIUS, ASYMPT, X-ICEPT, Y-ICEPT), anche per le
-forme polari e parametriche ([docs/CONIC_GRAPHS.md](docs/CONIC_GRAPHS.md)).
-Rapporti:
-[docs/reports/ANALISI_FONTI_v1.27.0.md](docs/reports/ANALISI_FONTI_v1.27.0.md),
-[docs/reports/SVILUPPO_v1.27.0.md](docs/reports/SVILUPPO_v1.27.0.md).
-
-La **v1.26.0**, **solo sulla Pimoroni Pico Plus 2 W** (il **Raspberry Pi Pico
-2 W resta congelato**: immagine identica alla v1.25.0 salvo la versione e la
-data), porta **Dyna Graph** alla parità con la fx-CG50 (sezioni 5-42…5-44,
-**Available**): lista delle relazioni condivisa con Graph (Y=, r=, Param) con
-la selezione propria, BUILT-IN, VAR con SEL/SET/SPEED, disegno a passi con la
-cache dei grafici (Cont, Stop, Stop&Go, AC con il menu della velocità),
-Locus, Y=Draw Speed, sfondo con Fade I/O, Dynamic Graph Memory (STORE,
-RECALL, DYNA MEM), comandi D SelOn/D Var/LocusOn/…/DrawDyna in Run-Matrix,
-nei programmi e nel CATALOG ([docs/DYNA_GRAPH.md](docs/DYNA_GRAPH.md)).
-Rapporti:
-[docs/reports/ANALISI_FONTI_v1.26.0.md](docs/reports/ANALISI_FONTI_v1.26.0.md),
-[docs/reports/SVILUPPO_v1.26.0.md](docs/reports/SVILUPPO_v1.26.0.md).
-
-La **v1.25.0**, **solo sulla Pimoroni Pico Plus 2 W** (il **Raspberry Pi Pico
-2 W resta congelato**: immagine identica alla v1.24.0 salvo la versione e la
-data), porta in **Geometry** la **geometria analitica completa del piano**:
-punti notevoli del triangolo, rette e circonferenze da un dato numerico o da
-un'equazione scritta, tangenti da un punto, due circonferenze (asse radicale,
-tangenti comuni), fasci con il parametro k animabile, **coniche** (parabola da
-fuoco e direttrice o da vertice e fuoco, ellisse e iperbole da due fuochi,
-conica per cinque punti o da equazione, con fuochi, vertici, assi, direttrici
-e asintoti legati) e **luoghi** con l'equazione riconosciuta; 32 misure nuove
-nella casella e la schermata **Formule** con i dati sostituiti e i risultati
-esatti, più l'indice delle formule. Ogni oggetto nuovo resta legato ai
-genitori ([docs/GEOMETRY.md](docs/GEOMETRY.md), con gli esempi da scuola).
-Rapporti:
-[docs/reports/ANALISI_FONTI_v1.25.0.md](docs/reports/ANALISI_FONTI_v1.25.0.md),
-[docs/reports/SVILUPPO_v1.25.0.md](docs/reports/SVILUPPO_v1.25.0.md).
-
-![Draw › Conic](docs/screenshots/319_geometry_draw_conic.png) ![Elementi della conica](docs/screenshots/329_geometry_conic_elements.png) ![Formula](docs/screenshots/326_geometry_formula_point_line.png) ![Luogo](docs/screenshots/337_geometry_locus_midpoint.png)
-
-La **v1.24.0**, **solo sulla Pimoroni Pico Plus 2 W** (il **Raspberry Pi Pico
-2 W resta congelato**: immagine identica alla v1.23.0 salvo la versione e la
-data), porta **Recursion alla parità** con le sezioni 5-45…5-49 del manuale
-(tutte le 39 voci RC-01…RC-39; la modalità è **Available**): tre successioni
-an, bn, cn con i tipi an = f(n), an+1 e an+2, SET con l'origine a0/a1 e
-anStr…cnStr, tabella a passi con le colonne Σ, GPH-CON e GPH-PLT con stili e
-colori, PHASE, WEB a linee con il giudizio (converge, diverge, ciclo), TRACE,
-ZOOM, SKETCH, Dual Screen T+G, VARS › RECURSION di Run-Matrix
-([docs/RECURSION.md](docs/RECURSION.md)). Toglie anche le **migrazioni della
-flash interna** e i **soffitti** dell'immagine: il firmware può crescere fino
-al budget del 90 % della partizione (14 141 030 B; ne restano 10 363 870).
-**Da ≤ v1.22.1 bisogna passare prima dalla v1.23.0; altrimenti i file della
-flash interna si perdono**: la v1.24.0 li riconosce in sola lettura e lo
-ricorda a ogni avvio ([docs/STORAGE.md](docs/STORAGE.md)). Rapporti:
-[docs/reports/ANALISI_FONTI_v1.24.0.md](docs/reports/ANALISI_FONTI_v1.24.0.md),
-[docs/reports/SVILUPPO_v1.24.0.md](docs/reports/SVILUPPO_v1.24.0.md).
-
-La **v1.23.0** mette **tutti i file dell'utente sulla microSD** e lascia alla
-flash interna solo il **record del workspace** (lo stato di lavoro, che non
-tocca mai la scheda), **solo sulla Pimoroni Pico Plus 2 W** (il **Raspberry
-Pi Pico 2 W resta congelato**: immagine identica alla v1.22.1 salvo la
-versione e la data). La partizione del firmware arriva a 0xEFC000 (≈ 15 MB) e
-al primo avvio i file che le versioni precedenti avevano nella flash interna
-si **copiano sulla microSD** in sola lettura, senza perdite anche se manca la
-scheda o se si toglie la corrente, con i conflitti in `PICOCALC/FLASHOLD`
-([docs/STORAGE.md](docs/STORAGE.md)). SYSTEM non ha più «Archivio file» (F3
-FLASH mostra la copia). **Chi aggiorna da una versione ≤ v1.22.1 deve passare
-dalla v1.23.0** prima di una versione con l'immagine oltre i 4 MiB, che
-cancellerebbe i file della flash interna. Rapporti:
-[docs/reports/ANALISI_FONTI_v1.23.0.md](docs/reports/ANALISI_FONTI_v1.23.0.md),
-[docs/reports/SVILUPPO_v1.23.0.md](docs/reports/SVILUPPO_v1.23.0.md).
-
-La **v1.22.1** ha portato in `main` le funzioni sviluppate su tre branch mai uniti,
-tutte **solo sulla Pimoroni Pico Plus 2 W** (il **Raspberry Pi Pico 2 W resta
-congelato** alla v1.16.0): **CONVERSION completo** (77 grandezze, 771 unità,
-prefissi SI e IEC, conversioni non lineari e derivate, 19 formati, taglie e
-valute; [docs/CONVERSION.md](docs/CONVERSION.md)) con OPTN › CONVERT di
-Run-Matrix sulla stessa tabella; il **catalogo delle costanti** (73 costanti
-CODATA 2022, SI 2019 e IAU in 7 gruppi: OPTN › CONST a due livelli, pagine
-COSTANTI di Symbols, glifi; [docs/PHYSICAL_CONSTANTS.md](docs/PHYSICAL_CONSTANTS.md));
-**Graph e Table alla parità del capitolo 5** (Dual Screen G+G, Graph to Table
-e T+G, FORMAT durante lo SKETCH, suffissi ° ʳ ᵍ, immagini a due livelli e
-cartelle, correzioni E1–E6; [docs/GRAPH_PARITY.md](docs/GRAPH_PARITY.md)).
-Rapporti: [docs/reports/ANALISI_FONTI_v1.22.1.md](docs/reports/ANALISI_FONTI_v1.22.1.md)
-(inventario dei branch), [docs/reports/SVILUPPO_v1.22.1.md](docs/reports/SVILUPPO_v1.22.1.md).
-
-La **v1.22.0** porta **Python alla parità del capitolo 17** sulla **Pimoroni
-Pico Plus 2 W** ([docs/PYTHON.md](docs/PYTHON.md)): script `.py` sulla microSD
-in `PICOCALC/CODE/PY` con l'elenco, l'editor e i menu del manuale (COMMAND,
-OPERAT, SYMBOL, CHAR, JUMP, SEARCH, rientro automatico), il CATALOG, la SHELL
-con la storia di 200 righe e gli errori in rosso, MicroPython con f-string,
-testo unicode, numeri complessi e `random`, casioplot sulla tela di 384 × 192
-punti, **turtle** e **matplotl**, `import` dalla cartella dello script e dalle
-librerie Python di `PICOCALC/LIB/PY`; i risultati sono confrontati con CPython
-3.13. Python diventa **Available**. Il **Raspberry Pi Pico 2 W resta
-congelato** alla v1.16.0. Rapporti:
-[docs/reports/ANALISI_FONTI_v1.22.0.md](docs/reports/ANALISI_FONTI_v1.22.0.md),
-[docs/reports/SVILUPPO_v1.22.0.md](docs/reports/SVILUPPO_v1.22.0.md).
-
-La **v1.21.0** aggiunge **Java** a Program sulla **Pimoroni Pico Plus 2 W**
-([docs/PROGRAM.md](docs/PROGRAM.md)): sottoinsieme di Java 17 interpretato dal
-sorgente (`.java` in `PICOCALC/CODE/JAVA`, pacchetti = cartelle, librerie in
-`PICOCALC/LIB/JAVA`) con classi, interfacce, generici, record, enum, lambda,
-eccezioni con le pile del JDK e la libreria `java.*` più usata, confrontato
-con javac/java 21 su 33 programmi; completa la tabella del **capitolo 8** nei
-quattro linguaggi (modelli e password a NEW, RECENT, file senza nome senza
-SD, numeri di riga facoltativi, JUMP › MATCH, sostituzione una per volta,
-MENU, CHAR, CALLS, SD in sola lettura) e Program diventa **Available**. Il
-**Raspberry Pi Pico 2 W resta congelato** alla v1.16.0. Rapporti:
-[docs/reports/ANALISI_FONTI_v1.21.0.md](docs/reports/ANALISI_FONTI_v1.21.0.md),
-[docs/reports/SVILUPPO_v1.21.0.md](docs/reports/SVILUPPO_v1.21.0.md).
-
-La **v1.20.0** porta **Program sulla microSD** della **Pimoroni Pico Plus 2 W**
-([docs/PROGRAM.md](docs/PROGRAM.md)): i programmi **C, C++ e C#** sono file
-sorgente standard in `PICOCALC/CODE` (progetti = cartelle), con un gestore dei
-file (NEW, RENAME, COPY, MOVE, DEL-ALL, SEARCH, password), un editor per il
-codice (evidenziazione, rientro, parentesi, trova/sostituisci, undo/redo, file
-fino a 4 MB), il **DEBUG** passo passo, un nucleo dell'interprete nuovo
-confrontato con gcc, g++ e Mono su 51 programmi, la libreria `fx` con
-statistiche, distribuzioni e finanza e un **gestore delle librerie**
-([docs/LIBRARIES.md](docs/LIBRARIES.md)) che installa dall'indice HTTPS con
-SHA-256, dipendenze e installazione atomica. Program resta Base fino a Java
-(v1.21.0). Il **Raspberry Pi Pico 2 W resta congelato** alla v1.16.0.
-Rapporti:
-[docs/reports/ANALISI_FONTI_v1.20.0.md](docs/reports/ANALISI_FONTI_v1.20.0.md),
-[docs/reports/SVILUPPO_v1.20.0.md](docs/reports/SVILUPPO_v1.20.0.md).
-
-La **v1.19.0** porta **Geometry alla parità completa** con il capitolo 14 del
-manuale fx-CG50 sulla **Pimoroni Pico Plus 2 W** ([docs/GEOMETRY.md](docs/GEOMETRY.md)):
-menu File/View, Edit/Option/Properties, Draw/Draw Spec, Construct, Transform e
-Animate; gli oggetti costruiti e le immagini delle trasformazioni restano
-**legati** ai genitori (grafo delle dipendenze con ricalcolo incrementale);
-casella di misura con **blocchi** (scrivere una lunghezza o un angolo vincola la
-figura), misure incollate che si aggiornano, espressioni, colori e tratti,
-Undo/Redo, animazioni con traccia e tabella verso le liste e Statistics; file
-`.pcgeo` versione 2 che legge anche quelli della v1.17.0. La modalità passa da
-Base ad **Available**. Il **Raspberry Pi Pico 2 W resta congelato** alla
-v1.16.0. Rapporti:
-[docs/reports/ANALISI_FONTI_v1.19.0.md](docs/reports/ANALISI_FONTI_v1.19.0.md),
-[docs/reports/SVILUPPO_v1.19.0.md](docs/reports/SVILUPPO_v1.19.0.md).
-
-La **v1.18.0** porta **Statistics alla parità completa** con il capitolo 6
-del manuale fx-CG50 sulla **Pimoroni Pico Plus 2 W** ([docs/STATISTICS.md](docs/STATISTICS.md)):
-editor delle liste a tre pagine con formule nella testa e colori, StatGraph1–3
-con 20 tipi di grafico, 12 regressioni (anche sinusoidale e logistica) con i
-residui, TEST (Z, t, χ², F, ANOVA a una e due vie), INTR, DIST con le 24
-funzioni, VARS › STAT in Run-Matrix; i valori sono verificati contro scipy,
-numpy e statsmodels. **Distribution** (MENU › O) entra come modalità **Base**
-con lo stesso nucleo del DIST ([docs/DISTRIBUTION.md](docs/DISTRIBUTION.md)).
-Il **Raspberry Pi Pico 2 W resta congelato** alla v1.16.0. Rapporti:
-[docs/reports/ANALISI_FONTI_v1.18.0.md](docs/reports/ANALISI_FONTI_v1.18.0.md),
-[docs/reports/SVILUPPO_v1.18.0.md](docs/reports/SVILUPPO_v1.18.0.md).
-
-La **v1.17.0** è la **base di tutte le modalità**: ogni modalità del menu si
-apre, fa il suo lavoro principale, salva e rimette a posto il suo stato ed esce
-senza perdite di memoria (verificato su entrambe le schede da
-`tests/apps_init_test.cpp`). Sulla **Pimoroni Pico Plus 2 W** arrivano dieci
-modalità nello stato **Base** — si usano, ma la parità con la fx-CG50 non è
-ancora completa (triangolo ambra sull'icona): **Spreadsheet**, **Dyna Graph**,
-**Recursion**, **Conic Graphs**, **Program** (C, C++, C#), **Financial**,
-**Link** (USB seriale, con `tools/picocalc_link.py` per il PC), **Geometry**,
-**Picture Plot** e **Python** (MicroPython). Record del workspace v12 con un
-CRC per sezione. Il **Raspberry Pi Pico 2 W resta congelato** alla v1.16.0.
-Dalla v1.18.0 una modalità per versione arriva alla parità completa, a
-partire da Statistics ([docs/ROADMAP.md](docs/ROADMAP.md)). Rapporti:
-[docs/reports/ANALISI_FONTI_v1.17.0.md](docs/reports/ANALISI_FONTI_v1.17.0.md),
-[docs/reports/SVILUPPO_v1.17.0.md](docs/reports/SVILUPPO_v1.17.0.md).
-
-La **v1.16.0** porta **eActivity** alla parità con il capitolo 10 del manuale
-fx-CG50 su **entrambe le schede** ([docs/EACTIVITY.md](docs/EACTIVITY.md)):
-documenti con righe di testo (espressioni Math, colori, marcatori, memo),
-righe di calcolo valutate come in Run-Matrix con il ricalcolo fino alla riga
-di stop, immagini, **strisce** che aprono Run-Matrix, Graph, Table,
-Statistics, Equation e 3D Graph con dati propri, Notes, memorie Mat/Vct/List
-per documento. Con questa versione il **Raspberry Pi Pico 2 W è congelato**:
-le modalità successive arrivano solo sulla Pimoroni Pico Plus 2 W
-([docs/ROADMAP.md](docs/ROADMAP.md)). Rapporti:
-[docs/reports/ANALISI_FONTI_v1.16.0.md](docs/reports/ANALISI_FONTI_v1.16.0.md),
-[docs/reports/SVILUPPO_v1.16.0.md](docs/reports/SVILUPPO_v1.16.0.md).
-
-La **v1.15.0** mette le **fondamenta comuni** delle modalità che mancano
-ancora, senza modalità nuove (quelle disponibili sono le stesse della
-v1.14.0): modalità e servizi per scheda con controlli bloccanti del build,
-record del workspace **v11** a sezioni (i dati delle modalità che un firmware
-non ha vengono conservati), file tipizzati con **MEMORY › FILES**, guscio
-comune delle modalità (TABLE), editor di testo, calcoli a passi interrompibili
-con AC (3D Graph) e, solo sulla Pimoroni Pico Plus 2 W, grafico 2D a schermo
-diviso, variabili legate e celle, nucleo dell'interprete dei programmi in
-**C, C++ e C#**. Piano: la v1.16.0 porta **eActivity** su entrambe le schede,
-poi il Raspberry Pi Pico 2 W resta fermo e le modalità successive arrivano solo
-sulla Plus ([docs/ROADMAP.md](docs/ROADMAP.md)). Rapporti:
-[docs/reports/ANALISI_FONTI_v1.15.0.md](docs/reports/ANALISI_FONTI_v1.15.0.md),
-[docs/reports/SVILUPPO_v1.15.0.md](docs/reports/SVILUPPO_v1.15.0.md).
-
-La **v1.14.0** porta il **3D Graph** alla parità con la fx-CG50 (capitolo 16
-del manuale, tabella voce per voce in
-[docs/reports/SVILUPPO_v1.14.0.md](docs/reports/SVILUPPO_v1.14.0.md), guida
-[docs/GRAPH3D.md](docs/GRAPH3D.md)): modelli **Line**, **Plane**, **Sphere**,
-**Cylinder**, **Cone** con tutti i moduli di input e le condizioni «Invalid
-Setting», grafici **Z=**, **Param** (S, T), **Rot X**/**Rot Y**; lista con
-SELECT/DELETE/TYPE/**3D-GMEM**/DRAW e **FORMAT** (Line/Area Color);
-**V-Window 3D** con Xgrid/Ygrid, S/T e gli angoli **θ/φ**, INITIAL e
-**3D-VMEM**; **SET UP** con Axes, Box, Label; rotazione con i tasti e
-**ROTATE** automatico, **ZOOM** con VIEW-X/Y/Z e ORIGINAL, **SKETCH**,
-**PICTURE**, **TRACE** con le coordinate, **G-Solve** **CROSS**, **INTSECT**
-(NOT FOUND, INFINITE) e **RELATION**; z-buffer condiviso da tutti i grafici
-nella PSRAM della Plus, taglio esatto al box. Nuovo record del workspace
-**v10** (i record v1–v9 si leggono e i dati 3D vengono convertiti).
-Novità: [docs/CHANGELOG.md](docs/CHANGELOG.md) · fonti:
-[docs/reports/ANALISI_FONTI_v1.14.0.md](docs/reports/ANALISI_FONTI_v1.14.0.md).
-
-La **v1.13.1** è una versione di correzione della v1.13.0, senza funzioni
-nuove: revisione completa (test, sanitizer, analisi statica, fuzzing,
-simulatore, confronto con il manuale) e **18 errori corretti**, ognuno con un
-test che lo riproduce: tra questi la lettura di record vecchi che dopo il
-salvataggio non si sarebbero più riletti, calcoli di distribuzioni che non
-terminavano (HypergeoCD, InvGeoCD), forme esatte complesse errate in EQUATION,
-nCr/nPr limitati a n ≤ 100000, CSV e salvataggi interrotti, Σ con estremi
-enormi. Elenco: [docs/reports/ERRORI_v1.13.1.md](docs/reports/ERRORI_v1.13.1.md) ·
-rapporto: [docs/reports/SVILUPPO_v1.13.1.md](docs/reports/SVILUPPO_v1.13.1.md).
-
-La v1.13.0 porta **Run-Matrix** alla parità di funzioni con la fx-CG50
-(tabella voce per voce in
-[docs/reports/SVILUPPO_v1.13.0.md](docs/reports/SVILUPPO_v1.13.0.md)):
-**List "nome"** e **List File 1–6**, tutte le funzioni di lista; simboli
-**P** ed **E** e **ENG/ENG←**; **Simplify** manuale con le regole del
-manuale; Base-N con le variabili A–F in Hex, liste e matrici, i limiti di bit
-e gli errori; editor MAT/VCT senza il limite di 64 elementi con i decimali
-conservati; tutti i comandi grafici (**PxlTest(**, **DrawStat**, **DrawDyna**,
-**DrawR**, **DrawWeb**, **DrawFTG**, **G-SelOn/Off**, **StoPict/RclPict**,
-**BG-Pict**, stili **Sketch**, **Graph Y>/Y</Y≥/Y≤** e X…, **G∫dx**), salvati
-anche nei progetti `.pcgraph`; round trip **Math/Line** esatto con tutti i
-modelli; **CALC** (Solve, SolveN, FMin, FMax, d²/dx², Σ con passo),
-**PROB**, **distribuzioni**, **CONVERT** (103 unità), **TVM**, angoli DMS e
-ʳ/ᵍ, complessi ∠, numeri casuali, variabili statistiche, stringhe Str 1–20,
-**function memory** f1–f20, istruzioni multiple con `:` e **◢**,
-**CATALOG**, **CAPTURE**, menu OPTN/VARS nell'ordine della fx-CG50 e i
-messaggi d'errore della calcolatrice. Nuovo record del workspace **v9**: i
-record della v1.12.0 e precedenti si leggono senza perdite.
-Sulla base della v1.12.0, che ha completato **EQUATION** come il capitolo 4
-del manuale (SIML, POLY, SOLVER con coefficienti esatti e complessi, VARS ›
-EQUATION; guida: [docs/EQUATION.md](docs/EQUATION.md)), e della v1.11.0.
-Novità: [docs/CHANGELOG.md](docs/CHANGELOG.md) ·
-rapporto: [docs/reports/SVILUPPO_v1.13.0.md](docs/reports/SVILUPPO_v1.13.0.md) ·
-fonti: [docs/reports/ANALISI_FONTI_v1.13.0.md](docs/reports/ANALISI_FONTI_v1.13.0.md).
-
-| | Stato |
+| Versione | Che cosa ha portato |
 |---|---|
-| Compilazione UF2 (Pico SDK 2.2.0) per Pimoroni Pico Plus 2 W e per Pico 2 W | ✅ entrambe compilano, nessun warning; cartelle e UF2 separati per scheda |
-| Test automatici host | ✅ 118 test sul profilo Pico Plus 2 W e 56 sul Pico 2 W (v1.32.0), compresa l'interoperabilità FAT/exFAT con fsck e mtools, lo stress dell'allocatore su due thread e, sulla Plus, le prove in Python (Link con il PC, librerie, moduli Python, riferimenti indipendenti di Recursion, Dyna Graph, Conic Graphs, Financial, Spreadsheet e Picture Plot, convertitore delle immagini e dei video); tutti superati anche con AddressSanitizer/UBSan (UBSan bloccante), allocatore con ThreadSanitizer; fuzzing con libFuzzer in `tools/fuzz`; gli stessi test girano su GitHub Actions a ogni push |
-| Test relay AI | ✅ 15 test (SDK ufficiali contro API simulate, TLS reale in loopback) |
-| Parità con la fx-CG50 | Statistics (v1.18.0, Pimoroni Pico Plus 2 W, [tabella](docs/reports/SVILUPPO_v1.18.0.md)), Geometry (v1.19.0), Program (v1.21.0), Python (v1.22.0, [tabella](docs/reports/ANALISI_FONTI_v1.22.0.md#3-tabella-di-parità-del-capitolo-17)), Graph e Table (v1.22.1, [tabella](docs/GRAPH_PARITY.md)), Recursion (v1.24.0, [tabella](docs/reports/SVILUPPO_v1.24.0.md#3-recursion-copertura-rc-01rc-39)), Dyna Graph (v1.26.0, [tabella](docs/reports/ANALISI_FONTI_v1.26.0.md)), Conic Graphs (v1.27.0, [tabella](docs/reports/ANALISI_FONTI_v1.27.0.md)), Financial (v1.28.0, [tabella](docs/reports/ANALISI_FONTI_v1.28.0.md)), Spreadsheet (v1.29.0, [tabella](docs/reports/ANALISI_FONTI_v1.29.0.md)), Picture Plot (v1.30.0, [tabella](docs/reports/ANALISI_FONTI_v1.30.0.md)), Memory, System e Link (v1.31.0, [tabella](docs/reports/ANALISI_FONTI_v1.31.0.md)), Distribution (v1.32.0, [tabella](docs/reports/ANALISI_FONTI_v1.32.0.md)) sulla Plus, Run-Matrix (v1.13.0), EQUATION (v1.12.0), 3D Graph (v1.14.0) ed eActivity (v1.16.0, [tabella](docs/reports/SVILUPPO_v1.16.0.md#3-tabella-di-parità-finale)): ✅ ogni voce della tabella di parità presente o differenza inevitabile documentata ([Run-Matrix](docs/reports/SVILUPPO_v1.13.0.md#5-tabella-di-parit%C3%A0-finale), [EQUATION](docs/reports/SVILUPPO_v1.12.0.md#4-tabella-di-parità-finale), [3D Graph](docs/reports/SVILUPPO_v1.14.0.md#5-tabella-di-parità-finale)); le modalità ancora **Base** (Link e Distribution) si usano ma ❌ **non** hanno ancora la parità; ❌ **non completa** neanche per le altre modalità (e per Graph e Table sul Pico 2 W congelato) — elenco in [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md) |
-| **Prova su PicoCalc fisica** | ❌ **non ancora eseguita**, né con il Pico Plus 2 W né con il Pico 2 W: display, tastiera, flash, PSRAM, microSD, Wi-Fi e TLS vanno collaudati con [docs/HARDWARE_TEST_v1.32.0.md](docs/HARDWARE_TEST_v1.32.0.md), [v1.31.0](docs/HARDWARE_TEST_v1.31.0.md), [docs/HARDWARE_TEST_v1.30.0.md](docs/HARDWARE_TEST_v1.30.0.md) e le precedenti, tra cui [v1.29.0](docs/HARDWARE_TEST_v1.29.0.md), tra cui [docs/HARDWARE_TEST_v1.24.0.md](docs/HARDWARE_TEST_v1.24.0.md), [v1.23.0](docs/HARDWARE_TEST_v1.23.0.md), [v1.22.1](docs/HARDWARE_TEST_v1.22.1.md), [v1.22.0](docs/HARDWARE_TEST_v1.22.0.md), [v1.18.0](docs/HARDWARE_TEST_v1.18.0.md), [v1.17.0](docs/HARDWARE_TEST_v1.17.0.md), [v1.16.0](docs/HARDWARE_TEST_v1.16.0.md), [v1.15.0](docs/HARDWARE_TEST_v1.15.0.md), [v1.14.0](docs/HARDWARE_TEST_v1.14.0.md), [v1.13.1](docs/HARDWARE_TEST_v1.13.1.md), [v1.13.0](docs/HARDWARE_TEST_v1.13.0.md), [v1.12.0](docs/HARDWARE_TEST_v1.12.0.md), [v1.11.0](docs/HARDWARE_TEST_v1.11.0.md), [v1.10.0](docs/HARDWARE_TEST_v1.10.0.md), [v1.9.0](docs/HARDWARE_TEST_v1.9.0.md) e [v1.8.0](docs/HARDWARE_TEST_v1.8.0.md), diagnostica SYSTEM → DIAG |
+| [1.36.0](docs/releases/v1.36.0.md) | revisione completa: errori corretti in tutte le modalità, voci mancanti della guida 3.60, quattro tipi di Examination |
+| [1.35.0](docs/releases/v1.35.0.md) | CAS completo: equazioni differenziali, algebra lineare, più variabili, serie, trasformate |
+| [1.34.0](docs/releases/v1.34.0.md) | CAS: studio di funzione, passaggi, collegamenti con le altre modalità |
+| [1.33.0](docs/releases/v1.33.0.md) | CAS: calcolo simbolico con Giac modificato |
+| [1.32.0](docs/releases/v1.32.0.md) | Distribution (capitolo 18); motore delle distribuzioni corretto sulle due schede |
+| [1.31.0](docs/releases/v1.31.0.md) | Memory, System e Link (capitoli 11–13): due PicoCalc con un cavo, disco USB, Examination |
+| [1.30.0](docs/releases/v1.30.0.md) | Picture Plot (capitolo 15) |
+| [1.29.0](docs/releases/v1.29.0.md) | Spreadsheet (capitolo 9) |
+| [1.28.0](docs/releases/v1.28.0.md) | Financial (capitolo 7) |
+| [1.27.0](docs/releases/v1.27.0.md) | Conic Graphs (5-48, 5-59…5-61) |
+| [1.26.0](docs/releases/v1.26.0.md) | Dyna Graph (5-42…5-44) |
+| [1.25.0](docs/releases/v1.25.0.md) | geometria analitica in Geometry |
+| [1.24.0](docs/releases/v1.24.0.md) | Recursion (5-45…5-49); migrazioni della flash interna tolte |
+| [1.23.0](docs/releases/v1.23.0.md) | file dell'utente tutti sulla microSD (**passaggio obbligato** da una versione ≤ 1.22.1) |
+| [1.22.1](docs/releases/v1.22.1.md) | Graph e Table (capitolo 5), convertitore completo, catalogo delle costanti |
+| [1.22.0](docs/releases/v1.22.0.md) | Python (capitolo 17) |
+| [1.21.0](docs/releases/v1.21.0.md) | Java in Program (capitolo 8 completo) |
+| [1.20.0](docs/releases/v1.20.0.md) | Program sulla microSD: C, C++, C#, librerie |
+| [1.19.0](docs/releases/v1.19.0.md) | Geometry (capitolo 14) |
+| [1.18.0](docs/releases/v1.18.0.md) | Statistics (capitolo 6) |
+| [1.17.0](docs/releases/v1.17.0.md) | prima forma di tutte le modalità |
+| [1.16.0](docs/releases/v1.16.0.md) | eActivity (capitolo 10); da qui il Raspberry Pi Pico 2 W è congelato |
+| [1.15.0](docs/releases/v1.15.0.md) | fondamenta comuni: file, record a sezioni, lavori a passi |
+| [1.14.0](docs/releases/v1.14.0.md) | 3D Graph (capitolo 16) |
+| [1.13.1](docs/releases/v1.13.1.md) | prima revisione completa: 18 errori |
+| [1.13.0](docs/releases/v1.13.0.md) | Run-Matrix (capitoli 1–3) |
+| [1.12.0](docs/releases/v1.12.0.md) | Equation (capitolo 4) |
+| [1.11.0](docs/releases/v1.11.0.md) | List 1–26, CSV, Base-N, comandi grafici |
+| [1.10.0](docs/releases/v1.10.0.md) | matrici, vettori e liste |
 
-Dettagli: [docs/BUILD_STATUS.md](docs/BUILD_STATUS.md) · stato per funzione:
-[docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md) · scheda e memoria:
-[docs/PICO_PLUS_2W.md](docs/PICO_PLUS_2W.md) · ripresa del lavoro: [CONTINUE.md](CONTINUE.md).
+La cronologia voce per voce è nel [CHANGELOG](docs/CHANGELOG.md).
 
 ### Cosa cambia con il Pimoroni Pico Plus 2 W
 
@@ -429,7 +126,7 @@ interna (MEMORY › STRGMEM); le operazioni lunghe si interrompono con AC.
 
 **E-CON4** richiede un data logger esterno: la sua icona è grigia con un segno
 rosso e apre una schermata che spiega perché. Sul **Raspberry Pi Pico 2 W**
-(congelato alla v1.16.0) le modalità Base mostrano «Non disponibile sul
+(congelato alla v1.16.0) queste modalità mostrano «Non disponibile sul
 Raspberry Pi Pico 2 W: richiede la Pimoroni Pico Plus 2 W».
 Il progetto di ogni modalità (responsabilità, servizi condivisi, modello dati,
 dipendenze, test) è in [docs/APPLICATIONS_ARCHITECTURE.md](docs/APPLICATIONS_ARCHITECTURE.md);
@@ -449,7 +146,7 @@ la separazione tra le applicazioni è verificata da `tests/architecture_test.cpp
 | Ctrl+C / X / V / Z / Y | copia / taglia / incolla / annulla / ripeti | frecce | navigazione |
 | SHIFT 3 | editor MAT/VCT (Run-Matrix) | SHIFT 8 / SHIFT 9 | CLIP (selezione) / PASTE |
 
-Nel menu principale i tasti `1`–`9` e `A`–`N` aprono direttamente la modalità.
+Nel menu principale i tasti `1`–`9` e `A`–`P` aprono direttamente la modalità.
 
 ## Installazione rapida
 
@@ -500,20 +197,11 @@ Senza rete tutte le funzioni matematiche restano disponibili.
 
 ## Documentazione
 
-[ARCHITECTURE](docs/ARCHITECTURE.md) · [RUN_MATRIX](docs/RUN_MATRIX.md) · [HARDWARE](docs/HARDWARE.md) ·
-[GRAPH_PARITY](docs/GRAPH_PARITY.md) · [GRAPH_ENGINE](docs/GRAPH_ENGINE.md) ·
-[STORAGE](docs/STORAGE.md) · [PCGRAPH_FORMAT](docs/PCGRAPH_FORMAT.md) ·
-[TABLE](docs/TABLE.md) · [PICO_PLUS_2W](docs/PICO_PLUS_2W.md) ·
-[EQUATION](docs/EQUATION.md) · [GRAPH3D](docs/GRAPH3D.md) · [ERRORI v1.13.1](docs/reports/ERRORI_v1.13.1.md) · [HARDWARE_TEST v1.32.0](docs/HARDWARE_TEST_v1.32.0.md) · [v1.31.0](docs/HARDWARE_TEST_v1.31.0.md) · [DISTRIBUTION](docs/DISTRIBUTION.md) · [MEMORY](docs/MEMORY.md) · [SYSTEM](docs/SYSTEM.md) · [v1.30.0](docs/HARDWARE_TEST_v1.30.0.md) · [v1.29.0](docs/HARDWARE_TEST_v1.29.0.md) · [PICTURE_PLOT](docs/PICTURE_PLOT.md) · [v1.28.0](docs/HARDWARE_TEST_v1.28.0.md) · [v1.24.0](docs/HARDWARE_TEST_v1.24.0.md) · [v1.23.0](docs/HARDWARE_TEST_v1.23.0.md) · [v1.22.1](docs/HARDWARE_TEST_v1.22.1.md) · [v1.22.0](docs/HARDWARE_TEST_v1.22.0.md) · [v1.21.0](docs/HARDWARE_TEST_v1.21.0.md) · [v1.20.0](docs/HARDWARE_TEST_v1.20.0.md) · [v1.19.0](docs/HARDWARE_TEST_v1.19.0.md) · [v1.18.0](docs/HARDWARE_TEST_v1.18.0.md) · [v1.17.0](docs/HARDWARE_TEST_v1.17.0.md) · [STATISTICS](docs/STATISTICS.md) · [DISTRIBUTION](docs/DISTRIBUTION.md) · [v1.16.0](docs/HARDWARE_TEST_v1.16.0.md) · [v1.15.0](docs/HARDWARE_TEST_v1.15.0.md) · [EACTIVITY](docs/EACTIVITY.md) · [v1.14.0](docs/HARDWARE_TEST_v1.14.0.md) · [FILE_FORMATS](docs/FILE_FORMATS.md) · [v1.13.1](docs/HARDWARE_TEST_v1.13.1.md) · [v1.13.0](docs/HARDWARE_TEST_v1.13.0.md) · [v1.12.0](docs/HARDWARE_TEST_v1.12.0.md) · [v1.11.0](docs/HARDWARE_TEST_v1.11.0.md) · [v1.10.0](docs/HARDWARE_TEST_v1.10.0.md) · [v1.9.0](docs/HARDWARE_TEST_v1.9.0.md) · [v1.8.0](docs/HARDWARE_TEST_v1.8.0.md) ·
-[GRAPHICS_ENGINE](docs/GRAPHICS_ENGINE.md) · [MATH_ENGINE](docs/MATH_ENGINE.md) ·
-[AI_INTEGRATION](docs/AI_INTEGRATION.md) · [TESTING](docs/TESTING.md) ·
-[ROADMAP](docs/ROADMAP.md) · [CHANGELOG](docs/CHANGELOG.md) ·
-[INSTALLATION](docs/INSTALLATION.md) · [indice completo](docs/README.md)
-
-Modalità della v1.17.0 (Pimoroni Pico Plus 2 W): [SPREADSHEET](docs/SPREADSHEET.md) · [DYNA_GRAPH](docs/DYNA_GRAPH.md) ·
-[RECURSION](docs/RECURSION.md) · [CONIC_GRAPHS](docs/CONIC_GRAPHS.md) · [PROGRAM](docs/PROGRAM.md) · [LIBRARIES](docs/LIBRARIES.md) ·
-[FINANCIAL](docs/FINANCIAL.md) · [LINK](docs/LINK.md) · [GEOMETRY](docs/GEOMETRY.md) ·
-[PICTURE_PLOT](docs/PICTURE_PLOT.md) · [PYTHON](docs/PYTHON.md)
+Indice completo, con le guide di ogni modalità: [docs/README.md](docs/README.md). Per cominciare:
+[INSTALLATION](docs/INSTALLATION.md) · [COLLAUDO_ESSENZIALE](docs/COLLAUDO_ESSENZIALE.md) ·
+[RUN_MATRIX](docs/RUN_MATRIX.md) · [CAS](docs/CAS.md) · [AI_INTEGRATION](docs/AI_INTEGRATION.md) ·
+[ARCHITECTURE](docs/ARCHITECTURE.md) · [TESTING](docs/TESTING.md) · [ROADMAP](docs/ROADMAP.md) ·
+[CHANGELOG](docs/CHANGELOG.md).
 
 ## Licenze
 

@@ -294,6 +294,12 @@ public:
     std::string lastIoError;                     // perror / errno
     int lastErrno{0};
     int nativeDepth{0};
+    // v1.36.0 (R-46): le funzioni della libreria che scendono nei dati (testo, confronto e hash di liste
+    // dentro liste, espressioni regolari) guardano la pila: sulla scheda e' di 48 KB.
+    std::uintptr_t stackLimit{0};
+    bool stackLow() const noexcept { return reinterpret_cast<std::uintptr_t>(__builtin_frame_address(0)) < stackLimit; }
+    void guardStack() { if (stackLow()) tooNested(); }
+    [[noreturn]] void tooNested();
     // posizione dell'ultimo lancio (eccezione non catturata)
     int lastThrowLine{0}, lastThrowColumn{0};
     std::string lastThrowFile;

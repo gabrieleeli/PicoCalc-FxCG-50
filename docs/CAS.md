@@ -140,6 +140,7 @@ Le condizioni si aggiungono in fondo: `simplify(√(x^2),x>0)` dà x.
 | | `system(x^2-4>0,x-3<0)` | x<−2 o 2<x<3 |
 | | `system(x+y+z=6,x*y*z=6,x+y=3)` | (1,2,3) e (2,1,3) |
 | `solve` con lettere | `solve(a*x>1,x)` | a>0: x>1/a; a<0: x<1/a; a=0: nessuna |
+| | `solve(√(x+a)=x,x)` | x=(1+√(4a+1))/2 o x=(1−√(4a+1))/2, la seconda «solo con −1/4≤a e a≤0» |
 | `dsolve` | `dsolve(y'=2y,0,3)` | y=3e²ˣ |
 | `nsolve` | `nsolve(cos(x)=x)` | x≈0.7390851332 |
 | `domain` | `domain(√(x-1)/(x-3))` | 1≤x<3 o x>3 |
@@ -234,6 +235,10 @@ maiuscole). `Ans` è l'ultimo risultato.
   si deriva, una soluzione si sostituisce, una riscrittura si confronta in più punti. Se
   il controllo non riesce la riga dice «Risultato non verificato» e non mostra nulla.
   È un controllo numerico, non una dimostrazione.
+- Con un parametro, accanto a ogni soluzione c'è quando vale: «con a≠−2», «x=√(a) solo con a≥0». Le
+  condizioni vengono dall'equazione di partenza (v1.36.0).
+- Un integrale definito si divide da solo dove un valore assoluto, un segno o una parte intera
+  cambia: `int(abs(sin(x)),x,0,2π)` = 4 (v1.36.0; la v1.35.0 dava 0).
 - «Nessuna primitiva elementare trovata» vuol dire **trovata**: di solito non esiste,
   ma non è una prova. Il definito dà allora un valore numerico, con ≈.
 - «L'integrale diverge» e «Il limite non esiste» sono risposte, non errori.

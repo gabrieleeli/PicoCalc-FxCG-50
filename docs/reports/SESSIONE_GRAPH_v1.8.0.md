@@ -11,7 +11,7 @@ voci di Setup del capitolo 1, usato solo come descrizione del comportamento.
   `version/v1.7.0` (completo: build UF2 e 17 suite di test superate), branch
   `claude/*` delle sessioni precedenti. `version/v1.8.0` non esisteva ed è
   stato creato da `version/v1.7.0`.
-- GRAPH in v1.7.0 (audit completo in [GRAPH_PARITY.md](../GRAPH_PARITY.md#0-audit-iniziale-v170-commit-72285e9)):
+- GRAPH in v1.7.0 (audit completo in [GRAPH_PARITY.md](../GRAPH_PARITY.md)):
   un solo file di 516 righe con calcolo e interfaccia mescolati; 6 funzioni
   (Y=, r=, 4 disequazioni Y); un punto per colonna unito al successivo (asintoti
   disegnati come segmenti); V-Window senza T né memorie; ZOOM ridotto; SKETCH
@@ -113,7 +113,7 @@ sviluppo fino all'approvazione.
 
 ## 7. Prossima sessione → v1.9.0
 
-Proposta in [ROADMAP.md](../ROADMAP.md#2-prossima-sessione-proposta):
+Proposta in [ROADMAP.md](../archive/ROADMAP_v1.35.0.md#2-prossima-sessione-proposta):
 1) collaudo hardware di GRAPH e microSD; 2) TABLE completa; 3) Dual Screen e
 Graph to Table; 4) Dyna Graph, Recursion, Conic Graphs sul servizio GraphCore;
 5) FORMAT nello SKETCH e suffissi angolari; 6) Punto 3 (Natural V.P.A.M. ↔

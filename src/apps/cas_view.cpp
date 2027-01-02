@@ -235,7 +235,7 @@ void CasApp::draw(Context& ctx, gfx::Canvas& c) {
         if (v.names.items.empty()) {
             ui::text(c, 10, 60, "Nessuna.", Ink);
             ui::text(c, 10, 84, "3\xE2\x86\x92" "a definisce un valore, x^2-1\xE2\x86\x92" "f(x) una funzione.", Muted, font::Face::Small);
-            ui::text(c, 10, 100, "Le variabili A-Z di Run-Matrix restano separate: F4 le copia.", Muted, font::Face::Small);
+            ui::text(c, 10, 100, "Le A-Z di Run-Matrix sono a parte: F4 le copia.", Muted, font::Face::Small);
         } else v.names.draw(c, {4, 42, 312, ui::ContentBottom - 46}, 20);
     } else if (v.page == Page::Catalog) drawCatalog(v, c);
     else if (v.page == Page::Plot) drawPlot(v, c);

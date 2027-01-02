@@ -39,8 +39,8 @@ const char* extensionOf(Lang l) noexcept;                // ".c", ".cpp", ".cs",
 const char* nameOf(Lang l) noexcept;                     // "C", "C++", "C#", "Java", "Python"
 const char* libLanguage(Lang l) noexcept;                // "c", "cpp", "cs", "java", "py"
 std::string rootOf(Lang l);                              // PICOCALC/CODE/CPP
-bool langOfFile(const std::string& fileName, Lang& out) noexcept;   // dall'estensione
-bool isSource(const std::string& fileName) noexcept;     // sorgente o intestazione di un linguaggio
+bool langOfFile(const std::string& fileName, Lang& out);   // dall'estensione
+bool isSource(const std::string& fileName);     // sorgente o intestazione di un linguaggio
 prog::Dialect dialectOf(Lang l) noexcept;
 // Messaggio per l'utente di uno stato dell'archivio.
 std::string message(files::Status st);
@@ -118,7 +118,7 @@ private:
     // v1.22.0: Ok se `path` e' libero, Exists se c'e' gia', altrimenti l'errore della SD: un errore di
     // lettura non deve mai far scrivere sopra un file che esiste (trovato da fuzz_codestore)
     files::Status freeName(const std::string& path);
-    files::Status copyTree(const std::string& from, const std::string& to);
+    files::Status copyTree(const std::string& from, const std::string& to, int depth = 0);
     files::Status loadPasswords(std::vector<std::pair<std::string, std::string>>& out);
     files::Status savePasswords(const std::vector<std::pair<std::string, std::string>>& in);
     void movePasswords(const std::string& from, const std::string& to, bool keep);

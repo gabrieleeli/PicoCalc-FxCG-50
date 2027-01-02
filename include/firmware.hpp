@@ -5,6 +5,7 @@
 #include "workspace.hpp"
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 namespace fx {
 // Portable firmware core: owns the workspace, the applications, the key
@@ -31,6 +32,10 @@ public:
     // il firmware parte con un workspace vuoto e non salva, per non
     // sovrascrivere i dati dell'utente.
     bool storageLocked() const noexcept { return storageLocked_; }
+    // v1.36.0 (A1): il record e' integro ma questa versione non lo legge (di solito perche' lo ha
+    // scritto un firmware piu' recente): non si sovrascrive. I salvataggi restano sospesi finche'
+    // l'utente non azzera la memoria da SYSTEM (Context::releaseRecord).
+    bool recordUnreadable() const noexcept { return unreadable_; }
     // Message shown in an error box once the main menu is up (boot reports:
     // previous crash, PSRAM disabled...).
     void notice(const std::string& message);
@@ -46,6 +51,11 @@ private:
     void registerApps();
 #endif
     struct Apps;
+    void loadRecord(std::vector<std::uint8_t>& blob);
+    // v1.36.0 (R-03): AC durante un calcolo. In un tasto (Run-Matrix, SOLVER...) ferma subito; nei
+    // lavori a passi l'AC lo prende la modalita', quindi solo se un passo non finisce entro 1,5 s.
+    struct BreakWatch;
+    static bool askBreak(void* self);
     app::Platform& platform_;
     Workspace ws_;
     storage::RecordStore store_;
@@ -57,7 +67,10 @@ private:
     bool loaded_{};
     bool migrated_{};
     bool storageLocked_{};
+    bool unreadable_{};
     std::uint32_t lastInput_{};
+    std::uint32_t callStart_{}, lastAsk_{};       // BreakWatch
+    bool inKey_{}, broken_{};
     std::uint32_t saves_{};
     app::AppId lastApp_{app::AppId::MainMenu};
 #if FXAI_BOARD_PICO_PLUS_2W

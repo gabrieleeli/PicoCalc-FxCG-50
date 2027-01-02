@@ -497,6 +497,7 @@ void Compiler::declareProperty(ClassInfo* c, Node* n) {
 }
 
 void Compiler::completeClass(ClassInfo* c) {
+    guardStack();
     if (!c || c->complete || c->isNative) return;
     if (completing_.count(c)) error("la classe " + c->name + " dipende da se stessa", Pos{static_cast<std::uint16_t>(c->file), static_cast<std::uint16_t>(c->column), static_cast<std::uint32_t>(c->line)});
     auto nodeIt = classNodes_.find(c);
@@ -786,6 +787,7 @@ void Compiler::finishClasses() {
 
 // ---------------------------------------------------------------- template
 ClassInfo* Compiler::instantiateClass(TemplateDef* t, const std::vector<TypeP>& argsIn, Pos at) {
+    guardStack();
     Node* tn = t->node;
     std::vector<TypeP> args = argsIn;
     const std::size_t np = tn->list.size();

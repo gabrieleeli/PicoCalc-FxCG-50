@@ -9,6 +9,11 @@ namespace {
 namespace p = fx::part;
 constexpr std::uint8_t bit(std::uint8_t id) { return static_cast<std::uint8_t>(1u << id); }
 constexpr std::uint8_t ModePart = 1;   // v1.17.0 (Plus): la sezione della modalita' Base (stripParts)
+#if FXAI_BOARD_PICO_PLUS_2W
+constexpr std::uint8_t StatisticsPart = ModePart;
+#else
+constexpr std::uint8_t StatisticsPart = 0;
+#endif
 using app::AppId;
 // Manuale 10-17: nomi del dialogo STRIP, modalita' e parti del workspace.
 constexpr StripInfo kStrips[StripKindCount] = {
@@ -19,8 +24,9 @@ constexpr StripInfo kStrips[StripKindCount] = {
     {StripKind::TableEditor, "Table Editor", AppId::Table, static_cast<std::uint8_t>(bit(p::Graph) | bit(p::Table))},
     {StripKind::ConicsGraph, "Conics Graph", AppId::ConicGraphs, FXAI_MODE_CONICGRAPHS ? ModePart : 0},
     {StripKind::ConicsEditor, "Conics Editor", AppId::ConicGraphs, FXAI_MODE_CONICGRAPHS ? ModePart : 0},
-    {StripKind::StatGraph, "Stat Graph", AppId::Statistics, bit(p::Lists)},
-    {StripKind::ListEditor, "List Editor", AppId::Statistics, bit(p::Lists)},
+    // v1.36.0 (R-16): sulla Plus anche StatGraph, SET e SET UP di Statistics
+    {StripKind::StatGraph, "Stat Graph", AppId::Statistics, static_cast<std::uint8_t>(StatisticsPart | bit(p::Lists))},
+    {StripKind::ListEditor, "List Editor", AppId::Statistics, static_cast<std::uint8_t>(StatisticsPart | bit(p::Lists))},
     {StripKind::Solver, "Solver", AppId::Equation, bit(p::Equation)},
     {StripKind::RecurEditor, "Recur Editor", AppId::Recursion, FXAI_MODE_RECURSION ? ModePart : 0},
     {StripKind::Notes, "Notes", AppId::EActivity, 0},
@@ -74,9 +80,10 @@ struct In {
 };
 bool startsWith(const std::string& s, std::size_t pos, const char* what) { return s.compare(pos, std::strlen(what), what) == 0; }
 // Attributi in sequenze (attributo, lunghezza): poche coppie per riga.
-void writeAttr(Out& o, const std::vector<std::uint8_t>& a) {
+void writeAttr(Out& o, const std::vector<std::uint8_t>& a, std::size_t length) {   // sempre `length` attributi: readAttr rifiuta il resto
     std::vector<std::pair<std::uint8_t, std::uint16_t>> runs;
-    for (std::uint8_t v : a) {
+    for (std::size_t i = 0; i < length; ++i) {
+        const std::uint8_t v = i < a.size() ? a[i] : 0;
         if (!runs.empty() && runs.back().first == v && runs.back().second < 0xFFFF) ++runs.back().second;
         else runs.emplace_back(v, 1);
     }
@@ -250,7 +257,7 @@ std::vector<std::uint8_t> encode(const Document& doc) {
         o.u8(static_cast<std::uint8_t>(l.kind));
         o.str(l.text);
         const bool attrs = l.kind == LineKind::Text || l.kind == LineKind::Calc;
-        if (attrs) writeAttr(o, l.attr);
+        if (attrs) writeAttr(o, l.attr, l.text.size());
         o.u8(l.memo.present ? 1 : 0);
         if (l.memo.present) { o.u8(l.memo.color); o.str(l.memo.text); }
         switch (l.kind) {

@@ -56,6 +56,9 @@ set(FXAI_TESTS
   calc_v112_test run_matrix_v112_test graph_cmd_v112_test editor_v112_test
   # v1.13.1: versione di correzione (un gruppo per errore di docs/reports/ERRORI_v1.13.1.md)
   fixes_v1131_test
+  # v1.36.0: revisione completa (un gruppo per errore di docs/reports/REVISIONE_v1.36.0.md); memoria che finisce a meta
+  fixes_v1360_test
+  oom_keys_test
   # v1.14.0: completamento di 3D Graph (modelli, G-Solve, TRACE, V-Window, Setup, record v10)
   graph3d_v114_test
   # v1.15.0: fondamenta comuni (record v11, file tipizzati, guscio, editor di testo, StepTask)
@@ -123,6 +126,8 @@ endif()
 # v1.18.0: Statistics alla parita' del capitolo 6 (flusso dell'interfaccia, solo Pimoroni Pico Plus 2 W)
 if("FXAI_SERVICE_STATFULL=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
   list(APPEND FXAI_TESTS statistics_flow_test)
+  # v1.36.0: voci trovate con la guida 3.60 (docs/reports/PARITA_v1.36.0.md)
+  list(APPEND FXAI_TESTS parity_v1360_test)
 endif()
 # v1.19.0: Geometry alla parita' del capitolo 14 (nucleo puro e flusso, solo Pimoroni Pico Plus 2 W)
 if("FXAI_MODE_GEOMETRY=1" IN_LIST FXAI_FEATURE_DEFINITIONS)
@@ -326,6 +331,14 @@ if(FXAI_TSAN)
   add_test(NAME mem_pools_tsan COMMAND mem_pools_tsan)
 endif()
 
+# v1.36.0: misura di quanta pila usa il CAS oltre il controllo (tools/cas_probe/stack_probe.sh)
+option(FXAI_CAS_STACK_PROBE "Build tools/cas_probe/stack_probe" OFF)
+if(FXAI_CAS_STACK_PROBE AND FXAI_MODE_CAS)
+  target_compile_definitions(fxai_core PUBLIC FXAI_CAS_STACK_PROBE)
+  add_executable(stack_probe ${FXAI_ROOT}/tools/cas_probe/stack_probe.cpp)
+  target_include_directories(stack_probe PRIVATE ${CMAKE_CURRENT_LIST_DIR})
+  target_link_libraries(stack_probe PRIVATE fxai_core)
+endif()
 add_executable(picocalc_sim ${FXAI_ROOT}/src/platform/host/simulator.cpp)
 target_link_libraries(picocalc_sim PRIVATE fxai_core fxai_host_board)
 target_include_directories(picocalc_sim PRIVATE ${FXAI_ROOT}/src/platform/host)

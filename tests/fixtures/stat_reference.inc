@@ -1,5 +1,5 @@
 // Generato da tools/stat_reference.py: NON modificare a mano.
-// scipy 1.18.1, numpy 2.5.3, statsmodels 0.15.0, pandas 3.0.5.
+// scipy 1.18.1, numpy 2.6.0, statsmodels 0.15.0, pandas 3.1.2.
 // Dati fissi e valori attesi (chiave, valore) per tests/statistics_test.cpp.
 const std::vector<double> ds1_x = {1.2, 2.2999999999999998, 2.2999999999999998, 3.1000000000000001, 4.7999999999999998, 5, 5.5, 6.7000000000000002, 7.0999999999999996, 8.4000000000000004, 9.9000000000000004, 10.199999999999999};
 const std::vector<double> ds1_f = {1, 2, 1, 3, 1, 1, 2, 1, 1, 1, 2, 1};
@@ -42,8 +42,8 @@ const RefValue kRefs[] = {
     {"desc.ds1.med", 5.25},
     {"desc.ds1.q1std", 2.7000000000000002},
     {"desc.ds1.q3std", 7.75},
-    {"desc.ds1.q1ondata", 2.7000000000000002},
-    {"desc.ds1.q3ondata", 7.75},
+    {"desc.ds1.q1ondata", 2.2999999999999998},
+    {"desc.ds1.q3ondata", 7.0999999999999996},
     {"desc.ds1.modcount", 2},
     {"desc.ds1.modn", 1},
     {"desc.ds1.mod", 2.2999999999999998},
@@ -121,8 +121,8 @@ const RefValue kRefs[] = {
     {"desc.qd.med", 2.5},
     {"desc.qd.q1std", 1.5},
     {"desc.qd.q3std", 3.5},
-    {"desc.qd.q1ondata", 1.5},
-    {"desc.qd.q3ondata", 3.5},
+    {"desc.qd.q1ondata", 1},
+    {"desc.qd.q3ondata", 3},
     {"desc.qd.modcount", 1},
     {"desc.qd.modn", 4},
     {"desc.qd.mod", 1},
@@ -137,8 +137,8 @@ const RefValue kRefs[] = {
     {"desc.qe.med", 4.5},
     {"desc.qe.q1std", 2.5},
     {"desc.qe.q3std", 6.5},
-    {"desc.qe.q1ondata", 2.5},
-    {"desc.qe.q3ondata", 6.5},
+    {"desc.qe.q1ondata", 2},
+    {"desc.qe.q3ondata", 6},
     {"desc.qe.modcount", 1},
     {"desc.qe.modn", 8},
     {"desc.qe.mod", 1},
@@ -154,7 +154,7 @@ const RefValue kRefs[] = {
     {"desc.qef.q1std", 2},
     {"desc.qef.q3std", 6.5},
     {"desc.qef.q1ondata", 2},
-    {"desc.qef.q3ondata", 6.5},
+    {"desc.qef.q3ondata", 6},
     {"desc.qef.modcount", 3},
     {"desc.qef.modn", 1},
     {"desc.qef.mod", 2},

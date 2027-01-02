@@ -109,12 +109,12 @@ def quart_ondata(v):
     cnt = [v.count(u) for u in vals]
 
     def q(num, den):
+        # guida 3.60, 6-14: il primo dato con frequenza cumulata relativa >= 1/4 e >= 3/4 (v1.36.0;
+        # prima, a 1/4 esatto, la media con il dato successivo, che e' la regola di Std con decimali)
         cum = 0
         for i, u in enumerate(vals):
             cum += cnt[i]
-            if cum * den == n * num:
-                return 0.5 * (u + vals[i + 1]) if i + 1 < len(vals) else u
-            if cum * den > n * num:
+            if cum * den >= n * num:
                 return u
         return vals[-1]
     return q(1, 4), q(3, 4)

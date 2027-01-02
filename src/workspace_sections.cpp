@@ -6,6 +6,9 @@
 #include "workspace.hpp"
 #include "app_registry.hpp"
 #include "features.hpp"
+#if FXAI_SERVICE_MEMSYS
+#include "exam_mode.hpp"
+#endif
 #if FXAI_SERVICE_UNITS
 #include <algorithm>
 #include <cmath>
@@ -18,6 +21,7 @@ namespace {
 // u16 cartella, u16 ultimo file, u32 + memorie salvate, u32 + striscia salvata.
 constexpr std::uint16_t EActivityId = section::ModeBase + static_cast<std::uint16_t>(app::AppId::EActivity);
 void put16(std::vector<std::uint8_t>& o, std::size_t v) { o.push_back(static_cast<std::uint8_t>(v)); o.push_back(static_cast<std::uint8_t>(v >> 8)); }
+#if FXAI_MODE_EACTIVITY
 void put32(std::vector<std::uint8_t>& o, std::size_t v) { put16(o, v & 0xFFFF); put16(o, (v >> 16) & 0xFFFF); }
 bool eactPresent(const Workspace& ws) { return !ws.eactivity.empty(); }
 void eactEncode(const Workspace& ws, std::vector<std::uint8_t>& out) {
@@ -61,6 +65,7 @@ bool eactDecode(Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t
     ws.eactivity = std::move(e);
     return true;
 }
+#endif
 #if FXAI_SERVICE_GRAPHPARITY
 // ---- v1.22.1 (solo Plus; dal branch della v1.18.0): Dual Screen di Graph
 // (sezione 0x0104) e di Table (0x0106), scritte solo se lo stato non e' quello
@@ -198,6 +203,7 @@ void listColorsReset(Workspace& ws) { ws.listDataColors.clear(); }
 #endif
 #if FXAI_SERVICE_MEMSYS
 constexpr std::uint16_t SystemStateId = 0x0003;
+constexpr std::uint16_t ExamTypeId = 0x0005;
 #endif
 const SectionCodec kCodecs[] = {
     // v1.18.0: Statistics (0x0101: StatGraph, SET, SET UP, colori e formule delle liste, risultati).
@@ -211,9 +217,19 @@ const SectionCodec kCodecs[] = {
     {SystemStateId, 1, [](const Workspace& ws) { return !(ws.system == sys::State{}); },
      [](const Workspace& ws, std::vector<std::uint8_t>& out) { sys::encode(ws.system, out); },
      [](Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) { return sys::decode(ws.system, d, n); },
-     [](Workspace& ws) { ws.system = sys::State{}; }},
+     [](Workspace& ws) { const std::uint8_t type = ws.system.examType; ws.system = sys::State{}; ws.system.examType = type; }},
+    // v1.36.0: il tipo di Examination, solo durante un esame UK, NL o Texas. Sta in una sezione sua:
+    // la v1.35.0 la conserva senza leggerla e riapre l'esame unico di prima; un record vecchio e' IB.
+    {ExamTypeId, 1, [](const Workspace& ws) { return ws.system.exam && ws.system.examType != 0; },
+     [](const Workspace& ws, std::vector<std::uint8_t>& out) { out.push_back(ws.system.examType); },
+     [](Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) { if (n != 1 || d[0] == 0 || d[0] >= exam::TypeCount) return false; ws.system.examType = d[0]; return true; },
+     [](Workspace& ws) { ws.system.examType = 0; }},
 #endif
-    FXAI_MODE_CODEC(stats, statistics, Statistics),
+    // v1.36.0: versione 2 solo con i colori delle parti o Color Link dei tipi nuovi.
+    {modeId(app::AppId::Statistics), 2, [](const Workspace& ws) { stats::State d; stats::reset(d); return !(ws.statistics == d); },
+     [](const Workspace& ws, std::vector<std::uint8_t>& out) { stats::encode(ws.statistics, out); },
+     [](Workspace& ws, std::uint16_t, const std::uint8_t* d, std::size_t n) { return stats::decode(ws.statistics, d, n); },
+     [](Workspace& ws) { stats::reset(ws.statistics); }, [](const Workspace& ws) { return static_cast<std::uint16_t>(stats::sectionVersion(ws.statistics)); }},
 #if FXAI_MODE_EACTIVITY
     {EActivityId, 1, eactPresent, eactEncode, eactDecode},
 #endif
@@ -222,7 +238,7 @@ const SectionCodec kCodecs[] = {
     {modeId(app::AppId::Spreadsheet), sheet::SectionVersion, [](const Workspace& ws) { sheet::State d; sheet::reset(d); return !(ws.sheet == d); },
      [](const Workspace& ws, std::vector<std::uint8_t>& out) { sheet::encode(ws.sheet, out); },
      [](Workspace& ws, std::uint16_t v, const std::uint8_t* d, std::size_t n) { return sheet::decode(ws.sheet, v, d, n); },
-     [](Workspace& ws) { sheet::reset(ws.sheet); }},
+     [](Workspace& ws) { sheet::reset(ws.sheet); }, [](const Workspace& ws) { return static_cast<std::uint16_t>(sheet::writtenVersion(ws.sheet.stat)); }},
 #endif
 #if FXAI_SERVICE_GRAPHPARITY
     {GraphId, 1, graphPresent, graphEncode, graphDecode, graphReset},   // v1.22.1: 0x0104
@@ -261,7 +277,7 @@ const SectionCodec kCodecs[] = {
      [](Workspace& ws, std::uint16_t v, const std::uint8_t* d, std::size_t n) { return fin::decode(ws.financial, v, d, n); },
      [](Workspace& ws) { fin::reset(ws.financial); }},
 #endif
-#if FXAI_MODE_LINK
+#if FXAI_MODE_LINK || FXAI_SERVICE_MEMSYS
     // v1.31.0: sezione 0x010D v2 (cavo, Wakeup, formato di CAPTURE; la v1 della v1.17.0 si legge).
     {modeId(app::AppId::Link), link::SectionVersion, [](const Workspace& ws) { link::State d; link::reset(d); return !(ws.link == d); },
      [](const Workspace& ws, std::vector<std::uint8_t>& out) { link::encode(ws.link, out); },

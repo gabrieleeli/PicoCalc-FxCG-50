@@ -433,7 +433,13 @@ const Name kNames[] = {
     {"poisson_pd", "PoissonPD"}, {"poisson_cd", "PoissonCD"}, {"invpoisson_cd", "InvPoissonCD"},
     {"geo_pd", "GeoPD"}, {"geo_cd", "GeoCD"}, {"invgeo_cd", "InvGeoCD"},
     {"hypergeo_pd", "HypergeoPD"}, {"hypergeo_cd", "HypergeoCD"}, {"invhypergeo_cd", "InvHypergeoCD"},
-    {"x_hat", "\xEE\x80\x80"}, {"y_hat", "\xC5\xB7"}, {"s_dev", "S-Dev"}, {"stat_var", "Var"},
+    {"x_hat", "\xEE\x80\x80"}, {"y_hat", "\xC5\xB7"}, 
+#if FXAI_BOARD_PICO_PLUS_2W
+    // v1.36.0: i nomi della guida 3.60 (6-31).
+    {"s_dev", "StdDev"}, {"stat_var", "Variance"}, {"s_dev_p", "StdDev_\xCF\x83"}, {"stat_var_p", "Variance_\xCF\x83\xC2\xB2"},
+#else
+    {"s_dev", "S-Dev"}, {"stat_var", "Var"},
+#endif
     {"smpl_si", "Smpl_SI"}, {"smpl_sfv", "Smpl_SFV"}, {"cmpd_pv", "Cmpd_PV"}, {"cmpd_fv", "Cmpd_FV"}, {"cmpd_pmt", "Cmpd_PMT"},
     {"cmpd_n", "Cmpd_n"}, {"cmpd_i", "Cmpd_I%"}, {"cash_npv", "Cash_NPV"}, {"cash_irr", "Cash_IRR"}, {"cash_pbp", "Cash_PBP"},
     {"cash_nfv", "Cash_NFV"}, {"amt_bal", "Amt_BAL"}, {"amt_int", "Amt_INT"}, {"amt_prn", "Amt_PRN"}, {"amt_sint", "Amt_\xCE\xA3INT"},
@@ -505,18 +511,29 @@ const CatalogEntry kCatalog[] = {
     {"PxlOff", "PxlOff "}, {"PxlOn", "PxlOn "}, {"PxlTest(", "pxl_test("}, {"Q(", "prob_q("}, {"R(", "prob_r("}, {"Ran#", "ran"},
     {"RanBin#(", "ranbin("}, {"RanInt#(", "randint("}, {"RanList#(", "ran_list("}, {"RanNorm#(", "rannorm("}, {"RanSamp#(", "ran_samp("},
     {"RclPict", "RclPict "}, {"Rec(", "rec("}, {"Ref", "Ref("}, {"ReP", "re("}, {"ImP", "im("}, {"Rmdr", "Rmdr"}, {"Rnd", "num_rnd("},
-    {"RndFix(", "rndfix("}, {"Rref", "Rref("}, {"*Row", "*Row "}, {"*Row+", "*Row+ "}, {"Row+", "Row+ "}, {"S-Dev(", "s_dev("},
+    {"RndFix(", "rndfix("}, {"Rref", "Rref("}, {"*Row", "*Row "}, {"*Row+", "*Row+ "}, {"Row+", "Row+ "},
+#if FXAI_BOARD_PICO_PLUS_2W
+    {"StdDev(", "s_dev("}, {"StdDev_\xCF\x83(", "s_dev_p("}, {"Variance(", "stat_var("}, {"Variance_\xCF\x83\xC2\xB2(", "stat_var_p("},
+#else
+    {"S-Dev(", "s_dev("}, {"Var(", "stat_var("},
+#endif
     {"Sell(", "fin_sell("}, {"Seq(", "Seq("}, {"SketchBroken", "SketchBroken "}, {"SketchDot", "SketchDot "},
     {"SketchNormal", "SketchNormal "}, {"SketchThick", "SketchThick "}, {"SketchThin", "SketchThin "}, {"Smpl_SFV(", "smpl_sfv("},
     {"Smpl_SI(", "smpl_si("}, {"Solve(", "solve("}, {"SolveN(", "solve_n("}, {"SortA(", "SortA("}, {"SortD(", "SortD("},
     {"StoPict", "StoPict "}, {"BG-Pict", "BG-Pict "}, {"Sum", "Sum("}, {"Swap", "Swap "}, {"t(", "prob_t("}, {"tCD(", "t_cd("},
-    {"Tangent", "Tangent "}, {"Text", "Text "}, {"tPD(", "t_pd("}, {"Trn", "Trn("}, {"UnitV(", "UnitV("}, {"Var(", "stat_var("},
+    {"Tangent", "Tangent "}, {"Text", "Text "}, {"tPD(", "t_pd("}, {"Trn", "Trn("}, {"UnitV(", "UnitV("},
     {"Vct", "Vct "}, {"Vertical", "Vertical "}, {"ViewWindow", "ViewWindow "}, {"Xnor", "xnor"}, {"Xor", "xor"},
     {"\xEE\x80\x80(", "x_hat("}, {"\xC5\xB7(", "y_hat("}, {"\xCE\x94List", "dlist("}, {"\xCE\xA3(", "sum("}, {"\xE2\x88\xAB(", "integral("},
 #if FXAI_MODE_FINANCIAL
     // v1.28.0: funzioni e comandi di Financial (8-50, 8-65), in coda: il CATALOG li ordina.
     {"Bond_PRC(", "bond_prc("}, {"Bond_YLD(", "bond_yld("}, {"DateMode365", "DateMode365"}, {"DateMode360", "DateMode360"},
     {"PmtBgn", "PmtBgn"}, {"PmtEnd", "PmtEnd"}, {"PeriodsAnnual", "PeriodsAnnual"}, {"PeriodsSemi", "PeriodsSemi"},
+#endif
+#if FXAI_SERVICE_STATFULL
+    // v1.36.0: comandi TEST (8-46...8-49), in coda: il CATALOG li ordina.
+    {"OneSampleZTest", "OneSampleZTest "}, {"TwoSampleZTest", "TwoSampleZTest "}, {"OnePropZTest", "OnePropZTest "}, {"TwoPropZTest", "TwoPropZTest "},
+    {"OneSampleTTest", "OneSampleTTest "}, {"TwoSampleTTest", "TwoSampleTTest "}, {"LinRegTTest", "LinRegTTest "}, {"ChiGOFTest", "ChiGOFTest "},
+    {"ChiTest", "ChiTest "}, {"TwoSampleFTest", "TwoSampleFTest "}, {"OneWayANOVA", "OneWayANOVA "}, {"TwoWayANOVA", "TwoWayANOVA "},
 #endif
 #if FXAI_MODE_DYNAGRAPH
     // v1.26.0: i comandi di Dyna Graph (5-44), in coda: il CATALOG li ordina.

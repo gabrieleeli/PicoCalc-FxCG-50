@@ -238,7 +238,7 @@ std::string selectionText(const geo::State& s, const std::vector<geo::Id>& sel) 
 std::string toolPrompt(const View& v) {
     const std::size_t k = v.picks.size();
     switch (v.tool) {
-    case Tool::Point: return "Point: EXE mette il punto, EXIT finisce";
+    case Tool::Point: return "Point: EXE mette, EXIT finisce";
     case Tool::Line: return std::string(geo::kindName(v.lineKind)) + (k == 0 ? ": primo punto" : ": secondo punto");
     case Tool::Circle: return k == 0 ? "Circle: centro" : "Circle: punto della circonferenza";
     case Tool::Arc: return k == 0 ? "Arc: centro" : k == 1 ? "Arc: inizio" : "Arc: fine (antiorario)";
@@ -252,6 +252,7 @@ std::string toolPrompt(const View& v) {
     case Tool::Vector: return "Select Vector";
     case Tool::Center: return v.ttype == geo::TType::Rotation ? "Sel Rotation Center" : v.ttype == geo::TType::Dilation ? "Sel Dilation Center" : "Select Center Point";
     case Tool::ZoomBox: return v.corner ? "Zoom Box: secondo angolo" : "Zoom Box: primo angolo";
+    case Tool::AreaPick: return "Area Calc: \xE2\x97\x80 \xE2\x96\xB6 figura, EXE la aggiunge";
     case Tool::Pan: return "PAN: frecce, EXIT finisce";
     case Tool::Scroll: return "SCROLL: frecce, EXIT finisce";
     case Tool::Move: return "MOVE: frecce, EXE posa, AC annulla";

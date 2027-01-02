@@ -5,6 +5,7 @@
 #include "board_config.hpp"
 #include "board_port.hpp"
 #include "file_store.hpp"
+#include "keyboard_input.hpp"
 #include "flash_fs.hpp"   // Pico 2 W: the internal file system (v1.23.0: not on the Pico Plus 2 W)
 #include <cstdio>
 #include <algorithm>
@@ -113,6 +114,7 @@ void present() {
 }
 void invalidate() { diff.invalidate(); }
 bool pollKey(std::uint16_t& raw) { if (keys.empty()) return false; raw = keys.front(); keys.pop_front(); return true; }
+bool breakPending() { return std::find(keys.begin(), keys.end(), std::uint16_t{0x0100 | fx::pckey::Break}) != keys.end(); }
 void service() {}
 void idle() { nowMs += 10; }
 std::uint32_t millis() { return nowMs; }

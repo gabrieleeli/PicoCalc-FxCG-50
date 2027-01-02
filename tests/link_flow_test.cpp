@@ -575,6 +575,19 @@ void examNoFiles(Rig& r) {
     CHECK(starts(error(r), "Examination")); r.key(pk::F5); CHECK(starts(error(r), "Examination") && hw().updates == 0);
     r.home();
 }
+// v1.36.0 (R-33): ScreenRecv aperto prima dell'esame continuava a mandare lo schermo al computer.
+void examStopsScreenReceive(Rig& r) {
+    fresh(r, false);
+    Other o;
+    hw().usbConfigured = true; loop(r); loop(r);
+    r.key(pk::F2);
+    CHECK(services(r).screenServerRunning());
+    CHECK(r.fw.saveNow());
+    ctx(r).examRequest = Context::ExamRequest::Enter; r.settle();
+    CHECK(exam::active() && !services(r).screenServerRunning());
+    hw().usbConfigured = false; loop(r);
+    r.closeError();
+}
 void examFrame(Rig& r) {
     enterExam(r);
     const std::uint16_t green = pixel(0, 0);
@@ -692,6 +705,6 @@ int main() {
     home(r); packets(r); cable(r); wakeup(r); wakeupReceive(r); captureFormat(r); captureEverywhere(r); captureRecall(r);
     transmitMenu(r); transmitCurrent(r); transmitSelect(r); transmitConfirm(r); transmitProgress(r); transmitError(r); transmitFiles(r);
     receive(r); receiveOverwrite(r); twoDevices(r); receiverFullUi(r); connectionMode(r); noDialogBusy(r); usbFlash(r); usbUpdate(r); usbDeleted(r); usbUnplugged(r); fileSystemError(r); screenReceive(r);
-    examMenu(r); examEnter(r); examRestores(r); examBlocked(r); examVectors(r); examNoFiles(r); examFrame(r); examTime(r); examSleep(r); examReboot(r); examReset(r); examUnreadable(r); examExitUsb(r); examTwelveHours(r); examUnlock(r);
+    examMenu(r); examEnter(r); examRestores(r); examBlocked(r); examVectors(r); examNoFiles(r); examStopsScreenReceive(r); examFrame(r); examTime(r); examSleep(r); examReboot(r); examReset(r); examUnreadable(r); examExitUsb(r); examTwelveHours(r); examUnlock(r);
     return testutil::finish("link_flow_test");
 }

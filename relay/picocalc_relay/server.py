@@ -97,7 +97,7 @@ class Relay:
             raise RelayError(400, "Nessun messaggio")
         if len(messages) > cfg.max_messages:
             messages = messages[-cfg.max_messages:]        # keep the most recent turns
-            while messages and messages[0].get("role") != "user":
+            while messages and isinstance(messages[0], dict) and messages[0].get("role") != "user":
                 messages = messages[1:]
         clean = []
         for m in messages:
@@ -137,8 +137,9 @@ class Relay:
             return 500, {}, "Errore interno del relay"
 
 
-def make_handler(relay: Relay):
+def make_handler(relay: Relay, client_timeout: float):
     class Handler(BaseHTTPRequestHandler):
+        timeout = client_timeout             # seconds without data from the client (TLS handshake included)
         server_version = "PicoCalcRelay/1.6"
         sys_version = ""
 
@@ -175,7 +176,12 @@ def make_handler(relay: Relay):
             if length < 0 or length > relay.config.max_request_bytes:
                 self._send(413, "Richiesta troppo grande")
                 return
-            body = self.rfile.read(length)
+            try:
+                body = self.rfile.read(length)
+            except TimeoutError:
+                self.close_connection = True
+                self._send(408, "Richiesta incompleta: tempo scaduto")
+                return
             status, headers, text = relay.handle(self.headers.get("Authorization"), body)
             self._send(status, text, headers)
 
@@ -192,14 +198,34 @@ def build_providers(config: RelayConfig) -> dict:
     return providers
 
 
-def serve(config: RelayConfig, host: str, port: int, cert: str | None, key: str | None, providers=None):
+class RelayServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        # Dropped connections, failed handshakes and scanners: one line, no traceback on the console.
+        log.info("connection error from %s: %s", client_address[0], type(sys.exc_info()[1]).__name__)
+
+
+def configure_logging(verbose: bool) -> None:
+    """--verbose is about the relay. The provider SDKs log whole requests (messages, headers) at
+    DEBUG, so they never go below WARNING."""
+    logging.getLogger().setLevel(logging.INFO)
+    log.setLevel(logging.DEBUG if verbose else logging.INFO)
+    for name in ("anthropic", "openai", "httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
+def serve(config: RelayConfig, host: str, port: int, cert: str | None, key: str | None, providers=None,
+          client_timeout: float = 20.0):
     relay = Relay(config, providers if providers is not None else build_providers(config))
-    httpd = ThreadingHTTPServer((host, port), make_handler(relay))
+    httpd = RelayServer((host, port), make_handler(relay, client_timeout))
     if cert and key:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         ctx.load_cert_chain(cert, key)
-        httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
+        # The handshake runs in the client's own thread, at the first read: in accept() a client that
+        # connects and stays silent would stop the relay for everybody.
+        httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True, do_handshake_on_connect=False)
     return httpd
 
 
@@ -212,7 +238,8 @@ def main(argv=None) -> int:
     ap.add_argument("--key", help="TLS private key (PEM)")
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args(argv)
-    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s")
+    configure_logging(args.verbose)
     config = load_config(args.config)
     if not args.cert:
         log.warning("TLS disabilitato: usare solo dietro un reverse proxy HTTPS su rete fidata")

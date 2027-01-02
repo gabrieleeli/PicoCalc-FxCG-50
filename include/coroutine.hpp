@@ -19,8 +19,9 @@ namespace fx::coro {
 class Coroutine {
 public:
     using Body = void (*)(void* arg);
-    // Pila di `stackBytes` (SRAM sul dispositivo); std::bad_alloc se manca.
-    Coroutine(std::size_t stackBytes, Body body, void* arg);
+    // Pila di `stackBytes` (SRAM sul dispositivo); std::bad_alloc se manca. psram: nella PSRAM, per un
+    // lavoro che ne chiede molta e non scrive mai nella flash (v1.36.0).
+    Coroutine(std::size_t stackBytes, Body body, void* arg, bool psram = false);
     ~Coroutine();                                // il corpo deve essere finito (o mai partito)
     Coroutine(const Coroutine&) = delete;
     Coroutine& operator=(const Coroutine&) = delete;

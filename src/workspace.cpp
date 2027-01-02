@@ -70,7 +70,7 @@ void Workspace::resetAll() {
 #if FXAI_MODE_PROGRAM
     progmode::reset(program);
 #endif
-#if FXAI_MODE_LINK
+#if FXAI_MODE_LINK || FXAI_SERVICE_MEMSYS
     link::reset(link);
 #endif
 #if FXAI_MODE_GEOMETRY
@@ -1856,7 +1856,12 @@ bool decodePart(Workspace& ws, std::uint8_t which, const std::uint8_t* data, std
     }
     default:
 #if FXAI_BOARD_PICO_PLUS_2W
-        if (const SectionCodec* c = modePartCodec(which)) return c->decode(ws, c->version, data + 1, size - 1);
+        if (const SectionCodec* c = modePartCodec(which)) {
+            // v1.36.0 (R-17): la parte non porta la versione della sezione, ma i dati cominciano con la
+            // propria: una striscia scritta da un firmware vecchio si legge con quella.
+            const std::uint16_t written = size > 1 && data[1] >= 1 && data[1] < c->version ? data[1] : c->version;
+            return c->decode(ws, written, data + 1, size - 1) || (written != c->version && c->decode(ws, c->version, data + 1, size - 1));
+        }
 #endif
         return false;
     }

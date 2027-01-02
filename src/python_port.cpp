@@ -64,6 +64,7 @@ struct Session::Impl {
     std::string name;                             // file negli errori ("<stdin>" per la SHELL)
     Files* files{nullptr};
     std::vector<std::string> sysPath{"", "/builtin"};
+    std::vector<const char*> pathText{std::vector<const char*>(2)};   // posto gia' preso per le voci di sysPath
     bool pathDirty{true};
     int result{0};
     bool jobDone{false};
@@ -142,9 +143,10 @@ void coroutineBody() {
             im->jobDone = true;
         } else if (im->job == Job::Script || im->job == Job::Line) {
             if (im->pathDirty) {
-                std::vector<const char*> p;
-                for (const auto& e : im->sysPath) p.push_back(e.c_str());
-                pc_py_glue_set_path(p.size(), p.data());
+                // Niente memoria dinamica qui: un'eccezione non puo' uscire dalla coroutine (R-35).
+                im->pathText.clear();
+                for (const auto& e : im->sysPath) if (im->pathText.size() < im->pathText.capacity()) im->pathText.push_back(e.c_str());
+                pc_py_glue_set_path(im->pathText.size(), im->pathText.data());
                 im->pathDirty = false;
             }
             im->result = pc_py_glue_exec(im->source.c_str(), im->source.size(), im->job == Job::Line ? 1 : 0,
@@ -268,6 +270,7 @@ Session::~Session() {
 
 void Session::setFiles(Files* files) noexcept { impl_->files = files; }
 void Session::setSysPath(std::vector<std::string> path) {
+    impl_->pathText.reserve(path.size());
     impl_->sysPath = std::move(path);
     impl_->pathDirty = true;
 }
@@ -519,7 +522,7 @@ void pc_py_turtle(double x, double y, double heading, int visible, int r, int g,
     if (g_impl && g_impl->canvas) try { g_impl->canvas->turtle(x, y, heading, visible != 0, static_cast<std::uint8_t>(r), static_cast<std::uint8_t>(g), static_cast<std::uint8_t>(b)); } catch (...) {}
 }
 int pc_py_text_width(const char* s, int size) {
-    return fx::py::textWidth(s, size <= 0 ? fx::py::TextSize::Small : size == 1 ? fx::py::TextSize::Medium : fx::py::TextSize::Large);
+    try { return fx::py::textWidth(s, size <= 0 ? fx::py::TextSize::Small : size == 1 ? fx::py::TextSize::Medium : fx::py::TextSize::Large); } catch (...) { return 0; }
 }
 int pc_py_text_height(int size) {
     int a = 0, h = 0;
@@ -569,11 +572,11 @@ unsigned int pc_py_random_seed(void) {
     return (t * 2654435761u) ^ (++g_seedCounter * 0x9E3779B9u) ^ 0x2545F491u;
 }
 int pc_py_file_stat(const char* p) {
-    const std::string path = p ? p : "";
-    const int b = builtinStat(path);
-    if (b >= 0) return b;
-    if (!g_impl || !g_impl->files) return 0;
     try {
+        const std::string path = p ? p : "";
+        const int b = builtinStat(path);
+        if (b >= 0) return b;
+        if (!g_impl || !g_impl->files) return 0;
         switch (g_impl->files->stat(path)) {
         case fx::py::Files::Kind::File: return 1;
         case fx::py::Files::Kind::Dir: return 2;

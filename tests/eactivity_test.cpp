@@ -722,6 +722,27 @@ int main() {
             rig.key(pk::Tab);
             CHECK(rig.fw.apps().activeId() == AppId::EActivity && !rig.fw.apps().context().strip().active);
         }
+#if FXAI_BOARD_PICO_PLUS_2W
+        // v1.36.0 (R-16): anche gli StatGraph sono della striscia; quelli del menu principale non cambiano
+        {
+            rig.ws().statistics.graphs[0].type = stats::GraphType::NPPlot;
+            t.F(2);
+            for (int i = 0; i < static_cast<int>(StripKind::StatGraph); ++i) t.down();
+            t.exe(); t.exe(); t.exe();
+            CHECK(rig.fw.apps().activeId() == AppId::Statistics && rig.ws().statistics.graphs[0].type == stats::GraphType::Scatter);
+            rig.ws().statistics.graphs[0].type = stats::GraphType::Hist;
+            rig.key(pk::Tab);
+            CHECK(rig.ws().statistics.graphs[0].type == stats::GraphType::NPPlot);
+            t.exe();
+            CHECK(rig.fw.apps().activeId() == AppId::Statistics && rig.ws().statistics.graphs[0].type == stats::GraphType::Hist);
+            rig.key(pk::Tab);
+            // una striscia scritta prima (solo le liste) si apre come prima, con gli StatGraph di adesso
+            const_cast<Line&>(t.line()).data = encodeParts(rig.ws(), {part::Lists});
+            t.exe();
+            CHECK(!rig.error() && rig.ws().statistics.graphs[0].type == stats::GraphType::NPPlot);
+            rig.key(pk::Tab);
+        }
+#endif
         // una schermata aperta dalla modalita' della striscia resta nella sessione (Graph da un comando grafico di RUN)
         t.F(2); t.exe(); t.exe(); t.exe();                                 // RUN
         CHECK(rig.fw.apps().activeId() == AppId::RunMatrix && rig.ws().functions[0].expr.empty());

@@ -43,16 +43,17 @@ numeri di riga a sinistra, valore completo della cella in basso.
   un dato può avere un colore suo, quello della cella di Spreadsheet da cui
   arriva con STORE › LIST o FILE; COLOR toglie i colori dei singoli dati.
 - **FILE**: List File 1–6 (l'intestazione mostra «Fn» fuori dal File 1).
-- **CSV**: LOAD (dalla colonna del cursore), SAVE·AS (tutte le liste), SET
-  (separatore e decimale); anche da OPTN. File in `PICOCALC/CSV` sull'archivio
+- **Più valori insieme**: `{6,7,8}` in una cella riempie le celle seguenti. **SHIFT 5** (FORMAT) cambia il
+  colore del dato, o di tutta la lista se il cursore è sulla testa.
+- **CSV**: LOAD, poi **LIST** (dalla lista del cursore) o **FILE** (tutto il file di liste), SAVE·AS (tutte
+  le liste), SET (separatore e decimale); anche da OPTN. File in `PICOCALC/CSV` sull'archivio
   scelto in SYSTEM.
 
 ## SET UP (SHIFT MENU)
 
 Stat Wind (Auto: V-Window dai dati; Manual: la V-Window di Graph), Resid List
 (None o List n: i residui di ogni regressione), Q1Q3 Type (Std: mediane delle
-metà; OnData: il dato con frequenza cumulata oltre 1/4 e 3/4, media di due dati
-quando è esattamente 1/4), List File, Sub Name, Angle, Display.
+metà; OnData: il primo dato con frequenza cumulata almeno 1/4 e 3/4), List File, Sub Name, Angle, Display.
 
 ## Grafici (GRAPH)
 
@@ -63,19 +64,23 @@ ai valori iniziali: Scatter, List 1, List 2, Frequency 1, quadrato).
 
 | Tipo | Voci del SET |
 |---|---|
-| Scatter, xyLine | XList, YList, Frequency, Mark Type (Square, Cross, Dot, Circle), Color Link (Off, X&Freq, OnData), Graph Color |
-| NPPlot | XList, Frequency, Mark Type, Graph Color (quantili normali di (i − 0,5)/n) |
-| Hist, Broken | XList, Frequency, Graph Color; **Start** e **Width** chiesti prima del disegno (EXE su Start passa a Width, EXE su Width disegna) |
-| MedBox | XList, Frequency, Graph Color, Outliers (baffi fino ai dati entro Q1 − 1,5·IQR e Q3 + 1,5·IQR, outlier come punti) |
+| Scatter, xyLine | XList, YList, Frequency, Mark Type (Square, Cross, Dot, Circle), Color Link (Off, X&Y, OnlyX, OnlyY), Graph Color (anche Auto) |
+| NPPlot | XList, Frequency, Mark Type, Color Link (Off, On), Graph Color (quantili normali di (i − 0,5)/n) |
+| Hist, Broken | XList, Frequency, Color Link (Off, X&Freq, OnlyX), Graph Color; Hist Area e Hist Border; **Start** e **Width** chiesti prima del disegno (EXE su Start passa a Width, EXE su Width disegna) |
+| MedBox | XList, Frequency, colori di Box, Whisker, Outlier e Box Inside, Outliers (baffi fino ai dati entro Q1 − 1,5·IQR e Q3 + 1,5·IQR, outlier come punti) |
 | N-Dist | XList, Frequency, Graph Color (curva con x̄ e σx) |
 | X, Med, X², X³, X⁴, Log, Exp (ae^bx, ab^x), Power, Sin, Logistic | come Scatter: punti e curva della regressione |
-| Pie | Data, Display (%, Data, None), % Sto List (percentuali nella lista) |
-| Bar | Data1, Data2, Data3 (None o lista), Stick Style (Length, Horiz), Graph Color |
+| Pie | Data (al più 20 dati, fette A, B, C…), Display (%, Data, None), % Sto List (percentuali nella lista), Pie Area, Pie Border |
+| Bar | Data1, Data2, Data3 (None o lista), Stick Style (Length, Horiz), Area e Border di ogni serie |
+
+I colori delle parti possono essere Normal, Lighter o, per il bordo, Clear. «Condition ERROR»: Data3 senza
+Data2, o Bar insieme a un altro tipo. «Dimension ERROR»: liste di lunghezza diversa.
 
 Nella schermata del grafico: **CALC** (1-VAR, 2-VAR e le regressioni sulle
 liste del primo grafico disegnato; DRAW sovrappone la curva), **TRACE**
 (← → tra i punti, le classi, i cinque valori del box; ↑ ↓ cambia grafico),
-**V-WIN** (modifica la finestra e la V-Window di Graph).
+**V-WIN** (modifica la finestra e la V-Window di Graph), **SHIFT F5 › Y-CAL** (y della curva di una
+regressione per un x scritto). Il grafico di SinReg porta Angle a Rad.
 
 ## CALC
 
@@ -102,13 +107,15 @@ punti e curva. Con SET UP › Resid List i residui vanno nella lista.
 
 Moduli con **Data** List/Variable dove la fx-CG50 lo prevede, verso
 dell'ipotesi (≠ < >), **Save Res** (None o List n: i risultati in colonna),
-**CALC** (F1) e **DRAW** (F6, curva della statistica con l'area del p-value).
+**CALC** (F1) e **DRAW** (F6, curva della statistica con l'area del p-value: F1 mette il puntatore sulla
+statistica, F2 mostra p; i valori vanno in Z, T, C o F e in P). **GphColor** sceglie il colore. C-Level tra 1 e
+100 vale come percentuale. Una frequenza può essere decimale; negativa: «Out of Domain».
 
 - **TEST**: Z (1-SMPL, 2-SMPL, 1-PROP, 2-PROP), t (1-SMPL, 2-SMPL con Pooled,
   REG), CHI (GOF con Observed, Expected, df e CNTRB; 2WAY con Observed e
-  Expected in Mat A–Z), F (2 campioni), ANOVA (How Many 1 o 2: Factor A,
+  Expected in Mat A–Z, ▶MAT apre l'editor), F (2 campioni), ANOVA (How Many 1 o 2: Factor A,
   Factor B, Dependent; due vie con disegno bilanciato, DRAW = grafico
-  d'interazione). L'ANOVA gira a passi (AC = Break).
+  d'interazione con TRACE; Save Res usa una lista per colonna, da List 1 a 22). L'ANOVA gira a passi (AC = Break).
 - **INTR**: Z (1-SMPL, 2-SMPL, 1-PROP, 2-PROP), t (1-SMPL, 2-SMPL con Pooled).
 - **DIST**: NORM (Npd, Ncd, InvN con Tail Left/Right/Central), t, CHI, F,
   BINOMIAL | POISSON, GEO, H.GEO, ognuna con PD, CD e inversa. Data Variable:
@@ -135,8 +142,8 @@ danno le radici reali in una lista; Sin non ha x̂).
 ## Differenze inevitabili
 
 Disegni e colori propri; tasti della PicoCalc; la terza pagina dell'editor
-raccoglie funzioni che la fx-CG50 raggiunge con altri tasti; frequenze intere
-(0…100 000); Sin e Logistic con un metodo iterativo proprio (su dati mal
+raccoglie funzioni che la fx-CG50 raggiunge con altri tasti; frequenze fino
+a 100 000; Sin e Logistic con un metodo iterativo proprio (su dati mal
 condizionati può trovare un altro minimo locale); ANOVA a due vie solo
-bilanciata; la striscia «Stat Graph» di eActivity porta le liste, non gli
-StatGraph. Dettagli in [ANALISI_FONTI §5](reports/ANALISI_FONTI_v1.18.0.md#5-differenze-inevitabili-previste).
+bilanciata. La striscia «Stat Graph» di eActivity porta le liste e, dalla v1.36.0,
+anche gli StatGraph. Dettagli in [ANALISI_FONTI §5](reports/ANALISI_FONTI_v1.18.0.md#5-differenze-inevitabili-previste).

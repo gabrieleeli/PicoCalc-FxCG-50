@@ -39,16 +39,20 @@ void mark(gfx::Canvas& c, int x, int y, std::uint8_t kind, std::uint16_t col) {
     default: c.rect(x - 2, y - 2, 5, 5, col, false); break;                                              // quadrato
     }
 }
-std::uint16_t pointColor(const Plot& p, std::size_t i, const Workspace& ws) {
-#if FXAI_MODE_SPREADSHEET
-    if (p.cells) return i < p.ink.size() ? p.ink[i] : paletteColor(p.g.color);          // v1.29.0: celle di Spreadsheet
-    if (p.g.colorLink == 2) return paletteColor(ws.listDataColor(ws.settings.listFile, p.g.xList, i));   // colore del dato (3-5)
-#endif
-    switch (p.g.colorLink) {
-    case 1: { const double f = p.f.empty() ? 1 : p.f[i]; return paletteColor(static_cast<std::uint8_t>(static_cast<long>(std::max(0.0, f - 1)) % 6)); }   // X&Freq
-    case 2: return paletteColor(ws.statistics.listColor[p.g.xList]);                                                                           // OnData
-    default: return paletteColor(p.g.color);
-    }
+// Auto (6-5, 6-7): i punti girano su cinque colori, le aree su sei.
+std::uint16_t autoPoint(std::size_t i) { static const std::uint8_t c[] = {0, 1, 3, 2, 6}; return paletteColor(c[i % 5]); }
+std::uint16_t autoArea(std::size_t i) { static const std::uint8_t c[] = {0, 1, 3, 2, 4, 5}; return paletteColor(c[i % 6]); }
+// Colore del punto (o della classe) i: Color Link, Auto o Graph Color.
+std::uint16_t pointColor(const Plot& p, std::size_t i) {
+    if (i < p.ink.size()) return p.ink[i];
+    return p.g.color == stats::kAutoColor ? autoPoint(i) : paletteColor(p.g.color);
+}
+// v1.29.0: area collegata al colore di un dato (6-5: Color Link disegna le aree «Lighter»).
+std::uint16_t lighter(std::uint16_t col) { return gfx::Canvas::blend(col, 0xFFFF, 110); }
+// Riempimento di una parte (v1.36.0, 6-5…6-7).
+std::uint16_t areaColor(const stats::AreaStyle& a, std::size_t i) {
+    const std::uint16_t col = a.area == stats::kAutoColor ? autoArea(i) : paletteColor(a.area);
+    return a.paint ? lighter(col) : col;
 }
 void axes(gfx::Canvas& c, const Map& m) {
     const Window& w = m.w;
@@ -80,8 +84,6 @@ std::string glyphs(const std::string& s, std::size_t n) {
         if ((static_cast<unsigned char>(s[i]) & 0xC0) != 0x80) --n;
     return s.substr(0, i);
 }
-// v1.29.0: area collegata al colore di una cella (6-5: Color Link disegna le aree «Lighter»).
-std::uint16_t lighter(std::uint16_t col) { return gfx::Canvas::blend(col, 0xFFFF, 110); }
 // Percentuale con 5 cifre significative troncate, come la schermata di 9-33 (19.791%, 25.52%).
 std::string percentText(double v) {
     const double scale = v >= 100 ? 1e2 : v >= 10 ? 1e3 : 1e4;
@@ -93,7 +95,10 @@ std::string percentText(double v) {
 // chiare con il bordo quando il colore viene dalle celle, puntatore in TRACE.
 void drawCellPie(gfx::Canvas& c, const Plot& p, const gfx::Rect& a, int trace) {
     const bool linked = !p.ink.empty();
-    auto ink = [&](std::size_t i) { return linked ? p.ink[i] : paletteColor(static_cast<std::uint8_t>(i % 6)); };
+    const stats::AreaStyle& style = p.g.parts.pie;
+    auto fill = [&](std::size_t i) { return linked ? lighter(p.ink[i]) : areaColor(style, i); };
+    const bool border = linked || style.border != stats::kNoBorder;
+    const std::uint16_t line = linked ? static_cast<std::uint16_t>(Ink) : paletteColor(style.border);
     const int r = 74, cx = a.x + a.w - r - 10, cy = a.y + a.h / 2;
     const int rowH = 14, rows = (a.h - 8) / rowH;
     double start = -90;
@@ -111,9 +116,11 @@ void drawCellPie(gfx::Canvas& c, const Plot& p, const gfx::Rect& a, int trace) {
         const double mid = (start + sweep / 2) * kPi / 180;
         const int lx = cx + static_cast<int>(std::lround(r * 0.72 * std::cos(mid))), ly = cy + static_cast<int>(std::lround(r * 0.72 * std::sin(mid)));
         if (sweep > 0) {
-            c.polygon(pts, n, lighter(ink(i)), true);
-            for (std::size_t k = 1; k + 1 < n; ++k) c.line(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y, Ink);
-            c.line(cx, cy, pts[1].x, pts[1].y, Ink);
+            c.polygon(pts, n, fill(i), true);
+            if (border) {
+                for (std::size_t k = 1; k + 1 < n; ++k) c.line(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y, line);
+                c.line(cx, cy, pts[1].x, pts[1].y, line);
+            }
         }
         if (static_cast<int>(i) == trace) { markX = lx; markY = ly; }
         else if (sweep >= 14) ui::textCenter(c, lx, ly - 6, glyphs(p.labels[i], 4).c_str(), Ink, font::Face::Small);
@@ -124,8 +131,8 @@ void drawCellPie(gfx::Canvas& c, const Plot& p, const gfx::Rect& a, int trace) {
         const int y = a.y + 6 + static_cast<int>(i - first) * rowH;
         const bool sel = static_cast<int>(i) == trace;
         if (sel) c.rect(a.x + 2, y - 1, cx - r - a.x - 8, rowH, Select, true);
-        c.rect(a.x + 4, y + 2, 8, 8, lighter(ink(i)), true);
-        c.rect(a.x + 4, y + 2, 8, 8, ink(i), false);
+        c.rect(a.x + 4, y + 2, 8, 8, fill(i), true);
+        if (border) c.rect(a.x + 4, y + 2, 8, 8, linked ? p.ink[i] : line, false);
         const std::string value = p.g.pieDisplay == 0 ? percentText(p.pie[i]) : p.g.pieDisplay == 1 ? formatReal(p.x[i], {DisplayMode::Norm1, 0}) : std::string();
         ui::textFit(c, a.x + 16, y, p.labels[i], 56, sel ? SelectInk : Ink, font::Face::Small);
         ui::textRight(c, cx - r - 12, y, value.c_str(), sel ? SelectInk : Ink, font::Face::Small);
@@ -135,10 +142,12 @@ void drawCellPie(gfx::Canvas& c, const Plot& p, const gfx::Rect& a, int trace) {
 #endif
 void drawPie(gfx::Canvas& c, const Plot& p, const gfx::Rect& a) {
     const int cx = a.x + a.w / 2 - 50, cy = a.y + a.h / 2, r = std::min(a.h / 2 - 10, 110);
+    const bool border = !p.ink.empty() || p.g.parts.pie.border != stats::kNoBorder;
+    const std::uint16_t line = p.ink.empty() ? paletteColor(p.g.parts.pie.border) : static_cast<std::uint16_t>(Ink);
     double start = -90;
     for (std::size_t i = 0; i < p.pie.size(); ++i) {
         const double sweep = 360 * p.pie[i] / 100;
-        const std::uint16_t col = paletteColor(static_cast<std::uint8_t>(i % 6));
+        const std::uint16_t col = i < p.ink.size() ? lighter(p.ink[i]) : areaColor(p.g.parts.pie, i);
         gfx::Point pts[32];
         std::size_t n = 0;
         pts[n++] = {cx, cy};
@@ -148,17 +157,32 @@ void drawPie(gfx::Canvas& c, const Plot& p, const gfx::Rect& a) {
             pts[n++] = {cx + static_cast<int>(std::lround(r * std::cos(ang))), cy + static_cast<int>(std::lround(r * std::sin(ang)))};
         }
         if (sweep > 0) c.polygon(pts, n, col, true);
+        if (sweep > 0 && border) {
+            for (std::size_t k = 1; k + 1 < n; ++k) c.line(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y, line);
+            c.line(cx, cy, pts[1].x, pts[1].y, line);
+        }
         start += sweep;
     }
-    c.circle(cx, cy, r, Ink, false);
+    start = -90;
+    for (std::size_t i = 0; i < p.pie.size() && p.pie.size() <= 26; ++i) {       // etichette A, B, C… (6-8)
+        const double sweep = 360 * p.pie[i] / 100, mid = (start + sweep / 2) * kPi / 180;
+        if (sweep >= 14) {
+            const char name[2] = {static_cast<char>('A' + i), 0};
+            const int lx = cx + static_cast<int>(std::lround(r * 0.72 * std::cos(mid))), ly = cy + static_cast<int>(std::lround(r * 0.72 * std::sin(mid)));
+            c.rect(lx - 5, ly - 6, 11, 13, Bg, true);
+            ui::textCenter(c, lx + 1, ly - 6, name, Ink, font::Face::Small);
+        }
+        start += sweep;
+    }
     // Legenda: dato e percentuale (Display: %, Data, None).
     int y = a.y + 6;
     for (std::size_t i = 0; i < p.pie.size() && y < a.y + a.h - 12; ++i, y += 14) {
-        c.rect(a.x + a.w - 100, y + 2, 8, 8, paletteColor(static_cast<std::uint8_t>(i % 6)), true);
+        c.rect(a.x + a.w - 100, y + 2, 8, 8, i < p.ink.size() ? p.ink[i] : areaColor(p.g.parts.pie, i), true);
         char b[48];
-        if (p.g.pieDisplay == 0) std::snprintf(b, sizeof b, "%.4g%%", p.pie[i]);
-        else if (p.g.pieDisplay == 1) std::snprintf(b, sizeof b, "%.6g", p.x[i]);
-        else b[0] = 0;
+        const char name = static_cast<char>('A' + i % 26);
+        if (p.g.pieDisplay == 0) std::snprintf(b, sizeof b, "%c %.4g%%", name, p.pie[i]);
+        else if (p.g.pieDisplay == 1) std::snprintf(b, sizeof b, "%c %.6g", name, p.x[i]);
+        else std::snprintf(b, sizeof b, "%c", name);
         ui::text(c, a.x + a.w - 88, y, b, Ink, font::Face::Small);
     }
 }
@@ -187,7 +211,7 @@ void drawBars(gfx::Canvas& c, const Plot& p, const gfx::Rect& a, int trace = -1)
     for (std::size_t k = 0; k < 3; ++k) {
         const auto& b = p.bars[k];
         if (b.empty()) continue;
-        const std::uint16_t col = paletteColor(k == 0 ? p.g.color : static_cast<std::uint8_t>((p.g.color + k) % 6));
+        const stats::AreaStyle& style = p.g.parts.bar[k];
         for (std::size_t i = 0; i < b.size(); ++i) {
             const double c0 = static_cast<double>(i) + 1 - 0.4 + slot * static_cast<double>(set), c1 = c0 + slot;
             gfx::Rect bar;
@@ -198,13 +222,14 @@ void drawBars(gfx::Canvas& c, const Plot& p, const gfx::Rect& a, int trace = -1)
                 const int x0 = m.sx(c0), x1 = m.sx(c1), y0 = m.sy(std::max(0.0, b[i])), y1 = m.sy(std::min(0.0, b[i]));
                 bar = {x0, y0, std::max(1, x1 - x0), std::max(1, y1 - y0)};
             }
-#if FXAI_MODE_SPREADSHEET
             if (i < p.barInk[k].size()) {                         // v1.29.0: Color Link, area chiara e bordo pieno
                 c.rect(bar.x, bar.y, bar.w, bar.h, lighter(p.barInk[k][i]), true);
                 c.rect(bar.x, bar.y, bar.w, bar.h, p.barInk[k][i], false);
             } else
-#endif
-            c.rect(bar.x, bar.y, bar.w, bar.h, col, true);
+            {
+                c.rect(bar.x, bar.y, bar.w, bar.h, areaColor(style, i), true);
+                if (style.border != stats::kNoBorder) c.rect(bar.x, bar.y, bar.w, bar.h, paletteColor(style.border), false);
+            }
 #if FXAI_MODE_SPREADSHEET
             if (k == 0 && static_cast<int>(i) == trace) c.rect(bar.x - 2, bar.y - 2, bar.w + 4, bar.h + 4, Error, false);
 #endif
@@ -237,12 +262,16 @@ Plot build(const std::array<std::vector<double>, 26>& L, std::size_t index, cons
     case GraphType::Pie:
         p.x = L[g.pieData];
         if (p.x.empty()) throw DimensionError("Dimension ERROR: " + listName(g.pieData) + " vuota");
+        if (p.x.size() > 20) throw DimensionError("Dimension ERROR: Pie con al massimo 20 dati");    // 6-8
         p.pie = stats::piePercent(p.x);
         return p;
     case GraphType::Bar:
         for (std::size_t k = 0; k < 3; ++k) if (g.bar[k] > 0) p.bars[k] = L[g.bar[k] - 1u];
         if (p.bars[0].empty()) throw DimensionError("Dimension ERROR: Data1 vuota");
         for (const auto& b : p.bars) for (double v : b) if (!std::isfinite(v)) throw MathError("Math ERROR: dato non finito");
+        // 6-10: Data1 e Data3 senza Data2, liste di lunghezza diversa.
+        if (g.bar[2] > 0 && g.bar[1] == 0) throw MathError("Condition ERROR: Data3 scelta con Data2 a None");
+        for (std::size_t k = 1; k < 3; ++k) if (g.bar[k] > 0 && p.bars[k].size() != p.bars[0].size()) throw DimensionError("Dimension ERROR: Data1-Data3 di lunghezza diversa");
         return p;
     default: break;
     }
@@ -316,9 +345,9 @@ Window autoWindow(const std::vector<Plot>& plots) {
 
 #if FXAI_MODE_SPREADSHEET
 void draw(gfx::Canvas& c, const Window& w, const std::vector<Plot>& plots, const stats::Fit* overlay, const Workspace& ws) { drawCells(c, w, plots, overlay, ws, -1); }
-void drawCells(gfx::Canvas& c, const Window& w, const std::vector<Plot>& plots, const stats::Fit* overlay, const Workspace& ws, int trace) {
+void drawCells(gfx::Canvas& c, const Window& w, const std::vector<Plot>& plots, const stats::Fit* overlay, const Workspace&, int trace) {
 #else
-void draw(gfx::Canvas& c, const Window& w, const std::vector<Plot>& plots, const stats::Fit* overlay, const Workspace& ws) {
+void draw(gfx::Canvas& c, const Window& w, const std::vector<Plot>& plots, const stats::Fit* overlay, const Workspace&) {
     constexpr int trace = -1;
 #endif
     const gfx::Rect a = plotArea();
@@ -337,26 +366,22 @@ void draw(gfx::Canvas& c, const Window& w, const std::vector<Plot>& plots, const
         switch (p.g.type) {
         case GraphType::Scatter: case GraphType::XYLine: {
             int px = 0, py = 0;
+            std::size_t last = p.x.size();                      // punto disegnato prima (nessuno): uno con frequenza 0 non c'e' (R-07)
             for (std::size_t i = 0; i < p.x.size(); ++i) {
                 if (!p.f.empty() && p.f[i] <= 0) continue;
                 const int x = m.sx(p.x[i]), y = m.sy(p.y[i]);
-#if FXAI_MODE_SPREADSHEET
-                // v1.29.0 (6-3): la linea ha il colore dei due dati se e' uguale, altrimenti nera.
-                if (p.g.type == GraphType::XYLine && i && i < p.ink.size()) c.line(px, py, x, y, p.ink[i] == p.ink[i - 1] ? p.ink[i] : Ink);
-                else
-#endif
-                if (p.g.type == GraphType::XYLine && i) c.line(px, py, x, y, col);
-                mark(c, x, y, p.g.mark, pointColor(p, i, ws));
-                px = x; py = y;
+                if (p.g.type == GraphType::XYLine && last < i) {
+                    // 6-3: la linea ha il colore dei due dati se e' uguale, altrimenti nera; con Auto quello del punto.
+                    const std::uint16_t here = pointColor(p, i);
+                    c.line(px, py, x, y, p.ink.empty() || here == pointColor(p, last) ? here : static_cast<std::uint16_t>(Ink));
+                }
+                mark(c, x, y, p.g.mark, pointColor(p, i));
+                px = x; py = y; last = i;
             }
             break;
         }
         case GraphType::NPPlot:
-#if FXAI_MODE_SPREADSHEET
-            for (std::size_t i = 0; i < p.nx.size(); ++i) mark(c, m.sx(p.nx[i]), m.sy(p.nz[i]), p.g.mark, i < p.ink.size() ? p.ink[i] : col);
-#else
-            for (std::size_t i = 0; i < p.nx.size(); ++i) mark(c, m.sx(p.nx[i]), m.sy(p.nz[i]), p.g.mark, col);
-#endif
+            for (std::size_t i = 0; i < p.nx.size(); ++i) mark(c, m.sx(p.nx[i]), m.sy(p.nz[i]), p.g.mark, pointColor(p, i));
             break;
         case GraphType::Hist: case GraphType::Broken: {
             const auto& h = p.hist;
@@ -364,8 +389,7 @@ void draw(gfx::Canvas& c, const Window& w, const std::vector<Plot>& plots, const
             for (std::size_t k = 0; k < h.counts.size(); ++k) {
                 const double x0 = h.start + h.width * static_cast<double>(k), x1 = x0 + h.width;
                 const int X0 = m.sx(x0), X1 = m.sx(x1), Y = m.sy(h.counts[k]), B = m.sy(0);
-#if FXAI_MODE_SPREADSHEET
-                if (k < p.ink.size()) {                           // v1.29.0: Color Link delle celle
+                if (k < p.ink.size()) {                           // v1.29.0: Color Link
                     if (p.g.type == GraphType::Hist) {
                         c.rect(X0, Y, std::max(1, X1 - X0), std::max(0, B - Y), lighter(p.ink[k]), true);
                         c.rect(X0, Y, std::max(1, X1 - X0 + 1), std::max(1, B - Y + 1), p.ink[k], false);
@@ -377,14 +401,14 @@ void draw(gfx::Canvas& c, const Window& w, const std::vector<Plot>& plots, const
                     }
                     continue;
                 }
-#endif
                 if (p.g.type == GraphType::Hist) {
-                    c.rect(X0, Y, std::max(1, X1 - X0), std::max(0, B - Y), SelectSoft, true);
-                    c.rect(X0, Y, std::max(1, X1 - X0 + 1), std::max(1, B - Y + 1), col, false);
+                    c.rect(X0, Y, std::max(1, X1 - X0), std::max(0, B - Y), areaColor(p.g.parts.hist, k), true);
+                    if (p.g.parts.hist.border != stats::kNoBorder) c.rect(X0, Y, std::max(1, X1 - X0 + 1), std::max(1, B - Y + 1), paletteColor(p.g.parts.hist.border), false);
                 } else {
                     const int cx = (X0 + X1) / 2;
-                    if (k) c.line(px, py, cx, Y, col);
-                    c.rect(cx - 1, Y - 1, 3, 3, col, true);
+                    const std::uint16_t here = pointColor(p, k);
+                    if (k) c.line(px, py, cx, Y, here);
+                    c.rect(cx - 1, Y - 1, 3, 3, here, true);
                     px = cx; py = Y;
                 }
             }
@@ -394,13 +418,19 @@ void draw(gfx::Canvas& c, const Window& w, const std::vector<Plot>& plots, const
             const auto& b = p.box;
             ++box;
             const int yc = a.y + static_cast<int>(a.h * static_cast<double>(box) / static_cast<double>(boxes + 1)), h = std::min(36, a.h / static_cast<int>(boxes + 1) - 6);
-            c.hLine(m.sx(b.lowWhisker), yc, m.sx(b.q1) - m.sx(b.lowWhisker), col);
-            c.hLine(m.sx(b.q3), yc, m.sx(b.highWhisker) - m.sx(b.q3), col);
-            c.vLine(m.sx(b.lowWhisker), yc - h / 4, h / 2 + 1, col); c.vLine(m.sx(b.highWhisker), yc - h / 4, h / 2 + 1, col);
-            c.rect(m.sx(b.q1), yc - h / 2, m.sx(b.q3) - m.sx(b.q1) + 1, h, SelectSoft, true);
-            c.rect(m.sx(b.q1), yc - h / 2, m.sx(b.q3) - m.sx(b.q1) + 1, h, col, false);
-            c.vLine(m.sx(b.med), yc - h / 2, h, col);
-            for (double o : b.outliers) mark(c, m.sx(o), yc, 0, col);
+            // 6-6: baffi, scatola, dati fuori e interno hanno ognuno il suo colore.
+            const std::uint16_t whisker = paletteColor(p.g.parts.whisker), edge = paletteColor(p.g.parts.box.border);
+            c.hLine(m.sx(b.lowWhisker), yc, m.sx(b.q1) - m.sx(b.lowWhisker), whisker);
+            c.hLine(m.sx(b.q3), yc, m.sx(b.highWhisker) - m.sx(b.q3), whisker);
+            c.vLine(m.sx(b.lowWhisker), yc - h / 4, h / 2 + 1, whisker); c.vLine(m.sx(b.highWhisker), yc - h / 4, h / 2 + 1, whisker);
+            const bool two = p.g.parts.box.area == stats::kAutoColor;            // Auto: blu fino a Med, giallo dopo
+            stats::AreaStyle left = p.g.parts.box, right = left;
+            if (two) { left.area = 0; right.area = 5; }
+            c.rect(m.sx(b.q1), yc - h / 2, m.sx(b.med) - m.sx(b.q1) + 1, h, areaColor(left, 0), true);
+            c.rect(m.sx(b.med), yc - h / 2, m.sx(b.q3) - m.sx(b.med) + 1, h, areaColor(right, 0), true);
+            c.rect(m.sx(b.q1), yc - h / 2, m.sx(b.q3) - m.sx(b.q1) + 1, h, edge, false);
+            c.vLine(m.sx(b.med), yc - h / 2, h, edge);
+            for (double o : b.outliers) mark(c, m.sx(o), yc, 0, paletteColor(p.g.parts.outlier));
             break;
         }
         case GraphType::NDist:
@@ -484,7 +514,7 @@ void drawTraceCursor(gfx::Canvas& c, const Window& w, double x, double y) {
     const int X = m.sx(x), Y = m.sy(y);
     c.hLine(X - 6, Y, 13, Error); c.vLine(X, Y - 6, 13, Error);
 }
-void drawInteraction(gfx::Canvas& c, const stats::AnovaTable& t) {
+void drawInteraction(gfx::Canvas& c, const stats::AnovaTable& t, std::uint8_t first, int traceA, int traceB) {
     const gfx::Rect a = plotArea();
     if (!t.twoWay || t.cellMeans.empty()) return;
     const std::size_t na = t.levelsA.size(), nb = t.levelsB.size();
@@ -499,7 +529,7 @@ void drawInteraction(gfx::Canvas& c, const stats::AnovaTable& t) {
     c.hLine(a.x, a.y + a.h - 1, a.w, Muted);
     for (std::size_t i = 0; i < na; ++i) c.vLine(m.sx(static_cast<double>(i) + 1), a.y + a.h - 5, 5, Muted);
     for (std::size_t j = 0; j < nb; ++j) {
-        const std::uint16_t col = paletteColor(static_cast<std::uint8_t>(j % 6));
+        const std::uint16_t col = paletteColor(static_cast<std::uint8_t>(first == 6 && j == 0 ? 6 : (first + j) % 6));
         int px = 0, py = 0;
         for (std::size_t i = 0; i < na; ++i) {
             const int x = m.sx(static_cast<double>(i) + 1), y = m.sy(t.cellMeans[i * nb + j]);
@@ -511,6 +541,10 @@ void drawInteraction(gfx::Canvas& c, const stats::AnovaTable& t) {
         ui::text(c, a.x + 4 + static_cast<int>(j) * 64, a.y + 2, b, col, font::Face::Small);
     }
     ui::textRight(c, a.x + a.w - 4, a.y + 2, "Interaction A\xC3\x97" "B", Ink, font::Face::Small);
+    if (traceA >= 0 && static_cast<std::size_t>(traceA) < na && traceB >= 0 && static_cast<std::size_t>(traceB) < nb) {
+        const int X = m.sx(traceA + 1.0), Y = m.sy(t.cellMeans[static_cast<std::size_t>(traceA) * nb + static_cast<std::size_t>(traceB)]);
+        c.hLine(X - 6, Y, 13, Error); c.vLine(X, Y - 6, 13, Error);
+    }
     c.resetClip();
 }
 } // namespace fx::app::statplot

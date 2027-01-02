@@ -104,6 +104,12 @@ void Context::toast(const char* message, std::uint32_t durationMs) {
     assignReserved(toast_, message ? message : "", message ? std::strlen(message) : 0);
     toastUntil_ = platform.millis() + durationMs;
 }
+const char* mathInputName() noexcept {
+#if FXAI_SERVICE_MEMSYS
+    if (exam::mathMix()) return "M/M";
+#endif
+    return "Math";
+}
 ui::StatusInfo Context::status(const char* title) const {
     ui::StatusInfo s;
     s.title = title;
@@ -111,7 +117,7 @@ ui::StatusInfo Context::status(const char* title) const {
     s.display = displayModeName(ws.settings.display);
     s.complex = complexName(ws.settings.complex);
     s.fraction = ws.settings.mixedFractions ? "ab/c" : "d/c";
-    s.input = ws.settings.inputMode == Settings::InputMode::Line ? "Line" : "Math";
+    s.input = ws.settings.inputMode == Settings::InputMode::Line ? "Line" : mathInputName();
     s.battery = platform.batteryPercent();
     s.charging = platform.charging();
     s.shift = shift_;
@@ -160,7 +166,15 @@ void AppManager::switchTo(App* next, AppId id) {
     ctx_.shift_ = false;
     if (id != AppId::System) setupReturn_ = AppId::MainMenu;   // il ritorno vale solo per il SET UP appena aperto
     if (active_) {
-        try { active_->enter(ctx_); } catch (const std::exception& e) { showError(e.what()); }
+        try { active_->enter(ctx_); }
+        catch (const std::bad_alloc&) {
+            // v1.36.0 (R-35): una modalita' aperta a meta' si fermava al primo tasto: si torna al menu.
+            try { active_->leave(ctx_); } catch (...) {}
+            active_ = launcher_; activeId_ = AppId::MainMenu; setupReturn_ = AppId::MainMenu;
+            if (active_ && next != launcher_) { try { active_->enter(ctx_); } catch (...) {} }
+            showError("Memory ERROR: memoria insufficiente");
+        }
+        catch (const std::exception& e) { showError(e.what()); }
     }
 }
 void AppManager::start() {
@@ -217,6 +231,13 @@ void AppManager::showError(const char* what) {
     }
 }
 void AppManager::key(const KeyEvent& ev) {
+    // v1.36.0 (R-35): anche cio' che sta attorno alla modalita' (finestre, cattura dello schermo) puo'
+    // finire la memoria: l'eccezione non deve uscire da qui.
+    try { keyEvent(ev); }
+    catch (const std::bad_alloc&) { showError("Memory ERROR: memoria insufficiente"); }
+    catch (const std::exception& e) { showError(e.what()); }
+}
+void AppManager::keyEvent(const KeyEvent& ev) {
     if (ev.none()) return;
 #if FXAI_SERVICE_MEMSYS
     if (services_->wakeKey()) return;                                    // il tasto che risveglia non fa altro
@@ -271,6 +292,10 @@ void AppManager::key(const KeyEvent& ev) {
 #endif
     } catch (const std::bad_alloc&) {
         showError("Memory ERROR: memoria insufficiente");
+    } catch (const SyntaxError& e) {
+        // v1.36.0 (R-31): il titolo della fx-CG50 anche quando il messaggio dice solo il motivo.
+        showError(e.what());
+        if (errorTitle_ == "ERROR") assignReserved(errorTitle_, "Syntax ERROR", 12);
     } catch (const std::exception& e) {
         showError(e.what());
     }
@@ -295,7 +320,9 @@ bool AppManager::tick() {
         }
     }
 #if FXAI_SERVICE_MEMSYS
-    redraw = services_->tick(redraw) || redraw;
+    try { redraw = services_->tick(redraw) || redraw; }
+    catch (const std::bad_alloc&) { showError("Memory ERROR: memoria insufficiente"); redraw = true; }
+    catch (const std::exception& e) { showError(e.what()); redraw = true; }
 #endif
     if (!ctx_.toast_.empty() && static_cast<std::int32_t>(ctx_.platform.millis() - ctx_.toastUntil_) >= 0) {
         ctx_.toast_.clear(); redraw = true;
@@ -312,7 +339,7 @@ void AppManager::draw(gfx::Canvas& c) {
     }
     c.resetClip();
 #if FXAI_SERVICE_MEMSYS
-    services_->draw(c);
+    try { services_->draw(c); } catch (const std::exception&) {}         // resta la schermata senza la finestra
 #endif
     if (!ctx_.toast_.empty()) ui::toast(c, ctx_.toast_.c_str());
     if (!errorTitle_.empty()) ui::errorBox(c, errorTitle_.c_str(), errorDetail_.c_str());   // allocation-free

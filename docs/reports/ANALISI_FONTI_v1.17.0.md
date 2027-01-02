@@ -207,4 +207,4 @@ interi grandi MPZ, `math`, `sys`, senza compilatore nativo né file system della
 VM) Python e MicroPython occupano **135 631 B** di flash nella mappa della Plus
 e 9 B di SRAM statica; l'heap (512 KB in PSRAM, 48 KB in SRAM) e la pila della
 coroutine (24 KB) si allocano solo mentre la modalità è aperta. Misure di tutte
-le modalità: [SVILUPPO_v1.17.0.md](SVILUPPO_v1.17.0.md#6-firmware-e-memoria).
+le modalità: [SVILUPPO_v1.17.0.md](SVILUPPO_v1.17.0.md#7-firmware-e-memoria).

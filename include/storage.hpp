@@ -82,6 +82,9 @@ public:
     explicit RecordStore(FlashDevice& device);
     std::size_t capacity() const noexcept;          // maximum payload size of a save
     bool load(std::vector<std::uint8_t>& out);
+    // v1.36.0 (A1): the record of the other slot, older than the one load() found (false: none
+    // valid). The next save still goes where load() decided.
+    bool loadPrevious(std::vector<std::uint8_t>& out);
     bool save(const std::vector<std::uint8_t>& payload);
     bool eraseAll();
     std::uint32_t sequence() const noexcept { return seq_; }

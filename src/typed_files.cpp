@@ -38,7 +38,7 @@ constexpr FileTypeInfo kTypes[FileTypeCount] = {
 #if FXAI_MODE_SPREADSHEET
     // v1.29.0: .pcsheet v2 (valori, formati, condizioni, grafici; i v1 della v1.17.0 si leggono). Un foglio
     // v1 da 1 MB riscritto con i valori delle formule puo' superare 1 MB.
-    {FileType::Spreadsheet, "Spreadsheet", "PICOCALC/SHEET", kSheetExt, true, fourcc('P', 'C', 'S', 'H'), 2, 8, limits::kTypedFileBytes * 3 / 2, b::PicoPlus2W},
+    {FileType::Spreadsheet, "Spreadsheet", "PICOCALC/SHEET", kSheetExt, true, fourcc('P', 'C', 'S', 'H'), 3, 8, limits::kTypedFileBytes * 3 / 2, b::PicoPlus2W},
 #else
     {FileType::Spreadsheet, "Spreadsheet", "PICOCALC/SHEET", kSheetExt, true, fourcc('P', 'C', 'S', 'H'), 1, 8, limits::kTypedFileBytes, b::PicoPlus2W},
 #endif
@@ -183,9 +183,11 @@ std::vector<std::uint8_t> encodeTypedFile(FileType type, const std::vector<std::
     if (!t.binary) return payload;
     std::vector<std::uint8_t> out;
     out.reserve(HeaderBytes + payload.size());
-#if FXAI_MODE_CAS
-    // v1.34.0: un foglio del CAS senza passaggi ne' studi resta nella versione 1 (il primo byte lo dice).
-    const std::uint16_t written = type == FileType::Cas && !payload.empty() ? payload[0] : t.formatVersion;
+#if FXAI_BOARD_PICO_PLUS_2W
+    // v1.34.0: un foglio del CAS senza passaggi ne' studi resta nella versione 1 (il primo byte lo dice);
+    // v1.36.0: lo stesso per Spreadsheet (3 solo con i colori delle parti dei grafici).
+    const bool own = (type == FileType::Cas || type == FileType::Spreadsheet) && !payload.empty() && payload[0] > 0 && payload[0] <= t.formatVersion;
+    const std::uint16_t written = own ? payload[0] : t.formatVersion;
     put32(out, t.magic); put16(out, written); put16(out, 0);
 #else
     put32(out, t.magic); put16(out, t.formatVersion); put16(out, 0);

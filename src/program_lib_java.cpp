@@ -409,6 +409,7 @@ const Function* userMethod(const InstObj* o, const char* sel) {
 }
 } // namespace
 std::int32_t hash(Vm& vm, const Value& v) {
+    vm.guardStack();
     switch (v.k) {
     case VK::Null: case VK::Void: return 0;
     case VK::Bool: return v.i ? 1231 : 1237;
@@ -470,6 +471,7 @@ bool sameReal(double a, double b, bool isFloat) {
 }
 } // namespace
 bool equals(Vm& vm, const Value& a, const Value& b) {
+    vm.guardStack();
     if (a.isNull()) return b.isNull();
     if (b.isNull()) {
         if (a.holdsObj() && a.o->kind == OK::Inst) {
@@ -525,6 +527,7 @@ bool equals(Vm& vm, const Value& a, const Value& b) {
     return false;
 }
 int compare(Vm& vm, const Value& a, const Value& b, const Value* cmp) {
+    vm.guardStack();
     if (cmp && cmp->k != VK::Void && !cmp->isNull()) {
         const Value r = call(vm, *cmp, {a, b});
         return static_cast<int>(r.integer());
@@ -578,6 +581,7 @@ bool isJavaMapObj(const Obj* o) { return o && o->kind == OK::Map && !static_cast
 
 // ---------------------------------------------------------------- toString degli oggetti
 std::string formatRef(Vm& vm, const Value& v) {
+    vm.guardStack();
     if (v.k == VK::Fn) return "Main$$Lambda@" + identityHex(v);
     if (!v.holdsObj()) return "null";
     Obj* o = v.o;

@@ -25,11 +25,17 @@ namespace net { class Fetcher; }
 
 namespace app {
 
+const char* mathInputName() noexcept;                         // "Math"; "M/M" nell'esame NL (guida 3.60, 1-35)
+
 // Hardware services an application may use (implemented by the Pico and host ports).
 class Platform {
 public:
     virtual ~Platform() = default;
     virtual std::uint32_t millis() = 0;
+    // v1.36.0 (R-03): AC premuto mentre un calcolo tiene occupato il ciclo principale. Legge la
+    // tastiera ma non toglie nulla dalla coda: dropKeys() leva i tasti fino all'AC compreso.
+    virtual bool breakPending() { return false; }
+    virtual void dropKeys() {}
     virtual int batteryPercent() = 0;           // -1 when unknown
     virtual bool charging() = 0;
     virtual void setBacklight(std::uint8_t lcd, std::uint8_t keyboard) = 0;
@@ -94,6 +100,10 @@ public:
     void markDirty() noexcept { dirty_ = true; }
     bool dirty() const noexcept { return dirty_; }
     void clearDirty() noexcept { dirty_ = false; }
+    // v1.36.0 (A1): l'utente ha azzerato la memoria principale da SYSTEM: un record che non si
+    // legge si puo' sovrascrivere e i salvataggi riprendono (Firmware::step).
+    void releaseRecord() noexcept { release_ = true; }
+    bool takeRelease() noexcept { const bool r = release_; release_ = false; return r; }
     void toast(const std::string& message, std::uint32_t durationMs = 1600);
     // Allocation-free (pre-reserved buffer): usable to report an out-of-memory error.
     void toast(const char* message, std::uint32_t durationMs = 1600);
@@ -170,6 +180,7 @@ public:
     enum class ExamRequest : std::uint8_t { None, Enter, Restart, Exit };
     ExamRequest examRequest{ExamRequest::None};
     exam::ExitReason examReason{exam::ExitReason::None};
+    exam::Type examType{exam::Type::IB};                      // v1.36.0: il tipo scelto per l'ingresso
     exam::Clock examClock;
     // Il workspace va salvato adesso (prima del riposo o di uno spegnimento).
     void requestSave() noexcept { saveNow_ = true; }
@@ -183,6 +194,7 @@ private:
     bool dirty_{};
     bool shift_{};
     bool resuming_{};
+    bool release_{};
     StripSession strip_{};
     std::string toast_;
     std::uint32_t toastUntil_{};
@@ -239,7 +251,7 @@ public:
 #endif
     void add(App& app);
     void start();
-    void key(const KeyEvent& event);
+    void key(const KeyEvent& event);                           // non lancia
     bool tick();
     void draw(gfx::Canvas& canvas);
     void open(AppId id);
@@ -263,6 +275,7 @@ private:
     AppId setupReturn_{AppId::MainMenu};     // modalita' da cui si e' aperto il SET UP
     Context ctx_;
     App* apps_[AppCount]{};
+    void keyEvent(const KeyEvent& event);
     App* launcher_{};
     App* unavailable_{};
     App* active_{};
