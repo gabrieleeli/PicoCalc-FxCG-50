@@ -118,7 +118,7 @@ Build di riferimento nel worktree `/home/user/ref135` (`4602f73`, Pico SDK 2.2.0
 
 ## Correzioni che valgono anche per il Raspberry Pi Pico 2 W
 
-Nessuna funzione nuova: sono errori del codice comune. L'immagine passa da 1 965 784 a 1 991 932 B, con un
+Nessuna funzione nuova: sono errori del codice comune. L'immagine passa da 1 965 784 a 2 002 476 B, con un
 limite di 2 064 384.
 
 - **Dati**: R-01 (record di un'altra versione), R-35 (memoria finita a metà di un tasto).
@@ -158,7 +158,7 @@ di testi tagliati o sovrapposti; 13 800 allocazioni fatte fallire a caso; 52 gir
 o con file rovinati; ogni documento delle versioni vecchie presente nelle prove si apre ancora.
 
 **Pila**: `tools/recursion_check.py` ha guardato il grafo delle chiamate di 219 sorgenti (19 000 funzioni):
-140 ricorsioni, tutte con un limite. Restano fuori le chiamate attraverso puntatori a funzione e il codice
+141 ricorsioni, tutte con un limite. Restano fuori le chiamate attraverso puntatori a funzione e il codice
 di Giac, che guarda la pila a ogni allocazione. Su ARM (qemu) la pila principale arriva a 19 KB su 32 con le
 espressioni più annidate, quella del CAS si ferma al più 4,2 KB oltre il controllo, che ne lascia 8.
 

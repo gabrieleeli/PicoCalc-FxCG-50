@@ -42,6 +42,10 @@ con data, modulo e revisione della scheda.
 - Testi di Memory, System e Link con `tr()`; il file `src/ui_language_table.inc` resta ordinato.
 - Un sorgente nuovo va in `cmake/fxai_sources.cmake`, un header nuovo anche in `src/app_registry.cpp`.
 - `VERSION` si legge quando CMake configura: dopo averla cambiata, rifare `cmake`.
+- Una prova di calcolo parte dai **tasti** (`NaturalEditor`, `app_rig`), non dal testo interno già con le
+  parentesi: R-49, R-50 e R-51 sono rimasti nascosti per trenta versioni per questo.
+- Un compilatore solo non basta: l'ordine degli argomenti di una chiamata cambia tra GCC e clang. Niente
+  `std::move(x)` e `x` nella stessa chiamata; prima di un rilascio le prove anche con clang (§6).
 - Cancello di ogni versione: test sulle due schede, `--sanitize --tsan`, fuzzing 300 s per harness,
   `tests/test_modes_off.sh`, simulatore, firmware delle due schede senza avvisi, relay.
 
@@ -226,7 +230,7 @@ Tabella completa con il motivo: REVISIONE, «Problemi già noti».
 - **Solo su hardware**: tutto ciò che riguarda tempi, leggibilità, colori, tastiera I2C (ritardo di 16 ms),
   PSRAM, microSD reale, USB, Wi-Fi, TLS, batteria, coroutine di Python e del CAS sul Cortex-M33; scritture
   della flash che mascherano gli interrupt (circa 45 ms per settore); `f_getfree` lento su FAT32 senza FSInfo.
-- **Da confrontare con una fx-CG50 vera**: risultati sotto 1E−99; `³√(−8)` nei modi complessi; le voci
+- **Da confrontare con una fx-CG50 vera**: risultati sotto 1E−99; `³√(−8)` nei modi complessi; `sin(30)²`, qui (sin 30)²; le voci
   «V» delle analisi delle versioni 1.28.0–1.32.0.
 - **Accettati**: certificati TLS senza controllo della data (nessun orologio); record del Pico 2 W superato
   da molte chat lunghe (avviso, dati di prima intatti); Sin e Logistic possono trovare un altro minimo;
@@ -295,6 +299,17 @@ cmake --build build/fuzz
 tools/fuzz/run_fuzz.sh build/fuzz 300       # secondi per harness; crash in build/fuzz/artifacts
 FUZZ_ONLY="fuzz_workspace fuzz_program" tools/fuzz/run_fuzz.sh build/fuzz 300   # solo gli harness nuovi o toccati
 ```
+
+```bash
+# Le prove compilate con clang (v1.36.0): un altro ordine di valutazione degli argomenti
+CC=clang CXX=clang++ cmake -S tests -B build/host-clang -G Ninja -DCMAKE_BUILD_TYPE=Release -DFXAI_TEST_BOARD=PICO_PLUS_2W -DCMAKE_CXX_FLAGS=-O1
+sed -i 's/-Werror//g' build/host-clang/build.ninja && cmake --build build/host-clang
+ctest --test-dir build/host-clang -j4
+```
+
+Con clang falliscono quattro prove, e va bene così: `fixes_v1360_test` misura la pila di GCC, `mem_new_smoke` vuole
+una `new` che clang elimina, `cas_test` e `cas_b_test` hanno `2*cos(x)*sin(x)` al posto di `2*sin(x)*cos(x)` (l'ordine lo
+sceglie Giac). Qualunque altra va guardata.
 
 ```bash
 # microSD: immagine reale nel simulatore, strumento e controllo con fsck

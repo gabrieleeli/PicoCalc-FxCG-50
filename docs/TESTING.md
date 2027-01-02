@@ -24,6 +24,7 @@ Quattro livelli diversi, da non confondere:
 | Logica, modalità dai tasti, file, record | CTest, 136 prove per la Plus e 58 per il Raspberry Pi Pico 2 W |
 | Riferimenti esterni | SymPy, mpmath, SciPy, statsmodels, gcc, g++, .NET e Mono, javac 21, CPython, più riferimenti scritti a parte in Python |
 | Memoria e comportamenti indefiniti | ASan e UBSan bloccanti (`--sanitize`) |
+| Codice che dipende dal compilatore | `clang-tidy` (`bugprone-use-after-move`) e tutte le prove compilate anche con clang (v1.36.0) |
 | Corse tra i due core | ThreadSanitizer sull'allocatore (`--tsan`) |
 | Dati malevoli | libFuzzer con ASan e UBSan, 38 programmi in `tools/fuzz` |
 | Memoria esaurita | `oom_test`, `oom_keys_test`: si fa fallire ogni allocazione, una per volta |
@@ -91,7 +92,7 @@ c'è (la modalità non esiste sul Raspberry Pi Pico 2 W).
 | `board_profile_test` | 79 | 75 | profilo della scheda e mappa della flash (partizioni, ultimo settore E10, posizione della v1.8.0) |
 | `cheatsheet_smoke` | 695 | 365 | contenuti e navigazione di Symbols |
 | `fixes_v1131_test` | 142 | 142 | un gruppo per ogni errore di ERRORI_v1.13.1.md, che fallisce con i sorgenti della v1.13.0 |
-| `fixes_v1360_test` | 142 | 118 | un gruppo per errore di REVISIONE_v1.36.0: ognuno fallisce con i sorgenti della v1.35.0 |
+| `fixes_v1360_test` | 208 | 177 | un gruppo per errore di REVISIONE_v1.36.0: ognuno fallisce con i sorgenti della v1.35.0 |
 | `mode_shell_test` | 53 | 53 | pila di schermate, barra F1–F6 (sottomenu, EXIT, pagine ▷, SHIFT), lista, conferma (anche con errore nell'azione) |
 | `oom_keys_test` | 32 | 17 | la memoria finisce a ogni allocazione di un tasto: nessun blocco e nessun dato a metà |
 | `oom_test` | 27 | 27 | "Memory ERROR" con `operator new` instradato nei pool e SRAM limitata (condizioni del Pico 2 W): Run-Matrix |
@@ -173,7 +174,7 @@ c'è (la modalità non esiste sul Raspberry Pi Pico 2 W).
 | `spreadsheet_test` | 10 944 | — | nucleo puro `fx::sheet`: costanti, testi, formule ed errori, riferimenti attaccati, comandi Cell… |
 | **CAS** | | | |
 | `cas_b_test` | 338 | — | CA-12, 51, 52, 55, 56, 57; CATALOG: ogni comando ha una voce e ogni esempio dà il risultato scritto |
-| `cas_c_test` | 81 | — | CA-67, 69, 70: nomi sconosciuti (messaggio e posizione), sistemi di disequazioni |
+| `cas_c_test` | 90 | — | CA-67, 69, 70: nomi sconosciuti (messaggio e posizione), sistemi di disequazioni |
 | `cas_flow_b_test` | 798 | — | MULTI, SERIES, foglio della v1.34.0 (`tests/fixtures/cas_v1_34_0.inc`); dai tasti: studio e grafico, passaggi |
 | `cas_flow_test` | 246 | — | un caso per voce CA-44…CA-50 con i tasti veri: AC, memoria finita, ricalcolo, scorrimento, record, `.pccas`, MEMORY |
 | `cas_linear_test` | 151 | — | CA-79…CA-82: M·v=λv, M·P=P·D, ranghi, sistemi con parametro, vettori |
@@ -208,7 +209,7 @@ c'è (la modalità non esiste sul Raspberry Pi Pico 2 W).
 | `link_tool_test` | ✓ | — | `tools/picocalc_link.py` contro lo stesso protocollo del firmware |
 | `link_v2_test` | 1 071 | — | Link v2 su porte in memoria: voci, file, ripresa, interruzioni, percorsi, schermo; blocchi del disco, `@MainMem` |
 | `mem_new_smoke` | 13 | 13 | instradamento di `operator new` (soglia 512 byte, politiche, allineamenti) |
-| `mem_pools_smoke` | 333 404 | 333 380 | TLSF (base, allineamento, stress, esaurimento e frammentazione), `PlacementScope` |
+| `mem_pools_smoke` | 333 387 | 333 416 | TLSF (base, allineamento, stress, esaurimento e frammentazione), `PlacementScope` |
 | `memory_flow_test` | 247 | — | Memory dai tasti, una voce del capitolo 11 per caso |
 | `memory_manager_test` | 3 959 | — | nucleo di Memory, un caso per voce: ogni voce scritta, riletta e cancellata senza toccare le altre, `.pcmem` |
 | `old_flash_test` | 77 | — | controllo in sola lettura della flash delle versioni ≤ v1.22.1: flash **reale** della v1.22 |

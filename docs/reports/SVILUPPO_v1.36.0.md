@@ -78,7 +78,7 @@ Con i sorgenti della consegna; fra parentesi i numeri di partenza della v1.35.0.
 | Fuzzing | @@FUZZ@@ | — |
 | Build con una modalità spenta per volta | @@OFF@@ | — |
 | Simulatore | 623 schermate (617): 6 nuove e 18 rifatte, guardate una per una | 604 a confronto con la v1.35.0: 9 diverse, tutte volute |
-| Ricorsioni (`tools/recursion_check.py`) | 219 sorgenti, 140 cicli, 0 senza limite | stessi sorgenti comuni |
+| Ricorsioni (`tools/recursion_check.py`) | 219 sorgenti, 141 cicli, 0 senza limite | stessi sorgenti comuni |
 | Pila su ARM con qemu | principale 19 KB su 32; CAS al più 4,2 KB oltre il controllo, riserva 8 KB; compilatore di Program 576 KB su 768; programma 38,5 KB su 48 | principale, come la Plus |
 | Firmware | nessun avviso | nessun avviso |
 
@@ -89,12 +89,12 @@ rigenera. Qemu esegue il codice ARM a 32 bit, ma non è la scheda: tempi e memor
 
 | Voce | Pico Plus 2 W | Pico 2 W |
 |---|---|---|
-| Immagine | **10 731 900 B**, 68 % della partizione (v1.35.0: 10 637 644) | **1 991 932 B**, 94 % (v1.35.0: 1 965 784) |
-| Margine sul limite | 3 409 130 B su 14 141 030 | 72 452 B su 2 064 384 |
+| Immagine | **10 740 084 B**, 68 % della partizione (v1.35.0: 10 637 644) | **2 002 476 B**, 95 % (v1.35.0: 1 965 784) |
+| Margine sul limite | 3 400 946 B su 14 141 030 | 61 908 B su 2 064 384 |
 | RAM statica | `__end__` = `0x200510BC`, +152 B | `0x2004A8EC`, +32 B |
 
-Sul Pico 2 W crescono soprattutto l'analizzatore delle espressioni (circa 17 KB: tante funzioni piccole al posto di
-una, perché la pila non si riempia) e le correzioni dei calcoli.
+Sul Pico 2 W crescono soprattutto l'analizzatore delle espressioni (tante funzioni piccole al posto di una, perché la
+pila non si riempia), l'editor (R-51) e le correzioni dei calcoli.
 
 ## 7. Errori introdotti e trovati durante la revisione
 
