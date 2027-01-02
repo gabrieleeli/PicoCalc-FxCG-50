@@ -15,13 +15,13 @@ Build con `scripts/build.sh --board <scheda>` (Release, stesse opzioni della v1.
 
 | Voce | Pimoroni Pico Plus 2 W | Raspberry Pi Pico 2 W |
 |---|---|---|
-| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (21 480 960 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (4 005 888 byte) |
+| Output | `build/pico_plus_2w/picocalc_fxai_pico_plus_2w.uf2` (21 480 960 byte) | `build/pico2w/picocalc_fxai_pico2w.uf2` (4 006 400 byte) |
 | Partizione | invariata (0x000000–0xEFBFFF, record 0xEFF000) | 2 MB, invariata |
-| Immagine flash | **10 740 084 byte** = 68 % della partizione; budget 90 % = 14 141 030 B: restano **3 400 946 B**; **+102 440 byte** sulla v1.35.0 | **2 002 476 byte** = 95 %; budget 2 064 384 B: restano **61 908 B**; **+36 692 byte** |
+| Immagine flash | **10 740 224 byte** = 68 % della partizione; budget 90 % = 14 141 030 B: restano **3 400 806 B**; **+102 580 byte** sulla v1.35.0 | **2 002 724 byte** = 95 %; budget 2 064 384 B: restano **61 660 B**; **+36 940 byte** |
 | RAM statica | `__end__` = `0x200510BC`, **+152 B** | `__end__` = `0x2004A8EC`, **+32 B** |
 | Pila del CAS | al più 4 256 B oltre il controllo; riserva 8 192 B | — |
 | Warning | **nessuno** | nessuno |
-| SHA-256 dell'UF2 locale | `04d35e2017ecfa84debd1117476a1ffba49a6610ec4042d665b5491fe1b6703c` | `bea38c5a3c35402cb641d6ffc7af168aadb8dd6aa9ef01476e59044d428c1115` |
+| SHA-256 dell'UF2 locale | `70f024abc98a2990a29ba712bc70580efeaa5980341dff8cacc1b65da9d98de8` | `97e24baa65b703a996265299a41dd623b0316f8dd79fab158a592487b40ae76c` |
 
 ### Test
 

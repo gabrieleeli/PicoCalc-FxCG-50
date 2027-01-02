@@ -92,7 +92,7 @@ c'è (la modalità non esiste sul Raspberry Pi Pico 2 W).
 | `board_profile_test` | 79 | 75 | profilo della scheda e mappa della flash (partizioni, ultimo settore E10, posizione della v1.8.0) |
 | `cheatsheet_smoke` | 695 | 365 | contenuti e navigazione di Symbols |
 | `fixes_v1131_test` | 142 | 142 | un gruppo per ogni errore di ERRORI_v1.13.1.md, che fallisce con i sorgenti della v1.13.0 |
-| `fixes_v1360_test` | 208 | 177 | un gruppo per errore di REVISIONE_v1.36.0: ognuno fallisce con i sorgenti della v1.35.0 |
+| `fixes_v1360_test` | 209 | 178 | un gruppo per errore di REVISIONE_v1.36.0: ognuno fallisce con i sorgenti della v1.35.0 |
 | `mode_shell_test` | 53 | 53 | pila di schermate, barra F1–F6 (sottomenu, EXIT, pagine ▷, SHIFT), lista, conferma (anche con errore nell'azione) |
 | `oom_keys_test` | 32 | 17 | la memoria finisce a ogni allocazione di un tasto: nessun blocco e nessun dato a metà |
 | `oom_test` | 27 | 27 | "Memory ERROR" con `operator new` instradato nei pool e SRAM limitata (condizioni del Pico 2 W): Run-Matrix |

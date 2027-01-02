@@ -23,6 +23,7 @@ Branch `claude/stoic-meitner-cqdamx`, base `main` = `4602f73` (v1.35.0, PR #21).
 | 3 | `a5a61c8`, `1ef1c9d`, `2f36a64` | calcoli, Program, finestre, Examination, memoria esaurita |
 | 4, 5 | `2f36a64`, `6128208` | CAS, relay, pila |
 | 6 | `6128208`, `665e6a4` | documenti, schermate, versione |
+| verifica finale | `30d149a`, `3fc2793`, `eedce3b` e seguenti | rilettura, R-49…R-51, fuzzing, numeri |
 
 ## 2. Che cosa si è trovato
 
@@ -89,8 +90,8 @@ rigenera. Qemu esegue il codice ARM a 32 bit, ma non è la scheda: tempi e memor
 
 | Voce | Pico Plus 2 W | Pico 2 W |
 |---|---|---|
-| Immagine | **10 740 084 B**, 68 % della partizione (v1.35.0: 10 637 644) | **2 002 476 B**, 95 % (v1.35.0: 1 965 784) |
-| Margine sul limite | 3 400 946 B su 14 141 030 | 61 908 B su 2 064 384 |
+| Immagine | **10 740 224 B**, 68 % della partizione (v1.35.0: 10 637 644) | **2 002 724 B**, 95 % (v1.35.0: 1 965 784) |
+| Margine sul limite | 3 400 806 B su 14 141 030 | 61 660 B su 2 064 384 |
 | RAM statica | `__end__` = `0x200510BC`, +152 B | `0x2004A8EC`, +32 B |
 
 Sul Pico 2 W crescono soprattutto l'analizzatore delle espressioni (tante funzioni piccole al posto di una, perché la
