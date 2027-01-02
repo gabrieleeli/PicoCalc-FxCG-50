@@ -439,6 +439,13 @@ void lists(Rig& r) {
     r.key(pk::F2); r.key(pk::Down); r.key(pk::Enter);
     T("C3-05 Invalid Data Size", r.error() && r.errorTitle() == "Invalid Data Size" && ws.lists[0].size() == 3);
     r.closeError();
+    // un file con una cella vuota in mezzo a una colonna: errore, e le liste restano
+    const std::string hole = "1,2\r\n,3\r\n4,5\r\n";
+    (void)files::writeAtomic(card, "PICOCALC/CSV/C.csv", reinterpret_cast<const std::uint8_t*>(hole.data()), hole.size());
+    ws.statistics.listFormula[1] = "List 1*2";
+    r.key(pk::F2); r.key(pk::Down); r.key(pk::Down); r.key(pk::Enter);
+    T("C3-04 LOAD FILE rifiutato", r.error() && ws.lists[0] == std::vector<double>({20, 30, 40}) && ws.lists[2].size() == 3 && ws.statistics.listFormula[1] == "List 1*2");
+    r.closeError(); ws.statistics.listFormula[1].clear();
     for (auto& l : ws.lists) l.clear();
     ws.listDataColors.clear();
     board::host::setFileSystem(nullptr);

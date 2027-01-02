@@ -188,7 +188,11 @@ private:
     AnswerView answers_;
     int resultScroll_{0};          // scorrimento del risultato selezionato piu' largo della riga
     int resultOverflow_{0};        // pixel nascosti di quel risultato (calcolati nel disegno)
-    struct RowHeights { std::uint32_t print{0}; int expression{0}, result{0}; };
+    struct RowHeights {
+        std::uint32_t print{0};
+        int expression{0}, result{0};
+        std::shared_ptr<const CollectionResult> seen{};   // tiene il risultato: il suo indirizzo e' nell'impronta
+    };
     std::vector<RowHeights> rowHeights_;   // v1.36.0: altezze della cronologia gia' misurate
 };
 

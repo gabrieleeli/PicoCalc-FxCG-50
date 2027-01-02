@@ -56,7 +56,7 @@ provider). `GET /healthz` restituisce `ok`.
 | `picocalc_relay/providers/anthropic_provider.py` | Claude con l'SDK ufficiale `anthropic` |
 | `picocalc_relay/providers/openai_provider.py` | ChatGPT con l'SDK ufficiale `openai` |
 | `tools/new_device_token.py` | genera un token e la riga per `relay.json` |
-| `tests/test_relay.py` | 15 test: SDK reali contro API simulate, TLS in loopback |
+| `tests/test_relay.py` | 18 test: SDK reali contro API simulate, TLS in loopback |
 
 ### Claude
 

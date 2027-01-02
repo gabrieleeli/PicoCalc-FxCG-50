@@ -965,6 +965,7 @@ void RunMatrixApp::draw(Context& ctx, gfx::Canvas& c) {
             r.expression = math::measure(*exprTreeOf(hist[i])).height;
             r.result = math::measure(*resultTreeOf(hist[i])).height;
             r.print = print;
+            r.seen = hist[i].collection;
         }
         blocks.push_back({live ? editorH : r.expression + 4, static_cast<int>(i), false, live});
         blocks.push_back({r.result + 6, static_cast<int>(i), true, false});

@@ -34,8 +34,7 @@ Le modalità si aprono da MENU con il numero o la lettera che si vede sull'icona
 
 - **Premi**: con la PicoCalc spenta tieni premuto **BOOT** sul modulo e collega il cavo al computer:
   compare un disco `RP2350`. Copiaci il file `picocalc_fxai_pico_plus_2w-v1.36.0.uf2`.
-- **Vedi**: il disco sparisce da solo e sullo schermo arriva il menu con le icone colorate. La prima volta
-  ci sono prima quattro schermate di benvenuto: EXE o F6 per andare avanti.
+- **Vedi**: il disco sparisce da solo e sullo schermo arriva il menu con le icone colorate.
 - **Annota**: quanti secondi passano dall'accensione al menu.
 
 ### 2. Lo schermo è giusto
@@ -73,10 +72,8 @@ Le modalità si aprono da MENU con il numero o la lettera che si vede sull'icona
 
 ### 7. La microSD funziona
 
-- **Premi**: MENU, `F`, F4, F1, F6 fino a trovare SAVE, scegli **ROOT** e conferma con F1. Poi spegni, togli
-  la scheda e mettila nel computer.
-- **Vedi**: sulla calcolatrice «Complete!»; sul computer la cartella `PICOCALC` con dentro un file di
-  backup.
+- **Premi**: MENU, `F`, F4, F1, poi EXE su **ROOT**. Poi spegni, togli la scheda e mettila nel computer.
+- **Vedi**: sulla calcolatrice «Complete!»; sul computer la cartella `PICOCALC` con dentro `BACKUP.pcmem`.
 - **Annota**: marca e dimensione della scheda; se il computer la apre senza chiedere di ripararla.
 
 ### 8. La microSD tolta all'improvviso
@@ -108,7 +105,7 @@ Anche questa avrebbe bloccato la v1.35.0.
 - **Prima**: dal computer copia `docs/examples/program/java/Collaudo.java` nella microSD, nella cartella
   `PICOCALC/CODE/JAVA` (creala se non c'è).
 - **Premi**: MENU, `B`, freccia giù tre volte fino a **[JAVA]**, EXE, poi F1 su `Collaudo.java`.
-- **Vedi**: `somma 210, cateti 3 e 4, ipotenusa 5.0, area 6, perimetro 12.0.` e **Collaudo riuscito**.
+- **Vedi**: `s=210 a=3 b=4 c=5.0 area=6 p=12.0.` e sotto **Collaudo riuscito**.
 - **Annota**: secondi tra F1 e la scritta.
 
 ### 12. Python

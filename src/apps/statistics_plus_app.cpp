@@ -1510,12 +1510,16 @@ void csvChosen(Context& ctx, View& v) {
     clampRow(ctx, v);
     const std::size_t first = v.loadAll ? 0 : static_cast<std::size_t>(v.col), row = v.loadAll ? 0 : static_cast<std::size_t>(std::max(0, v.row));
     const csv::Table t = csv::decode(bytes.data(), bytes.size(), csv::formatOf(ctx.ws), Workspace::MaxListLength, Workspace::ListCount - first);
-    if (v.loadAll) {                              // il file e' gia' stato letto per intero: ora si possono azzerare
-        for (auto& l : ctx.ws.lists) l.clear();
+    // FILE: al posto di tutte le liste, ma solo se il file si accetta (una cella vuota in mezzo a una colonna no).
+    std::array<std::vector<double>, Workspace::ListCount> before;
+    if (v.loadAll) before.swap(ctx.ws.lists);
+    std::size_t n = 0;
+    try { n = csv::mergeLists(ctx.ws, first, row, t); }
+    catch (...) { if (v.loadAll) before.swap(ctx.ws.lists); throw; }
+    if (v.loadAll) {
         for (auto& f : ctx.ws.statistics.listFormula) f.clear();
         v.row = v.col = 0;
     }
-    const std::size_t n = csv::mergeLists(ctx.ws, first, row, t);
     for (std::size_t i = first; i < first + n && i < 26; ++i) {
         ctx.ws.statistics.listFormula[i].clear();
 #if FXAI_MODE_SPREADSHEET

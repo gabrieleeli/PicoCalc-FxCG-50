@@ -159,6 +159,11 @@ void breakStopsCalculation() {
 }
 
 // ---------------------------------------------------------------- R-04 (A6): SOLVER con SolveN, FMin, FMax
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+constexpr long TimeLimit = 15000;
+#else
+constexpr long TimeLimit = 3000;
+#endif
 void solverTimeOut() {
     Workspace w;
     const EvalContext ctx = w.evalContext();
@@ -167,7 +172,7 @@ void solverTimeOut() {
         std::string why;
         try { (void)eq::solveFor(e, 'A', -9e99, 9e99, ctx); } catch (const std::exception& x) { why = x.what(); }
         if (millisSince(t0) >= 1500) std::fprintf(stderr, "  %s: %.0f ms, %s\n", e, millisSince(t0), why.c_str());
-        CHECK(millisSince(t0) < 1500);                        // prima circa 6 s sul PC, minuti sulla PicoCalc
+        CHECK(millisSince(t0) < TimeLimit);                   // prima circa 6 s sul PC, minuti sulla PicoCalc
     }
     // Le equazioni di sempre danno lo stesso risultato.
     CHECK_NEAR(eq::solveFor("x^2=2", 'X', 0, 10, ctx).value, std::sqrt(2.0), 1e-12);

@@ -5,7 +5,7 @@ public class Collaudo {
         int s = 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11 + 12 + 13 + 14 + 15 + 16 + 17 + 18 + 19 + 20;
         int a = 3, b = 4;
         double c = Math.sqrt(a * a + b * b);
-        String t = "somma " + s + ", cateti " + a + " e " + b + ", ipotenusa " + c + ", area " + (a * b / 2) + ", perimetro " + (a + b + c) + ".";
+        String t = "s=" + s + " a=" + a + " b=" + b + " c=" + c + " area=" + (a * b / 2) + " p=" + (a + b + c) + ".";
         System.out.println(t);
         System.out.println("Collaudo riuscito");
     }
