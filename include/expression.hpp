@@ -378,6 +378,10 @@ std::string rewriteIdentifiers(const std::string& expression, const std::functio
 // True for function, constant and special names known to the parser
 // (lower-case input). The editor uses it to merge typed letters into words.
 bool isReservedWord(const std::string& lowerName);
+// v1.36.0 (R-51): una lettera variabile attaccata a una funzione, distinta dalle maiuscole: "Asin" e' A x sin
+// (arcoseno e' "asin"), "cosH" e' cos x H (coseno iperbolico e' "cosh").
+bool variableBesideFunction(const std::string& word);
+bool isFunctionWord(const std::string& word);          // il nome di una funzione (sin, log, nCr, norm_cd, f_1), non di una costante
 #if FXAI_SERVICE_PHYSCONST
 // v1.22.1 (Plus): true per i nomi del parser che NON sono costanti della tabella
 // (physical_constants.hpp): funzioni (anche rootN, f_1..f_20), operatori a

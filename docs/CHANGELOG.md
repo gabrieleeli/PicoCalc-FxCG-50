@@ -3,7 +3,7 @@
 ## v1.36.0 — revisione completa
 
 Base: `main` = `4602f73` (v1.35.0, PR #21). Nessuna modalità nuova. Errori, uno per riga:
-[reports/REVISIONE_v1.36.0.md](reports/REVISIONE_v1.36.0.md) (R-01…R-48); confronto con la guida 3.60:
+[reports/REVISIONE_v1.36.0.md](reports/REVISIONE_v1.36.0.md) (R-01…R-51); confronto con la guida 3.60:
 [reports/PARITA_v1.36.0.md](reports/PARITA_v1.36.0.md); rapporto:
 [reports/SVILUPPO_v1.36.0.md](reports/SVILUPPO_v1.36.0.md). **Nessuna prova su hardware fisico**: si comincia da
 [COLLAUDO_ESSENZIALE.md](COLLAUDO_ESSENZIALE.md), poi [HARDWARE_TEST_v1.36.0.md](HARDWARE_TEST_v1.36.0.md)
@@ -15,6 +15,10 @@ Base: `main` = `4602f73` (v1.35.0, PR #21). Nessuna modalità nuova. Errori, uno
   documento resta a metà.
 - **Blocchi**: 20 o più parentesi annidate finivano la pila della scheda; AC ferma Σ, Π, ∫, d/dx, Solve, SolveN,
   FMin, FMax, Seq e il SOLVER.
+- **Ciò che si scrive è ciò che si calcola**: `x(x+1)²` valeva (x(x+1))², `ln3²` (ln 3)², `log25` log₂5, `ln20`
+  zero, `2E3²` un altro numero; `X Mat A` e `A sin(x)` si leggevano come altri nomi; `sin12.5` era un errore.
+  Davanti a una parentesi la moltiplicazione sottintesa viene dopo la funzione, come nella guida: `sin 2(3)` è
+  sin(2)·3.
 - **Risultati falsi**: `³ˣ√`, `∠` e `nCr` con le priorità della guida, `2^3^2` in Line, `tan(90)` e `Arg` nei modi
   complessi, ∫ con estremi singolari o intervalli enormi, `Solve` che si fermava su un residuo piccolo, radici
   vicine o multiple di POLY, regressioni con gli anni come X, radici false in G-Solve.
@@ -24,6 +28,7 @@ Base: `main` = `4602f73` (v1.35.0, PR #21). Nessuna modalità nuova. Errori, uno
   risultato di `<<` e `>>`; `uint` con una costante in C#; rami `#if` spenti di C#.
 - **CAS**: condizioni sulle soluzioni con un parametro, integrali di valori assoluti e parti intere, somme con i
   fattoriali, `simplify` di radici.
+- **Spreadsheet**: un numero attaccato a una funzione si leggeva cifra per cifra (`=sin12` era sin 2).
 - **Statistics**: quartili OnData come nella guida, frequenze decimali. **Conic Graphs**: intercette vicine o
   tangenti. **eActivity**: strisce Conics e Financial delle versioni 1.17.0–1.27.0.
 - **Relay**: un cliente muto non blocca gli altri; `--verbose` non scrive più le conversazioni.

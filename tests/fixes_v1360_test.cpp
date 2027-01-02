@@ -9,6 +9,7 @@
 #include "keyboard_input.hpp"
 #if FXAI_MODE_PROGRAM
 #include "lib_manager.hpp"
+#include "natural_editor.hpp"
 #include "program.hpp"
 #endif
 #include "run_matrix.hpp"
@@ -23,6 +24,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <pthread.h>
 #include <string>
@@ -492,6 +494,123 @@ void deepFolders() {
 #endif
 } // namespace
 
+// Il valore di un testo, e di cio' che l'editor scrive per gli stessi tasti ("[" e "]": entra ed esce da una potenza).
+struct Typed {
+    fx::Workspace ws;
+    Typed() {
+        ws.memory.store('X', 2); ws.memory.store('A', 7); ws.memory.store('B', 10); ws.memory.store('E', 100); ws.memory.store('H', 4);
+        ws.setList(0, {1, 2, 3});
+        fx::CalcValue m = fx::CalcValue::matrix(2, 2);
+        m.re = {1, 2, 3, 5};
+        ws.storeMatrix(0, m); ws.storeMatrix(1, m);
+    }
+    double value(const std::string& text) const {
+        const auto ec = ws.evalContext();
+        const fx::CalcValue v = fx::evaluateAny(*fx::parseExpression(text), ec);
+        return v.isScalar() ? v.scalar().real() : std::numeric_limits<double>::quiet_NaN();
+    }
+    static std::string keys(const std::string& typed) {
+        fx::NaturalEditor ed;
+        for (const char c : typed) {
+            if (c == '[') ed.insertPower();
+            else if (c == '/') ed.insertFraction();
+            else if (c == ']') ed.handle({fx::NaturalKey::Right});
+            else ed.insertText(std::string(1, c));
+        }
+        return ed.toExpression();
+    }
+    // stesso valore scrivendo, riaprendo, e in riga (Input/Output Line)
+    bool same(const std::string& typed, double expected) const {
+        const std::string text = keys(typed);
+        fx::NaturalEditor again;
+        again.setExpression(text);
+        const std::string line = fx::NaturalEditor::toLinearText(text);
+        bool ok = true;
+        for (const std::string& t : {text, again.toExpression(), line})
+            if (!(std::abs(value(t) - expected) <= 1e-9 * std::max(1.0, std::abs(expected)))) { std::printf("  %s -> %s = %.10g, non %.10g\n", typed.c_str(), t.c_str(), value(t), expected); ok = false; }
+        return ok && again.toExpression() == text;
+    }
+};
+// R-49: un numero attaccato a una funzione o a una lettera. log2, log10, ln2, ln10 e sqrt2 erano nomi: log25
+// dava log₂5 = 2.32 e ln20 dava ln2·0 = 0; sin12.5 era un Syntax ERROR, ln1E3 dipendeva dalla variabile E.
+// Valori: log 1.23 dall'esempio della guida 3.60 (2-16), gli altri dalla libreria C.
+void attachedNumbers() {
+    const Typed t;
+    const struct { const char* text; double value; } cases[] = {
+        {"log25", std::log10(25.0)}, {"log100", 2}, {"log2.5", std::log10(2.5)}, {"log10.5", std::log10(10.5)}, {"log1.23", 0.08990511144}, {"log2x", std::log10(4.0)},
+        {"log1000+1", 4}, {"ln20", std::log(20.0)}, {"ln25", std::log(25.0)}, {"ln100", std::log(100.0)}, {"ln2.5", std::log(2.5)}, {"ln1E3", std::log(1000.0)},
+        {"ln2E-1", std::log(0.2)}, {"sin12", std::sin(12.0)}, {"sin12.5", std::sin(12.5)}, {"2sin0.5", 2 * std::sin(0.5)}, {"sqrt2.25", 1.5}, {"sqrt25", 5},
+        {"cos60.5+1", std::cos(60.5) + 1}, {"x2.5", 5}, {"x1E3", 2000}, {"A2.5B", 175}, {"pi2.5", 2.5 * std::acos(-1.0)}, {"atan2", std::atan(2.0)}, {"Alog2", 7 * std::log10(2.0)},
+        // i nomi con le cifre davanti a una parentesi restano quelli
+        {"log2(8)", 3}, {"log10(1000)", 3}, {"xlog2(8)", 6}, {"root3(8)", 2}, {"log(2,8)", 3}, {"ln2", std::log(2.0)}, {"sqrt2", std::sqrt(2.0)}, {"ln10", std::log(10.0)}};
+    for (const auto& c : cases) {
+        const double v = t.value(c.text);
+        if (!(std::abs(v - c.value) <= 1e-9 * std::max(1.0, std::abs(c.value)))) std::printf("  %s = %.10g, non %.10g\n", c.text, v, c.value);
+        CHECK(std::abs(v - c.value) <= 1e-9 * std::max(1.0, std::abs(c.value)));
+    }
+    CHECK_THROWS_AS(t.value("sin1.5.5"), fx::SyntaxError);
+#if FXAI_MODE_SPREADSHEET
+    // Nel foglio era peggio: ogni cifra da sola. =sin12 dava sin(1·2), =2sin30 dava 0.
+    fx::sheet::Sheet s;
+    const auto ec = t.ws.evalContext();
+    const auto cell = [&](const char* f) {
+        fx::sheet::enter(s, fx::sheet::Ref{4, 4}, f, ec);
+        fx::sheet::recalculate(s, ec);
+        return s.cell(fx::sheet::Ref{4, 4})->value;
+    };
+    fx::sheet::enter(s, fx::sheet::Ref{1, 1}, "3", ec);           // B1
+    CHECK(std::abs(cell("=sin12") - std::sin(12.0)) < 1e-12 && std::abs(cell("=2sin30") - 2 * std::sin(30.0)) < 1e-12);
+    CHECK(std::abs(cell("=ln1.5") - std::log(1.5)) < 1e-12 && std::abs(cell("=log25") - std::log10(25.0)) < 1e-12);
+    CHECK(std::abs(cell("=sin30B1") - std::sin(90.0)) < 1e-12);
+    // una cella dopo Mat A o List 1: era la variabile B per 1
+    CHECK(cell("=det(MatAB1)") == -9 && cell("=Sum(List1B1)") == 18);
+    for (const char* text : {"J4N1fx9MathErcell_z2", "1o4Mat3cell_y99", "a130Matxq1cell_t60Ma"}) {       // trovati da fuzz_sheet
+        try {
+            const std::string rel = fx::sheet::toRelative(text, fx::sheet::Ref{3, 7});
+            CHECK(fx::sheet::toRelative(fx::sheet::fromRelative(rel, fx::sheet::Ref{3, 7}), fx::sheet::Ref{3, 7}) == rel);
+        } catch (const fx::SyntaxError&) { CHECK(true); }
+    }
+#endif
+}
+// R-50: parole attaccate a una lettera. L'editor toglie gli spazi: A Int÷ 2 era un Syntax ERROR, Mat A Mat B
+// il prodotto di Mat A per le variabili M, A, T, B, e A sin(0.5) l'arcoseno.
+void attachedWords() {
+    const Typed t;
+    CHECK(t.value("AInt\xC3\xB7" "2") == 3 && t.value("ABInt\xC3\xB7" "3") == 23);
+    CHECK(std::abs(t.value("det(MatAMatB)") - 1) < 1e-12 && std::abs(t.value("det(AMatB)") + 49) < 1e-9);
+    CHECK(std::abs(t.value("Asin(.5)") - 7 * std::sin(0.5)) < 1e-12 && std::abs(t.value("Acos(.5)") - 7 * std::cos(0.5)) < 1e-12);
+    CHECK(std::abs(t.value("asin(.5)") - std::asin(0.5)) < 1e-12 && std::abs(t.value("ASIN(.5)") - std::asin(0.5)) < 1e-12);
+    CHECK(std::abs(t.value("cosH+1") - std::cos(4.0) - 1) < 1e-12 && std::abs(t.value("cosh1") - std::cosh(1.0)) < 1e-12);
+    CHECK(t.same("Asin(.5)", 7 * std::sin(0.5)));
+    fx::NaturalEditor tan;                                        // "eta" non resta un nome greco dentro e·tan
+    tan.insertText("etan(1)");
+    bool whole = false;
+    const fx::ast::NodePtr tree = tan.copyTree();
+    for (const auto& c : tree->children) whole = whole || c->text == "tan";
+    CHECK(whole);
+}
+// R-51: lo schermo mostrava una cosa e se ne calcolava un'altra. x(x+1)² era (x(x+1))²; ln3² era (ln 3)²;
+// 2E3² era 2·E·3². Priorita' della guida 3.60, 2-3: potenza, poi funzioni, poi prodotto davanti a una parentesi.
+void typedPowers() {
+    const Typed t;
+    CHECK(t.same("x(x+1)[2]", 18) && t.same("A(x-1)[2]", 7) && t.same("2x(x+1)[2]", 36) && t.same("B(3)[2]", 90));
+    CHECK(t.same("ln3[2]", std::log(9.0)) && t.same("cos2[2]", std::cos(4.0)) && t.same("sinx[2]", std::sin(4.0)) && t.same("2ln3[2]+1", 2 * std::log(9.0) + 1));
+    CHECK(t.same("sin(x)[2]", std::sin(2.0) * std::sin(2.0)) && t.same("3sin(x)[2]", 3 * std::sin(2.0) * std::sin(2.0)));
+    CHECK(t.same("2E3[2]", 4e6) && t.same("2E-3[2]", 4e-6) && t.same("3![2]", 36) && t.same("3[2]!", 362880));
+    CHECK(t.same("x[2]3", 12) && t.same("x[2]3x", 24) && t.same("x[2]sin(x)", 4 * std::sin(2.0)));
+    CHECK(t.same("sin1/2]x", std::sin(1.0)) && t.same("ln1/2]", std::log(0.5)) && t.same("6/2]!", 6));
+    CHECK(std::abs(t.value("sin2(3)") - 3 * std::sin(2.0)) < 1e-12 && std::abs(t.value("sinx(x+1)") - 3 * std::sin(2.0)) < 1e-12);
+    CHECK(std::abs(t.value("sin2(x)^(2)") - std::sin(8.0)) < 1e-12 && std::abs(t.value("sin2((1)/(2))x") - std::sin(2.0)) < 1e-12);      // parentesi dell'editor
+    // testi in riga riaperti in Math: l'esponente finisce dove lo finisce il parser
+    const struct { const char* line; const char* math; } lines[] = {{"x^2sin(x)", "(x)^(2)sin(x)"}, {"x^2y", "(x)^(2)y"}, {"x^sin(x)", "(x)^(sin(x))"}, {"x^-2y", "(x)^(-2)y"},
+                                                                   {"x^2!", "(x)^(2!)"}, {"x^2E3x", "(x)^(2E3)x"}, {"x^ln25", "(x)^(ln25)"}, {"ln3^2", "ln+(3)^(2)"}, {"\xCF\x80^2", "(\xCF\x80)^(2)"}};
+    for (const auto& c : lines) {
+        fx::NaturalEditor ed;
+        ed.setExpression(c.line);
+        CHECK_EQ_STR(ed.toExpression(), c.math);
+    }
+}
+
 int main() {
     board::init();
 #if !defined(__SANITIZE_ADDRESS__) && !defined(__SANITIZE_THREAD__)
@@ -505,6 +624,9 @@ int main() {
     inactiveBranch();
     deepFolders();
 #endif
+    attachedNumbers();
+    attachedWords();
+    typedPowers();
     unreadableRecord();
     breakStopsCalculation();
     solverTimeOut();

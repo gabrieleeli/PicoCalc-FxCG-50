@@ -263,12 +263,19 @@ più rispetto alla valutazione numerica.
 5. **moltiplicazione implicita** (`2x`, `2(3)`, `2pi`, `x sin x`), più forte di `*` e `/`
    (`6/2(1+2) = 1`, `1/2x = 1/(2x)`);
 6. funzioni prefisse senza parentesi prendono il prodotto implicito che segue
-   (`sin 2x = sin(2x)`), fermandosi alla funzione successiva (`sin x cos x`);
+   (`sin 2x = sin(2x)`), fermandosi alla funzione successiva (`sin x cos x`) e, dalla v1.36.0, a una
+   parentesi (`sin 2(3) = sin(2)·3`; guida 3.60, 2-3). Le parentesi che il testo interno mette
+   attorno alle potenze e alle frazioni, `(x)^(2)` e `((1)/(2))`, non contano;
 7. `*`, `/`, `%` (modulo), `Int÷` (quoziente intero), `Rmdr` (resto);
 8. `+`, `-`;
 9. relazioni, poi `And`, poi `Or`/`Xor` (vedi punto 0).
 
-Le lettere digitate vengono unite in parole note (`sinx`, `2pix`); le variabili sono
+Un numero attaccato a una funzione è il suo operando (`log25`, `sin12.5`, `ln1E3`): `log2`, `log10`,
+`atan2` e `root3` sono nomi solo davanti a «(». Nel testo interno una potenza, o una frazione con un
+fattore dopo, che segue una funzione senza parentesi ha un `+` davanti: `ln3²` è `ln+(3)^(2)`, perché
+`ln(3)^(2)` è (ln 3)²; l'editor lo toglie riaprendo (v1.36.0, R-49…R-51).
+
+Le lettere digitate vengono unite in parole note (`sinx`, `2pix`); `Asin` è A × sin e `asin` l'arcoseno; le variabili sono
 le lettere A–Z, `Ans`, `PreAns`, `θ` e le variabili legate dalle app (x, y, …).
 Letterali `0x`, `0b`, `0o` per Base-N; decimali periodici `0.1_6` = 0.1666…
 (nell'editor: modello "periodo" con la linea sopra le cifre). Nomi condivisi

@@ -24,6 +24,9 @@ righe con «due schede» (errori veri del motore comune).
 | C2-08 | ˣ√y con un indice qualsiasi diverso da 0 | α-15 | diversa: solo interi da 2 a 99 | corretta, due schede |
 | C2-10 | AC ferma d/dx, d²/dx², ∫, Σ, Solve, FMin, FMax | 2-27…2-35 | mancante: calcolatrice bloccata | aggiunta, due schede (R-03) |
 | C2-11 | SolveN: «No Solution» senza soluzioni; «More solutions may exist.» con dieci | 2-28 | diversa: «Can't Solve!»; nessun avviso | corretta (il messaggio sulle due schede) |
+| C2-12 | priorità: potenza, poi funzioni senza parentesi, poi moltiplicazione davanti a «(»: `ln3² = ln 9`, `sin 2(3) = sin(2)·3` | 2-3 | diversa: (ln 3)² a tasti in Math; sin 6 | corretta, due schede (R-51) |
+| C2-13 | numero dopo una funzione senza parentesi: `log 1.23`, `sin 63`, `A log 2` | 2-3, 2-16 | diversa: errore con i decimali, `log 25` = log₂5 | corretta, due schede (R-49) |
+| C2-14 | `A Int÷ 2`, `X Mat A`, `A sin 30`: un comando dopo una variabile | 2-3 | diversa: errore o altre variabili | corretta, due schede (R-50) |
 | C2-09 | aritmetica, frazioni, √ e π, Fix, Sci, Norm, Eng, ENG, funzioni, random, Pol, Rec, GCD, LCM, MOD, logica, ▶Simp, SolveN, basi, Mat, Vct, conversioni | 2-1…2-66 | presente | esempi della guida in prova |
 
 **Più larghi della calcolatrice** (restano): sin, cos e tan oltre 9×10⁹ gradi, dove la fx-CG50 dà

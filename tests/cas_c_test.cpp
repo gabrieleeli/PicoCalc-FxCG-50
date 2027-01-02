@@ -31,6 +31,16 @@ void names() {
     form("CA-67", "xysqrt(x)", "x*y*sqrt(x)");
     form("CA-67", "Solve(x=1)", "x=1");                                  // come lo scrive l'editor
     form("CA-67", "2pi(x)", "2*pi*x");
+    // v1.36.0 (R-49, R-51): numeri attaccati e priorita' della guida 3.60, 2-3. log25 era log(2,5), ln2.5 un errore
+    form("CA-67", "log100", "2");
+    form("CA-67", "log25", "log(25)");
+    form("CA-67", "log2(8)", "3");
+    form("CA-67", "ln2.5-ln(5/2)", "0");
+    form("CA-67", "x2.5-5x/2", "0");
+    form("CA-67", "Asin(x)-A*sin(x)", "0");
+    form("CA-67", "ln3^2", "ln(9)");
+    form("CA-67", "sin2(x+1)-(x+1)*sin(2)", "0");
+    form("CA-67", "sin2(x)^(2)-sin(2x^2)", "0");
     g_memory.store(Definition{"f", {"x"}, "x^2"});                       // f(x) dell'utente, anche dopo altre lettere
     form("CA-67", "f(3)", "9");
     form("CA-67", "abf(3)", "9*a*b");

@@ -243,8 +243,11 @@ int main() {
                 CHECK(isReservedWord(n) == (n.size() > 1));
                 // Un solo identificatore per il lexer, anche accanto a un numero e a una variabile.
                 if (n.size() > 1) {
-                    CHECK_EQ_STR(join(identifiers(n)), n);
-                    CHECK_EQ_STR(join(identifiers("2" + n + "*x")), n + " x");
+                    // v1.36.0 (R-49): ln2, ln10 e sqrt2 sono la funzione e il suo numero, perche' ln25 sia ln 25 (guida
+                    // 3.60, 2-16); il valore e' lo stesso, controllato qui sopra.
+                    const std::string word = n == "sqrt2" ? "sqrt" : n == "ln2" || n == "ln10" ? "ln" : n;
+                    CHECK_EQ_STR(join(identifiers(n)), word);
+                    CHECK_EQ_STR(join(identifiers("2" + n + "*x")), word + " x");
                 }
             }
         }

@@ -1181,7 +1181,8 @@ void colorRows(std::vector<FormField>& f, stats::StatGraph g) {
     if (!rows.empty()) return;
     std::vector<std::string> names = paletteNames();
     if (stats::autoColorAllowed(g.type)) names.emplace_back("Auto");
-    add("Graph Color", std::move(names), std::min<int>(g.color, static_cast<int>(names.size()) - 1));
+    const int choice = std::min<int>(g.color, static_cast<int>(names.size()) - 1);   // prima di spostare names: l'ordine degli argomenti e' libero
+    add("Graph Color", std::move(names), choice);
 }
 #if FXAI_MODE_SPREADSHEET
 // v1.29.0: SET di Spreadsheet (9-28, 9-29, 9-32, 9-33): intervalli scritti, Color Link per tipo.

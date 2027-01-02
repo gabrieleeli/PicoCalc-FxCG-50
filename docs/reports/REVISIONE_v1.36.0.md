@@ -73,6 +73,9 @@ Build di riferimento nel worktree `/home/user/ref135` (`4602f73`, Pico SDK 2.2.0
 | R-46 | alta | `src/program_project.cpp`, `src/program_compile*.cpp`, `src/program_vm.cpp`, `src/program_lib_java*.cpp`, `src/program_regex.cpp` | Program: `r=a+a+…` con 13 termini, un testo Java con 6 pezzi, 15 parentesi, 15 `f(f(…`: la compilazione supera i 32 KB della pila principale e la calcolatrice si blocca. Dei nostri 88 programmi di prova 14 ne chiedono più di 27 KB. In esecuzione, `toString()` di 70 liste una dentro l'altra supera i 48 KB | si compilava sulla pila principale, con un limite di livelli (256) che non dice quanta pila serve | si compila su una pila di 768 KB nella PSRAM (48 KB senza PSRAM) e ogni funzione che scende guarda quanta ne resta: «Stack ERROR» o «Nesting ERROR» invece del blocco | `fixes_v1360_test` (`compileStack`, `nestedValues`); misure su ARM con qemu | corretto; tempi e PSRAM da provare sulla scheda (COLLAUDO, prova 11) |
 | R-47 | media | `src/program_lex.cpp` | Program C#: un file con molte direttive in un ramo `#if` spento fa cadere la compilazione; `#error` in un ramo spento la ferma | due funzioni si chiamavano a vicenda, un livello per direttiva; l'errore si dava prima di guardare il ramo | un ciclo; nel ramo spento `#error` non conta (uscita di mcs) | `fixes_v1360_test` (`inactiveBranch`) | corretto |
 | R-48 | bassa | `src/lib_manager.cpp`, `src/code_store.cpp` | copiare o cancellare in Program una cartella con più di cento cartelle una dentro l'altra, preparata sul PC: circa 30 KB di pila | nessun limite di profondità | al più 32 livelli, poi un errore | `fixes_v1360_test` (`deepFolders`) | corretto |
+| R-49 | alta | `src/expression.cpp` | Run-Matrix, Graph, Equation, CAS: `log25` → 2.3219 (log₂5), `ln20` → 0, `ln25` → 3.4657, `log100` → Math ERROR, `sin12.5` → Syntax ERROR, `ln1E3` secondo la variabile E; Spreadsheet: `=sin12` → 0.909 (sin 1·2), `=2sin30` → 0, `=det(MatAB1)` con la variabile B al posto della cella B1 | `log2`, `log10`, `ln2`, `ln10`, `sqrt2` erano nomi, presi prima del numero; una cifra dentro una parola si leggeva senza decimali né esponente, nel foglio una per una | un nome che è una funzione più cifre vale solo davanti a «(»; un numero attaccato si legge come tutti gli altri. `log 1.23` è l'esempio della guida (2-16) | `fixes_v1360_test` (`attachedNumbers`), `cas_c_test` | corretto, sulle due schede |
+| R-50 | alta | `src/expression.cpp`, `src/natural_editor.cpp` | `X` e poi Mat A dal menu: il prodotto X·M·A·t·A; `Mat A Mat B`: Mat A per quattro variabili; `A sin(0.5)` → arcoseno; `cos H` → coseno iperbolico; `A Int÷ 2` → Syntax ERROR | l'editor toglie gli spazi e le parole attaccate si leggevano come un altro nome o come lettere | Mat, Vct, List e Int÷ si riconoscono anche dopo una lettera; le maiuscole distinguono `Asin` (A × sin) da `asin` | `fixes_v1360_test` (`attachedWords`) | corretto, sulle due schede |
+| R-51 | alta | `src/natural_editor.cpp`, `include/expression_ast.hpp`, `src/expression.cpp` | in Math, a tasti, con X = 2: `x(x+1)²` → 36, non 18; `ln3²` → (ln 3)²; `2E3²` → 2·E·9; `½x` dopo sin → sin(½)·x; 6/2 frazione e poi `!` → 6/(2!); da Math a Line `x²3` → `x^23`; aprendo in Math `x^2sin(x)` → `x^(2sin)(x)`; `sin 2(3)` → sin 6 | la base di ² prendeva ogni lettera davanti alla parentesi; il testo interno legava la potenza alla funzione; l'importazione non fermava l'esponente dove lo ferma il parser; la moltiplicazione davanti a «(» era prima delle funzioni (guida, 2-3) | base, testo interno, conversione in riga e importazione seguono le priorità della guida; confronto a tasti con 200 000 righe a caso | `fixes_v1360_test` (`typedPowers`), `cas_c_test` | corretto, sulle due schede |
 
 ## Problemi già noti (CONTINUE.md §5)
 
@@ -104,6 +107,7 @@ Build di riferimento nel worktree `/home/user/ref135` (`4602f73`, Pico SDK 2.2.0
 | `statistics_test`, `stat_reference.inc` | OnData: a 1/4 esatto la media di due dati | il dato | guida 3.60, 6-14 |
 | `statistics_test` | frequenza 1.5 rifiutata | accettata; rifiutata una negativa | guida 3.60, 6-2 e 6-13 |
 | `apps_init_test` | record illeggibile: si parte vuoti e si sovrascrive | avviso, salvataggi sospesi fino al RESET | R-01 |
+| `physical_constants_test` | `ln2`, `ln10`, `sqrt2`: un nome solo | la funzione e il suo numero, con lo stesso valore | R-49; guida 3.60, 2-16 |
 | `math_engine_test` | `root(2.5,16)` rifiutata | 3.0314331330208 (mpmath); rifiutato l'indice 0 | guida 3.60, α-15 |
 | `matrix_test` | `[[1+i]]` in Real: Non-Real ERROR | matrice complessa; `[[ln(−2)]]` resta un errore | guida 3.60, 2-35 |
 | `calc_v112_test` | SolveN senza soluzioni: «Can't Solve!» | «No Solution» | guida 3.60, 2-28 |
@@ -119,7 +123,8 @@ limite di 2 064 384.
 
 - **Dati**: R-01 (record di un'altra versione), R-35 (memoria finita a metà di un tasto).
 - **Blocchi**: R-03 (AC ferma i calcoli lunghi), R-04, R-45 (tante parentesi).
-- **Risultati**: R-09…R-12, R-14 (regole della guida), R-18…R-28 (calcoli), R-27 (regressioni).
+- **Risultati**: R-49, R-50, R-51 (ciò che si scrive e ciò che si calcola), R-09…R-12, R-14 (regole della guida),
+  R-18…R-28 (calcoli), R-27 (regressioni).
 - **Aspetto e rete**: R-05, R-31; R-36 (letta nel codice, da provare con il Wi-Fi).
 
 ## Che cosa è stato controllato e che cosa no
@@ -129,7 +134,7 @@ dopo le correzioni, escluse quelle dichiarate.
 
 | Modalità | Casi a confronto | Riferimento | Diversi |
 |---|---|---|---|
-| Run-Matrix | 44 000 reali, 54 000 complessi, 12 000 tra matrici, liste e Base-N, 33 000 numeri mostrati; 35 integrali; derivate, Σ, Solve | mpmath, SymPy, Python | 0; resta il picco stretto in ∫ (guida, 2-32) |
+| Run-Matrix | 200 000 righe scritte a tasti e confrontate con il testo; 44 000 reali, 54 000 complessi, 12 000 tra matrici, liste e Base-N, 33 000 numeri mostrati; 35 integrali; derivate, Σ, Solve | mpmath, SymPy, Python | 0; resta il picco stretto in ∫ (guida, 2-32) |
 | Statistics | regressioni, test e intervalli su dati piccoli, enormi, uguali, vicini | SciPy, statsmodels, mpmath | 0; sotto 1E−300 il risultato è 0 |
 | Distribution | 2 100 | mpmath, SciPy | 0 |
 | eActivity | gli stessi motori delle altre modalità; strisce nelle prove automatiche | — | 0 |
@@ -178,6 +183,8 @@ microSD, USB, Wi-Fi e TLS veri); il confronto con una fx-CG50 vera; le chiamate 
 - `MOD` con un numero negativo: segue la guida, ma l'esempio non chiarisce il segno.
 - ˣ√ con indice dispari di un negativo nei modi complessi: radice principale (R-11), da confrontare.
 - R-13 e R-36: corretti per prudenza, mai riprodotti.
+- `sin(30)²`: qui vale (sin 30)², perché le funzioni si scrivono con la loro parentesi. Presa alla lettera, la
+  tabella delle priorità della guida (2-3) darebbe sin(30²): da confrontare con una fx-CG50 vera.
 
 ## Proposte, non fatte
 

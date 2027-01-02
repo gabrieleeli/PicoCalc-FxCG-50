@@ -26,7 +26,7 @@ Branch `claude/stoic-meitner-cqdamx`, base `main` = `4602f73` (v1.35.0, PR #21).
 
 ## 2. Che cosa si è trovato
 
-48 voci: 23 di gravità alta, 16 media, 9 bassa; due (R-13 e R-36) sono sospetti corretti per prudenza, mai
+51 voci: 26 di gravità alta, 16 media, 9 bassa; due (R-13 e R-36) sono sospetti corretti per prudenza, mai
 riprodotti. I più gravi non si vedevano sul PC:
 
 - **Pila** (R-45, R-46). Il PC ha 8 MB di pila, la PicoCalc 32 KB. Un livello di parentesi ne chiedeva 1,1 KB e
@@ -34,6 +34,9 @@ riprodotti. I più gravi non si vedevano sul PC:
   trovati compilando le prove per ARM a 32 bit e provandole con qemu su una pila dipinta. Per cercare gli altri
   casi c'è `tools/recursion_check.py`: chiede al compilatore il grafo delle chiamate di ogni sorgente e
   pretende un limite per ogni ricorsione.
+- **Ciò che si scrive** (R-49, R-50, R-51). `x(x+1)²`, `log25`, `ln3²` davano un altro numero in tutte le modalità:
+  le prove partivano dal testo interno, già con tutte le parentesi, e non dai tasti. Si sono trovati dal fuzzer del
+  foglio, che ha messo in dubbio i nomi attaccati, e poi con righe a caso scritte a tasti.
 - **Dati** (R-01, R-17, R-35). Un record di una versione più nuova, una striscia di eActivity vecchia, la memoria
   che finisce a metà di un tasto.
 - **Risultati falsi** (R-19…R-30, R-37…R-40). Trovati confrontando casi a caso con SymPy, mpmath, SciPy e i
@@ -103,3 +106,4 @@ Trovati rileggendo tutte le modifiche e guardando le schermate, corretti prima d
 | Statistics › SET: scorrendo i tipi di grafico lo stile di uno passava all'altro | `parity_v1360_test` (C6-06), schermate 154 e 155 |
 | Run-Matrix: l'altezza di una riga con una matrice poteva restare quella di un risultato vecchio | lettura del codice |
 | eActivity: il titolo in modo MARKER restava tagliato | schermata 113 |
+| Statistics e Spreadsheet › SET: il colore del grafico poteva diventare 255 e allora il file `.pcsheet` e la sezione del record non si rileggevano più. Un vettore si usava nella stessa chiamata che lo spostava, e l'ordine degli argomenti è scelto dal compilatore: con GCC per il PC andava bene, con clang no, per la scheda non si sa | `fuzz_sheetui`; tutte le prove compilate anche con clang; `clang-tidy` (`bugprone-use-after-move`) su tutti i sorgenti |

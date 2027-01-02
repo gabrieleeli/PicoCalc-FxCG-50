@@ -9,6 +9,9 @@
 #include <utility>
 #include <vector>
 
+// expression.cpp: una funzione che prende l'operando anche senza parentesi (sin, ln, abs, √).
+namespace fx { bool isPrefixFunction(const std::string& word); }
+
 namespace fx::ast {
 // Canonical VPAM tree shared by the editor, layout engine and evaluator.
 //   Matrix: text = numero di colonne ("3"), children = le celle per righe
@@ -123,13 +126,45 @@ inline bool operandAfter(const Node& n) {
     if (std::isalnum(c) || c == '.' || c == '(' || c == '[' || c == '{' || c == '@') return true;
     return n.text == "\xCF\x80" || n.text == "\xCE\xB8";
 }
+// Segno che segue il suo operando: 3!, 30°, 1ʳ, 2k. Dopo un modello vale per tutto il modello (v1.36.0, R-51):
+// 3²! e' (3²)! e non 3^(2!).
+inline bool postfixToken(const Node& n) {
+    if (n.kind != Kind::Token || n.text.empty()) return false;
+    if (n.text[0] == '#') return true;
+    for (const char* sign : {"!", "\xC2\xB0", "\xCA\xB3", "\xE1\xB5\x8D"}) if (n.text == sign) return true;
+    return false;
+}
+inline bool postfixText(const std::string& s, std::size_t pos) {
+    if (pos >= s.size()) return false;
+    if (s[pos] == '#') return true;
+    for (const char* sign : {"!", "\xC2\xB0", "\xCA\xB3", "\xE1\xB5\x8D"}) if (s.compare(pos, std::strlen(sign), sign) == 0) return true;
+    return false;
+}
+// La potenza in posizione i e' seguita da un segno postfisso.
+inline bool impliedPower(const Node& row, std::size_t i) {
+    return row.kind == Kind::Row && i + 1 < row.children.size() && row.children[i] && row.children[i]->kind == Kind::Power && row.children[i + 1] && postfixToken(*row.children[i + 1]);
+}
 // La frazione in posizione i della riga ha bisogno delle parentesi implicite.
 inline bool impliedFraction(const Node& row, std::size_t i) {
     if (row.kind != Kind::Row || i >= row.children.size() || !row.children[i] || row.children[i]->kind != Kind::Fraction) return false;
     const bool before = i > 0 && row.children[i - 1] && operandBefore(*row.children[i - 1]);
     const bool after = i + 1 < row.children.size() && row.children[i + 1] &&
-                       (operandAfter(*row.children[i + 1]) || implicitFactor(row.children[i + 1].get()));
+                       (operandAfter(*row.children[i + 1]) || implicitFactor(row.children[i + 1].get()) || postfixToken(*row.children[i + 1]));
     return before || after;
+}
+// v1.36.0 (R-51): una potenza, o una frazione con un fattore dopo, che segue una funzione senza parentesi. Sulla
+// fx-CG50 la funzione viene dopo (guida 3.60, 2-3): ln3² e' ln(3²) e sin½x e' sin(½x). "ln(3)^(2)" sarebbe
+// (ln 3)²: nel testo la funzione e' seguita da "+" ("ln+(3)^(2)"), che l'editor toglie riaprendo.
+inline bool operandOfFunction(const Node& row, std::size_t i) {
+    if (row.kind != Kind::Row || i == 0 || !row.children[i] || !row.children[i - 1]) return false;
+    const Node& before = *row.children[i - 1];
+    const Node& box = *row.children[i];
+    if (before.kind != Kind::Token || (box.kind != Kind::Power && box.kind != Kind::Fraction) || !isPrefixFunction(before.text)) return false;
+    if (box.kind == Kind::Fraction) return i + 1 < row.children.size() && row.children[i + 1] && (implicitFactor(row.children[i + 1].get()) || postfixToken(*row.children[i + 1]));
+    const Node* base = box.children.empty() ? nullptr : box.children[0].get();
+    if (!base || base->kind != Kind::Row || base->children.empty() || !base->children[0]) return false;
+    const Node& first = *base->children[0];
+    return first.kind != Kind::Group && !(first.kind == Kind::Token && first.text == "(");    // ln(3)²: l'argomento e' tra parentesi
 }
 inline void serializeInto(const Node& n, std::string& out, SerializeMap* map);
 inline void serializeChild(const Node& n, std::size_t i, std::string& out, SerializeMap* map) {
@@ -149,7 +184,8 @@ inline void serializeInto(const Node& n, std::string& out, SerializeMap* map) {
             if(map) map->rows[slot].childStart.push_back(out.size());
             // Frazione accostata a un operando, prima o dopo (2[1/3], [1/2]X, [1/2]√3):
             // tra parentesi nel testo lineare (manuale 1-23; v1.12.0 e v1.13.0).
-            const bool implied=impliedFraction(n,i);
+            const bool implied=impliedFraction(n,i)||impliedPower(n,i);
+            if(operandOfFunction(n,i)) out+="+";
             if(implied) out+="(";
             child(i);
             if(implied) out+=")";

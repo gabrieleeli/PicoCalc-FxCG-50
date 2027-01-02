@@ -367,6 +367,7 @@ public:
     }
 private:
     const std::string& s_; std::size_t p_{};
+    std::size_t word_{};                                // dove comincia la parola che identifier() sta leggendo
     unsigned base_{10};
     bool integer_{false};
     bool cells_{false};
@@ -386,10 +387,17 @@ private:
                 std::string low=raw.substr(k);
                 for(char& c:low)c=static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
                 if(symbolic_->find(raw.substr(k)))break;
-                if(symbolic_->find(low)){raw.replace(k,low.size(),low);break;}
+                if(symbolic_->find(low)&&!variableBesideFunction(raw.substr(k))){raw.replace(k,low.size(),low);break;}
             }
         // Un nome «attached» vale solo alla fine della parola, con «(» subito dopo.
-        const auto known=[&](const std::string& piece,std::size_t end){const SymbolicNames::Name* n=symbolic_->find(piece);return n&&(!n->attached||(opened&&end==raw.size()));};
+        // Lo stesso per log2 e log10: log25 e' log 25 (R-49).
+        const auto known=[&](const std::string& piece,std::size_t end){
+            const SymbolicNames::Name* n=symbolic_->find(piece);
+            if(!n)return false;
+            std::size_t letters=piece.size();
+            while(letters&&std::isdigit(static_cast<unsigned char>(piece[letters-1])))--letters;
+            return (!n->attached&&(letters==piece.size()||!symbolic_->find(piece.substr(0,letters))))||(opened&&end==raw.size());
+        };
         const auto word=[&](std::size_t k,std::size_t len,const std::string& text){
             if(text=="and")out.push_back({TT::Op,{},'&',at(b+k),at(len)});
             else if(text=="or")out.push_back({TT::Op,{},'|',at(b+k),at(len)});
@@ -405,9 +413,7 @@ private:
             }
             if(best){loose=0;word(k,best,raw.substr(k,best));k+=best;continue;}
             if(std::isdigit(static_cast<unsigned char>(raw[k]))){
-                std::size_t e=k;while(e<raw.size()&&std::isdigit(static_cast<unsigned char>(raw[e])))++e;
-                loose=0;
-                out.push_back({TT::Num,raw.substr(k,e-k),0,at(b+k),at(e-k)});k=e;continue;
+                p_=b+k;return;                                     // ln2.5, x1E3: il lexer riprende dal numero (R-49)
             }
             if(raw[k]=='_')throw SyntaxError("Syntax ERROR: _ fuori da un nome",static_cast<int>(b+k),1);
             // v1.34.0: C_1 e' un nome solo; y' e y'' (derivate, per dsolve) anche
@@ -489,8 +495,9 @@ private:
             std::size_t best=0;
             for(std::size_t len=raw.size()-k;len>=2;--len){
                 const std::string piece=lower(raw.substr(k,len));
-                if(!internalName(piece)&&(isFunctionName(piece)||isConstantName(piece)||operatorWord(piece))){best=len;break;}
+                if(!internalName(piece)&&(nameAt(raw.substr(k,len),base+k+len)||operatorWord(piece))){best=len;break;}
             }
+            if(best<=3&&gluedWord(raw,base,k,out))return;
             if(best){
                 const std::string word=lower(raw.substr(k,best));
                 if(const char op=operatorWord(word))out.push_back({TT::Op,{},op,at(base+k),at(best)});
@@ -503,7 +510,8 @@ private:
                 p_=base+raw.size();
             }
             if(raw[k]=='_')throw SyntaxError("Syntax ERROR: _ fuori da un nome",static_cast<int>(base+k),1);
-            splitIdentifier(raw.substr(k,1),base+k,out);++k;
+            if(std::isdigit(static_cast<unsigned char>(raw[k]))){p_=base+k;return;}        // R-49
+            out.push_back({TT::Ident,raw.substr(k,1),0,at(base+k),1});++k;
         }
     }
 #else
@@ -689,6 +697,7 @@ private:
         const std::size_t b=p_;
         while(p_<s_.size()&&(std::isalnum(static_cast<unsigned char>(s_[p_]))||s_[p_]=='_'))++p_;
         const std::string raw=s_.substr(b,p_-b);
+        word_=b;
         // v1.15.0 (F8): nome legato dal chiamante (variabile di un programma): una parola sola.
         if(bound_)for(const std::string& n:*bound_)if(n==raw){out.push_back({TT::Ident,"var_"+lower(raw),0,at(b),at(raw.size())});return;}
         // fx-CG50 "Int÷" (integer quotient) is written as Int followed by the division sign.
@@ -717,6 +726,18 @@ private:
                 std::size_t k=n;
                 while(k<raw.size()&&std::isdigit(static_cast<unsigned char>(raw[k])))++k;
                 if(k>n)out.push_back({TT::Num,raw.substr(n,k-n),0,at(b+n),at(k-n)});
+#if FXAI_MODE_SPREADSHEET
+                // Nel foglio la lettera (o Ans) e' il nome, e dopo puo' esserci una cella: MatAB1 = Mat A x B1 (R-49).
+                if(cells_){
+                    if(k==n&&k<raw.size()){
+                        const std::size_t len=lower(raw.substr(k,3))=="ans"?3:1;
+                        out.push_back({TT::Ident,len==3?std::string("ans"):raw.substr(k,1),0,at(b+k),at(len)});
+                        k+=len;
+                    }
+                    if(k<raw.size())splitWithCells(raw.substr(k),b+k,out);
+                    return;
+                }
+#endif
                 if(k<raw.size())splitIdentifier(raw.substr(k),b+k,out);
                 return;
             }
@@ -726,28 +747,50 @@ private:
 #endif
         splitIdentifier(raw,b,out);
     }
+    // v1.36.0 (R-49): "log25" e' log 25 e "ln20" e' ln 20: un nome che e' una funzione seguita da cifre
+    // (log2, log10, atan2, root3; le costanti ln2, ln10, sqrt2) vale solo se e' una funzione con "(" subito dopo.
+    bool nameAt(const std::string& written,std::size_t end)const{
+        if(variableBesideFunction(written))return false;
+        const std::string name=lower(written);
+        const bool function=isFunctionName(name);
+        if(!function&&!isConstantName(name))return false;
+        std::size_t n=name.size();
+        while(n&&std::isdigit(static_cast<unsigned char>(name[n-1])))--n;
+        if(n==name.size()||!findFunction(name.substr(0,n)))return true;
+        while(end<s_.size()&&std::isspace(static_cast<unsigned char>(s_[end])))++end;
+        return function&&end<s_.size()&&s_[end]=='(';
+    }
+    // Dopo una lettera (l'editor toglie gli spazi): "AInt÷2" e' A Int÷ 2 e "AMatB" e' A Mat B (R-50).
+    bool gluedWord(const std::string& raw,std::size_t base,std::size_t k,std::vector<Tok>& out){
+        const std::size_t end=base+raw.size();
+        if(k+3==raw.size()&&lower(raw.substr(k))=="int"&&s_.compare(end,2,"\xC3\xB7")==0){out.push_back({TT::Op,{},'q',at(base+k),5});p_=end+2;return true;}
+        for(const char* word:{"Mat","Vct","List"}){
+            const std::size_t n=k+std::strlen(word);
+            if(base+k>word_&&raw.compare(k,n-k,word)==0){p_=base+k;return true;}       // all'inizio lo legge gia' identifier()
+        }
+        return false;
+    }
     // Resolves an identifier, splitting e.g. "sinx" -> sin x, "2pix" -> pi x, "ab" -> a b.
-    static void splitIdentifier(const std::string& raw,std::size_t base,std::vector<Tok>& out){
+    void splitIdentifier(const std::string& raw,std::size_t base,std::vector<Tok>& out){
         const std::string low=lower(raw);
         if(const char op=operatorWord(low)){out.push_back({TT::Op,{},op,at(base),at(raw.size())});return;}
-        if(raw.size()==1||isFunctionName(low)||isConstantName(low)){out.push_back({TT::Ident,raw.size()==1?raw:low,0,at(base),at(raw.size())});return;}
+        if(raw.size()==1||nameAt(raw,base+raw.size())){out.push_back({TT::Ident,raw.size()==1?raw:low,0,at(base),at(raw.size())});return;}
         std::size_t k=0;
         while(k<raw.size()){
             std::size_t best=0;
             for(std::size_t len=raw.size()-k;len>=2;--len){
                 const std::string piece=lower(raw.substr(k,len));
-                if(isFunctionName(piece)||isConstantName(piece)||operatorWord(piece)){best=len;break;}
+                if(nameAt(raw.substr(k,len),base+k+len)||operatorWord(piece)){best=len;break;}
             }
+            if(best<=3&&gluedWord(raw,base,k,out))return;
             if(best){
                 const std::string word=lower(raw.substr(k,best));
                 if(const char op=operatorWord(word))out.push_back({TT::Op,{},op,at(base+k),at(best)});
                 else out.push_back({TT::Ident,word,0,at(base+k),at(best)});
                 k+=best;continue;
             }
-            if(std::isdigit(static_cast<unsigned char>(raw[k]))){
-                std::size_t e=k;while(e<raw.size()&&std::isdigit(static_cast<unsigned char>(raw[e])))++e;
-                out.push_back({TT::Num,raw.substr(k,e-k),0,at(base+k),at(e-k)});k=e;continue;
-            }
+            // un numero attaccato ("sin12.5", "ln1E3") si legge come ogni altro: il lexer riprende da qui (R-49)
+            if(std::isdigit(static_cast<unsigned char>(raw[k]))){p_=base+k;return;}
             if(!std::isalpha(static_cast<unsigned char>(raw[k])))throw SyntaxError("Syntax ERROR: nome non valido '"+raw+"'",static_cast<int>(base+k),1);
             out.push_back({TT::Ident,raw.substr(k,1),0,at(base+k),1});++k;
         }
@@ -979,10 +1022,36 @@ private:
     // Juxtaposition (2x, 2(3), x sin x) has higher priority than * and /.
     // stopAtFunction: the argument of a prefix function ends before the next
     // function name, so "sin x cos x" is sin(x)*cos(x).
+    std::size_t closing(std::size_t open) const {             // la ")" della "(" in open, o la fine
+        int depth=0;
+        for(std::size_t k=open;k<t_.size();++k){
+            if(t_[k].type!=TT::Op)continue;
+            if(t_[k].op=='(')++depth;
+            else if(t_[k].op==')'&&--depth==0)return k;
+        }
+        return t_.size()-1;
+    }
+    bool opAt(std::size_t k,char op) const {return k<t_.size()&&t_[k].type==TT::Op&&t_[k].op==op;}
+    // v1.36.0 (R-51; guida 3.60, 2-3): la moltiplicazione sottintesa davanti a una parentesi viene dopo le
+    // funzioni senza parentesi: sin 2(3) e' sin(2)·3, come A log 2. Le parentesi di una potenza o di una frazione
+    // dell'editor, "(x)^(2)" e "((1)/(2))", non sono scritte dall'utente: sin2x² resta sin(2x²).
+    FXAI_NOINLINE bool atGroup() const {
+        if(!isOp('('))return false;
+        const std::size_t end=closing(i_);
+        if(!opAt(end,')'))return true;                                                     // parentesi non chiusa: e' dell'utente
+        if((opAt(end+1,'^')||opAt(end+1,'/'))&&opAt(end+2,'(')){
+            std::size_t first=i_+1;
+            if(t_[first].type==TT::Ident&&isFunctionName(t_[first].text))++first;          // (sin(x))^(2)
+            return opAt(first,'(')&&closing(first)==end-1;                                  // ((x+1))^(2)
+        }
+        if(!opAt(i_+1,'('))return true;
+        const std::size_t top=closing(i_+1);
+        return !((opAt(top+1,'^')||opAt(top+1,'/'))&&opAt(top+2,'(')&&closing(top+2)==end-1);
+    }
     ast::NodePtr implicitProduct(bool stopAtFunction=false){
         const std::size_t s=i_;
         auto n=unary();
-        while(startsAtom()&&!(stopAtFunction&&atFunction())&&!infixCount()){
+        while(startsAtom()&&!(stopAtFunction&&(atFunction()||atGroup()))&&!infixCount()){
             if(peek().type==TT::Num&&i_>0&&t_[i_-1].type==TT::Num)fail("Syntax ERROR: numeri adiacenti");
             auto right=unary();
             join(n,'*',right,s);
@@ -4507,6 +4576,24 @@ const char* equationMatrixName(int index) noexcept{
     return index>=0&&index<4?names[index]:"";
 }
 bool isReservedWord(const std::string& lowerName){return isFunctionName(lowerName)||isConstantName(lowerName)||operatorWord(lowerName)!=0;}
+bool isFunctionWord(const std::string& word){return isFunctionName(lower(word))&&!variableBesideFunction(word);}
+bool isPrefixFunction(const std::string& word){
+    if(word=="\xE2\x88\x9A"||word=="\xE2\x88\x9B")return true;          // √ ∛
+    const FnInfo* f=findFunction(lower(word));
+    return f&&!f->lazy&&f->minArgs<=1&&f->maxArgs>=1;
+}
+bool variableBesideFunction(const std::string& word){
+    const std::size_t n=word.size();
+    if(n<4)return false;
+    const auto up=[&](std::size_t i){return std::isupper(static_cast<unsigned char>(word[i]))!=0;};
+    const std::string low=lower(word);
+    if(up(n-1)&&!up(n-2)&&findFunction(low.substr(0,n-1)))return true;                 // cosH, intG
+    if(low[0]!='a')return false;
+    bool upper=false,small=false;
+    for(std::size_t i=0;i<n;++i){if(up(i))upper=true;else small=true;}
+    const std::string rest=low.substr(1);
+    return upper&&small&&(rest=="sin"||rest=="cos"||rest=="tan"||rest=="sinh"||rest=="cosh"||rest=="tanh");   // Asin, Acosh
+}
 #if FXAI_SERVICE_PHYSCONST
 bool isNonConstantName(const std::string& lowerName){
     if(isFunctionName(lowerName)||operatorWord(lowerName)||explicitVariable(lowerName)||specialCollection(lowerName)||

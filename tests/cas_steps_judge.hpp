@@ -64,10 +64,11 @@ inline double value(const E& e, const Vars& v) {
         } else {
             const double far = infinite(n->args[2]);
             const double p = far ? 0 : plain(n->args[2], v), side = n->args.size() > 3 ? plain(n->args[3], v) : 1;
-            double best = Nan, gap = Inf, before = Nan, last = Nan, growth = 0;       // last: prima che e^x esca dai double
+            double best = Nan, gap = Inf, before = Nan, last = Nan, growth = 0, move = Nan, earlier = Nan;       // last: prima che e^x esca dai double
             for (int k = 1; k <= 22; ++k) {
                 const double h = std::pow(2.0, -k), y = f(far ? far / h * 4 : p + side * h);
                 if (k > 7 && !std::isnan(y) && !std::isnan(before) && std::abs(y - before) < gap) { gap = std::abs(y - before); best = 2 * y - before; }
+                earlier = move; move = std::abs(y - before);
                 before = y;
                 if (std::isfinite(y)) { growth = std::abs(y / last); last = y; }
             }
@@ -77,6 +78,8 @@ inline double value(const E& e, const Vars& v) {
             diverges = diverges || (std::abs(last) > 1e5 && growth > 1.5);                    // cresce ancora: limite infinito
             if (std::abs(last) > 1e2 && growth > 1.2) out = last;                              // va all'infinito, piano: ln(x)/√x in 0
             else if (std::abs(out) <= 1e5 && gap > 1e-3 * std::max(1.0, std::abs(out))) out = Nan;      // come 1/ln(x): cosi' lento che i numeri non decidono
+            // ln(3x-1)/ln(2x+5): i passi calano come 1/k², e a quello che manca contribuiscono tutti (trovato da fuzz_cas, v1.36.0)
+            else if (far && move > 0.8 * earlier && 22 * move > 1e-3 * std::max(1.0, std::abs(out))) out = Nan;
         }
         if (std::isnan(out)) lost = true;
         return number(std::isnan(out) ? 0 : out);

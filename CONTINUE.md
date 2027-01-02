@@ -22,7 +22,7 @@ I punti 1–6 della revisione sono fatti e in corso di verifica finale: numeri i
 | [SVILUPPO_v1.36.0](docs/reports/SVILUPPO_v1.36.0.md) | cancello, dimensioni, memoria |
 | [COLLAUDO_ESSENZIALE](docs/COLLAUDO_ESSENZIALE.md) | le prime 20 prove sulla PicoCalc |
 
-**Numerazione**: errori della revisione da **R-49**, collaudo da **HW-696**, schermate da **640**.
+**Numerazione**: errori della revisione da **R-52**, collaudo da **HW-696**, schermate da **640**.
 
 **Prossima cosa da fare**: il collaudo sulla PicoCalc. Non c'è nessuna prova fisica, di nessuna versione.
 Ogni KO va riprodotto con un test e corretto; solo ciò che si prova davvero passa a TESTED ON HARDWARE,
