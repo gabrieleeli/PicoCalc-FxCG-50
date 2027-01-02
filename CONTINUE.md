@@ -8,7 +8,7 @@ problemi aperti e i comandi. La storia versione per versione (branch, fasi, rife
 ## 1. Stato
 
 **v1.36.0 — revisione completa**, branch `claude/stoic-meitner-cqdamx`, base `main` = `4602f73`
-(v1.35.0, PR #21 unita). La PR verso `main` la unisce il proprietario; il tag lo mette lui
+(v1.35.0, PR #21 unita). La [PR #22](https://github.com/gabrieleeli/PicoCalc-FxCG-50/pull/22) verso `main` la unisce il proprietario; il tag lo mette lui
 (`.github/workflows/release.yml`, azione «publish»).
 
 I punti 1–6 della revisione sono fatti e il cancello è superato: numeri in
