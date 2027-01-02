@@ -113,9 +113,13 @@ std::pair<std::size_t, NodePtr> takeTrailingOperand(NaturalNode& line, std::size
         }
     } else if (ast::detail::postfixToken(last)) {
         // 3!², 30°², 2k²: il segno con il suo operando (v1.36.0)
-        auto inner = takeTrailingOperand(line, cursor - 1);           // toglie l'operando; il segno scala al suo posto
-        inner.second->children.push_back(line.children[inner.first]);
-        line.children.erase(line.children.begin() + static_cast<std::ptrdiff_t>(inner.first));
+        std::size_t signs = cursor;
+        while (signs > 0 && ast::detail::postfixToken(*line.children[signs - 1])) --signs;
+        auto inner = takeTrailingOperand(line, signs);                 // un solo livello: prima dei segni non c'e' un altro segno
+        for (std::size_t k = signs; k < cursor; ++k) {                 // i segni sono scalati al posto dell'operando
+            inner.second->children.push_back(line.children[inner.first]);
+            line.children.erase(line.children.begin() + static_cast<std::ptrdiff_t>(inner.first));
+        }
         return inner;
     } else if (last.kind == Kind::Token && !alnumToken(last) && endsOperand(last)) {
         --begin;                                                        // π, θ
@@ -196,6 +200,10 @@ std::size_t exponentEnd(const std::string& s, std::size_t i) {
     const auto digit = [&](std::size_t k) { return k < s.size() && std::isdigit(static_cast<unsigned char>(s[k])) != 0; };
     const auto letter = [&](std::size_t k) { return k < s.size() && std::isalpha(static_cast<unsigned char>(s[k])) != 0; };
     while (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;
+    while (s.compare(i, 3, "\xE2\x88\x9A") == 0 || s.compare(i, 3, "\xE2\x88\x9B") == 0) {       // √, ∛ e il loro operando
+        i += 3;
+        if (i < s.size() && s[i] == '(') { const std::size_t close = matchParen(s, i); return close == std::string::npos ? s.size() : close + 1; }
+    }
     if (digit(i) || (i < s.size() && s[i] == '.')) {
         while (digit(i) || (i < s.size() && s[i] == '.')) ++i;
         if (i < s.size() && (s[i] == 'E' || s[i] == 'e')) {
@@ -228,14 +236,8 @@ std::size_t exponentEnd(const std::string& s, std::size_t i) {
         if (function && i < s.size() && s[i] == '(') { const std::size_t close = matchParen(s, i); return close == std::string::npos ? s.size() : close + 1; }
         if (function && s[i - 1] != ')') while (i < s.size() && (std::isalnum(static_cast<unsigned char>(s[i])) || s[i] == '.')) ++i;   // x^sin2x
     } else if (i < s.size() && static_cast<unsigned char>(s[i]) >= 0x80) {
-        const std::string symbol = s.substr(i, 3);
-        const unsigned char c = static_cast<unsigned char>(s[i]);
-        i += c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
-        if (symbol == "\xE2\x88\x9A" || symbol == "\xE2\x88\x9B") {
-            if (i < s.size() && s[i] == '(') { const std::size_t close = matchParen(s, i); i = close == std::string::npos ? s.size() : close + 1; }
-            else i = exponentEnd(s, i);
-        }
-        i = std::min(i, s.size());
+        const unsigned char c = static_cast<unsigned char>(s[i]);                                       // π, θ
+        i = std::min(s.size(), i + (c < 0xE0 ? 2u : c < 0xF0 ? 3u : 4u));
     }
     while (ast::detail::postfixText(s, i)) {
         const unsigned char c = static_cast<unsigned char>(s[i]);

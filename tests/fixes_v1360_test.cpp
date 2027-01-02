@@ -601,6 +601,12 @@ void typedPowers() {
     CHECK(t.same("sin1/2]x", std::sin(1.0)) && t.same("ln1/2]", std::log(0.5)) && t.same("6/2]!", 6));
     CHECK(std::abs(t.value("sin2(3)") - 3 * std::sin(2.0)) < 1e-12 && std::abs(t.value("sinx(x+1)") - 3 * std::sin(2.0)) < 1e-12);
     CHECK(std::abs(t.value("sin2(x)^(2)") - std::sin(8.0)) < 1e-12 && std::abs(t.value("sin2((1)/(2))x") - std::sin(2.0)) < 1e-12);      // parentesi dell'editor
+    {   // righe lunghe: nessuna ricorsione per segno o radice
+        fx::NaturalEditor ed;
+        ed.setExpression("3" + std::string(400, '!') + "^2");
+        ed.setExpression([] { std::string s = "x^"; for (int i = 0; i < 300; ++i) s += "\xE2\x88\x9A"; return s + "2"; }());
+        CHECK(ed.toExpression().size() > 900);
+    }
     // testi in riga riaperti in Math: l'esponente finisce dove lo finisce il parser
     const struct { const char* line; const char* math; } lines[] = {{"x^2sin(x)", "(x)^(2)sin(x)"}, {"x^2y", "(x)^(2)y"}, {"x^sin(x)", "(x)^(sin(x))"}, {"x^-2y", "(x)^(-2)y"},
                                                                    {"x^2!", "(x)^(2!)"}, {"x^2E3x", "(x)^(2E3)x"}, {"x^ln25", "(x)^(ln25)"}, {"ln3^2", "ln+(3)^(2)"}, {"\xCF\x80^2", "(\xCF\x80)^(2)"}};
