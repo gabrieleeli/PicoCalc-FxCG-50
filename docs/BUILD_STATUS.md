@@ -32,7 +32,7 @@ Build con `scripts/build.sh --board <scheda>` (Release, stesse opzioni della v1.
 | ThreadSanitizer (`--tsan`) | superato (`mem_pools_tsan`) | superato |
 | Relay AI (Python, `unittest`) | 18/18 | — |
 | Riferimenti | `tools/cas_reference.py --check` (857 esercizi): uguale | — |
-| Fuzzing | 38 programmi, 41 giri da almeno 300 s; i 28 che toccano il codice cambiato dopo, ripetuti. Quattro casi trovati: due difetti del firmware (R-49, colore dei grafici) e due controlli sbagliati dei fuzzer; ora nessun artefatto | — |
+| Fuzzing | 38 programmi, 41 giri da almeno 300 s; i 28 che toccano il codice cambiato dopo, ripetuti. Cinque casi trovati: due difetti del firmware (R-49, colore dei grafici) e tre controlli sbagliati dei fuzzer; corretti, e nell'ultimo giro nessun artefatto | — |
 | Una modalità spenta per volta (`tests/test_modes_off.sh`) | 12 build su 12 superate | — |
 | Ricorsioni (`tools/recursion_check.py`) | 141 cicli in 219 sorgenti, nessuno senza limite | — |
 | Compatibilità | record scritti dalla v1.36.0 e letti dalla v1.35.0, e al contrario: uguali | come la Plus |

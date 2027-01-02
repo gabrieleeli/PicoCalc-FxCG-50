@@ -48,6 +48,7 @@ inline double plain(const E& e, const Vars& v) {
 inline double infinite(const E& e) { return isConst(e, "inf") ? 1 : isMinusInf(e) ? -1 : 0; }
 inline E number(double v) { char b[48]; std::snprintf(b, sizeof b, "%.17g", v); return std::make_shared<Expr>(Op::Dec, b); }
 inline bool diverges = false;                         // lo mette value(): un limite che cresce senza fermarsi
+inline double drift = 0;                              // lo mette value(): ±1 se i passi non calano e vanno tutti da una parte (ln(x) in 0)
 // Il valore di un'espressione con diff e limit ancora scritti: calcolati qui, con i numeri.
 inline double value(const E& e, const Vars& v) {
     bool lost = false;
@@ -69,6 +70,7 @@ inline double value(const E& e, const Vars& v) {
                 const double h = std::pow(2.0, -k), y = f(far ? far / h * 4 : p + side * h);
                 if (k > 7 && !std::isnan(y) && !std::isnan(before) && std::abs(y - before) < gap) { gap = std::abs(y - before); best = 2 * y - before; }
                 earlier = move; move = std::abs(y - before);
+                if (k > 12) drift = move > 0 && move >= 0.97 * earlier && (k == 13 || drift * (y - before) > 0) ? (y > before ? 1 : -1) : 0;
                 before = y;
                 if (std::isfinite(y)) { growth = std::abs(y / last); last = y; }
             }
@@ -135,7 +137,13 @@ inline std::string sameValues(const Result& r, const std::string& x, double tole
             for (const auto& [n, y] : s.values) v[n] = y;
             v[x] = v.count(x) ? v[x] : 0.7;
             const E inf = parseStored(d.text);
-            if (infinite(inf)) { const double a = value(first, v); if (std::isnan(a) || a * infinite(inf) < 50) return d.title + ": " + d.text; ++seen; break; }
+            if (infinite(inf)) {
+                drift = 0;
+                const double a = value(first, v);
+                // ln(3x)/√(4x+5) in 0 arriva solo a -7 (trovato da fuzz_cas, v1.36.0): contano i passi, uguali e nello stesso verso
+                if ((std::isnan(a) || a * infinite(inf) < 50) && drift * infinite(inf) <= 0) return d.title + ": " + d.text;
+                ++seen; break;
+            }
             diverges = false;
             const double a = value(first, v);
             const bool far = std::exchange(diverges, false);
