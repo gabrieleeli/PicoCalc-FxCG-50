@@ -284,7 +284,9 @@ void splitGreek(NaturalNode& r, std::size_t begin, std::size_t& end, const std::
         if (!isFunctionWord(tail.substr(from))) continue;
         std::size_t at = begin, offset = 0;
         while (at < end && offset + r.children[at]->text.size() <= from) offset += r.children[at++]->text.size();
-        if (offset == from || at >= end || isReservedWord(lowerCopy(r.children[at]->text))) return;
+        if (offset == from || at >= end) return;
+        const std::string name = lowerCopy(r.children[at]->text);
+        if (isReservedWord(name) || std::none_of(std::begin(kGreek), std::end(kGreek), [&](const char* g) { return name == g; })) return;   // non List + Ans
         const std::string word = r.children[at]->text;
         std::vector<NodePtr> letters;
         for (const char ch : word) letters.push_back(token(std::string(1, ch)));

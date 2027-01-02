@@ -11,7 +11,7 @@ problemi aperti e i comandi. La storia versione per versione (branch, fasi, rife
 (v1.35.0, PR #21 unita). La PR verso `main` la unisce il proprietario; il tag lo mette lui
 (`.github/workflows/release.yml`, azione «publish»).
 
-I punti 1–6 della revisione sono fatti e in corso di verifica finale: numeri in
+I punti 1–6 della revisione sono fatti e il cancello è superato: numeri in
 [BUILD_STATUS](docs/BUILD_STATUS.md).
 
 | Documento | A che serve |

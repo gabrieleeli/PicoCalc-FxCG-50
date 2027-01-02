@@ -588,6 +588,10 @@ void attachedWords() {
     const fx::ast::NodePtr tree = tan.copyTree();
     for (const auto& c : tree->children) whole = whole || c->text == "tan";
     CHECK(whole);
+    fx::NaturalEditor list;                                       // "tAn" dentro List Ans non e' una tangente
+    list.setExpression("List");                                    // un token solo, come dal menu
+    list.insertText("Ans");
+    CHECK(list.copyTree()->children.size() == 2);
 }
 // R-51: lo schermo mostrava una cosa e se ne calcolava un'altra. x(x+1)² era (x(x+1))²; ln3² era (ln 3)²;
 // 2E3² era 2·E·3². Priorita' della guida 3.60, 2-3: potenza, poi funzioni, poi prodotto davanti a una parentesi.

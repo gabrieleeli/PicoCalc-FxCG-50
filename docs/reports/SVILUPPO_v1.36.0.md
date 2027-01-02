@@ -75,8 +75,8 @@ Con i sorgenti della consegna; fra parentesi i numeri di partenza della v1.35.0.
 | ThreadSanitizer | `mem_pools_tsan` superato | superato |
 | Esercizi del CAS con SymPy e mpmath | 857 (653) | — |
 | Relay | 18/18 (15) | — |
-| Fuzzing | @@FUZZ@@ | — |
-| Build con una modalità spenta per volta | @@OFF@@ | — |
+| Fuzzing | 38 programmi, 41 giri da almeno 300 s; i 28 che toccano il codice cambiato dopo, ripetuti. Quattro casi trovati: due difetti del firmware (R-49, colore dei grafici) e due controlli sbagliati dei fuzzer; ora nessun artefatto | — |
+| Build con una modalità spenta per volta | 12 build su 12 superate | — |
 | Simulatore | 623 schermate (617): 6 nuove e 18 rifatte, guardate una per una | 604 a confronto con la v1.35.0: 9 diverse, tutte volute |
 | Ricorsioni (`tools/recursion_check.py`) | 219 sorgenti, 141 cicli, 0 senza limite | stessi sorgenti comuni |
 | Pila su ARM con qemu | principale 19 KB su 32; CAS al più 4,2 KB oltre il controllo, riserva 8 KB; compilatore di Program 576 KB su 768; programma 38,5 KB su 48 | principale, come la Plus |
