@@ -462,7 +462,11 @@ void nestedValues() {
     const char* const text = "System.out.println(a.toString().length());";
     CHECK(run("20", text) == "ok");
     CHECK(run("3000", text).rfind("Nesting ERROR", 0) == 0);
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+    CHECK(run("500", "System.out.println(a.hashCode());") == "ok");         // con i sanitizer ogni livello occupa circa il triplo
+#else
     CHECK(run("3000", "System.out.println(a.hashCode());") == "ok");
+#endif
 }
 // R-47: in un ramo spento di C# ogni direttiva costava un livello di pila (80 000 righe «#x»: il programma cadeva),
 // e un #error in un ramo spento fermava la compilazione. Uscita di mcs per il secondo caso: compila.
